@@ -1,5 +1,5 @@
-.PHONY: build build-frontend build-backend build-bridge build-worker build-environments \
-	       dev dev-frontend dev-backend \
+.PHONY: build build-frontend build-backend build-bridge build-worker build-environments build-compiler \
+	       dev dev-frontend dev-backend dev-compiler \
 	       dev-k8s k8s-setup k8s-check k8s-storage k8s-clean \
 	       test test-frontend test-backend \
 	       deploy deploy-backend deploy-bridge deploy-worker deploy-environments \
@@ -28,6 +28,23 @@ build-environments: build-worker
 		@for environment in $(ENVIRONMENTS); do \
 			docker build --progress=plain -t mrsedok/worker-$$environment ./docker/environments/$$environment/ || exit 1; \
 		done
+
+# Compilation service of the Arduino workshop: arduino-cli behind a small HTTP
+# server (docker/arduino-compiler). The first build downloads the Arduino core.
+build-compiler:
+		docker build --progress=plain -t mrsedok/arduino-compiler ./docker/arduino-compiler/
+
+# Runs it the way it is meant to run: unprivileged, on a read-only file system
+# with a memory-backed /tmp, one CPU and 512 MB, reachable from this machine only.
+# Docker cannot both publish a port and cut the outgoing network; in production
+# the NetworkPolicy of docker/arduino-compiler/k8s.yaml does it.
+dev-compiler:
+		docker run --rm --name room-arduino-compiler \
+			--read-only --tmpfs /tmp:rw,exec,nosuid,size=256m,uid=65534,gid=65534 \
+			--cap-drop ALL --security-opt no-new-privileges \
+			--memory 512m --memory-swap 512m --cpus 1 --pids-limit 256 \
+			-p 127.0.0.1:8200:8200 \
+			mrsedok/arduino-compiler
 
 dev: dev-frontend dev-backend
 
@@ -152,6 +169,8 @@ help:
 	   @echo " + k8s-storage: Start the object storage (SeaweedFS) and upload the workspace templates"
 	   @echo " + dev-k8s: Start the frontend with every workspace running in its own local pod"
 	   @echo " + k8s-clean: Delete every workspace pod from the local cluster"
+	   @echo " + build-compiler: Build the compilation service of the Arduino workshop"
+	   @echo " + dev-compiler: Run that service on http://127.0.0.1:8200 (needed by /arduino)"
 	   @echo " + test: Run tests for all components"
 	   @echo " + test-<component>: Run tests for a specific component"
 	   @echo " + deploy: Deploy all components to Kubernetes"

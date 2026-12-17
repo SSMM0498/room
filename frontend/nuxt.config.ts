@@ -90,6 +90,10 @@ export default defineNuxtConfig({
     // workspaces never land on whatever cluster kubectl currently points at.
     K8S_CONTEXT: process.env.K8S_CONTEXT || (isDev ? 'docker-desktop' : ''),
 
+    // Compilation service of the Arduino workshop (docker/arduino-compiler,
+    // started locally with `make dev-compiler`). Only this server calls it.
+    ARDUINO_COMPILER_URL: process.env.ARDUINO_COMPILER_URL || 'http://127.0.0.1:8200',
+
     NODE_ENV: process.env.NODE_ENV || 'DEV',
     COOKIE_NAME: process.env.COOKIE_NAME || "__room_session",
     COOKIE_SECRET: process.env.COOKIE_SECRET || "secret",

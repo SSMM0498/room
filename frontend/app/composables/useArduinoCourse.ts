@@ -1,0 +1,1232 @@
+import type { ComputedRef, Ref } from 'vue';
+import type {
+  ActionLogEntry,
+  ArduinoMontage,
+  CompileErrorItem,
+  CompileSuccessResponse,
+  ProblemItem,
+  SimulationSnapshot,
+} from '~/types/arduino';
+import { translateCompileError } from '~/lib/arduino/errors';
+import type { ArduinoRuntime } from '~/lib/arduino/runtime';
+import { CoursePlayer, type PlayerHost, type PlayerStatus, SKIP_MS } from '~/lib/arduino/course/player';
+import { base64ToBytes, CourseRecorder } from '~/lib/arduino/course/recorder';
+import { appendOutput, applyCircuitPatch, clone, isCourseRecording, stateAt } from '~/lib/arduino/course/state';
+import {
+  attemptId,
+  courseFromFile,
+  courseToFile,
+  deleteAttempt,
+  deleteCourse,
+  getCourse,
+  listAttempts,
+  listCourses,
+  newCourseId,
+  putAttempt,
+  putCourse,
+  type StoredAttempt,
+  type StoredCourse,
+} from '~/lib/arduino/course/store';
+import type {
+  CourseChapter,
+  CourseCompileState,
+  CourseEvent,
+  CourseRecording,
+  CourseState,
+  SimView,
+  ViewRect,
+} from '~/lib/arduino/course/types';
+
+/**
+ * Replayable courses in the Arduino workshop: recording, playback, and taking
+ * control.
+ *
+ * - `edit`: the workshop as usual.
+ * - `recording`: an instructor is recording; everything they do is captured.
+ * - `watch`: a course is replayed; the workshop shows it and cannot be changed.
+ * - `try`: the viewer took control at a pause; they work on their own copy
+ *   until they go back to the course.
+ */
+export type CourseMode = 'edit' | 'recording' | 'watch' | 'try';
+
+export interface CourseEditorHandle {
+  applyEdit: (offset: number, deleteCount: number, text: string) => boolean;
+  showSelection: (anchor: number | null, head: number | null, reveal?: boolean) => void;
+  setTopLine: (line: number) => void;
+  getViewState: () => { anchor: number; head: number; top: number } | null;
+}
+
+export interface CourseWorkbenchHandle {
+  getView: () => ViewRect | null;
+  setView: (view: ViewRect) => void;
+  fitToScreen: () => void;
+}
+
+/** What the composable needs from the page. */
+export interface CourseWorkshop {
+  montage: Ref<ArduinoMontage>;
+  selectedPartIds: Ref<Set<string>>;
+  selectedWireIds: Ref<Set<string>>;
+  bottomTab: Ref<'problems' | 'serial'>;
+  compilerProblems: Ref<ProblemItem[]>;
+  compileResult: Ref<CompileSuccessResponse | null>;
+  simSnap: Ref<SimulationSnapshot>;
+  locale: ComputedRef<'fr' | 'en'>;
+  getRuntime: () => ArduinoRuntime;
+  stopSimulation: () => void;
+  /** Empties the serial monitor, as a launch does. */
+  clearSerial: () => void;
+  /** The text in the serial monitor, replaced whole or continued. */
+  serialText: () => string;
+  setSerial: (text: string) => void;
+  appendSerial: (chunk: string) => void;
+  /** Forgets the undo history of the circuit. */
+  resetHistory: () => void;
+  editor: () => CourseEditorHandle | null;
+  workbench: () => CourseWorkbenchHandle | null;
+  notify: (title: string, description?: string, color?: 'success' | 'error' | 'warning') => void;
+}
+
+/** A course being replayed, wherever it comes from. */
+interface OpenCourse {
+  /** Identifies the course for the attempts and the resume position. */
+  key: string;
+  title: string;
+  recording: CourseRecording;
+  audio: Blob | null;
+  /** The copy in this browser, when there is one: its author may edit the chapters. */
+  local: StoredCourse | null;
+  /** Published courses ask for an account before taking control. */
+  published: boolean;
+}
+
+const POSITIONS_KEY = 'room_arduino_course_positions_v1';
+const ATTEMPT_SAVE_DELAY_MS = 600;
+const MIN_RECORDING_MS = 1000;
+const CYCLES_PER_MILLI = 16_000;
+
+function pickAudioType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined') return undefined;
+  // The formats the course storage accepts, best first.
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
+    .find(type => MediaRecorder.isTypeSupported(type));
+}
+
+export function useArduinoCourse(w: CourseWorkshop) {
+  const mode = ref<CourseMode>('edit');
+  const authUser = useAuthUser();
+  const fr = () => w.locale.value === 'fr';
+
+  // ------------------------------------------------------------- Library
+
+  const courses = shallowRef<StoredCourse[]>([]);
+
+  async function refreshCourses() {
+    try {
+      courses.value = await listCourses();
+    } catch (error) {
+      console.error('[Arduino Course] Could not read the saved courses', error);
+    }
+  }
+
+  // ----------------------------------------------------------- Recording
+
+  let recorder: CourseRecorder | null = null;
+  let media: MediaRecorder | null = null;
+  let mediaStream: MediaStream | null = null;
+  let mediaChunks: Blob[] = [];
+  let recTimer: ReturnType<typeof setInterval> | null = null;
+  let simPausedByRecording = false;
+
+  const recTime = ref(0);
+  const recPaused = ref(false);
+  const recHasVoice = ref(false);
+  const recChapters = ref<CourseChapter[]>([]);
+  /** A finished recording waiting for its title: the page shows the save dialog. */
+  const pending = shallowRef<{ recording: CourseRecording; audio: Blob | null } | null>(null);
+
+  const capturing = () => mode.value === 'recording' && recorder !== null && !recPaused.value;
+
+  /** Records what changed in the montage since the last call. Called before any other event, to keep the order. */
+  function capture() {
+    if (capturing()) recorder!.captureMontage(w.montage.value);
+  }
+
+  async function startRecording(withVoice: boolean) {
+    if (mode.value !== 'edit') return;
+    w.stopSimulation();
+
+    let stream: MediaStream | null = null;
+    if (withVoice) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch {
+        w.notify(
+          fr() ? 'Micro indisponible' : 'Microphone unavailable',
+          fr()
+            ? 'Autorisez le micro pour ce site, ou enregistrez sans la voix.'
+            : 'Allow the microphone for this site, or record without the voice.',
+          'error',
+        );
+        return;
+      }
+    }
+
+    const view = w.workbench()?.getView() ?? null;
+    const code = w.editor()?.getViewState() ?? null;
+    recorder = new CourseRecorder({
+      montage: w.montage.value,
+      out: w.serialText(),
+      locale: w.locale.value,
+      now: () => performance.now(),
+      ui: {
+        tab: w.bottomTab.value,
+        parts: Array.from(w.selectedPartIds.value),
+        wires: Array.from(w.selectedWireIds.value),
+        view: view && { cx: Math.round(view.cx), cy: Math.round(view.cy), w: Math.round(view.w), h: Math.round(view.h) },
+        sel: code ? [code.anchor, code.head] : null,
+        top: code?.top ?? 1,
+      },
+    });
+
+    mediaChunks = [];
+    mediaStream = stream;
+    if (stream) {
+      media = new MediaRecorder(stream, { mimeType: pickAudioType() });
+      media.ondataavailable = (event) => {
+        if (event.data.size > 0) mediaChunks.push(event.data);
+      };
+      media.start(1000);
+    }
+    recorder.start();
+
+    recHasVoice.value = stream !== null;
+    recPaused.value = false;
+    recChapters.value = [];
+    recTime.value = 0;
+    simPausedByRecording = false;
+    mode.value = 'recording';
+    recTimer = setInterval(() => {
+      if (!recorder) return;
+      recTime.value = recorder.time;
+      recorder.tick();
+    }, 200);
+  }
+
+  /** Suspends the voice and the actions together. The workshop is locked meanwhile. */
+  function pauseRecording() {
+    if (!capturing()) return;
+    capture();
+    recorder!.pause();
+    if (media?.state === 'recording') media.pause();
+    if (w.simSnap.value.running && !w.simSnap.value.paused) {
+      w.getRuntime().pause(null);
+      simPausedByRecording = true;
+    }
+    recPaused.value = true;
+  }
+
+  function resumeRecording() {
+    if (mode.value !== 'recording' || !recorder || !recPaused.value) return;
+    if (media?.state === 'paused') media.resume();
+    recorder.start();
+    if (simPausedByRecording) w.getRuntime().resume();
+    simPausedByRecording = false;
+    recPaused.value = false;
+  }
+
+  function addRecordingChapter() {
+    if (!capturing()) return;
+    capture();
+    const number = recorder!.chapterList.length + 1;
+    recorder!.addChapter(`${fr() ? 'Chapitre' : 'Chapter'} ${number}`);
+    recChapters.value = recorder!.chapterList.map(chapter => ({ ...chapter }));
+  }
+
+  function stopMedia(): Promise<Blob | null> {
+    const current = media;
+    if (!current) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      current.onstop = () => {
+        resolve(mediaChunks.length > 0 ? new Blob(mediaChunks, { type: current.mimeType || 'audio/webm' }) : null);
+      };
+      try {
+        current.stop();
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  /** Ends the recording. It then waits in `pending` for a title, or to be discarded. */
+  async function finishRecording() {
+    if (mode.value !== 'recording' || !recorder) return;
+    if (recPaused.value) resumeRecording();
+    capture();
+    w.stopSimulation();
+    const recording = recorder.finish();
+    if (recTimer) clearInterval(recTimer);
+    recTimer = null;
+    const audio = await stopMedia();
+    mediaStream?.getTracks().forEach(track => track.stop());
+    mediaStream = null;
+    media = null;
+    recorder = null;
+    mode.value = 'edit';
+
+    if (recording.duration < MIN_RECORDING_MS) {
+      w.notify(fr() ? 'Enregistrement trop court' : 'Recording too short', undefined, 'warning');
+      return;
+    }
+    pending.value = { recording, audio };
+  }
+
+  /** Keeps the finished recording in this browser and opens it, for the author to review. */
+  async function savePending(title: string, chapterTitles: string[]) {
+    const waiting = pending.value;
+    if (!waiting) return;
+    waiting.recording.chapters.forEach((chapter, index) => {
+      const wanted = chapterTitles[index]?.trim();
+      if (wanted) chapter.title = wanted.slice(0, 80);
+    });
+    const course: StoredCourse = {
+      id: newCourseId(),
+      title: title.trim().slice(0, 80) || (fr() ? 'Cours sans titre' : 'Untitled course'),
+      createdAt: Date.now(),
+      recording: waiting.recording,
+      audio: waiting.audio,
+    };
+    try {
+      await putCourse(course);
+    } catch (error) {
+      console.error('[Arduino Course] Could not save the recording', error);
+      w.notify(
+        fr() ? 'Enregistrement non sauvegardé' : 'Recording not saved',
+        fr() ? 'Le navigateur a refusé de le stocker. Il reste ouvert : réessayez.' : 'The browser refused to store it. It is still open: retry.',
+        'error',
+      );
+      return;
+    }
+    pending.value = null;
+    await refreshCourses();
+    await openLocalCourse(course.id);
+  }
+
+  function discardPending() {
+    pending.value = null;
+  }
+
+  // What the page reports while a recording is on.
+
+  watch(w.montage, capture, { deep: true });
+  watch([w.selectedPartIds, w.selectedWireIds], () => {
+    if (!capturing()) return;
+    capture();
+    recorder!.setSelection(Array.from(w.selectedPartIds.value), Array.from(w.selectedWireIds.value));
+  });
+  watch(w.bottomTab, (tab) => {
+    if (capturing()) recorder!.setTab(tab);
+  });
+
+  function onPointer(point: { x: number; y: number } | null) {
+    if (capturing()) recorder!.setPointer(point);
+  }
+
+  function onViewChange(view: ViewRect) {
+    if (capturing()) recorder!.setView(view);
+  }
+
+  function onCodeSelection(anchor: number, head: number) {
+    if (!capturing()) return;
+    capture();
+    recorder!.setCodeSelection(anchor, head);
+  }
+
+  function onCodeTopLine(line: number) {
+    if (capturing()) recorder!.setCodeTopLine(line);
+  }
+
+  function onSerialCleared() {
+    if (capturing()) recorder!.serialCleared();
+  }
+
+  function onCompileFailed(errors: CompileErrorItem[]) {
+    if (!capturing()) return;
+    capture();
+    recorder!.compileFailed(errors);
+  }
+
+  function onSimStarted(result: CompileSuccessResponse) {
+    if (!capturing()) return;
+    capture();
+    recorder!.simStarted({ hex: result.hex, flash: result.flash, ram: result.ram }, result.warnings);
+  }
+
+  function onSimStopped() {
+    if (!capturing()) return;
+    capture();
+    recorder!.simStopped();
+  }
+
+  function onSimAction(entry: ActionLogEntry) {
+    if (capturing()) recorder!.simAction(entry);
+  }
+
+  // -------------------------------------------------------------- Playback
+
+  let player: CoursePlayer | null = null;
+  let opened: OpenCourse | null = null;
+  let audioEl: HTMLAudioElement | null = null;
+  let audioUrl: string | null = null;
+  let frame = 0;
+  /** The montage the visitor was working on, given back when the course is closed. */
+  let workingMontage: ArduinoMontage | null = null;
+  /** Where the replayed simulation is; null when it is stopped. */
+  let simPosition: { epoch: number; cycles: number } | null = null;
+  /** Launches asked for and not yet confirmed: snapshots received meanwhile belong to an older run. */
+  let pendingStarts = 0;
+  let lastPositionSave = 0;
+  /** What the hidden simulation has printed so far: the serial monitor takes it when the viewer takes control. */
+  let followerOut = '';
+  /** What of the recording is on screen, to redraw the simulation only when it changed. */
+  let shownView: SimView | undefined;
+  let shownSimMs = -1;
+
+  const courseTitle = ref('');
+  const time = ref(0);
+  const duration = ref(0);
+  const status = ref<PlayerStatus>('paused');
+  const rate = ref(1);
+  /** The simulation is still being computed up to the instant shown. */
+  const simBehind = ref(false);
+  const chapters = ref<CourseChapter[]>([]);
+  const attempts = shallowRef<StoredAttempt[]>([]);
+  const ghostPointer = ref<{ x: number; y: number } | null>(null);
+  const pressedParts = ref<Set<string>>(new Set());
+  const canEditChapters = ref(false);
+  const hasVoice = ref(false);
+  /** The instant the viewer took control at. */
+  const tryAt = ref(0);
+
+  /**
+   * The open course holds what its simulation showed (format 2). The workshop
+   * then shows the recording, and the simulation computed alongside stays out
+   * of sight until the viewer takes control of it.
+   */
+  const tracked = ref(false);
+  const simHidden = computed(() => mode.value === 'watch' && tracked.value);
+  /** The viewer asked for control and the simulation is still being computed up to that instant. */
+  const preparing = ref(false);
+  const prepareProgress = ref(0);
+
+  const isPublished = ref(false);
+  /** A visitor watches; an account is needed to take control of a published course. */
+  const canTakeControl = computed(() => !isPublished.value || !!authUser.value);
+
+  function attemptsKey(): string {
+    return `${authUser.value?.id ?? 'local'}|${opened?.key ?? ''}`;
+  }
+
+  function showCompile(compile: CourseCompileState | null) {
+    if (!compile) {
+      w.compilerProblems.value = [];
+      w.compileResult.value = null;
+      return;
+    }
+    const items = compile.ok ? compile.warnings : compile.errors;
+    w.compilerProblems.value = items.map((item, index) => ({
+      id: `cmp:${compile.ok ? 'w' : ''}${index}:${item.line}`,
+      severity: compile.ok ? 'warning' : 'error',
+      source: 'compiler',
+      line: item.line,
+      column: item.column,
+      message: compile.ok ? item.raw : translateCompileError(item, w.locale.value),
+      rawMessage: compile.ok ? undefined : item.raw,
+    }));
+    const program = compile.ok ? opened?.recording.programs[compile.program] : undefined;
+    w.compileResult.value = program
+      ? { ok: true, hex: program.hex, flash: program.flash, ram: program.ram, warnings: [], cached: false }
+      : null;
+  }
+
+  /** Draws what the recording says the simulation shows at the current instant. */
+  function renderSim() {
+    if (!player || !simHidden.value) return;
+    const sim = player.currentState.sim;
+    const clock = player.simulationClock;
+    const runtime = w.getRuntime();
+    if (!sim || !clock) {
+      shownView = undefined;
+      shownSimMs = -1;
+      if (w.simSnap.value.running) {
+        w.simSnap.value = {
+          ...w.simSnap.value,
+          running: false,
+          paused: false,
+          autoPauseReason: null,
+          ledL: false,
+          ledTX: false,
+          ledRX: false,
+          componentVisuals: {},
+          pinOverload: {},
+          problems: [],
+        };
+      }
+      runtime.playSound(null);
+      return;
+    }
+    const simTimeMs = Math.floor(clock.cycles / CYCLES_PER_MILLI);
+    if (sim.view === shownView && simTimeMs === shownSimMs && w.simSnap.value.running) return;
+    shownView = sim.view;
+    shownSimMs = simTimeMs;
+    const view = sim.view;
+    const snapshot: SimulationSnapshot = {
+      running: true,
+      paused: false,
+      autoPauseReason: null,
+      simTimeMs,
+      cycles: clock.cycles,
+      epoch: clock.epoch,
+      speedPercent: 100,
+      slowSpeedWarning: false,
+      ledL: view?.ledL ?? false,
+      ledTX: view?.ledTX ?? false,
+      ledRX: view?.ledRX ?? false,
+      serialBaud: view?.baud ?? 0,
+      pinVoltages: view?.volts ?? {},
+      pinOverload: view?.overload ?? {},
+      componentVisuals: view?.parts ?? {},
+      problems: view?.problems ?? [],
+    };
+    w.simSnap.value = snapshot;
+    runtime.playSound(snapshot);
+  }
+
+  const host: PlayerHost = {
+    showState(state: CourseState) {
+      w.montage.value = clone(state.montage);
+      w.selectedPartIds.value = new Set(state.ui.parts);
+      w.selectedWireIds.value = new Set(state.ui.wires);
+      w.bottomTab.value = state.ui.tab;
+      showCompile(state.compile);
+      ghostPointer.value = state.ui.pointer;
+      pressedParts.value = new Set(state.sim?.pressed ?? []);
+      if (tracked.value) w.setSerial(state.out ?? '');
+      const ui = clone(state.ui);
+      // The editor takes its new text on the next render: place its view after it.
+      void nextTick(() => {
+        if (mode.value !== 'watch') return;
+        if (ui.view) w.workbench()?.setView(ui.view);
+        else w.workbench()?.fitToScreen();
+        const editor = w.editor();
+        editor?.setTopLine(ui.top);
+        editor?.showSelection(ui.sel?.[0] ?? null, ui.sel?.[1] ?? null, false);
+      });
+    },
+
+    showEvent(event: CourseEvent, state: CourseState) {
+      switch (event.a) {
+        case 'circuit':
+          applyCircuitPatch(w.montage.value, event.p);
+          break;
+        case 'code': {
+          const editor = w.editor();
+          // Applied where it was typed, so the view does not jump as a full replacement would make it.
+          editor?.applyEdit(event.p.o, event.p.d, event.p.s);
+          if (w.montage.value.code.text !== state.montage.code.text) {
+            w.montage.value.code.text = state.montage.code.text;
+          }
+          editor?.showSelection(state.ui.sel?.[0] ?? null, state.ui.sel?.[1] ?? null);
+          break;
+        }
+        case 'code:sel':
+          w.editor()?.showSelection(event.p.a, event.p.h);
+          break;
+        case 'code:top':
+          w.editor()?.setTopLine(event.p.line);
+          break;
+        case 'ui:tab':
+          w.bottomTab.value = event.p.tab;
+          break;
+        case 'ui:select':
+          w.selectedPartIds.value = new Set(event.p.parts);
+          w.selectedWireIds.value = new Set(event.p.wires);
+          break;
+        case 'ui:view':
+          w.workbench()?.setView(event.p);
+          break;
+        case 'ui:pointer':
+          ghostPointer.value = event.p;
+          break;
+        case 'ui:serial-clear':
+          w.clearSerial();
+          break;
+        case 'compile':
+          showCompile(state.compile);
+          break;
+        case 'sim:start':
+        case 'sim:reset':
+          if (tracked.value) w.clearSerial();
+          pressedParts.value = new Set(state.sim?.pressed ?? []);
+          break;
+        case 'sim:stop':
+        case 'sim:press':
+        case 'sim:release':
+          pressedParts.value = new Set(state.sim?.pressed ?? []);
+          break;
+        case 'sim:out':
+          w.appendSerial(event.p.s);
+          break;
+        default:
+          break;
+      }
+    },
+
+    simStart(run, program) {
+      // With a recording that holds the display, the monitor shows the recording's text, not this run's.
+      if (!tracked.value) w.clearSerial();
+      followerOut = '';
+      pendingStarts++;
+      simPosition = { epoch: 0, cycles: 0 };
+      w.getRuntime().startScripted(run.montage, program.hex, w.locale.value, {
+        items: run.items,
+        eeprom: run.eeprom ? base64ToBytes(run.eeprom) : null,
+      });
+    },
+
+    simStop() {
+      simPosition = null;
+      w.stopSimulation();
+    },
+
+    simTarget(epoch, cycles) {
+      w.getRuntime().setTarget(epoch, cycles);
+    },
+
+    simPosition() {
+      return simPosition;
+    },
+
+    audioPlay(atMs, speed) {
+      if (!audioEl) return;
+      audioEl.playbackRate = speed;
+      if (Math.abs(audioEl.currentTime * 1000 - atMs) > 80) audioEl.currentTime = atMs / 1000;
+      if (audioEl.ended) return;
+      void audioEl.play().catch(() => {
+        // The browser refused to start the sound (no gesture yet): the course plays on without it.
+      });
+    },
+
+    audioPause() {
+      audioEl?.pause();
+    },
+
+    audioPosition() {
+      if (!audioEl || audioEl.paused || audioEl.ended || audioEl.readyState < 2) return null;
+      return audioEl.currentTime * 1000;
+    },
+
+    changed() {
+      if (!player) return;
+      time.value = player.time;
+      status.value = player.status;
+      rate.value = player.rate;
+      // A recording that holds the display never makes the viewer wait for the simulation.
+      simBehind.value = !player.tracked && player.simulationBehind;
+      // A buzzer must not go on while the course is held.
+      w.getRuntime().setMuted(player.status !== 'playing');
+      renderSim();
+    },
+  };
+
+  /** A launch was confirmed by the simulation, with this EEPROM content. */
+  function onSimEeprom(eeprom: Uint8Array | null) {
+    if (capturing()) recorder!.simEeprom(eeprom);
+    if (pendingStarts > 0) pendingStarts--;
+  }
+
+  function onSimSnapshot(snapshot: SimulationSnapshot) {
+    if (capturing()) {
+      if (snapshot.running && !snapshot.paused) recorder!.simClock(snapshot.epoch, snapshot.cycles);
+      recorder!.simView(snapshot);
+      return;
+    }
+    if (mode.value === 'watch' && simPosition && pendingStarts === 0 && snapshot.running) {
+      simPosition = { epoch: snapshot.epoch, cycles: snapshot.cycles };
+    }
+  }
+
+  /**
+   * Text the simulation printed. Returns true when the serial monitor must not
+   * show it: it comes from the simulation computed out of sight.
+   */
+  function onSimOutput(text: string): boolean {
+    if (mode.value === 'recording') {
+      // Kept even during a pause: the recorder holds it until the recording resumes.
+      recorder?.simOutput(text);
+      return false;
+    }
+    if (!simHidden.value) return false;
+    followerOut = appendOutput(followerOut, text);
+    return true;
+  }
+
+  /** The board was reset. Returns true when the serial monitor must be left as it is. */
+  function onSimBoardReset(): boolean {
+    if (!simHidden.value) return false;
+    followerOut = '';
+    return true;
+  }
+
+  function loop() {
+    if (!player) return;
+    const now = performance.now();
+    player.tick(now);
+    if (preparing.value) {
+      prepareProgress.value = player.simulationProgress;
+      if (player.simulationReady) handOverSimulation();
+    }
+    if (mode.value === 'watch') {
+      simBehind.value = !player.tracked && player.simulationBehind;
+      if (player.status === 'playing' && now - lastPositionSave > 5000) savePosition();
+    }
+    frame = requestAnimationFrame(loop);
+  }
+
+  function readPositions(): Record<string, number> {
+    try {
+      return JSON.parse(localStorage.getItem(POSITIONS_KEY) ?? '{}') as Record<string, number>;
+    } catch {
+      return {};
+    }
+  }
+
+  /** Remembers where the viewer is, to resume there next time. */
+  function savePosition() {
+    if (!player || !opened) return;
+    lastPositionSave = performance.now();
+    try {
+      const key = opened.key;
+      // At the end there is nothing to resume: next time starts from the beginning.
+      const atEnd = player.time >= player.duration - 1000;
+      const positions = Object.fromEntries(Object.entries(readPositions()).filter(([k]) => k !== key));
+      if (!atEnd) positions[key] = Math.round(player.time);
+      localStorage.setItem(POSITIONS_KEY, JSON.stringify(positions));
+    } catch {
+      // Storage unavailable: the course simply starts from the beginning next time.
+    }
+  }
+
+  async function openCourse(course: OpenCourse) {
+    if (mode.value === 'recording') return;
+    if (mode.value !== 'edit') closeCourse();
+    workingMontage = clone(w.montage.value);
+    w.stopSimulation();
+    w.clearSerial();
+    w.resetHistory();
+
+    opened = course;
+    courseTitle.value = course.title;
+    duration.value = course.recording.duration;
+    chapters.value = course.recording.chapters.map(chapter => ({ ...chapter }));
+    canEditChapters.value = course.local !== null && !course.published;
+    isPublished.value = course.published;
+    hasVoice.value = course.audio !== null;
+    tracked.value = course.recording.format >= 2;
+    preparing.value = false;
+    ghostPointer.value = null;
+    pressedParts.value = new Set();
+    simPosition = null;
+    pendingStarts = 0;
+    followerOut = '';
+    shownView = undefined;
+    shownSimMs = -1;
+    // The buzzers then sound from the recording, not from the simulation computed out of sight.
+    w.getRuntime().setSoundSource(tracked.value ? 'course' : 'simulation');
+
+    if (course.audio) {
+      audioUrl = URL.createObjectURL(course.audio);
+      audioEl = new Audio(audioUrl);
+      audioEl.preload = 'auto';
+    }
+
+    mode.value = 'watch';
+    player = new CoursePlayer(course.recording, host);
+    const resumeAt = readPositions()[course.key];
+    if (typeof resumeAt === 'number' && resumeAt > 0 && resumeAt < course.recording.duration - 2000) {
+      player.seek(resumeAt);
+    }
+    host.changed();
+    try {
+      attempts.value = await listAttempts(attemptsKey());
+    } catch {
+      attempts.value = [];
+    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(loop);
+  }
+
+  async function openLocalCourse(id: string) {
+    const stored = await getCourse(id);
+    if (!stored) {
+      w.notify(fr() ? 'Cours introuvable' : 'Course not found', undefined, 'error');
+      return;
+    }
+    await openCourse({
+      key: `local:${stored.id}`,
+      title: stored.title,
+      recording: stored.recording,
+      audio: stored.audio,
+      local: stored,
+      published: false,
+    });
+  }
+
+  /** Opens the course published for a rOOm course, by its id. */
+  async function openPublishedCourse(courseId: string): Promise<boolean> {
+    try {
+      const content = await $fetch<{ data: { id: string; room_json?: string; audio?: string } | null }>(
+        `/api/course-contents/by-course/${encodeURIComponent(courseId)}`,
+      );
+      const record = content.data;
+      if (!record?.room_json) throw new Error('This course has no recording');
+      const base = `/api/files/course_contents/${record.id}`;
+      const recording = await $fetch<unknown>(`${base}/${encodeURIComponent(record.room_json)}`, { responseType: 'json' });
+      if (!isCourseRecording(recording)) throw new Error('Not an Arduino course');
+      const audio = record.audio
+        ? await $fetch<Blob>(`${base}/${encodeURIComponent(record.audio)}`, { responseType: 'blob' })
+        : null;
+      let title = '';
+      try {
+        title = (await $fetch<{ title?: string }>(`/api/courses/${encodeURIComponent(courseId)}`)).title ?? '';
+      } catch {
+        // The title is only a label: the course plays without it.
+      }
+      await openCourse({ key: `course:${courseId}`, title, recording, audio, local: null, published: true });
+      return true;
+    } catch (error) {
+      console.error('[Arduino Course] Could not open the published course', error);
+      w.notify(
+        fr() ? 'Cours indisponible' : 'Course unavailable',
+        fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.',
+        'error',
+      );
+      return false;
+    }
+  }
+
+  function closeCourse() {
+    if (mode.value !== 'watch' && mode.value !== 'try') return;
+    flushAttempt();
+    if (mode.value === 'watch') savePosition();
+    cancelAnimationFrame(frame);
+    player?.dispose();
+    player = null;
+    preparing.value = false;
+    w.stopSimulation();
+    w.getRuntime().setSoundSource('simulation');
+    w.getRuntime().setMuted(false);
+    audioEl?.pause();
+    audioEl = null;
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = null;
+    opened = null;
+    simPosition = null;
+    ghostPointer.value = null;
+    pressedParts.value = new Set();
+    attempts.value = [];
+    chapters.value = [];
+    w.editor()?.showSelection(null, null);
+    showCompile(null);
+    w.clearSerial();
+    mode.value = 'edit';
+    if (workingMontage) w.montage.value = workingMontage;
+    workingMontage = null;
+    w.selectedPartIds.value = new Set();
+    w.selectedWireIds.value = new Set();
+    w.resetHistory();
+    void nextTick(() => w.workbench()?.fitToScreen());
+  }
+
+  function togglePlay() {
+    if (!player || mode.value !== 'watch') return;
+    preparing.value = false;
+    if (player.status === 'paused' || player.status === 'ended') player.play(performance.now());
+    else player.pause();
+    savePosition();
+  }
+
+  function seek(t: number) {
+    preparing.value = false;
+    if (mode.value === 'try') leaveTry();
+    player?.seek(t);
+  }
+
+  function skip(direction: 1 | -1) {
+    preparing.value = false;
+    if (mode.value === 'try') leaveTry();
+    player?.skip(direction * SKIP_MS);
+  }
+
+  function setRate(value: number) {
+    player?.setRate(value);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen().catch(() => {});
+  }
+
+  // --------------------------------------------------------------- Chapters
+
+  async function persistChapters() {
+    if (!opened?.local) return;
+    opened.recording.chapters = chapters.value
+      .map(chapter => ({ t: chapter.t, title: chapter.title }))
+      .sort((a, b) => a.t - b.t);
+    chapters.value = opened.recording.chapters.map(chapter => ({ ...chapter }));
+    try {
+      await putCourse(opened.local);
+      await refreshCourses();
+    } catch (error) {
+      console.error('[Arduino Course] Could not save the chapters', error);
+    }
+  }
+
+  /** Starts a chapter at the instant shown. The complete state of that instant is kept with it. */
+  async function addChapterHere() {
+    if (!player || !opened?.local || !canEditChapters.value) return;
+    const t = Math.round(player.time);
+    if (chapters.value.some(chapter => Math.abs(chapter.t - t) < 500)) return;
+    const recording = opened.recording;
+    const { state, index } = stateAt(recording, t);
+    recording.snapshots.push({ t, i: index, state });
+    recording.snapshots.sort((a, b) => a.t - b.t || a.i - b.i);
+    chapters.value.push({ t, title: `${fr() ? 'Chapitre' : 'Chapter'} ${chapters.value.length + 1}` });
+    await persistChapters();
+  }
+
+  async function renameChapter(index: number, title: string) {
+    const chapter = chapters.value[index];
+    const clean = title.trim().slice(0, 80);
+    if (!chapter || !clean || !canEditChapters.value) return;
+    chapter.title = clean;
+    await persistChapters();
+  }
+
+  async function removeChapter(index: number) {
+    if (!canEditChapters.value) return;
+    chapters.value.splice(index, 1);
+    await persistChapters();
+  }
+
+  // --------------------------------------------------------- Taking control
+
+  let attemptTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The montage as it was handed over: an attempt is kept only once it differs. */
+  let attemptBase = '';
+
+  /** Hands the workshop to the viewer, on a copy of the course's state at this instant. */
+  function takeControl() {
+    if (!player || mode.value !== 'watch') return;
+    if (!canTakeControl.value) {
+      w.notify(
+        fr() ? 'Connectez-vous pour reprendre la main' : 'Sign in to take control',
+        fr() ? 'Sans compte, le cours se regarde seulement.' : 'Without an account a course can only be watched.',
+        'warning',
+      );
+      return;
+    }
+    player.pause();
+    savePosition();
+    if (!player.currentState.sim || !player.simulationClock) {
+      enterTry(player.time, null);
+      return;
+    }
+    // A simulation runs at this instant: the viewer gets it as it is, once it is computed up to here.
+    if (player.simulationReady) {
+      handOverSimulation();
+    } else {
+      prepareProgress.value = player.simulationProgress;
+      preparing.value = true;
+    }
+  }
+
+  /** Gives the viewer the course's simulation, still running, in the state of the current instant. */
+  function handOverSimulation() {
+    if (!player || mode.value !== 'watch') return;
+    preparing.value = false;
+    const held = player.currentState.sim?.pressed ?? [];
+    const hidden = simHidden.value;
+    const at = player.time;
+    player.handOverSimulation();
+    simPosition = null;
+    enterTry(at, null, true);
+    // What the program has really printed up to this instant, to the last character.
+    if (hidden) w.setSerial(followerOut);
+    const runtime = w.getRuntime();
+    runtime.goLive();
+    // The instructor's finger is not the viewer's: the buttons that were held are released.
+    for (const id of held) runtime.setButtonPressed(id, false);
+  }
+
+  /** The viewer does not wait for the simulation: they get the montage and the program, and launch it themselves. */
+  function takeControlNow() {
+    if (!player || !preparing.value || mode.value !== 'watch') return;
+    preparing.value = false;
+    enterTry(player.time, null);
+  }
+
+  function cancelTakeControl() {
+    preparing.value = false;
+  }
+
+  function enterTry(at: number, montage: ArduinoMontage | null, keepSimulation = false) {
+    if (!player) return;
+    // The copy is the viewer's from here on. Unless they take the course's simulation over, it stops with the course.
+    if (!keepSimulation) player.releaseSimulation();
+    w.getRuntime().setSoundSource('simulation');
+    w.getRuntime().setMuted(false);
+    tryAt.value = Math.round(at);
+    if (montage) w.montage.value = clone(montage);
+    attemptBase = JSON.stringify(montage ?? w.montage.value);
+    ghostPointer.value = null;
+    pressedParts.value = new Set();
+    w.editor()?.showSelection(null, null);
+    w.selectedPartIds.value = new Set();
+    w.selectedWireIds.value = new Set();
+    w.resetHistory();
+    mode.value = 'try';
+  }
+
+  function flushAttempt() {
+    if (attemptTimer) clearTimeout(attemptTimer);
+    attemptTimer = null;
+    if (mode.value !== 'try' || !opened) return;
+    const montage = JSON.stringify(w.montage.value);
+    if (montage === attemptBase) return;
+    attemptBase = montage;
+    const key = attemptsKey();
+    const attempt: StoredAttempt = {
+      id: attemptId(key, tryAt.value),
+      courseKey: key,
+      t: tryAt.value,
+      savedAt: Date.now(),
+      montage: JSON.parse(montage) as ArduinoMontage,
+    };
+    attempts.value = [...attempts.value.filter(other => other.id !== attempt.id), attempt].sort((a, b) => a.t - b.t);
+    void putAttempt(attempt).catch(error => console.error('[Arduino Course] Could not save the attempt', error));
+  }
+
+  watch(w.montage, () => {
+    if (mode.value !== 'try') return;
+    if (attemptTimer) clearTimeout(attemptTimer);
+    attemptTimer = setTimeout(flushAttempt, ATTEMPT_SAVE_DELAY_MS);
+  }, { deep: true });
+
+  /** Leaves the viewer's copy (it is kept) and puts the workshop back on the course. */
+  function leaveTry() {
+    if (mode.value !== 'try') return;
+    flushAttempt();
+    w.stopSimulation();
+    w.clearSerial();
+    w.getRuntime().setSoundSource(tracked.value ? 'course' : 'simulation');
+    mode.value = 'watch';
+  }
+
+  /** Back to the course: the workshop takes the course's state again and playback goes on. */
+  function returnToCourse() {
+    if (mode.value !== 'try' || !player) return;
+    leaveTry();
+    player.seek(tryAt.value);
+    player.play(performance.now());
+  }
+
+  /** Reopens an attempt: the course goes to its instant and the viewer's copy comes back. */
+  function openAttempt(id: string) {
+    const attempt = attempts.value.find(candidate => candidate.id === id);
+    if (!attempt || !player) return;
+    if (!canTakeControl.value) return;
+    if (mode.value === 'try') leaveTry();
+    player.pause();
+    player.seek(attempt.t);
+    enterTry(attempt.t, attempt.montage);
+  }
+
+  async function removeAttempt(id: string) {
+    attempts.value = attempts.value.filter(attempt => attempt.id !== id);
+    try {
+      await deleteAttempt(id);
+    } catch (error) {
+      console.error('[Arduino Course] Could not delete the attempt', error);
+    }
+  }
+
+  // -------------------------------------------------- Managing saved courses
+
+  async function renameCourse(id: string, title: string) {
+    const stored = await getCourse(id);
+    const clean = title.trim().slice(0, 80);
+    if (!stored || !clean) return;
+    stored.title = clean;
+    await putCourse(stored);
+    await refreshCourses();
+  }
+
+  async function removeCourse(id: string) {
+    if (opened?.local?.id === id) closeCourse();
+    await deleteCourse(id);
+    await refreshCourses();
+  }
+
+  async function exportCourse(id: string) {
+    const stored = await getCourse(id);
+    if (!stored) return;
+    const blob = await courseToFile(stored);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${stored.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'cours'}.room-course.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importCourse(file: File) {
+    try {
+      const course = await courseFromFile(file, file.name.replace(/\.room-course\.json$|\.json$/i, ''));
+      await putCourse(course);
+      await refreshCourses();
+      await openLocalCourse(course.id);
+    } catch (error) {
+      console.error('[Arduino Course] Could not import the file', error);
+      w.notify(
+        fr() ? 'Fichier illisible' : 'Unreadable file',
+        fr() ? 'Ce fichier n’est pas un cours rOOm pour l’atelier Arduino.' : 'This file is not a rOOm course for the Arduino workshop.',
+        'error',
+      );
+    }
+  }
+
+  /**
+   * Sends a saved course to the server, as the content of one of the author's
+   * rOOm courses. The copy in this browser is kept whatever happens.
+   */
+  async function publishCourse(id: string, courseId: string): Promise<boolean> {
+    const stored = await getCourse(id);
+    if (!stored) return false;
+    const form = new FormData();
+    form.append('courseId', courseId);
+    form.append('room_json', new File([JSON.stringify(stored.recording)], 'course.json', { type: 'application/json' }));
+    if (stored.audio) {
+      const type = (stored.audio.type || 'audio/webm').split(';')[0]!;
+      form.append('audio', new File([stored.audio], `voice.${type.includes('ogg') ? 'ogg' : 'webm'}`, { type }));
+    }
+    try {
+      const response = await $fetch<{ data: { id: string } }>('/api/course-contents/upload', { method: 'POST', body: form });
+      stored.remote = { courseId, contentId: response.data.id, publishedAt: Date.now() };
+      await putCourse(stored);
+      await refreshCourses();
+      return true;
+    } catch (error) {
+      console.error('[Arduino Course] Could not publish the course', error);
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------- Lifecycle
+
+  function onVisibilityChange() {
+    // A hidden tab stops drawing: the course waits rather than play out of sight.
+    if (document.hidden && player && mode.value === 'watch' && player.status !== 'paused') {
+      player.pause();
+      savePosition();
+    }
+  }
+
+  onMounted(() => {
+    void refreshCourses();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  });
+
+  onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (mode.value === 'watch' || mode.value === 'try') closeCourse();
+    if (recTimer) clearInterval(recTimer);
+    mediaStream?.getTracks().forEach(track => track.stop());
+    cancelAnimationFrame(frame);
+  });
+
+  return {
+    mode,
+    // Saved courses
+    courses,
+    refreshCourses,
+    openLocalCourse,
+    openPublishedCourse,
+    renameCourse,
+    removeCourse,
+    exportCourse,
+    importCourse,
+    publishCourse,
+    // Recording
+    recTime,
+    recPaused,
+    recHasVoice,
+    recChapters,
+    pending,
+    startRecording,
+    pauseRecording,
+    resumeRecording,
+    addRecordingChapter,
+    finishRecording,
+    savePending,
+    discardPending,
+    onPointer,
+    onViewChange,
+    onCodeSelection,
+    onCodeTopLine,
+    onSerialCleared,
+    onCompileFailed,
+    onSimStarted,
+    onSimStopped,
+    onSimAction,
+    onSimEeprom,
+    onSimSnapshot,
+    onSimOutput,
+    onSimBoardReset,
+    // Playback
+    courseTitle,
+    time,
+    duration,
+    status,
+    rate,
+    simBehind,
+    simHidden,
+    chapters,
+    canEditChapters,
+    hasVoice,
+    ghostPointer,
+    pressedParts,
+    togglePlay,
+    seek,
+    skip,
+    setRate,
+    toggleFullscreen,
+    closeCourse,
+    addChapterHere,
+    renameChapter,
+    removeChapter,
+    // Taking control
+    tryAt,
+    attempts,
+    canTakeControl,
+    preparing,
+    prepareProgress,
+    takeControl,
+    takeControlNow,
+    cancelTakeControl,
+    returnToCourse,
+    openAttempt,
+    removeAttempt,
+  };
+}

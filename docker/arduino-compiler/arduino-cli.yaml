@@ -1,0 +1,11 @@
+# Everything arduino-cli needs lives under /opt/arduino, filled while the image
+# is built. At run time the container's file system is read-only.
+directories:
+  data: /opt/arduino/data
+  user: /opt/arduino/user
+  downloads: /opt/arduino/downloads
+build_cache:
+  path: /opt/arduino/cache
+  compilations_before_purge: 0
+updater:
+  enable_notification: false

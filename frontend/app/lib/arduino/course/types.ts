@@ -1,0 +1,223 @@
+import type {
+  ArduinoMontage,
+  ArduinoPart,
+  ArduinoWire,
+  CompileErrorItem,
+  ComponentRuntimeVisual,
+  ProblemItem,
+} from '~/types/arduino';
+
+/**
+ * A replayable course: what an instructor did in the workshop, with the voice.
+ *
+ * The recording holds the starting state and every action that changed it, each
+ * with the time it happened at. Every position is in workbench or text
+ * coordinates, never in pixels of a window.
+ *
+ * Of the simulation it holds two things. What it showed (lights, angles, the
+ * display, the serial monitor), as dated changes: playback shows them as they
+ * are, so jumping anywhere costs nothing. And what drove it (the compiled
+ * program, the gestures with the processor cycle they were made at): enough to
+ * compute the same simulation again, which is how a viewer takes it over in the
+ * state it is in, and how what it showed can be rebuilt.
+ */
+
+export const COURSE_KIND = 'room-arduino-course';
+/**
+ * 2 added what the simulation showed (`sim:view`, `sim:out`). A recording in
+ * format 1 has only what drove it: playback computes its simulation as it goes.
+ */
+export const COURSE_FORMAT = 2;
+export type CourseFormat = 1 | 2;
+
+/** A rectangle of the workbench, in its own units (pixels at zoom 1). */
+export interface ViewRect {
+  /** Centre of the visible area. */
+  cx: number;
+  cy: number;
+  /** Size of the visible area. */
+  w: number;
+  h: number;
+}
+
+export interface CourseUiState {
+  tab: 'problems' | 'serial';
+  /** Selected components and wires. */
+  parts: string[];
+  wires: string[];
+  view: ViewRect | null;
+  /** The instructor's pointer on the workbench, or null when it is elsewhere. */
+  pointer: { x: number; y: number } | null;
+  /** Selection in the program: anchor and head, as offsets in the text. */
+  sel: [number, number] | null;
+  /** First visible line of the program. */
+  top: number;
+}
+
+/** What the simulation shows at one instant. Numbers are rounded: this is a picture, not a measure. */
+export interface SimView {
+  ledL: boolean;
+  ledTX: boolean;
+  ledRX: boolean;
+  /** Speed of the serial link, 0 until the program sets it. */
+  baud: number;
+  /** Voltage of each pin, by name. */
+  volts: Record<string, number>;
+  overload: Record<string, boolean>;
+  /** What each component shows, by id. */
+  parts: Record<string, ComponentRuntimeVisual>;
+  problems: ProblemItem[];
+}
+
+/** What changed in a view. A map lists only the entries that changed; `null` removes one. */
+export interface SimViewPatch {
+  ledL?: boolean;
+  ledTX?: boolean;
+  ledRX?: boolean;
+  baud?: number;
+  volts?: Record<string, number | null>;
+  /** Given whole when it changed. */
+  overload?: Record<string, boolean>;
+  parts?: Record<string, ComponentRuntimeVisual | null>;
+  /** Given whole when it changed. */
+  problems?: ProblemItem[];
+}
+
+export type CourseCompileState =
+  | { ok: true; program: string; warnings: CompileErrorItem[] }
+  | { ok: false; errors: CompileErrorItem[] };
+
+/** Everything the workshop shows at one instant. */
+export interface CourseState {
+  montage: ArduinoMontage;
+  ui: CourseUiState;
+  /** Result of the last compilation, as listed in Problems. */
+  compile: CourseCompileState | null;
+  /**
+   * The program being simulated, the push buttons held down and what the
+   * simulation shows (format 2), or null when the simulation is stopped.
+   */
+  sim: { program: string; pressed: string[]; view?: SimView } | null;
+  /**
+   * The text in the serial monitor (format 2). It outlives a stop, as in the
+   * workshop. The snapshots stored in a recording leave it out: see
+   * `CourseSnapshot.outFrom`.
+   */
+  out?: string;
+}
+
+/** Changes to the list of components and wires. */
+export interface CircuitPatch {
+  /** Components added or changed. */
+  ps?: ArduinoPart[];
+  /** Ids of the components removed. */
+  pd?: string[];
+  /** Order of all components, given only when it changed. */
+  po?: string[];
+  ws?: ArduinoWire[];
+  wd?: string[];
+  wo?: string[];
+}
+
+/** One edit of the program: `d` characters removed at offset `o`, then `s` inserted there. */
+export interface CodeEdit {
+  o: number;
+  d: number;
+  s: string;
+}
+
+export type CourseEvent =
+  | { t: number; a: 'circuit'; p: CircuitPatch }
+  | { t: number; a: 'code'; p: CodeEdit }
+  | { t: number; a: 'code:sel'; p: { a: number; h: number } }
+  | { t: number; a: 'code:top'; p: { line: number } }
+  | { t: number; a: 'ui:tab'; p: { tab: 'problems' | 'serial' } }
+  | { t: number; a: 'ui:select'; p: { parts: string[]; wires: string[] } }
+  | { t: number; a: 'ui:view'; p: ViewRect }
+  | { t: number; a: 'ui:pointer'; p: { x: number; y: number } | null }
+  | { t: number; a: 'ui:serial-clear' }
+  | { t: number; a: 'compile'; p: CourseCompileState }
+  /** The simulation starts. `eeprom` is the EEPROM content at that moment (base64), when not blank. */
+  | { t: number; a: 'sim:start'; p: { program: string; eeprom?: string } }
+  | { t: number; a: 'sim:stop' }
+  /**
+   * Gestures. `c` is the processor cycle the gesture was applied at: playback
+   * applies it at the same cycle, which gives the same simulation.
+   */
+  | { t: number; a: 'sim:press' | 'sim:release'; c: number; p: { id: string } }
+  | { t: number; a: 'sim:sensor'; c: number; p: { id: string; patch: Record<string, number> } }
+  | { t: number; a: 'sim:serial'; c: number; p: { bytes: number[] } }
+  /** The board's reset button: the cycle counter starts again from zero. */
+  | { t: number; a: 'sim:reset'; c: number }
+  /** Where the simulation was at this time: `e` counts the resets since the start. */
+  | { t: number; a: 'sim:clock'; c: number; e: number }
+  /** What the simulation shows changed. */
+  | { t: number; a: 'sim:view'; p: SimViewPatch }
+  /** The program printed this on the serial link. */
+  | { t: number; a: 'sim:out'; p: { s: string } };
+
+export interface CourseProgram {
+  hex: string;
+  flash: { used: number; max: number };
+  ram: { used: number; max: number };
+}
+
+export interface CourseSnapshot {
+  t: number;
+  /** Number of events already applied when the snapshot was taken. */
+  i: number;
+  state: CourseState;
+  /**
+   * The serial monitor's text is not copied into every snapshot: it is read
+   * again from the events, starting at this index (the last time it was emptied).
+   */
+  outFrom?: number;
+}
+
+export interface CourseChapter {
+  t: number;
+  title: string;
+}
+
+export interface CourseRecording {
+  kind: typeof COURSE_KIND;
+  format: CourseFormat;
+  /** Length in milliseconds. */
+  duration: number;
+  /** Language of the course. */
+  locale: 'fr' | 'en';
+  initial: CourseState;
+  /** In the order they happened: `t` never decreases. */
+  events: CourseEvent[];
+  /** The complete state every 10 seconds and at each chapter, to jump without replaying everything. */
+  snapshots: CourseSnapshot[];
+  chapters: CourseChapter[];
+  /** The compiled programs the simulation ran, by id. */
+  programs: Record<string, CourseProgram>;
+}
+
+/** One gesture of a simulation run, in the form the simulation runner takes. */
+export interface ScriptItem {
+  /** Cycle to apply it at, counted from the last (re)start of the board. */
+  c: number;
+  kind: 'press' | 'release' | 'sensor' | 'serial' | 'reset';
+  id?: string;
+  patch?: Record<string, number>;
+  bytes?: number[];
+}
+
+/** One run of the simulation inside a recording, from a launch to the next stop. */
+export interface SimRun {
+  /** Index of its `sim:start` event. */
+  startIndex: number;
+  startT: number;
+  /** Time of the stop, or the end of the recording. */
+  endT: number;
+  program: string;
+  /** The montage as it was at the launch. */
+  montage: ArduinoMontage;
+  eeprom: string | null;
+  items: ScriptItem[];
+  /** Where the simulation was, over time: `e` is the number of resets so far. */
+  clock: Array<{ t: number; e: number; c: number }>;
+}

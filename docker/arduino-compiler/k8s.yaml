@@ -1,0 +1,105 @@
+# Compilation service of the Arduino workshop.
+#
+# A learner's sketch is hostile input, so the pod gets nothing to lose and
+# nowhere to go: no secret, no service-account token, an unprivileged user, a
+# read-only file system apart from a memory-backed /tmp, one CPU and 512 MB,
+# no outgoing network, and incoming traffic from the application server only.
+# It has no Ingress: it is not reachable from the Internet.
+#
+#   kubectl apply -f docker/arduino-compiler/k8s.yaml
+#   frontend: ARDUINO_COMPILER_URL=http://arduino-compiler:8200
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arduino-compiler
+  labels:
+    app: arduino-compiler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: arduino-compiler
+  template:
+    metadata:
+      labels:
+        app: arduino-compiler
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: arduino-compiler
+          image: mrsedok/arduino-compiler
+          ports:
+            - containerPort: 8200
+          env:
+            - name: COMPILE_TIMEOUT_SECONDS
+              value: "10"
+            - name: COMPILE_CONCURRENCY
+              value: "1"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8200
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8200
+            periodSeconds: 20
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arduino-compiler
+spec:
+  selector:
+    app: arduino-compiler
+  ports:
+    - port: 8200
+      targetPort: 8200
+---
+# No way out, and only the application server may come in. The label of the
+# application server's pods is assumed to be app=frontend: adjust it to the
+# actual deployment.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arduino-compiler
+spec:
+  podSelector:
+    matchLabels:
+      app: arduino-compiler
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+      ports:
+        - port: 8200
+  egress: []

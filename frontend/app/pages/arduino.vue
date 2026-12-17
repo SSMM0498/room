@@ -1,0 +1,2106 @@
+<template>
+  <div class="h-screen w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <!-- Tablet / Mobile Notice (Spec: desktop >= 1024px) -->
+    <div class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
+      <UIcon name="i-heroicons-computer-desktop" class="size-12 text-violet-600 mb-3" />
+      <h1 class="text-lg font-bold mb-2">
+        {{ uiLocale === 'fr' ? 'Atelier conçu pour ordinateur' : 'Desktop Browser Required' }}
+      </h1>
+      <p class="text-sm text-gray-600 dark:text-gray-400 max-w-md mb-4">
+        {{ uiLocale === 'fr'
+          ? 'Le câblage et la simulation Arduino de cette phase sont conçus pour un écran d’ordinateur (1024 px minimum). Les versions tablette et mobile arriveront plus tard.'
+          : 'The Arduino workbench and simulator are designed for desktop screens (1024 px minimum). Tablet and phone support is planned for a later release.' }}
+      </p>
+      <UButton :to="localePath('/')" variant="soft" icon="i-heroicons-arrow-left">
+        {{ uiLocale === 'fr' ? 'Retour à rOOm' : 'Back to rOOm' }}
+      </UButton>
+    </div>
+
+    <!-- Top Toolbar (reusing rOOm IDE header conventions) -->
+    <header class="h-11 shrink-0 flex items-center justify-between gap-2 px-3 whitespace-nowrap border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+      <div class="flex items-center gap-3">
+        <NuxtLink :to="localePath('/')" class="font-bold text-lg tracking-tight">
+          room_
+        </NuxtLink>
+        <span
+          v-if="course.mode !== 'recording'"
+          class="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 font-medium"
+        >
+          Arduino Uno MVP
+        </span>
+
+        <!-- Recording in progress: the clock, pause, chapters, end -->
+        <div
+          v-if="course.mode === 'recording'"
+          class="flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-full border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40"
+          data-testid="course-recording"
+        >
+          <span class="size-2.5 rounded-full bg-red-600" :class="{ 'animate-pulse': !course.recPaused }" />
+          <span class="font-mono text-xs tabular-nums text-red-700 dark:text-red-300">{{ formatClock(course.recTime) }}</span>
+          <UIcon
+            :name="course.recHasVoice ? 'i-heroicons-microphone' : 'i-heroicons-speaker-x-mark'"
+            class="size-3.5 text-red-700 dark:text-red-300"
+            :title="course.recHasVoice
+              ? (uiLocale === 'fr' ? 'La voix est enregistrée' : 'The voice is recorded')
+              : (uiLocale === 'fr' ? 'Enregistrement sans la voix' : 'Recording without the voice')"
+          />
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            :icon="course.recPaused ? 'i-heroicons-play' : 'i-heroicons-pause'"
+            data-testid="course-rec-pause"
+            @click="course.recPaused ? course.resumeRecording() : course.pauseRecording()"
+          >
+            {{ course.recPaused
+              ? (uiLocale === 'fr' ? 'Reprendre' : 'Resume')
+              : (uiLocale === 'fr' ? 'Pause' : 'Pause') }}
+          </UButton>
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-flag"
+            :disabled="course.recPaused"
+            data-testid="course-rec-chapter"
+            :title="uiLocale === 'fr' ? 'Commencer un chapitre ici' : 'Start a chapter here'"
+            @click="course.addRecordingChapter()"
+          >
+            {{ uiLocale === 'fr' ? 'Chapitre' : 'Chapter' }}
+            <span v-if="course.recChapters.length > 0" class="opacity-60">({{ course.recChapters.length }})</span>
+          </UButton>
+          <UButton size="xs" color="error" variant="solid" icon="i-heroicons-stop" data-testid="course-rec-finish" @click="course.finishRecording()">
+            {{ uiLocale === 'fr' ? 'Terminer' : 'Finish' }}
+          </UButton>
+        </div>
+
+        <!-- A course is open: its name takes the place of the montage tools -->
+        <span
+          v-if="course.mode === 'watch' || course.mode === 'try'"
+          class="flex items-center gap-1.5 text-xs font-medium max-w-64 truncate"
+        >
+          <UIcon name="i-heroicons-academic-cap" class="size-4 text-violet-600 shrink-0" />
+          <span class="truncate">{{ course.courseTitle || (uiLocale === 'fr' ? 'Cours' : 'Course') }}</span>
+        </span>
+
+        <!-- Courses: record, replay -->
+        <UButton
+          v-if="course.mode === 'edit'"
+          size="xs"
+          variant="soft"
+          color="neutral"
+          icon="i-heroicons-academic-cap"
+          data-testid="course-open-library"
+          @click="showCourses = true"
+        >
+          {{ uiLocale === 'fr' ? 'Cours' : 'Courses' }}
+          <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
+        </UButton>
+
+        <!-- Examples Picker -->
+        <UDropdownMenu v-if="!inCourse" :items="exampleMenuItems">
+          <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
+            <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
+              {{ uiLocale === 'fr' ? 'Exemples (12)' : 'Examples (12)' }}
+            </span>
+          </UButton>
+        </UDropdownMenu>
+
+        <!-- Saved Montages -->
+        <UDropdownMenu v-if="!inCourse" :items="savesMenuItems">
+          <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
+            <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
+              Montages
+              <span v-if="savedMontages.length > 0" class="opacity-60">({{ savedMontages.length }})</span>
+            </span>
+          </UButton>
+        </UDropdownMenu>
+
+        <!-- Undo / Redo (circuit history separate from code editor) -->
+        <div v-if="course.mode !== 'watch'" class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-arrow-uturn-left"
+            :disabled="undoStack.length === 0 || isRunning || course.recPaused"
+            :title="uiLocale === 'fr' ? 'Annuler (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'"
+            @click="undoCircuit"
+          />
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-arrow-uturn-right"
+            :disabled="redoStack.length === 0 || isRunning || course.recPaused"
+            :title="uiLocale === 'fr' ? 'Rétablir (Ctrl/Cmd+Maj+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'"
+            @click="redoCircuit"
+          />
+        </div>
+      </div>
+
+      <!-- Center Simulation Controls (a replayed course runs the simulation by itself) -->
+      <div v-if="course.mode !== 'watch'" class="flex items-center gap-2">
+        <UButton
+          size="xs"
+          color="primary"
+          variant="solid"
+          :loading="compiling"
+          :disabled="course.recPaused"
+          :icon="isRunning ? 'i-heroicons-arrow-path' : 'i-heroicons-play'"
+          @click="handleLaunchOrRestart"
+        >
+          {{ isRunning
+            ? (uiLocale === 'fr' ? 'Relancer' : 'Restart')
+            : (uiLocale === 'fr' ? 'Lancer' : 'Run') }}
+        </UButton>
+
+        <UButton
+          v-if="isRunning"
+          size="xs"
+          color="error"
+          variant="soft"
+          icon="i-heroicons-stop"
+          :disabled="course.recPaused"
+          @click="stopSimulation"
+        >
+          {{ uiLocale === 'fr' ? 'Arrêter' : 'Stop' }}
+        </UButton>
+
+        <UButton
+          v-if="simSnap.paused && !course.recPaused"
+          size="xs"
+          color="warning"
+          variant="soft"
+          icon="i-heroicons-play"
+          @click="resumeSimulation"
+        >
+          {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
+        </UButton>
+      </div>
+      <div v-else class="text-xs text-gray-500 flex items-center gap-1.5">
+        <UIcon name="i-heroicons-eye" class="size-4" />
+        {{ uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control' }}
+      </div>
+
+      <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
+      <div class="flex items-center gap-1.5">
+        <!-- A recording does not capture these windows: they are put away while it runs. -->
+        <template v-if="course.mode !== 'recording'">
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-clipboard-document-list"
+            :title="uiLocale === 'fr' ? 'Nomenclature' : 'Bill of materials'"
+            @click="showBom = true"
+          >
+            BOM
+          </UButton>
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-queue-list"
+            @click="showActionLog = true"
+          >
+            {{ uiLocale === 'fr' ? 'Journal' : 'Log' }} ({{ actionLog.length }})
+          </UButton>
+          <UDropdownMenu :items="exportMenuItems">
+            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid">
+              {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
+            </UButton>
+          </UDropdownMenu>
+          <UButton
+            size="xs"
+            variant="soft"
+            color="neutral"
+            icon="i-heroicons-share"
+            @click="openShareModal"
+          >
+            {{ uiLocale === 'fr' ? 'Partager / JSON' : 'Share / JSON' }}
+          </UButton>
+        </template>
+        <layout-lang-switch />
+        <layout-color-switch />
+      </div>
+    </header>
+
+    <!-- Main 3-column Studio Workspace -->
+    <div class="flex-1 flex min-h-0 overflow-hidden relative">
+      <!-- A course is replayed: the workshop shows it and cannot be changed. A click is play / pause. -->
+      <div
+        v-if="course.mode === 'watch'"
+        class="absolute inset-0 z-30 cursor-pointer"
+        data-testid="course-watch-shield"
+        :title="uiLocale === 'fr' ? 'Cliquez pour lire ou mettre en pause' : 'Click to play or pause'"
+        @click="course.togglePlay()"
+      />
+      <!-- The recording is paused: nothing may change until it goes on. -->
+      <div
+        v-if="course.mode === 'recording' && course.recPaused"
+        class="absolute inset-0 z-30 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
+      >
+        <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
+          <h3 class="font-semibold text-sm">
+            {{ uiLocale === 'fr' ? 'Enregistrement en pause' : 'Recording paused' }}
+          </h3>
+          <p class="text-xs text-gray-500">
+            {{ uiLocale === 'fr'
+              ? 'La voix et les actions sont suspendues ensemble. L’atelier est verrouillé jusqu’à la reprise.'
+              : 'The voice and the actions are suspended together. The workshop is locked until you resume.' }}
+          </p>
+          <UButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">
+            {{ uiLocale === 'fr' ? 'Reprendre l’enregistrement' : 'Resume recording' }}
+          </UButton>
+        </div>
+      </div>
+
+      <!-- Left Component Palette -->
+      <aside class="w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
+        <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-500">
+          {{ uiLocale === 'fr' ? 'Composants' : 'Components' }}
+        </div>
+        <div class="px-2 py-2 border-b border-gray-200 dark:border-gray-800">
+          <UInput
+            v-model="paletteSearch"
+            size="xs"
+            icon="i-heroicons-magnifying-glass"
+            :placeholder="uiLocale === 'fr' ? 'Rechercher…' : 'Search…'"
+          />
+        </div>
+        <div class="flex-1 overflow-y-auto p-2 space-y-2">
+          <div v-for="group in paletteGroups" :key="group.category">
+            <div class="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+              {{ group.label }}
+            </div>
+            <div class="space-y-1">
+              <button
+                v-for="item in group.items"
+                :key="item.type"
+                draggable="true"
+                :disabled="isRunning"
+                class="w-full text-left px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/30 transition-colors flex items-center justify-between gap-2 text-xs cursor-grab disabled:opacity-50 disabled:cursor-not-allowed"
+                @dragstart="onPaletteDragStart($event, item.type)"
+                @dragend="draggingPaletteType = null"
+                @click="addPartAtDefault(item.type)"
+              >
+                <span class="font-medium truncate">{{ uiLocale === 'fr' ? item.nameFr : item.nameEn }}</span>
+                <UIcon name="i-heroicons-plus-circle" class="size-4 text-gray-400 shrink-0" />
+              </button>
+            </div>
+          </div>
+          <p v-if="paletteGroups.length === 0" class="text-xs text-gray-400 text-center py-4">
+            {{ uiLocale === 'fr' ? 'Aucun composant' : 'No component' }}
+          </p>
+        </div>
+        <div class="p-2.5 border-t border-gray-200 dark:border-gray-800 text-[11px] text-gray-500 space-y-1">
+          <p><b>R</b> : {{ uiLocale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}</p>
+          <p><b>Suppr</b> : {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}</p>
+          <p><b>Ctrl/Cmd+Enter</b> : {{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</p>
+        </div>
+      </aside>
+
+      <!-- Center Interactive Workbench -->
+      <main class="flex-1 min-w-0 relative">
+        <arduino-workbench-canvas
+          ref="workbenchRef"
+          :parts="montage.parts"
+          :wires="montage.wires"
+          :selected-part-ids="selectedPartIds"
+          :selected-wire-ids="selectedWireIds"
+          :dragging-palette-type="draggingPaletteType"
+          :is-running="isRunning"
+          :sim-time-ms="simSnap.simTimeMs"
+          :speed-percent="simSnap.speedPercent"
+          :slow-speed-warning="simSnap.slowSpeedWarning"
+          :led-l="simSnap.ledL"
+          :led-t-x="simSnap.ledTX"
+          :led-r-x="simSnap.ledRX"
+          :component-visuals="simSnap.componentVisuals"
+          :pin-voltages="simSnap.pinVoltages"
+          :pin-overload="simSnap.pinOverload"
+          :problems="allProblems"
+          :locale="uiLocale"
+          :ghost-pointer="course.mode === 'watch' ? course.ghostPointer : null"
+          :pressed-parts="course.mode === 'watch' ? course.pressedParts : null"
+          @view-change="course.onViewChange"
+          @pointer-world="course.onPointer"
+          @select-selection="onSelectSelection"
+          @add-part="addPart"
+          @move-parts="moveParts"
+          @update-part-prop="updatePartProp"
+          @add-wire="addWire"
+          @update-wire-bends="updateWireBends"
+          @update-wire-endpoint="updateWireEndpoint"
+          @update-wire-color="updateWireColor"
+          @update-wire-label="updateWireLabel"
+          @rotate-selected="rotateSelected()"
+          @rotate-selected-ccw="rotateSelected(-1)"
+          @duplicate-selected="duplicateSelected"
+          @delete-selected="deleteSelected"
+          @reset-workbench="resetWorkbench"
+          @button-state="onSimButtonState"
+          @sensor-change="onSimSensorChange"
+          @uno-reset="onUnoReset"
+        />
+
+        <!-- Auto-pause banner -->
+        <div
+          v-if="simSnap.paused && !course.recPaused"
+          class="absolute inset-0 z-20 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
+        >
+          <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
+            <h3 class="font-semibold text-sm">
+              {{ uiLocale === 'fr' ? 'Simulation en pause' : 'Simulation Paused' }}
+            </h3>
+            <p class="text-xs text-gray-500">
+              {{ simSnap.autoPauseReason === 'idle'
+                ? (uiLocale === 'fr' ? 'Mise en pause automatique après 10 minutes d’inactivité.' : 'Auto-paused after 10 minutes of inactivity.')
+                : (uiLocale === 'fr' ? 'Mise en pause automatique (onglet masqué).' : 'Auto-paused while tab was hidden.') }}
+            </p>
+            <UButton size="sm" icon="i-heroicons-play" @click="resumeSimulation">
+              {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
+            </UButton>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
+      <section class="w-[460px] xl:w-[520px] shrink-0 border-l border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
+        <div class="flex-[60] min-h-0">
+          <arduino-code-editor
+            ref="editorRef"
+            v-model="montage.code.text"
+            :problems="allProblems"
+            :saving="autoSaving"
+            :locale="uiLocale"
+            :read-only="course.mode === 'watch'"
+            @run-shortcut="handleLaunchOrRestart"
+            @selection="course.onCodeSelection"
+            @top-line="course.onCodeTopLine"
+          />
+        </div>
+        <div class="flex-[40] min-h-0">
+          <arduino-bottom-panel
+            v-model:active-tab="bottomTab"
+            :problems="allProblems"
+            :serial-lines="serialLines"
+            :baud-rate="simSnap.serialBaud || 9600"
+            :is-running="isRunning"
+            :compile-info="compileResult ? { flash: compileResult.flash, ram: compileResult.ram, cached: compileResult.cached } : null"
+            :locale="uiLocale"
+            @jump-to-line="(l, c) => editorRef?.jumpToLine(l, c)"
+            @send-serial="onSendSerial"
+            @clear-serial="onClearSerial"
+          />
+        </div>
+      </section>
+    </div>
+
+    <!-- Course player: timeline, chapters, attempts, taking control -->
+    <arduino-course-player-bar
+      v-if="inCourse"
+      :title="course.courseTitle"
+      :time="course.time"
+      :duration="course.duration"
+      :status="course.status"
+      :rate="course.rate"
+      :sim-behind="course.simBehind"
+      :chapters="course.chapters"
+      :attempts="course.attempts"
+      :can-edit-chapters="course.canEditChapters"
+      :can-take-control="course.canTakeControl"
+      :preparing="course.preparing"
+      :prepare-progress="course.prepareProgress"
+      :trying="course.mode === 'try'"
+      :try-at="course.tryAt"
+      :locale="uiLocale"
+      @toggle="course.togglePlay()"
+      @seek="course.seek"
+      @skip="course.skip"
+      @rate="course.setRate"
+      @take-control="course.takeControl()"
+      @take-control-now="course.takeControlNow()"
+      @cancel-take-control="course.cancelTakeControl()"
+      @return="course.returnToCourse()"
+      @open-attempt="course.openAttempt"
+      @remove-attempt="course.removeAttempt"
+      @keep-attempt="keepAttempt"
+      @keep-current="keepCurrentAttempt"
+      @add-chapter="course.addChapterHere()"
+      @rename-chapter="course.renameChapter"
+      @remove-chapter="course.removeChapter"
+      @fullscreen="course.toggleFullscreen()"
+      @close="course.closeCourse()"
+    />
+
+    <!-- Courses: record one, replay one -->
+    <UModal v-model:open="showCourses">
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="font-bold text-sm">
+              {{ uiLocale === 'fr' ? 'Cours rejouables' : 'Replayable courses' }}
+            </h3>
+          </template>
+          <div class="space-y-4 text-xs">
+            <div class="space-y-2">
+              <p class="text-gray-500">
+                {{ uiLocale === 'fr'
+                  ? 'Un cours enregistre ce que vous faites dans l’atelier, avec votre voix. Il part du montage affiché en ce moment.'
+                  : 'A course records what you do in the workshop, with your voice. It starts from the circuit shown right now.' }}
+              </p>
+              <div class="flex items-center gap-2">
+                <UButton size="xs" color="error" icon="i-heroicons-microphone" data-testid="course-record-voice" @click="beginRecording(true)">
+                  {{ uiLocale === 'fr' ? 'Enregistrer avec la voix' : 'Record with the voice' }}
+                </UButton>
+                <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-video-camera" data-testid="course-record-silent" @click="beginRecording(false)">
+                  {{ uiLocale === 'fr' ? 'Enregistrer sans la voix' : 'Record without the voice' }}
+                </UButton>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <h4 class="font-semibold">
+                  {{ uiLocale === 'fr' ? 'Mes enregistrements (dans ce navigateur)' : 'My recordings (in this browser)' }}
+                </h4>
+                <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" @click="courseFileInput?.click()">
+                  {{ uiLocale === 'fr' ? 'Importer un fichier' : 'Import a file' }}
+                </UButton>
+                <input ref="courseFileInput" type="file" accept=".json,application/json" class="hidden" @change="onCourseFileChosen">
+              </div>
+              <p v-if="course.courses.length === 0" class="text-gray-400 text-center py-3">
+                {{ uiLocale === 'fr' ? 'Aucun enregistrement pour l’instant.' : 'No recording yet.' }}
+              </p>
+              <div v-else class="max-h-64 overflow-y-auto space-y-1">
+                <div
+                  v-for="saved in course.courses"
+                  :key="saved.id"
+                  class="px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 space-y-1.5"
+                >
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      :value="saved.title"
+                      maxlength="80"
+                      class="flex-1 min-w-0 bg-transparent font-medium border-b border-transparent focus:border-violet-500 outline-none"
+                      :aria-label="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
+                      @change="course.renameCourse(saved.id, ($event.target as HTMLInputElement).value)"
+                    >
+                    <span class="font-mono text-gray-500 shrink-0">{{ formatClock(saved.recording.duration) }}</span>
+                    <UIcon
+                      :name="saved.audio ? 'i-heroicons-microphone' : 'i-heroicons-speaker-x-mark'"
+                      class="size-3.5 text-gray-400 shrink-0"
+                      :title="saved.audio ? (uiLocale === 'fr' ? 'Avec la voix' : 'With the voice') : (uiLocale === 'fr' ? 'Sans la voix' : 'Without the voice')"
+                    />
+                  </div>
+                  <div class="flex items-center gap-1 flex-wrap">
+                    <UButton size="xs" icon="i-heroicons-play" :data-testid="`course-play-${saved.id}`" @click="playSavedCourse(saved.id)">
+                      {{ uiLocale === 'fr' ? 'Lire' : 'Play' }}
+                    </UButton>
+                    <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="course.exportCourse(saved.id)">
+                      {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
+                    </UButton>
+                    <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-cloud-arrow-up" @click="openPublish(saved.id)">
+                      {{ saved.remote
+                        ? (uiLocale === 'fr' ? 'Publier à nouveau' : 'Publish again')
+                        : (uiLocale === 'fr' ? 'Publier' : 'Publish') }}
+                    </UButton>
+                    <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.removeCourse(saved.id)">
+                      {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}
+                    </UButton>
+                    <NuxtLink
+                      v-if="saved.remote"
+                      :to="{ path: '/arduino', query: { course: saved.remote.courseId } }"
+                      class="text-violet-600 hover:underline ml-auto"
+                      @click="showCourses = false"
+                    >
+                      {{ uiLocale === 'fr' ? 'Version publiée' : 'Published version' }}
+                    </NuxtLink>
+                  </div>
+
+                  <!-- Publishing: the recording becomes the content of one of the author's rOOm courses -->
+                  <div v-if="publishFor === saved.id" class="pt-1.5 border-t border-gray-200 dark:border-gray-700 space-y-1.5">
+                    <p v-if="publishState === 'loading'" class="text-gray-500">
+                      {{ uiLocale === 'fr' ? 'Chargement de vos cours…' : 'Loading your courses…' }}
+                    </p>
+                    <p v-else-if="publishState === 'signed-out'" class="text-amber-600">
+                      {{ uiLocale === 'fr'
+                        ? 'Connectez-vous pour publier. L’enregistrement reste dans ce navigateur en attendant.'
+                        : 'Sign in to publish. The recording stays in this browser meanwhile.' }}
+                    </p>
+                    <p v-else-if="publishState === 'empty'" class="text-amber-600">
+                      {{ uiLocale === 'fr'
+                        ? 'Créez d’abord un cours dans rOOm : l’enregistrement en deviendra le contenu.'
+                        : 'First create a course in rOOm: the recording becomes its content.' }}
+                    </p>
+                    <div v-else class="flex items-center gap-1.5">
+                      <select
+                        v-model="publishTarget"
+                        class="flex-1 min-w-0 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900"
+                        :aria-label="uiLocale === 'fr' ? 'Cours rOOm à alimenter' : 'rOOm course to fill'"
+                      >
+                        <option v-for="mine in myCourses" :key="mine.id" :value="mine.id">{{ mine.title }}</option>
+                      </select>
+                      <UButton size="xs" :loading="publishState === 'sending'" icon="i-heroicons-cloud-arrow-up" @click="confirmPublish">
+                        {{ uiLocale === 'fr' ? 'Envoyer' : 'Send' }}
+                      </UButton>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </UCard>
+      </template>
+    </UModal>
+
+    <!-- A recording just ended: name it and its chapters, or throw it away -->
+    <UModal :open="course.pending !== null" :dismissible="false">
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="font-bold text-sm">
+              {{ uiLocale === 'fr' ? 'Enregistrement terminé' : 'Recording finished' }}
+              <span v-if="course.pending" class="font-mono font-normal text-gray-500 ml-1">
+                {{ formatClock(course.pending.recording.duration) }}
+              </span>
+            </h3>
+          </template>
+          <form class="space-y-3 text-xs" @submit.prevent="confirmSaveCourse">
+            <UInput
+              v-model="pendingTitle"
+              size="xs"
+              class="w-full"
+              :placeholder="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
+              data-testid="course-save-title"
+              autofocus
+            />
+            <div v-if="pendingChapterTitles.length > 0" class="space-y-1">
+              <h4 class="font-semibold">{{ uiLocale === 'fr' ? 'Chapitres' : 'Chapters' }}</h4>
+              <div v-for="(_, index) in pendingChapterTitles" :key="index" class="flex items-center gap-2">
+                <span class="font-mono text-gray-500 w-10 shrink-0">
+                  {{ formatClock(course.pending?.recording.chapters[index]?.t ?? 0) }}
+                </span>
+                <UInput v-model="pendingChapterTitles[index]" size="xs" class="flex-1" />
+              </div>
+            </div>
+            <p class="text-gray-500">
+              {{ uiLocale === 'fr'
+                ? 'Il est gardé dans ce navigateur et s’ouvre aussitôt, pour que vous le relisiez avant de le publier.'
+                : 'It is kept in this browser and opens right away, so you can review it before publishing.' }}
+            </p>
+            <div class="flex justify-end gap-2">
+              <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.discardPending()">
+                {{ uiLocale === 'fr' ? 'Jeter' : 'Discard' }}
+              </UButton>
+              <UButton size="xs" type="submit" icon="i-heroicons-check" data-testid="course-save">
+                {{ uiLocale === 'fr' ? 'Garder et relire' : 'Keep and review' }}
+              </UButton>
+            </div>
+          </form>
+        </UCard>
+      </template>
+    </UModal>
+
+    <!-- Action Log Modal (Reproducibility & Course Recorder Preview) -->
+    <UModal v-model:open="showActionLog">
+      <template #content>
+        <UCard>
+          <template #header>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm">
+                {{ uiLocale === 'fr' ? 'Journal d’actions nommées' : 'Named Action Log' }}
+              </h3>
+              <UButton size="xs" variant="ghost" color="neutral" @click="actionLog = []">
+                {{ uiLocale === 'fr' ? 'Vider' : 'Clear' }}
+              </UButton>
+            </div>
+          </template>
+          <div class="max-h-80 overflow-y-auto font-mono text-xs space-y-1">
+            <div v-if="actionLog.length === 0" class="text-gray-400 py-4 text-center">
+              {{ uiLocale === 'fr' ? 'Aucune action enregistrée.' : 'No actions recorded yet.' }}
+            </div>
+            <div v-for="(entry, i) in actionLog" :key="i" class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800">
+              <span class="text-violet-600 dark:text-violet-400">[{{ entry.t }}ms]</span>
+              <span class="font-semibold mx-1">{{ entry.act }}</span>
+              <span class="text-gray-500">{{ JSON.stringify(entry.p) }}</span>
+            </div>
+          </div>
+        </UCard>
+      </template>
+    </UModal>
+
+    <!-- Bill of Materials Modal -->
+    <UModal v-model:open="showBom">
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="font-bold text-sm">
+              {{ uiLocale === 'fr' ? 'Nomenclature (BOM)' : 'Bill of Materials' }}
+            </h3>
+          </template>
+          <div class="space-y-1 max-h-80 overflow-y-auto text-xs">
+            <div v-if="billOfMaterials.length === 0" class="text-gray-400 py-4 text-center">
+              {{ uiLocale === 'fr' ? 'Aucun composant.' : 'No components.' }}
+            </div>
+            <div
+              v-for="(item, i) in billOfMaterials"
+              :key="i"
+              class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700"
+            >
+              <span>{{ item.label }}</span>
+              <span class="font-mono font-semibold">×{{ item.count }}</span>
+            </div>
+          </div>
+        </UCard>
+      </template>
+    </UModal>
+
+    <!-- Save / Manage Montages Modal -->
+    <UModal v-model:open="showSaveModal">
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="font-bold text-sm">
+              {{ uiLocale === 'fr' ? 'Sauvegarder / gérer les montages' : 'Save / manage montages' }}
+            </h3>
+          </template>
+          <div class="space-y-3">
+            <form class="flex items-center gap-2" @submit.prevent="confirmSaveMontage">
+              <UInput v-model="saveNameInput" size="xs" class="flex-1" :placeholder="uiLocale === 'fr' ? 'Nom du montage' : 'Montage name'" autofocus />
+              <UButton size="xs" type="submit" icon="i-heroicons-bookmark">
+                {{ uiLocale === 'fr' ? 'Sauvegarder' : 'Save' }}
+              </UButton>
+            </form>
+            <div v-if="savedMontages.length > 0" class="max-h-64 overflow-y-auto space-y-1">
+              <div
+                v-for="s in savedMontages"
+                :key="s.id"
+                class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 text-xs"
+              >
+                <button class="flex-1 text-left truncate hover:text-violet-600" @click="loadSavedMontage(s.id); showSaveModal = false">
+                  {{ s.name }}
+                </button>
+                <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" :title="uiLocale === 'fr' ? 'Charger' : 'Load'" @click="loadSavedMontage(s.id); showSaveModal = false" />
+                <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="deleteSavedMontage(s.id)" />
+              </div>
+            </div>
+            <p v-else class="text-xs text-gray-400 text-center py-2">
+              {{ uiLocale === 'fr' ? 'Aucun montage sauvegardé pour l’instant.' : 'No saved montages yet.' }}
+            </p>
+          </div>
+        </UCard>
+      </template>
+    </UModal>
+
+    <!-- Share / JSON Format 1 Modal -->
+    <UModal v-model:open="showShareModal">
+      <template #content>
+        <UCard>
+          <template #header>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm">
+                {{ uiLocale === 'fr' ? 'Format du montage (JSON) & Partage' : 'Montage JSON & Share' }}
+              </h3>
+              <span class="text-xs text-gray-500 font-mono">
+                {{ (jsonByteSize / 1024).toFixed(1) }} / 200 Ko
+              </span>
+            </div>
+          </template>
+          <div class="space-y-3">
+            <div class="flex items-center gap-2">
+              <UInput :model-value="shareUrl" readonly size="xs" class="flex-1 font-mono" />
+              <UButton size="xs" icon="i-heroicons-link" @click="copyShareLink">
+                {{ uiLocale === 'fr' ? 'Copier le lien' : 'Copy Link' }}
+              </UButton>
+            </div>
+            <textarea
+              v-model="jsonEditorText"
+              rows="12"
+              class="w-full font-mono text-xs p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900"
+            />
+            <div class="flex justify-end gap-2">
+              <UButton size="xs" variant="soft" color="neutral" @click="downloadJson">
+                {{ uiLocale === 'fr' ? 'Télécharger .json' : 'Download .json' }}
+              </UButton>
+              <UButton size="xs" @click="importJson">
+                {{ uiLocale === 'fr' ? 'Charger ce JSON' : 'Load JSON' }}
+              </UButton>
+            </div>
+          </div>
+        </UCard>
+      </template>
+    </UModal>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { DropdownMenuItem } from '#ui/types';
+import type {
+  ActionLogEntry,
+  ArduinoMontage,
+  ArduinoPart,
+  ArduinoPartType,
+  ArduinoWire,
+  CompileResponse,
+  CompileSuccessResponse,
+  ProblemItem,
+  RotationDeg,
+  SimulationSnapshot,
+} from '~/types/arduino';
+import {
+  COMPONENT_CATALOG,
+  getCatalogItem,
+  getPinWorldPosition,
+  MAX_MONTAGE_BYTES,
+  MAX_PARTS,
+  MAX_WIRES,
+} from '~/lib/arduino/parts';
+import { ARDUINO_EXAMPLES, STARTER_MONTAGE } from '~/lib/arduino/examples';
+import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
+import { translateCompileError } from '~/lib/arduino/errors';
+import { ArduinoRuntime } from '~/lib/arduino/runtime';
+import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
+
+definePageMeta({
+  layout: false,
+  alias: ['/simulator', '/arduino-mvp'],
+});
+
+useHead({
+  title: 'rOOm · Simulateur Arduino Uno (Phase 1 MVP)',
+});
+
+const { locale } = useI18n();
+const route = useRoute();
+const localePath = useLocalePath();
+const toast = useToast();
+
+const uiLocale = computed<'fr' | 'en'>(() => (locale.value === 'fr' ? 'fr' : 'en'));
+
+const STORAGE_KEY = 'room_arduino_mvp_v1';
+
+// Core Montage State
+const montage = ref<ArduinoMontage>(JSON.parse(JSON.stringify(STARTER_MONTAGE)) as ArduinoMontage);
+const selectedPartIds = ref<Set<string>>(new Set());
+const selectedWireIds = ref<Set<string>>(new Set());
+const draggingPaletteType = ref<Exclude<ArduinoPartType, 'arduino-uno'> | null>(null);
+const clipboardData = ref<{ parts: ArduinoPart[]; wires: ArduinoWire[] }>({ parts: [], wires: [] });
+
+// Named saved montages (separate from the single auto-saved working montage)
+const SAVES_KEY = 'room_arduino_saves_v1';
+interface SavedMontage { id: string; name: string; savedAt: number; data: ArduinoMontage }
+const savedMontages = ref<SavedMontage[]>([]);
+const showSaveModal = ref(false);
+const saveNameInput = ref('');
+
+// Bill of materials (#22)
+const showBom = ref(false);
+const billOfMaterials = computed(() => {
+  const map = new Map<string, { label: string; count: number }>();
+  for (const p of montage.value.parts) {
+    let detail = '';
+    if (p.type === 'resistor') detail = ` · ${p.props?.ohms ?? 220} Ω`;
+    else if (p.type === 'led') detail = ` · ${p.props?.color ?? 'red'}`;
+    else if (p.type === 'led-rgb') detail = ` · ${p.props?.common === 'anode' ? 'anode' : 'cathode'}`;
+    else if (p.type === 'lcd-1602-i2c') detail = ` · ${p.props?.address ?? '0x27'}`;
+    else if (p.type === 'pushbutton') detail = ` · ${p.props?.color ?? 'blue'}`;
+    const cat = p.type === 'arduino-uno' ? null : getCatalogItem(p.type);
+    const base = p.type === 'arduino-uno' ? 'Arduino Uno' : (uiLocale.value === 'fr' ? cat?.nameFr : cat?.nameEn) ?? p.type;
+    const label = `${base}${detail}`;
+    const key = `${p.type}${detail}`;
+    const entry = map.get(key);
+    if (entry) entry.count++;
+    else map.set(key, { label, count: 1 });
+  }
+  return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+});
+
+// Palette search + categories (#21)
+const paletteSearch = ref('');
+const PALETTE_CATEGORY_ORDER: Array<{ key: string; fr: string; en: string }> = [
+  { key: 'board', fr: 'Cartes', en: 'Boards' },
+  { key: 'output', fr: 'Sorties', en: 'Outputs' },
+  { key: 'input', fr: 'Entrées', en: 'Inputs' },
+  { key: 'sensor', fr: 'Capteurs', en: 'Sensors' },
+  { key: 'passive', fr: 'Passifs', en: 'Passive' },
+];
+const paletteGroups = computed(() => {
+  const q = paletteSearch.value.trim().toLowerCase();
+  return PALETTE_CATEGORY_ORDER.map((cat) => {
+    const items = COMPONENT_CATALOG.filter(i =>
+      i.category === cat.key
+      && (!q || i.nameFr.toLowerCase().includes(q) || i.nameEn.toLowerCase().includes(q) || i.type.includes(q)),
+    );
+    return { category: cat.key, label: uiLocale.value === 'fr' ? cat.fr : cat.en, items };
+  }).filter(g => g.items.length > 0);
+});
+
+// Monotonic ID counters (never reassigned after deletion per spec)
+const nextPartNum = ref(10);
+const nextWireNum = ref(10);
+
+// Circuit Undo/Redo stacks (>= 100 levels, separate from Monaco code history)
+interface CircuitSnapshot {
+  parts: ArduinoPart[];
+  wires: ArduinoMontage['wires'];
+}
+const undoStack = ref<CircuitSnapshot[]>([]);
+const redoStack = ref<CircuitSnapshot[]>([]);
+
+// Action Log
+const actionLog = ref<ActionLogEntry[]>([]);
+const showActionLog = ref(false);
+
+// Share / JSON modal
+const showShareModal = ref(false);
+const jsonEditorText = ref('');
+const shareUrl = ref('');
+
+// Compilation & Simulation state
+const compiling = ref(false);
+const compileResult = ref<CompileSuccessResponse | null>(null);
+const compilerProblems = ref<ProblemItem[]>([]);
+const bottomTab = ref<'problems' | 'serial'>('problems');
+const autoSaving = ref(false);
+
+// Serial output buffer (max 2,000 lines, 30 fps flush)
+const serialLines = ref<string[]>([]);
+let pendingSerialChunks: string[] = [];
+let serialFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+// The simulation: created on first launch and kept until the page is left. It
+// holds the EEPROM, which survives from one launch to the next while the same
+// montage stays open.
+let runtime: ArduinoRuntime | null = null;
+const simSnap = ref<SimulationSnapshot>({
+  running: false,
+  paused: false,
+  autoPauseReason: null,
+  simTimeMs: 0,
+  cycles: 0,
+  epoch: 0,
+  speedPercent: 100,
+  slowSpeedWarning: false,
+  ledL: false,
+  ledTX: false,
+  ledRX: false,
+  serialBaud: 0,
+  pinVoltages: {},
+  pinOverload: {},
+  componentVisuals: {},
+  problems: [],
+});
+
+const isRunning = computed(() => simSnap.value.running);
+const workbenchRef = ref<(CourseWorkbenchHandle & {
+  getViewportCenterGrid: () => { x: number; y: number };
+  zoomToSelection: () => void;
+  exportSvgMarkup: (dark?: boolean) => string | null;
+}) | null>(null);
+const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void }) | null>(null);
+
+// Replayable courses: recording, playback, taking control (see useArduinoCourse).
+const course = reactive(useArduinoCourse({
+  montage,
+  selectedPartIds,
+  selectedWireIds,
+  bottomTab,
+  compilerProblems,
+  compileResult,
+  simSnap,
+  locale: uiLocale,
+  getRuntime,
+  stopSimulation,
+  clearSerial: () => {
+    serialLines.value = [];
+    pendingSerialChunks = [];
+  },
+  serialText: () => serialLines.value.join('') + pendingSerialChunks.join(''),
+  setSerial: (text: string) => {
+    pendingSerialChunks = [];
+    serialLines.value = text ? text.split(/(?<=\n)/).slice(-2000) : [];
+  },
+  appendSerial: showSerialText,
+  resetHistory: () => {
+    undoStack.value = [];
+    redoStack.value = [];
+  },
+  editor: () => editorRef.value,
+  workbench: () => workbenchRef.value,
+  notify: (title, description, color = 'success') => toast.add({ title, description, color }),
+}));
+/** A course is open: being watched, or paused with the viewer in control. */
+const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
+
+const showCourses = ref(false);
+const courseFileInput = ref<HTMLInputElement | null>(null);
+const pendingTitle = ref('');
+const pendingChapterTitles = ref<string[]>([]);
+const publishFor = ref<string | null>(null);
+const publishState = ref<'loading' | 'signed-out' | 'empty' | 'ready' | 'sending'>('loading');
+const publishTarget = ref('');
+const myCourses = ref<Array<{ id: string; title: string }>>([]);
+
+watch(() => course.pending, (pending) => {
+  if (!pending) return;
+  const day = new Date().toLocaleDateString(uiLocale.value === 'fr' ? 'fr-FR' : 'en-US');
+  pendingTitle.value = uiLocale.value === 'fr' ? `Cours du ${day}` : `Course of ${day}`;
+  pendingChapterTitles.value = pending.recording.chapters.map(chapter => chapter.title);
+});
+
+function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+async function beginRecording(withVoice: boolean) {
+  showCourses.value = false;
+  await course.startRecording(withVoice);
+}
+
+async function playSavedCourse(id: string) {
+  showCourses.value = false;
+  await course.openLocalCourse(id);
+}
+
+function onCourseFileChosen(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  showCourses.value = false;
+  void course.importCourse(file);
+}
+
+async function confirmSaveCourse() {
+  await course.savePending(pendingTitle.value, pendingChapterTitles.value);
+}
+
+/** Lists the rOOm courses the author may attach the recording to. */
+async function openPublish(id: string) {
+  if (publishFor.value === id) {
+    publishFor.value = null;
+    return;
+  }
+  publishFor.value = id;
+  publishState.value = 'loading';
+  try {
+    myCourses.value = await $fetch<Array<{ id: string; title: string }>>('/api/courses/my-list');
+    const already = course.courses.find(saved => saved.id === id)?.remote?.courseId;
+    publishTarget.value = myCourses.value.find(mine => mine.id === already)?.id ?? myCourses.value[0]?.id ?? '';
+    publishState.value = myCourses.value.length > 0 ? 'ready' : 'empty';
+  } catch {
+    publishState.value = 'signed-out';
+  }
+}
+
+async function confirmPublish() {
+  if (!publishFor.value || !publishTarget.value) return;
+  publishState.value = 'sending';
+  const done = await course.publishCourse(publishFor.value, publishTarget.value);
+  publishState.value = 'ready';
+  if (done) publishFor.value = null;
+  toast.add(done
+    ? {
+        title: uiLocale.value === 'fr' ? 'Cours publié' : 'Course published',
+        description: uiLocale.value === 'fr'
+          ? 'Le serveur l’a confirmé. La copie de ce navigateur est conservée.'
+          : 'The server confirmed it. The copy in this browser is kept.',
+        color: 'success',
+      }
+    : {
+        title: uiLocale.value === 'fr' ? 'Publication impossible' : 'Publishing failed',
+        description: uiLocale.value === 'fr'
+          ? 'L’enregistrement reste dans ce navigateur : réessayez plus tard.'
+          : 'The recording stays in this browser: retry later.',
+        color: 'error',
+      });
+}
+
+/** Copies an attempt into the saved montages, where it lives on without the course. */
+function keepMontageCopy(data: ArduinoMontage, at: number) {
+  const label = uiLocale.value === 'fr' ? 'Essai' : 'Attempt';
+  const name = `${label} · ${course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course')} · ${formatClock(at)}`.slice(0, 60);
+  savedMontages.value.unshift({
+    id: `save_${Date.now()}`,
+    name,
+    savedAt: Date.now(),
+    data: JSON.parse(JSON.stringify(data)) as ArduinoMontage,
+  });
+  if (savedMontages.value.length > 30) savedMontages.value = savedMontages.value.slice(0, 30);
+  persistSaves();
+  toast.add({
+    title: uiLocale.value === 'fr' ? 'Copié dans Mes montages' : 'Copied to My montages',
+    description: name,
+    color: 'success',
+  });
+}
+
+function keepAttempt(id: string) {
+  const attempt = course.attempts.find(candidate => candidate.id === id);
+  if (attempt) keepMontageCopy(attempt.montage, attempt.t);
+}
+
+function keepCurrentAttempt() {
+  keepMontageCopy(montage.value, course.tryAt);
+}
+
+function onClearSerial() {
+  serialLines.value = [];
+  course.onSerialCleared();
+}
+
+// Pre-launch checks recomputed live
+const preLaunchProblems = computed(() => runPreLaunchChecks(montage.value, uiLocale.value));
+const allProblems = computed<ProblemItem[]>(() => [
+  ...compilerProblems.value,
+  ...preLaunchProblems.value,
+  ...simSnap.value.problems,
+]);
+
+const jsonByteSize = computed(() => new TextEncoder().encode(JSON.stringify(montage.value)).length);
+
+// Examples dropdown menu
+const exampleMenuItems = computed<DropdownMenuItem[][]>(() => [
+  ARDUINO_EXAMPLES.map(ex => ({
+    label: uiLocale.value === 'fr' ? ex.titleFr : ex.titleEn,
+    onSelect: () => loadExample(ex.id),
+  })),
+]);
+
+function recordAction(act: string, p: Record<string, unknown>, simMs = 0) {
+  actionLog.value.push({ t: simMs, act, p });
+  if (actionLog.value.length > 500) actionLog.value.shift();
+}
+
+function pushUndoSnapshot() {
+  undoStack.value.push({
+    parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+    wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+  });
+  if (undoStack.value.length > 120) undoStack.value.shift();
+  redoStack.value = [];
+}
+
+function undoCircuit() {
+  if (isRunning.value || undoStack.value.length === 0) return;
+  const prev = undoStack.value.pop()!;
+  redoStack.value.push({
+    parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+    wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+  });
+  montage.value.parts = prev.parts;
+  montage.value.wires = prev.wires;
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  recordAction('circuit:undo', {});
+}
+
+function redoCircuit() {
+  if (isRunning.value || redoStack.value.length === 0) return;
+  const next = redoStack.value.pop()!;
+  undoStack.value.push({
+    parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+    wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+  });
+  montage.value.parts = next.parts;
+  montage.value.wires = next.wires;
+  recordAction('circuit:redo', {});
+}
+
+function allocatePartId(type: ArduinoPartType): string {
+  const prefixMap: Record<ArduinoPartType, string> = {
+    'arduino-uno': 'uno',
+    'breadboard-400': 'bb',
+    'led': 'led',
+    'led-rgb': 'rgb',
+    'resistor': 'r',
+    'pushbutton': 'btn',
+    'potentiometer': 'pot',
+    'buzzer': 'buz',
+    'photoresistor': 'ldr',
+    'tmp36': 'tmp',
+    'servo': 'srv',
+    'hc-sr04': 'us',
+    'lcd-1602-i2c': 'lcd',
+    'seg7': 'seg',
+    'relay': 'rly',
+    'dc-motor': 'mot',
+  };
+  const used = new Set(montage.value.parts.map(p => p.id));
+  let candidate = `${prefixMap[type]}${nextPartNum.value++}`;
+  while (used.has(candidate)) {
+    candidate = `${prefixMap[type]}${nextPartNum.value++}`;
+  }
+  return candidate;
+}
+
+function allocateWireId(): string {
+  const used = new Set(montage.value.wires.map(w => w.id));
+  let candidate = `w${nextWireNum.value++}`;
+  while (used.has(candidate)) {
+    candidate = `w${nextWireNum.value++}`;
+  }
+  return candidate;
+}
+
+function onPaletteDragStart(ev: DragEvent, type: Exclude<ArduinoPartType, 'arduino-uno'>) {
+  draggingPaletteType.value = type;
+  ev.dataTransfer?.setData('application/x-arduino-part', type);
+}
+
+function addPartAtDefault(type: Exclude<ArduinoPartType, 'arduino-uno'>) {
+  const cat = getCatalogItem(type);
+  if (!cat) return;
+  const center = workbenchRef.value?.getViewportCenterGrid() ?? { x: 10, y: -22 };
+
+  // Search spiral around viewport center (and fallback breadboard center) for a valid free spot
+  const anchors = [center, { x: 10, y: -22 }];
+  for (const anchor of anchors) {
+    for (let r = 0; r <= 10; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const candidate: ArduinoPart = {
+            id: '__probe__',
+            type,
+            x: anchor.x + dx,
+            y: anchor.y + dy,
+            rot: 0,
+            props: { ...cat.defaultProps },
+          };
+          if (canPlacePartAt(candidate, montage.value.parts, montage.value.wires).valid) {
+            addPart(type, candidate.x, candidate.y);
+            return;
+          }
+        }
+      }
+    }
+  }
+  addPart(type, center.x, center.y);
+}
+
+function addPart(type: Exclude<ArduinoPartType, 'arduino-uno'>, x: number, y: number) {
+  draggingPaletteType.value = null;
+  if (isRunning.value) return;
+  if (montage.value.parts.length >= MAX_PARTS) {
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Limite atteinte (60 composants)' : 'Part limit reached (60)',
+      color: 'warning',
+    });
+    return;
+  }
+  const cat = getCatalogItem(type);
+  if (!cat) return;
+
+  const newPart: ArduinoPart = {
+    id: allocatePartId(type),
+    type,
+    x: Math.round(x),
+    y: Math.round(y),
+    rot: 0,
+    props: { ...cat.defaultProps },
+  };
+
+  const check = canPlacePartAt(newPart, montage.value.parts, montage.value.wires);
+  if (!check.valid) {
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Placement impossible sur la plaque' : 'Cannot insert here',
+      description: uiLocale.value === 'fr'
+        ? 'Toutes les pattes doivent tomber sur des trous libres.'
+        : 'All pins must land on free breadboard holes.',
+      color: 'warning',
+    });
+    return;
+  }
+
+  pushUndoSnapshot();
+  montage.value.parts.push(newPart);
+  selectedPartIds.value = new Set([newPart.id]);
+  selectedWireIds.value = new Set();
+  recordAction('part:add', { id: newPart.id, type, x: newPart.x, y: newPart.y });
+}
+
+// Track pre-drag positions so a live drag commits cleanly on drop (or reverts if invalid half-snap)
+let dragBaseline: CircuitSnapshot | null = null;
+
+function moveParts(deltas: Array<{ id: string; x: number; y: number }>, commit: boolean) {
+  if (isRunning.value) return;
+  if (!dragBaseline) {
+    dragBaseline = {
+      parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+      wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+    };
+  }
+
+  const movedIds = new Set(deltas.map(d => d.id));
+  for (const d of deltas) {
+    const p = montage.value.parts.find(x => x.id === d.id);
+    if (p) {
+      p.x = Math.round(d.x);
+      p.y = Math.round(d.y);
+    }
+  }
+
+  // Also translate bends for wires whose BOTH endpoints belong to moved parts (e.g. breadboard + snapped parts)
+  const refDelta = deltas[0];
+  const baseFirst = refDelta ? dragBaseline.parts.find(p => p.id === refDelta.id) : undefined;
+  if (refDelta && baseFirst) {
+    const bdx = Math.round(refDelta.x) - baseFirst.x;
+    const bdy = Math.round(refDelta.y) - baseFirst.y;
+    for (let i = 0; i < montage.value.wires.length; i++) {
+      const w = montage.value.wires[i]!;
+      const origW = dragBaseline.wires[i];
+      if (!origW) continue;
+      const fromPart = w.from.split(':')[0]!;
+      const toPart = w.to.split(':')[0]!;
+      if (movedIds.has(fromPart) && movedIds.has(toPart) && origW.bends.length > 0) {
+        w.bends = origW.bends.map(([bx, by]) => [bx + bdx, by + bdy] as [number, number]);
+      }
+    }
+  }
+
+  if (commit) {
+    const invalid = deltas.some((d) => {
+      const p = montage.value.parts.find(x => x.id === d.id);
+      if (!p) return false;
+      return !canPlacePartAt(p, montage.value.parts, montage.value.wires).valid;
+    });
+
+    if (invalid) {
+      montage.value.parts = dragBaseline.parts;
+      montage.value.wires = dragBaseline.wires;
+      toast.add({
+        title: uiLocale.value === 'fr' ? 'Enfichage impossible' : 'Invalid placement',
+        description: uiLocale.value === 'fr'
+          ? 'Composant à moitié posé ou trou occupé : retour à la position précédente.'
+          : 'Half-placed on breadboard or hole occupied: reverted.',
+        color: 'warning',
+      });
+    } else {
+      undoStack.value.push(dragBaseline);
+      if (undoStack.value.length > 120) undoStack.value.shift();
+      redoStack.value = [];
+      recordAction('part:move', { deltas });
+    }
+    dragBaseline = null;
+  }
+}
+
+function updatePartProp(partId: string, key: string, value: unknown) {
+  if (isRunning.value) return;
+  const p = montage.value.parts.find(x => x.id === partId);
+  if (!p) return;
+  pushUndoSnapshot();
+  p.props = { ...(p.props ?? {}), [key]: value };
+  recordAction('part:update', { id: partId, key, value });
+}
+
+function addWire(from: string, to: string, color: string, bends: [number, number][]) {
+  if (isRunning.value) return;
+  if (montage.value.wires.length >= MAX_WIRES) {
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Limite atteinte (120 fils)' : 'Wire limit reached (120)',
+      color: 'warning',
+    });
+    return;
+  }
+  pushUndoSnapshot();
+  const id = allocateWireId();
+  montage.value.wires.push({ id, from, to, color, bends });
+  selectedWireIds.value = new Set([id]);
+  selectedPartIds.value = new Set();
+  recordAction('wire:add', { id, from, to, color, bends });
+}
+
+let wireBendBaseline: CircuitSnapshot | null = null;
+
+function updateWireBends(wireId: string, bends: [number, number][], commit: boolean) {
+  if (isRunning.value) return;
+  const w = montage.value.wires.find(x => x.id === wireId);
+  if (!w) return;
+  if (!wireBendBaseline) {
+    wireBendBaseline = {
+      parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+      wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+    };
+  }
+  w.bends = bends.map(([bx, by]) => [Math.round(bx), Math.round(by)] as [number, number]);
+  if (commit) {
+    undoStack.value.push(wireBendBaseline);
+    if (undoStack.value.length > 120) undoStack.value.shift();
+    redoStack.value = [];
+    wireBendBaseline = null;
+    recordAction('wire:bends', { id: wireId, bends: w.bends });
+  }
+}
+
+function updateWireEndpoint(wireId: string, end: 'from' | 'to', pinRef: string) {
+  if (isRunning.value) return;
+  const w = montage.value.wires.find(x => x.id === wireId);
+  if (!w || w[end] === pinRef) return;
+  pushUndoSnapshot();
+  w[end] = pinRef;
+  recordAction('wire:endpoint', { id: wireId, end, pinRef });
+}
+
+function updateWireColor(wireId: string, color: string) {
+  if (isRunning.value) return;
+  const w = montage.value.wires.find(x => x.id === wireId);
+  if (!w) return;
+  pushUndoSnapshot();
+  w.color = color;
+  recordAction('wire:color', { id: wireId, color });
+}
+
+function updateWireLabel(wireId: string, label: string) {
+  if (isRunning.value) return;
+  const w = montage.value.wires.find(x => x.id === wireId);
+  if (!w) return;
+  const clean = label.trim().slice(0, 24);
+  if ((w.label ?? '') === clean) return;
+  pushUndoSnapshot();
+  if (clean) w.label = clean;
+  else delete w.label;
+  recordAction('wire:label', { id: wireId, label: clean });
+}
+
+function onSelectSelection(partIds: string[], wireIds: string[]) {
+  selectedPartIds.value = new Set(partIds);
+  selectedWireIds.value = new Set(wireIds);
+}
+
+function rotateSelected(dir: 1 | -1 = 1) {
+  if (isRunning.value || selectedPartIds.value.size === 0) return;
+  const snapshot: CircuitSnapshot = {
+    parts: JSON.parse(JSON.stringify(montage.value.parts)) as ArduinoPart[],
+    wires: JSON.parse(JSON.stringify(montage.value.wires)) as ArduinoMontage['wires'],
+  };
+
+  const step = dir === -1 ? 270 : 90;
+  for (const id of selectedPartIds.value) {
+    const p = montage.value.parts.find(x => x.id === id);
+    if (!p || p.type === 'arduino-uno') continue;
+    p.rot = (((p.rot + step) % 360) as RotationDeg);
+  }
+
+  const invalid = Array.from(selectedPartIds.value).some((id) => {
+    const p = montage.value.parts.find(x => x.id === id);
+    if (!p) return false;
+    return !canPlacePartAt(p, montage.value.parts, montage.value.wires).valid;
+  });
+
+  if (invalid) {
+    montage.value.parts = snapshot.parts;
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Rotation impossible ici' : 'Cannot rotate here',
+      description: uiLocale.value === 'fr'
+        ? 'Les pattes pivotées doivent rester sur des trous libres.'
+        : 'Rotated pins must land on free holes.',
+      color: 'warning',
+    });
+    return;
+  }
+
+  undoStack.value.push(snapshot);
+  if (undoStack.value.length > 120) undoStack.value.shift();
+  redoStack.value = [];
+  recordAction('part:rotate', { ids: Array.from(selectedPartIds.value) });
+}
+
+function deleteSelected() {
+  if (isRunning.value) return;
+  const deletableParts = Array.from(selectedPartIds.value).filter((id) => {
+    const p = montage.value.parts.find(x => x.id === id);
+    return p && p.type !== 'arduino-uno';
+  });
+  const deletableWires = Array.from(selectedWireIds.value);
+  if (deletableParts.length === 0 && deletableWires.length === 0) return;
+
+  pushUndoSnapshot();
+  const delPartSet = new Set(deletableParts);
+  const delWireSet = new Set(deletableWires);
+
+  montage.value.parts = montage.value.parts.filter(p => !delPartSet.has(p.id));
+  montage.value.wires = montage.value.wires.filter((w) => {
+    if (delWireSet.has(w.id)) return false;
+    const pFrom = w.from.split(':')[0]!;
+    const pTo = w.to.split(':')[0]!;
+    return !delPartSet.has(pFrom) && !delPartSet.has(pTo);
+  });
+
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  recordAction('selection:delete', { parts: deletableParts, wires: deletableWires });
+}
+
+function copySelected() {
+  const list = montage.value.parts.filter(p => selectedPartIds.value.has(p.id) && p.type !== 'arduino-uno');
+  if (list.length === 0) return;
+  const copiedIds = new Set(list.map(p => p.id));
+  const internalWires = montage.value.wires.filter((w) => {
+    const pFrom = w.from.split(':')[0]!;
+    const pTo = w.to.split(':')[0]!;
+    return copiedIds.has(pFrom) && copiedIds.has(pTo);
+  });
+  clipboardData.value = {
+    parts: JSON.parse(JSON.stringify(list)) as ArduinoPart[],
+    wires: JSON.parse(JSON.stringify(internalWires)) as ArduinoWire[],
+  };
+}
+
+function pasteClipboard() {
+  if (isRunning.value || clipboardData.value.parts.length === 0) return;
+  if (montage.value.parts.length + clipboardData.value.parts.length > MAX_PARTS) return;
+  pushUndoSnapshot();
+
+  const idMap = new Map<string, string>();
+  const newPartIds: string[] = [];
+  for (const src of clipboardData.value.parts) {
+    const newId = allocatePartId(src.type);
+    idMap.set(src.id, newId);
+    const copy: ArduinoPart = {
+      ...JSON.parse(JSON.stringify(src)) as ArduinoPart,
+      id: newId,
+      x: src.x + 2,
+      y: src.y + 2,
+    };
+    montage.value.parts.push(copy);
+    newPartIds.push(newId);
+  }
+
+  const newWireIds: string[] = [];
+  for (const w of clipboardData.value.wires) {
+    if (montage.value.wires.length >= MAX_WIRES) break;
+    const [fromPart, fromPin] = w.from.split(':');
+    const [toPart, toPin] = w.to.split(':');
+    const mappedFrom = fromPart && idMap.has(fromPart) ? `${idMap.get(fromPart)}:${fromPin}` : w.from;
+    const mappedTo = toPart && idMap.has(toPart) ? `${idMap.get(toPart)}:${toPin}` : w.to;
+    const wid = allocateWireId();
+    montage.value.wires.push({
+      id: wid,
+      from: mappedFrom,
+      to: mappedTo,
+      color: w.color,
+      bends: w.bends.map(([bx, by]) => [bx + 2, by + 2] as [number, number]),
+    });
+    newWireIds.push(wid);
+  }
+
+  selectedPartIds.value = new Set(newPartIds);
+  selectedWireIds.value = new Set(newWireIds);
+  recordAction('selection:paste', { parts: newPartIds, wires: newWireIds });
+}
+
+function duplicateSelected() {
+  copySelected();
+  pasteClipboard();
+}
+
+function resetWorkbench() {
+  if (isRunning.value) return;
+  pushUndoSnapshot();
+  montage.value.parts = [
+    { id: 'uno', type: 'arduino-uno', x: 0, y: 0, rot: 0 },
+    { id: 'bb1', type: 'breadboard-400', x: 0, y: -24, rot: 0 },
+  ];
+  montage.value.wires = [];
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  recordAction('workbench:reset', {});
+  nextTick(() => workbenchRef.value?.fitToScreen());
+}
+
+// ---- Named saved montages (#11) ----
+function loadSavesFromStorage() {
+  try {
+    const raw = localStorage.getItem(SAVES_KEY);
+    if (raw) savedMontages.value = JSON.parse(raw) as SavedMontage[];
+  } catch {
+    savedMontages.value = [];
+  }
+}
+
+function persistSaves() {
+  try {
+    localStorage.setItem(SAVES_KEY, JSON.stringify(savedMontages.value));
+  } catch {
+    // storage full / unavailable: ignore
+  }
+}
+
+function openSaveModal() {
+  if (isRunning.value) return;
+  saveNameInput.value = `Montage ${new Date().toLocaleDateString()}`;
+  showSaveModal.value = true;
+}
+
+function confirmSaveMontage() {
+  const name = saveNameInput.value.trim().slice(0, 40);
+  if (!name) return;
+  const data = JSON.parse(JSON.stringify(montage.value)) as ArduinoMontage;
+  const existing = savedMontages.value.find(s => s.name === name);
+  if (existing) {
+    existing.data = data;
+    existing.savedAt = Date.now();
+  } else {
+    savedMontages.value.unshift({ id: `save_${Date.now()}`, name, savedAt: Date.now(), data });
+  }
+  if (savedMontages.value.length > 30) savedMontages.value = savedMontages.value.slice(0, 30);
+  persistSaves();
+  showSaveModal.value = false;
+  toast.add({
+    title: uiLocale.value === 'fr' ? 'Montage sauvegardé' : 'Montage saved',
+    description: name,
+    color: 'success',
+  });
+}
+
+function loadSavedMontage(id: string) {
+  const s = savedMontages.value.find(x => x.id === id);
+  if (!s) return;
+  stopSimulation();
+  runtime?.clearEeprom();
+  montage.value = JSON.parse(JSON.stringify(s.data)) as ArduinoMontage;
+  compilerProblems.value = [];
+  compileResult.value = null;
+  undoStack.value = [];
+  redoStack.value = [];
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  recordAction('montage:load-saved', { id: s.id, name: s.name });
+  nextTick(() => workbenchRef.value?.fitToScreen());
+}
+
+function deleteSavedMontage(id: string) {
+  savedMontages.value = savedMontages.value.filter(s => s.id !== id);
+  persistSaves();
+}
+
+const savesMenuItems = computed<DropdownMenuItem[][]>(() => {
+  const header: DropdownMenuItem[] = [{
+    label: uiLocale.value === 'fr' ? 'Sauvegarder le montage actuel…' : 'Save current montage…',
+    icon: 'i-heroicons-bookmark',
+    onSelect: openSaveModal,
+  }];
+  const saves: DropdownMenuItem[] = savedMontages.value.length === 0
+    ? [{ label: uiLocale.value === 'fr' ? '(aucun montage sauvegardé)' : '(no saved montages)', disabled: true }]
+    : savedMontages.value.map(s => ({
+      label: s.name,
+      icon: 'i-heroicons-cpu-chip',
+      onSelect: () => loadSavedMontage(s.id),
+    }));
+  return [header, saves];
+});
+
+// ---- Image export (#12) ----
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportMontageSvg() {
+  const svgStr = workbenchRef.value?.exportSvgMarkup(false);
+  if (!svgStr) {
+    toast.add({ title: uiLocale.value === 'fr' ? 'Rien à exporter' : 'Nothing to export', color: 'warning' });
+    return;
+  }
+  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'montage-arduino.svg');
+}
+
+function exportMontagePng() {
+  const svgStr = workbenchRef.value?.exportSvgMarkup(false);
+  if (!svgStr) {
+    toast.add({ title: uiLocale.value === 'fr' ? 'Rien à exporter' : 'Nothing to export', color: 'warning' });
+    return;
+  }
+  const svgUrl = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+  const img = new Image();
+  img.onload = () => {
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, img.width * scale);
+    canvas.height = Math.max(1, img.height * scale);
+    const ctx = canvas.getContext('2d');
+    URL.revokeObjectURL(svgUrl);
+    if (!ctx) return;
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob((png) => {
+      if (png) downloadBlob(png, 'montage-arduino.png');
+    }, 'image/png');
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(svgUrl);
+    toast.add({ title: uiLocale.value === 'fr' ? 'Export impossible' : 'Export failed', color: 'error' });
+  };
+  img.src = svgUrl;
+}
+
+const exportMenuItems = computed<DropdownMenuItem[][]>(() => [[
+  { label: uiLocale.value === 'fr' ? 'Image PNG' : 'PNG image', icon: 'i-heroicons-photo', onSelect: exportMontagePng },
+  { label: 'SVG', icon: 'i-heroicons-code-bracket', onSelect: exportMontageSvg },
+]]);
+
+function loadExample(exampleId: string) {
+  const ex = ARDUINO_EXAMPLES.find(e => e.id === exampleId);
+  if (!ex) return;
+  stopSimulation();
+  runtime?.clearEeprom();
+  montage.value = JSON.parse(JSON.stringify(ex.montage)) as ArduinoMontage;
+  compilerProblems.value = [];
+  compileResult.value = null;
+  undoStack.value = [];
+  redoStack.value = [];
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  recordAction('example:load', { id: exampleId });
+  nextTick(() => workbenchRef.value?.fitToScreen());
+}
+
+// Launch / Compilation / Simulation
+async function handleLaunchOrRestart() {
+  // A replayed course launches the simulation itself; a paused recording changes nothing.
+  if (compiling.value || course.mode === 'watch' || course.recPaused) return;
+  compilerProblems.value = [];
+
+  // Blocking pre-launch checks (5V-GND short, empty or >100KB code)
+  const blocking = preLaunchProblems.value.filter(p => p.severity === 'error');
+  if (blocking.length > 0) {
+    bottomTab.value = 'problems';
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Lancement bloqué' : 'Launch Blocked',
+      description: blocking[0]!.message,
+      color: 'error',
+    });
+    return;
+  }
+
+  compiling.value = true;
+  try {
+    const res = await $fetch<CompileResponse>('/api/arduino/compile', {
+      method: 'POST',
+      body: { board: 'uno', code: montage.value.code.text },
+    });
+
+    if (!res.ok) {
+      compilerProblems.value = res.errors.map((err, idx) => ({
+        id: `cmp:${idx}:${err.line}`,
+        severity: 'error',
+        source: 'compiler',
+        line: err.line,
+        column: err.column,
+        message: translateCompileError(err, uiLocale.value),
+        rawMessage: err.raw,
+      }));
+      bottomTab.value = 'problems';
+      course.onCompileFailed(res.errors);
+      toast.add({
+        title: uiLocale.value === 'fr' ? 'Erreur de compilation' : 'Compilation Failed',
+        description: compilerProblems.value[0]?.message ?? '',
+        color: 'error',
+      });
+      return;
+    }
+
+    compileResult.value = res;
+    // The compiler's warnings do not prevent the launch; they are listed in Problems.
+    compilerProblems.value = res.warnings.map((warning, idx) => ({
+      id: `cmp:w${idx}:${warning.line}`,
+      severity: 'warning',
+      source: 'compiler',
+      line: warning.line,
+      column: warning.column,
+      message: warning.raw,
+    }));
+    startSimulation(res.hex);
+    course.onSimStarted(res);
+  } catch (err) {
+    const fr = uiLocale.value === 'fr';
+    const failure = err as { statusCode?: number; data?: { data?: { retryAfterSeconds?: number } } };
+    let title = fr ? 'Service de compilation indisponible' : 'Compilation service unavailable';
+    let description = fr
+      ? 'Impossible de joindre le compilateur. Votre montage est intact : réessayez dans un instant.'
+      : 'The compiler could not be reached. Your circuit is intact: retry in a moment.';
+    if (failure.statusCode === 429) {
+      const wait = failure.data?.data?.retryAfterSeconds ?? 60;
+      title = fr ? 'Trop de compilations' : 'Too many compilations';
+      description = fr
+        ? `La limite par minute est atteinte. Réessayez dans ${wait} s.`
+        : `The per-minute limit is reached. Retry in ${wait} s.`;
+    } else if (failure.statusCode === 413) {
+      title = fr ? 'Programme trop long' : 'Program too long';
+      description = fr ? 'Le programme dépasse la limite de 100 Ko.' : 'The program exceeds the 100 KB limit.';
+    }
+    toast.add({
+      title,
+      description,
+      color: 'error',
+      actions: failure.statusCode === 413
+        ? undefined
+        : [{ label: fr ? 'Réessayer' : 'Retry', onClick: () => { void handleLaunchOrRestart(); } }],
+    });
+    console.error('[Arduino Compile Error]', err);
+  } finally {
+    compiling.value = false;
+  }
+}
+
+function flushSerialBuffer() {
+  if (pendingSerialChunks.length === 0) return;
+  const combined = pendingSerialChunks.join('');
+  pendingSerialChunks = [];
+  // Keep last 2,000 lines (spec)
+  const incoming = combined.split(/(?<=\n)/);
+  serialLines.value.push(...incoming);
+  if (serialLines.value.length > 2000) {
+    serialLines.value.splice(0, serialLines.value.length - 2000);
+  }
+}
+
+/** Adds text to the serial monitor, which redraws at most thirty times a second. */
+function showSerialText(chunk: string) {
+  pendingSerialChunks.push(chunk);
+  if (!serialFlushTimer) {
+    serialFlushTimer = setTimeout(() => {
+      serialFlushTimer = null;
+      flushSerialBuffer();
+    }, 33);
+  }
+}
+
+function getRuntime(): ArduinoRuntime {
+  runtime ??= new ArduinoRuntime({
+    onSnapshot: (snap) => {
+      // A course that holds what its simulation showed is drawn from its recording:
+      // the simulation computed alongside stays out of sight.
+      if (!course.simHidden) simSnap.value = snap;
+      course.onSimSnapshot(snap);
+    },
+    onSerialText: (chunk) => {
+      if (course.onSimOutput(chunk)) return;
+      // In a replayed course the tabs follow the recording, which already holds this switch.
+      if (!openedSerialOnFirstByte && course.mode !== 'watch') {
+        openedSerialOnFirstByte = true;
+        bottomTab.value = 'serial';
+      }
+      showSerialText(chunk);
+    },
+    onActionLog: (entry) => {
+      actionLog.value.push(entry);
+      if (actionLog.value.length > 500) actionLog.value.shift();
+      course.onSimAction(entry);
+    },
+    onStarted: eeprom => course.onSimEeprom(eeprom),
+    // Also reached when a replayed course resets the board, at the exact instant it did.
+    onBoardReset: () => {
+      if (course.onSimBoardReset()) return;
+      serialLines.value = [];
+      pendingSerialChunks = [];
+    },
+    onError: (message) => {
+      toast.add({
+        title: uiLocale.value === 'fr' ? 'La simulation s’est arrêtée' : 'The simulation stopped',
+        description: message,
+        color: 'error',
+      });
+      console.error('[Arduino Simulation Error]', message);
+    },
+  });
+  return runtime;
+}
+
+// The serial monitor opens on the first character received after a launch.
+let openedSerialOnFirstByte = false;
+
+function startSimulation(hex: string) {
+  stopSimulation();
+  // Clear Serial on Launch (preserved on Stop per spec)
+  serialLines.value = [];
+  pendingSerialChunks = [];
+  openedSerialOnFirstByte = false;
+  getRuntime().start(montage.value, hex, uiLocale.value);
+}
+
+function stopSimulation() {
+  course.onSimStopped();
+  if (serialFlushTimer) {
+    clearTimeout(serialFlushTimer);
+    serialFlushTimer = null;
+  }
+  flushSerialBuffer();
+  runtime?.stop();
+  simSnap.value = {
+    ...simSnap.value,
+    running: false,
+    paused: false,
+    autoPauseReason: null,
+    ledL: false,
+    ledTX: false,
+    ledRX: false,
+    componentVisuals: {},
+    pinOverload: {},
+    problems: [],
+  };
+}
+
+function resumeSimulation() {
+  runtime?.resume();
+}
+
+function onSimButtonState(partId: string, pressed: boolean) {
+  runtime?.setButtonPressed(partId, pressed);
+}
+
+function onSimSensorChange(partId: string, patch: Record<string, number>) {
+  // Update montage live props too so visual readout updates immediately
+  const p = montage.value.parts.find(x => x.id === partId);
+  if (p) p.props = { ...(p.props ?? {}), ...patch };
+  runtime?.updateSensorOrDial(partId, patch);
+}
+
+function onUnoReset() {
+  if (isRunning.value) {
+    serialLines.value = [];
+    runtime?.resetBoard();
+  }
+}
+
+function onSendSerial(text: string) {
+  runtime?.sendSerialInput(text);
+}
+
+// Share / JSON Modal
+function openShareModal() {
+  const json = JSON.stringify(montage.value, null, 2);
+  jsonEditorText.value = json;
+  try {
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(montage.value))));
+    shareUrl.value = `${window.location.origin}${window.location.pathname}#m=${encoded}`;
+  } catch {
+    shareUrl.value = window.location.href;
+  }
+  showShareModal.value = true;
+}
+
+async function copyShareLink() {
+  try {
+    await navigator.clipboard.writeText(shareUrl.value);
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Lien copié' : 'Link copied',
+      color: 'success',
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function downloadJson() {
+  const blob = new Blob([jsonEditorText.value], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'montage-arduino.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJson() {
+  try {
+    const parsed = JSON.parse(jsonEditorText.value) as ArduinoMontage;
+    if (!parsed || parsed.format !== 1 || !Array.isArray(parsed.parts) || !Array.isArray(parsed.wires)) {
+      throw new Error('Invalid format');
+    }
+    if (new TextEncoder().encode(jsonEditorText.value).length > MAX_MONTAGE_BYTES) {
+      throw new Error('Montage > 200 KB');
+    }
+    stopSimulation();
+    runtime?.clearEeprom();
+    montage.value = parsed;
+    showShareModal.value = false;
+    nextTick(() => workbenchRef.value?.fitToScreen());
+  } catch {
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'JSON invalide' : 'Invalid JSON',
+      color: 'error',
+    });
+  }
+}
+
+// Auto-save 1s after last change
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+watch(montage, () => {
+  // A course shows its own montage, and an attempt is kept with the course: neither replaces the visitor's work.
+  if (inCourse.value) return;
+  autoSaving.value = true;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(montage.value));
+    } catch {
+      // ignore storage quota errors
+    }
+    autoSaving.value = false;
+  }, 1000);
+}, { deep: true });
+
+// Global Keyboard Shortcuts (ignored when typing inside Monaco / input / textarea)
+function onGlobalKeyDown(ev: KeyboardEvent) {
+  const target = ev.target as HTMLElement | null;
+  const inInput = target && (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    Boolean(target.closest('.monaco-editor'))
+  );
+
+  // While a course plays, the keyboard drives the player (Space, arrows) and nothing else.
+  if (course.mode === 'watch') {
+    const tag = target?.tagName ?? '';
+    const typing = target && !target.closest('.monaco-editor') && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+    if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === ' ') {
+      // A focused button takes Space for itself: the one just clicked must not act twice.
+      if (tag === 'BUTTON') return;
+      ev.preventDefault();
+      course.togglePlay();
+    } else if (ev.key === 'ArrowLeft') {
+      ev.preventDefault();
+      course.skip(-1);
+    } else if (ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      course.skip(1);
+    }
+    return;
+  }
+  if (course.mode === 'recording' && course.recPaused) return;
+
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+    ev.preventDefault();
+    void handleLaunchOrRestart();
+    return;
+  }
+
+  if (ev.defaultPrevented || inInput || isRunning.value) return;
+
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === 'z') {
+    ev.preventDefault();
+    if (ev.shiftKey) redoCircuit();
+    else undoCircuit();
+    return;
+  }
+  if (mod && ev.key.toLowerCase() === 'c') {
+    ev.preventDefault();
+    copySelected();
+    return;
+  }
+  if (mod && ev.key.toLowerCase() === 'v') {
+    ev.preventDefault();
+    pasteClipboard();
+    return;
+  }
+  if (mod && ev.key.toLowerCase() === 'd') {
+    ev.preventDefault();
+    duplicateSelected();
+    return;
+  }
+  if (ev.key.toLowerCase() === 'r' && !mod) {
+    ev.preventDefault();
+    rotateSelected(ev.shiftKey ? -1 : 1);
+    return;
+  }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') {
+    ev.preventDefault();
+    deleteSelected();
+    return;
+  }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+    const dx = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    const dy = ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
+    if (selectedPartIds.value.size > 0) {
+      ev.preventDefault();
+      const deltas = Array.from(selectedPartIds.value)
+        .map(id => montage.value.parts.find(p => p.id === id))
+        .filter((p): p is ArduinoPart => !!p && !p.props?.locked)
+        .map(p => ({ id: p.id, x: p.x + dx, y: p.y + dy }));
+      moveParts(deltas, true);
+    } else if (selectedWireIds.value.size > 0) {
+      ev.preventDefault();
+      for (const wid of selectedWireIds.value) {
+        const w = montage.value.wires.find(x => x.id === wid);
+        if (!w) continue;
+        if (w.bends.length > 0) {
+          const next = w.bends.map(([bx, by]) => [bx + dx, by + dy] as [number, number]);
+          updateWireBends(w.id, next, true);
+        } else {
+          const fp = getPinWorldPosition(montage.value.parts, w.from);
+          const tp = getPinWorldPosition(montage.value.parts, w.to);
+          if (fp && tp) {
+            const mx = Math.round((fp.x + tp.x) / 2) + dx;
+            const my = Math.round((fp.y + tp.y) / 2) + dy;
+            updateWireBends(w.id, [[mx, my]], true);
+          }
+        }
+      }
+    }
+  }
+}
+
+// Auto-pause on hidden tab
+function onVisibilityChange() {
+  // A replayed course pauses itself, and with it its simulation.
+  if (!runtime || !simSnap.value.running || course.mode === 'watch') return;
+  if (document.hidden) {
+    runtime.pause('hidden');
+  } else if (simSnap.value.paused && simSnap.value.autoPauseReason === 'hidden') {
+    runtime.resume();
+  }
+}
+
+onMounted(() => {
+  // Restore from URL share hash or localStorage
+  try {
+    if (window.location.hash.startsWith('#m=')) {
+      const raw = decodeURIComponent(escape(atob(window.location.hash.slice(3))));
+      const parsed = JSON.parse(raw) as ArduinoMontage;
+      if (parsed?.format === 1 && Array.isArray(parsed.parts)) {
+        montage.value = parsed;
+      }
+    } else {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ArduinoMontage;
+        if (parsed?.format === 1 && Array.isArray(parsed.parts)) {
+          montage.value = parsed;
+        }
+      }
+    }
+  } catch {
+    // fallback to default starter montage
+  }
+
+  loadSavesFromStorage();
+  // A link to a published course: /arduino?course=<id of the rOOm course>
+  const linked = route.query.course;
+  if (typeof linked === 'string' && linked) void course.openPublishedCourse(linked);
+  window.addEventListener('keydown', onGlobalKeyDown);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onGlobalKeyDown);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  if (saveTimer) clearTimeout(saveTimer);
+  stopSimulation();
+  runtime?.dispose();
+  runtime = null;
+});
+</script>

@@ -1,0 +1,387 @@
+<template>
+  <div
+    class="shrink-0 border-t bg-white dark:bg-gray-900 px-3 py-2 flex flex-col gap-1.5"
+    :class="trying ? 'border-amber-400 dark:border-amber-500' : 'border-gray-200 dark:border-gray-800'"
+    data-testid="course-player"
+  >
+    <!-- The viewer has the workshop: say so, and offer the way back. -->
+    <div
+      v-if="trying"
+      class="flex items-center justify-between gap-3 text-xs px-2 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+    >
+      <span class="flex items-center gap-1.5 min-w-0">
+        <UIcon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
+        <span class="truncate">
+          {{ fr
+            ? `Vous avez la main : modifiez et simulez librement. Le cours est en pause à ${format(tryAt)}.`
+            : `You have control: edit and simulate freely. The course is paused at ${format(tryAt)}.` }}
+        </span>
+      </span>
+      <span class="flex items-center gap-1.5 shrink-0">
+        <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
+          {{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}
+        </UButton>
+        <UButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="emit('return')">
+          {{ fr ? 'Revenir au cours' : 'Back to the course' }}
+        </UButton>
+      </span>
+    </div>
+
+    <!-- Timeline: chapters above the bar, attempts below it. -->
+    <div
+      ref="trackRef"
+      class="relative h-5 flex items-center cursor-pointer group"
+      role="slider"
+      tabindex="0"
+      :aria-label="fr ? 'Position dans le cours' : 'Position in the course'"
+      :aria-valuemin="0"
+      :aria-valuemax="Math.round(duration / 1000)"
+      :aria-valuenow="Math.round(shownTime / 1000)"
+      :aria-valuetext="format(shownTime)"
+      data-testid="course-timeline"
+      @pointerdown="startScrub"
+      @keydown.left.prevent.stop="emit('skip', -1)"
+      @keydown.right.prevent.stop="emit('skip', 1)"
+    >
+      <div class="absolute inset-x-0 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700" />
+      <div class="absolute left-0 h-1.5 rounded-full bg-violet-600" :style="{ width: `${percent(shownTime)}%` }" />
+      <span
+        v-for="(chapter, index) in chapters"
+        :key="`c${index}`"
+        class="absolute top-0.5 w-0.5 h-4 bg-gray-500 dark:bg-gray-300 pointer-events-none"
+        :style="{ left: `${percent(chapter.t)}%` }"
+        :title="chapter.title"
+      />
+      <button
+        v-for="attempt in attempts"
+        :key="attempt.id"
+        class="absolute -bottom-0.5 size-2.5 -ml-1 rounded-full bg-amber-500 ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
+        :style="{ left: `${percent(attempt.t)}%` }"
+        :title="fr ? `Votre essai à ${format(attempt.t)}` : `Your attempt at ${format(attempt.t)}`"
+        @pointerdown.stop
+        @click.stop="emit('open-attempt', attempt.id)"
+      />
+      <div
+        class="absolute size-3 -ml-1.5 rounded-full bg-violet-600 ring-2 ring-white dark:ring-gray-900 opacity-0 group-hover:opacity-100 transition-opacity"
+        :class="{ 'opacity-100': scrubbing }"
+        :style="{ left: `${percent(shownTime)}%` }"
+      />
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-1 min-w-0">
+        <UButton
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-backward"
+          :title="fr ? 'Reculer de 10 secondes (←)' : 'Back 10 seconds (←)'"
+          @click="emit('skip', -1)"
+        />
+        <UButton
+          size="sm"
+          color="primary"
+          :icon="status === 'playing' || status === 'waiting' ? 'i-heroicons-pause' : status === 'ended' ? 'i-heroicons-arrow-path' : 'i-heroicons-play'"
+          :title="fr ? 'Lecture / pause (Espace)' : 'Play / pause (Space)'"
+          data-testid="course-play"
+          @click="playOrReturn"
+          @keydown.space.prevent.stop="!$event.repeat && playOrReturn()"
+          @keyup.space.prevent
+        />
+        <UButton
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-forward"
+          :title="fr ? 'Avancer de 10 secondes (→)' : 'Forward 10 seconds (→)'"
+          @click="emit('skip', 1)"
+        />
+        <span class="font-mono text-xs tabular-nums text-gray-600 dark:text-gray-300 ml-1" data-testid="course-time">
+          {{ format(shownTime) }} / {{ format(duration) }}
+        </span>
+        <span class="text-xs font-medium truncate ml-2 hidden md:inline">{{ title }}</span>
+        <span v-if="currentChapter" class="text-xs text-gray-500 truncate hidden lg:inline">· {{ currentChapter.title }}</span>
+        <span
+          v-if="status === 'waiting' || (simBehind && !trying)"
+          class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 ml-2 shrink-0"
+          data-testid="course-waiting"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
+          {{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <!-- Chapters -->
+        <UPopover>
+          <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
+            {{ fr ? 'Chapitres' : 'Chapters' }} ({{ chapters.length }})
+          </UButton>
+          <template #content>
+            <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
+              <p v-if="chapters.length === 0" class="text-gray-400 text-center py-2">
+                {{ fr ? 'Ce cours n’a pas de chapitre.' : 'This course has no chapter.' }}
+              </p>
+              <div
+                v-for="(chapter, index) in chapters"
+                :key="index"
+                class="flex items-center gap-1.5 px-1.5 py-1 rounded"
+                :class="index === currentChapterIndex ? 'bg-violet-50 dark:bg-violet-950/40' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
+              >
+                <button class="font-mono text-violet-600 dark:text-violet-400 shrink-0" @click="emit('seek', chapter.t)">
+                  {{ format(chapter.t) }}
+                </button>
+                <input
+                  v-if="canEditChapters"
+                  :value="chapter.title"
+                  maxlength="80"
+                  class="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-violet-500 outline-none"
+                  :aria-label="fr ? 'Titre du chapitre' : 'Chapter title'"
+                  @change="emit('rename-chapter', index, ($event.target as HTMLInputElement).value)"
+                >
+                <button v-else class="flex-1 min-w-0 text-left truncate" @click="emit('seek', chapter.t)">
+                  {{ chapter.title }}
+                </button>
+                <UButton
+                  v-if="canEditChapters"
+                  size="xs"
+                  variant="ghost"
+                  color="error"
+                  icon="i-heroicons-trash"
+                  :title="fr ? 'Supprimer le chapitre' : 'Delete the chapter'"
+                  @click="emit('remove-chapter', index)"
+                />
+              </div>
+              <UButton
+                v-if="canEditChapters"
+                size="xs"
+                variant="soft"
+                color="neutral"
+                icon="i-heroicons-plus"
+                block
+                :disabled="trying"
+                @click="emit('add-chapter')"
+              >
+                {{ fr ? `Nouveau chapitre à ${format(shownTime)}` : `New chapter at ${format(shownTime)}` }}
+              </UButton>
+            </div>
+          </template>
+        </UPopover>
+
+        <!-- Attempts -->
+        <UPopover v-if="attempts.length > 0">
+          <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-beaker" trailing-icon="i-heroicons-chevron-up-20-solid">
+            {{ fr ? 'Essais' : 'Attempts' }} ({{ attempts.length }})
+          </UButton>
+          <template #content>
+            <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
+              <div
+                v-for="attempt in attempts"
+                :key="attempt.id"
+                class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <button class="flex-1 min-w-0 text-left" @click="emit('open-attempt', attempt.id)">
+                  <span class="font-mono text-amber-600 dark:text-amber-400">{{ format(attempt.t) }}</span>
+                  <span class="text-gray-500 ml-1.5">{{ new Date(attempt.savedAt).toLocaleString(fr ? 'fr-FR' : 'en-US') }}</span>
+                </button>
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  icon="i-heroicons-bookmark"
+                  :title="fr ? 'Copier dans Mes montages' : 'Copy to My montages'"
+                  @click="emit('keep-attempt', attempt.id)"
+                />
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  color="error"
+                  icon="i-heroicons-trash"
+                  :title="fr ? 'Supprimer l’essai' : 'Delete the attempt'"
+                  @click="emit('remove-attempt', attempt.id)"
+                />
+              </div>
+            </div>
+          </template>
+        </UPopover>
+
+        <!-- Speed -->
+        <UDropdownMenu :items="rateItems">
+          <UButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vitesse de lecture' : 'Playback speed'">
+            {{ rate }}×
+          </UButton>
+        </UDropdownMenu>
+
+        <!-- The simulation is being computed up to this instant, to hand it over still running -->
+        <span
+          v-if="!trying && preparing"
+          class="flex items-center gap-1 pl-2 rounded-md bg-amber-50 dark:bg-amber-950/40 text-[11px] text-amber-800 dark:text-amber-200"
+          data-testid="course-preparing"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
+          {{ fr ? 'Préparation de la simulation…' : 'Preparing the simulation…' }}
+          <span class="font-mono tabular-nums">{{ Math.floor(prepareProgress * 100) }} %</span>
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            data-testid="course-take-control-now"
+            :title="fr
+              ? 'Recevoir le montage et le programme tout de suite, et lancer la simulation soi-même'
+              : 'Get the circuit and the program right away, and launch the simulation yourself'"
+            @click="emit('take-control-now')"
+          >
+            {{ fr ? 'Sans attendre' : 'Do not wait' }}
+          </UButton>
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-heroicons-x-mark"
+            :title="fr ? 'Annuler' : 'Cancel'"
+            @click="emit('cancel-take-control')"
+          />
+        </span>
+        <UButton
+          v-else-if="!trying"
+          size="xs"
+          variant="soft"
+          :color="canTakeControl ? 'primary' : 'neutral'"
+          icon="i-heroicons-hand-raised"
+          data-testid="course-take-control"
+          :title="canTakeControl
+            ? (fr ? 'Recevoir une copie du montage et du programme à cet instant' : 'Get a copy of the circuit and the program at this instant')
+            : (fr ? 'Un compte est nécessaire pour reprendre la main' : 'An account is needed to take control')"
+          @click="emit('take-control')"
+        >
+          {{ fr ? 'Reprendre la main' : 'Take control' }}
+        </UButton>
+
+        <UButton
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-arrows-pointing-out"
+          :title="fr ? 'Plein écran' : 'Full screen'"
+          data-testid="course-fullscreen"
+          @click="emit('fullscreen')"
+        />
+        <UButton
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-x-mark"
+          :title="fr ? 'Fermer le cours' : 'Close the course'"
+          data-testid="course-close"
+          @click="emit('close')"
+        />
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { DropdownMenuItem } from '#ui/types';
+import { chapterIndexAt, PLAYBACK_RATES, type PlayerStatus } from '~/lib/arduino/course/player';
+import type { StoredAttempt } from '~/lib/arduino/course/store';
+import type { CourseChapter } from '~/lib/arduino/course/types';
+
+const props = defineProps<{
+  title: string;
+  time: number;
+  duration: number;
+  status: PlayerStatus;
+  rate: number;
+  simBehind: boolean;
+  chapters: CourseChapter[];
+  attempts: StoredAttempt[];
+  canEditChapters: boolean;
+  canTakeControl: boolean;
+  /** Control was asked for and the simulation is still being computed up to that instant (0 to 1). */
+  preparing: boolean;
+  prepareProgress: number;
+  /** The viewer took control and works on their own copy. */
+  trying: boolean;
+  tryAt: number;
+  locale: 'fr' | 'en';
+}>();
+
+const emit = defineEmits<{
+  'toggle': [];
+  'seek': [time: number];
+  'skip': [direction: 1 | -1];
+  'rate': [rate: number];
+  'take-control': [];
+  'take-control-now': [];
+  'cancel-take-control': [];
+  'return': [];
+  'open-attempt': [id: string];
+  'remove-attempt': [id: string];
+  'keep-attempt': [id: string];
+  'keep-current': [];
+  'add-chapter': [];
+  'rename-chapter': [index: number, title: string];
+  'remove-chapter': [index: number];
+  'fullscreen': [];
+  'close': [];
+}>();
+
+const fr = computed(() => props.locale === 'fr');
+const trackRef = ref<HTMLElement | null>(null);
+const scrubbing = ref(false);
+const scrubTime = ref(0);
+
+/** While the viewer drags along the bar, the bar follows the pointer; the course jumps on release. */
+const shownTime = computed(() => (scrubbing.value ? scrubTime.value : props.time));
+const currentChapterIndex = computed(() => chapterIndexAt(props.chapters, shownTime.value));
+const currentChapter = computed(() => props.chapters[currentChapterIndex.value] ?? null);
+
+const rateItems = computed<DropdownMenuItem[][]>(() => [
+  PLAYBACK_RATES.map(value => ({
+    label: `${value}×`,
+    icon: value === props.rate ? 'i-heroicons-check' : undefined,
+    onSelect: () => emit('rate', value),
+  })),
+]);
+
+/** The round button: plays or pauses the course, or leads back to it when the viewer has control. */
+function playOrReturn() {
+  if (props.trying) emit('return');
+  else emit('toggle');
+}
+
+function percent(t: number): number {
+  if (props.duration <= 0) return 0;
+  return Math.min(100, Math.max(0, (t / props.duration) * 100));
+}
+
+function format(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function timeAt(clientX: number): number {
+  const rect = trackRef.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return 0;
+  return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * props.duration;
+}
+
+function startScrub(event: PointerEvent) {
+  if (event.button !== 0) return;
+  scrubbing.value = true;
+  scrubTime.value = timeAt(event.clientX);
+  const move = (ev: PointerEvent) => {
+    scrubTime.value = timeAt(ev.clientX);
+  };
+  const up = (ev: PointerEvent) => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    scrubbing.value = false;
+    emit('seek', timeAt(ev.clientX));
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+</script>

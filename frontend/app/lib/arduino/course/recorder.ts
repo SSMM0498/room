@@ -1,0 +1,373 @@
+import type { ActionLogEntry, ArduinoMontage, CompileErrorItem, SimulationSnapshot } from '~/types/arduino';
+import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, initialCourseState, viewOf } from './state';
+import type {
+  CourseChapter,
+  CourseEvent,
+  CourseProgram,
+  CourseRecording,
+  CourseSnapshot,
+  CourseState,
+  CourseUiState,
+  ViewRect,
+} from './types';
+import { COURSE_FORMAT, COURSE_KIND } from './types';
+
+/** The complete state is kept this often, so playback can jump anywhere quickly. */
+export const SNAPSHOT_INTERVAL_MS = 10_000;
+/** How often the simulation reports where it is, while it runs. */
+const SIM_CLOCK_INTERVAL_MS = 250;
+const POINTER_INTERVAL_MS = 50;
+const VIEW_INTERVAL_MS = 100;
+/** What the simulation shows is recorded at most this often: thirty times a second. */
+export const SIM_VIEW_INTERVAL_MS = 33;
+
+export interface RecorderOptions {
+  montage: ArduinoMontage;
+  ui?: Partial<CourseUiState>;
+  /** The text already in the serial monitor when the recording starts. */
+  out?: string;
+  locale: 'fr' | 'en';
+  /** A clock in milliseconds that never goes back, e.g. `performance.now`. */
+  now: () => number;
+}
+
+/** `Omit` applied to each member of a union, so every kind of event keeps its own fields. */
+type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
+type NewEvent = DistributiveOmit<CourseEvent, 't'>;
+
+/**
+ * Records a course: turns what the instructor does in the workshop into a list
+ * of dated events.
+ *
+ * It does not listen to anything by itself: the page tells it what happened
+ * (`captureMontage`, `setTab`, `simStarted`, …). Its clock stops while the
+ * recording is paused, so the voice and the actions stay together.
+ */
+export class CourseRecorder {
+  private readonly now: () => number;
+  private readonly locale: 'fr' | 'en';
+  private readonly initial: CourseState;
+  private readonly state: CourseState;
+  private readonly events: CourseEvent[] = [];
+  private readonly snapshots: CourseSnapshot[] = [];
+  private readonly chapters: CourseChapter[] = [];
+  private readonly programs: Record<string, CourseProgram> = {};
+
+  private running = false;
+  private finished = false;
+  /** Time recorded before the current stretch. */
+  private elapsed = 0;
+  private resumedAt = 0;
+
+  private lastSnapshotT = 0;
+  private lastPointerT = -Infinity;
+  private lastViewT = -Infinity;
+  private pendingView: ViewRect | null = null;
+  private lastSimClockT = -Infinity;
+  private lastSimViewT = -Infinity;
+  /** Index of the first event after the serial monitor was last emptied. */
+  private outFrom = 0;
+  /** Text the program printed while the recording was paused: it joins the recording when it resumes. */
+  private heldOut = '';
+  /** Resets since the simulation started; -1 when it is stopped. */
+  private simEpoch = -1;
+  private simStartEvent: Extract<CourseEvent, { a: 'sim:start' }> | null = null;
+
+  constructor(options: RecorderOptions) {
+    this.now = options.now;
+    this.locale = options.locale;
+    this.initial = initialCourseState(options.montage, options.out ?? '');
+    Object.assign(this.initial.ui, clone(options.ui ?? {}));
+    this.state = clone(this.initial);
+  }
+
+  // -------------------------------------------------------------------- Clock
+
+  /** Time recorded so far, in milliseconds. */
+  get time(): number {
+    return Math.round(this.elapsed + (this.running ? this.now() - this.resumedAt : 0));
+  }
+
+  get isPaused(): boolean {
+    return !this.running && !this.finished;
+  }
+
+  get chapterList(): readonly CourseChapter[] {
+    return this.chapters;
+  }
+
+  start(): void {
+    if (this.running || this.finished) return;
+    this.resumedAt = this.now();
+    this.running = true;
+    if (this.heldOut) {
+      const held = this.heldOut;
+      this.heldOut = '';
+      this.emit({ a: 'sim:out', p: { s: held } });
+    }
+  }
+
+  /** Suspends the recording: nothing is captured until `start` is called again. */
+  pause(): void {
+    if (!this.running) return;
+    this.elapsed += this.now() - this.resumedAt;
+    this.running = false;
+  }
+
+  /** Ends the recording and returns it. */
+  finish(): CourseRecording {
+    this.flushView();
+    const duration = this.time;
+    this.pause();
+    this.finished = true;
+    return {
+      kind: COURSE_KIND,
+      format: COURSE_FORMAT,
+      duration,
+      locale: this.locale,
+      initial: clone(this.initial),
+      events: this.events.slice(),
+      snapshots: this.snapshots.slice(),
+      chapters: this.chapters.map(chapter => ({ ...chapter })),
+      programs: { ...this.programs },
+    };
+  }
+
+  /** To call about once a second: takes the periodic snapshot. */
+  tick(): void {
+    if (!this.running) return;
+    this.flushView();
+    if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
+  }
+
+  // ------------------------------------------------------- Montage and code
+
+  /** Compares the montage with the last one seen and records what changed. */
+  captureMontage(montage: ArduinoMontage): void {
+    if (!this.running) return;
+    const patch = diffCircuit(this.state.montage, montage);
+    if (patch) this.emit({ a: 'circuit', p: patch });
+    const edit = diffText(this.state.montage.code.text, montage.code.text);
+    if (edit) this.emit({ a: 'code', p: edit });
+  }
+
+  setCodeSelection(anchor: number, head: number): void {
+    const current = this.state.ui.sel;
+    if (current && current[0] === anchor && current[1] === head) return;
+    this.emit({ a: 'code:sel', p: { a: anchor, h: head } });
+  }
+
+  setCodeTopLine(line: number): void {
+    if (this.state.ui.top === line) return;
+    this.emit({ a: 'code:top', p: { line } });
+  }
+
+  // ---------------------------------------------------------------- Display
+
+  setTab(tab: 'problems' | 'serial'): void {
+    if (this.state.ui.tab === tab) return;
+    this.emit({ a: 'ui:tab', p: { tab } });
+  }
+
+  setSelection(parts: string[], wires: string[]): void {
+    const ui = this.state.ui;
+    if (sameList(ui.parts, parts) && sameList(ui.wires, wires)) return;
+    this.emit({ a: 'ui:select', p: { parts: parts.slice(), wires: wires.slice() } });
+  }
+
+  /** The visible area of the workbench. Recorded at most ten times a second. */
+  setView(view: ViewRect): void {
+    if (!this.running) return;
+    this.pendingView = roundView(view);
+    if (this.time - this.lastViewT >= VIEW_INTERVAL_MS) this.flushView();
+  }
+
+  /** The pointer on the workbench, or null when it leaves it. Recorded at most 20 times a second. */
+  setPointer(point: { x: number; y: number } | null): void {
+    if (!this.running) return;
+    if (point === null) {
+      if (this.state.ui.pointer !== null) this.emit({ a: 'ui:pointer', p: null });
+      return;
+    }
+    const t = this.time;
+    if (t - this.lastPointerT < POINTER_INTERVAL_MS) return;
+    this.lastPointerT = t;
+    this.emit({ a: 'ui:pointer', p: { x: Math.round(point.x), y: Math.round(point.y) } });
+  }
+
+  serialCleared(): void {
+    this.emit({ a: 'ui:serial-clear' });
+  }
+
+  // ------------------------------------------------------------- Simulation
+
+  compileFailed(errors: CompileErrorItem[]): void {
+    this.emit({ a: 'compile', p: { ok: false, errors: clone(errors) } });
+  }
+
+  /** A program compiled and its simulation started. Returns the program's id in the recording. */
+  simStarted(program: CourseProgram, warnings: CompileErrorItem[] = []): string {
+    const id = this.programId(program);
+    if (!this.running) return id;
+    this.emit({ a: 'compile', p: { ok: true, program: id, warnings: clone(warnings) } });
+    this.emit({ a: 'sim:start', p: { program: id } });
+    const last = this.events[this.events.length - 1];
+    this.simStartEvent = last?.a === 'sim:start' ? last : null;
+    this.simEpoch = 0;
+    this.lastSimClockT = this.time;
+    this.lastSimViewT = -Infinity;
+    return id;
+  }
+
+  /** The EEPROM content the run started with, once the simulation has reported it. */
+  simEeprom(eeprom: Uint8Array | null): void {
+    if (!this.simStartEvent || !eeprom) return;
+    if (eeprom.every(byte => byte === 0xff)) return;
+    this.simStartEvent.p.eeprom = bytesToBase64(eeprom);
+  }
+
+  simStopped(): void {
+    if (this.simEpoch < 0) return;
+    this.simEpoch = -1;
+    this.simStartEvent = null;
+    this.emit({ a: 'sim:stop' });
+  }
+
+  /** A gesture the simulation applied, with the cycle it applied it at. */
+  simAction(entry: ActionLogEntry): void {
+    if (this.simEpoch < 0 || entry.c === undefined) return;
+    const c = entry.c;
+    const p = entry.p as Record<string, unknown>;
+    switch (entry.act) {
+      case 'sim:press':
+      case 'sim:release':
+        this.emit({ a: entry.act, c, p: { id: String(p.id) } });
+        break;
+      case 'sim:sensor': {
+        const { id, ...patch } = p;
+        this.emit({ a: 'sim:sensor', c, p: { id: String(id), patch: patch as Record<string, number> } });
+        break;
+      }
+      case 'sim:serial':
+        this.emit({ a: 'sim:serial', c, p: { bytes: (p.bytes as number[]).slice() } });
+        break;
+      case 'sim:reset':
+        this.emit({ a: 'sim:reset', c });
+        if (this.running) this.simEpoch++;
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** What the simulation shows now. Only what changed since the last call is recorded. */
+  simView(snapshot: SimulationSnapshot): void {
+    const sim = this.state.sim;
+    if (!this.running || !sim || this.simEpoch < 0 || snapshot.epoch !== this.simEpoch || !snapshot.running) return;
+    const t = this.time;
+    if (t - this.lastSimViewT < SIM_VIEW_INTERVAL_MS) return;
+    const patch = diffView(sim.view, viewOf(snapshot));
+    if (!patch) return;
+    this.lastSimViewT = t;
+    this.emit({ a: 'sim:view', p: patch });
+  }
+
+  /** Text the program printed on the serial link. */
+  simOutput(text: string): void {
+    if (!text || this.finished) return;
+    if (!this.running) {
+      this.heldOut += text;
+      return;
+    }
+    this.emit({ a: 'sim:out', p: { s: text } });
+  }
+
+  /** Where the simulation is now. Recorded four times a second. */
+  simClock(epoch: number, cycles: number): void {
+    if (!this.running || this.simEpoch < 0 || epoch !== this.simEpoch) return;
+    const t = this.time;
+    if (t - this.lastSimClockT < SIM_CLOCK_INTERVAL_MS) return;
+    this.lastSimClockT = t;
+    this.emit({ a: 'sim:clock', c: cycles, e: epoch });
+  }
+
+  // ---------------------------------------------------------------- Chapters
+
+  /** Starts a chapter at the current time. */
+  addChapter(title: string): CourseChapter | null {
+    if (!this.running) return null;
+    const chapter = { t: this.time, title };
+    this.chapters.push(chapter);
+    this.takeSnapshot();
+    return chapter;
+  }
+
+  // ---------------------------------------------------------------- Internal
+
+  private emit(event: NewEvent): void {
+    if (!this.running) return;
+    const dated = { ...event, t: this.time } as CourseEvent;
+    this.events.push(dated);
+    applyEvent(this.state, dated);
+    if (emptiesOutput(dated)) this.outFrom = this.events.length;
+    if (dated.t - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
+  }
+
+  private flushView(): void {
+    const view = this.pendingView;
+    if (!view) return;
+    this.pendingView = null;
+    const current = this.state.ui.view;
+    if (current && current.cx === view.cx && current.cy === view.cy && current.w === view.w && current.h === view.h) return;
+    this.lastViewT = this.time;
+    this.emit({ a: 'ui:view', p: view });
+  }
+
+  private takeSnapshot(): void {
+    const t = this.time;
+    this.lastSnapshotT = t;
+    const last = this.snapshots[this.snapshots.length - 1];
+    if (last && last.i === this.events.length) {
+      // Nothing happened since the previous snapshot: it is still exact.
+      return;
+    }
+    // The serial monitor's text would weigh on every snapshot: it is read again from the events.
+    const { out: _out, ...state } = this.state;
+    this.snapshots.push({ t, i: this.events.length, state: clone(state), outFrom: this.outFrom });
+  }
+
+  private programId(program: CourseProgram): string {
+    for (const [id, known] of Object.entries(this.programs)) {
+      if (known.hex === program.hex) return id;
+    }
+    const id = `p${Object.keys(this.programs).length + 1}`;
+    this.programs[id] = clone(program);
+    return id;
+  }
+}
+
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+function roundView(view: ViewRect): ViewRect {
+  return {
+    cx: Math.round(view.cx),
+    cy: Math.round(view.cy),
+    w: Math.round(view.w),
+    h: Math.round(view.h),
+  };
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+export function base64ToBytes(text: string): Uint8Array {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
