@@ -25,6 +25,9 @@
             <DsTag v-for="theme in montage.themes" :key="theme.id" variant="outline" class="text-ink">{{ themeName(theme, locale) }}</DsTag>
           </template>
           <DsButton size="lg" :icon="workshopIcon(montage.workshop)" :to="localePath(montagePath(montage))">{{ $t('community.montagePage.open') }}</DsButton>
+          <DsButton v-if="!design" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-box-3-line" :to="localePath(`/design?montage=${montage.id}`)">
+            {{ $t('community.montagePage.enclosure') }}
+          </DsButton>
           <DsButton v-if="user" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
             {{ $t('community.montagePage.copy') }}
           </DsButton>

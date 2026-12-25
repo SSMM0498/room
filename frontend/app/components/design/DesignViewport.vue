@@ -34,6 +34,7 @@ import type { DesignItem, DesignModel, DesignShapeKind, Vec3 } from '~/types/des
 import { MIN_DESIGN_SIZE } from '~/types/design';
 import type { DesignKernel } from '~/lib/design/kernel';
 import { itemOf, round, shapeOf, topLevel } from '~/lib/design/model';
+import { templateOf } from '~/lib/design/templates';
 
 /**
  * The 3D view of the workshop: shows a model, and turns what the mouse does into
@@ -48,7 +49,8 @@ export type DesignTool = 'move' | 'rotate' | 'size' | 'measure';
 export interface ItemChange { id: string; pos?: Vec3; rot?: Vec3; size?: Vec3 }
 /** Where the view is looked at from (`p`) and what it looks at (`t`). */
 export interface DesignCamera { p: Vec3; t: Vec3 }
-export interface DesignDraft { kind: DesignShapeKind; at: [number, number]; hole?: boolean }
+/** A shape of the list, or the template `ref`, on its way to the workplane. */
+export interface DesignDraft { kind: DesignShapeKind | 'template'; ref?: string; at: [number, number]; hole?: boolean }
 /** Something to point at in the scene: someone's pointer, with a name. */
 export interface DesignMarker { id: string; at: Vec3; text: string; color: string }
 
@@ -258,8 +260,10 @@ function drawDraft() {
     draftNode = null;
   }
   const draft = props.draft;
-  const shape = draft && shapeOf(draft.kind);
-  if (draft && shape) {
+  const shape = draft && (draft.kind === 'template'
+    ? { size: templateOf(draft.ref)?.size, props: { ref: draft.ref } }
+    : shapeOf(draft.kind));
+  if (draft && shape?.size) {
     const item: DesignItem = { id: 'draft', kind: draft.kind, size: shape.size, pos: [draft.at[0], draft.at[1], shape.size[2] / 2], rot: [0, 0, 0], props: shape.props };
     const built = props.kernel.build({ format: 1, unit: 'mm', items: [item] }, item);
     const made = geometryOf(built.key, built.positions, built.index);

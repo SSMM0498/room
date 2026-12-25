@@ -479,3 +479,26 @@ describe('grouping with the real geometry', () => {
     }
   });
 });
+
+describe('templates in a model', () => {
+  it('lays the parts of a circuit in a row, centred, standing on the plane', async () => {
+    const { rowOfTemplates } = await import('../../app/lib/design/model');
+    const model = rowOfTemplates([{ ref: 'a', size: [20, 10, 4] }, { ref: 'b', size: [40, 10, 8] }], 10);
+    expect(model.items.map(item => [item.kind, item.props?.ref, item.pos])).toEqual([
+      ['template', 'a', [-25, 0, 2]],
+      ['template', 'b', [15, 0, 4]],
+    ]);
+  });
+
+  it('adds an opening where the template stands, turned with it', async () => {
+    const { addOpening, addTemplate, emptyModel: empty } = await import('../../app/lib/design/model');
+    const model = empty();
+    const template = addTemplate(model, { ref: 'a', size: [20, 10, 4] }, [100, 0]);
+    template.rot = [0, 0, 90];
+    const hole = addOpening(model, template, { kind: 'box', size: [6, 2, 2], pos: [13, 0, 0], rot: [0, 0, 0] }, 'USB');
+    expect(hole.hole).toBe(true);
+    expect(hole.pos).toEqual([100, 13, 2]);
+    expect(hole.rot).toEqual([0, 0, 90]);
+    expect(hole.name).toBe('USB');
+  });
+});

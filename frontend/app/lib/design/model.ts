@@ -216,6 +216,68 @@ export function addShape(model: DesignModel, kind: DesignShapeKind, at: [number,
   return item;
 }
 
+/** What these rules need to know of a template (see `templates.ts`). */
+export interface TemplateShape {
+  ref: string;
+  size: Vec3;
+}
+
+/** Adds an electronic part at its real size, standing on the workplane at `at`. It is shown and never printed. */
+export function addTemplate(model: DesignModel, template: TemplateShape, at: [number, number] = [0, 0]): DesignItem {
+  assertRoom(model, 1);
+  const item: DesignItem = {
+    id: newId(model, 'template'),
+    kind: 'template',
+    size: [...template.size],
+    pos: [at[0], at[1], template.size[2] / 2],
+    rot: [0, 0, 0],
+    props: { ref: template.ref },
+  };
+  tidyItem(item);
+  model.items.push(item);
+  return item;
+}
+
+/**
+ * Adds the hole a template needs through a wall (the passage of a connector, a
+ * screw…), where the template stands now. `shape` is given in the template's
+ * own frame. The hole is an ordinary one: it digs once grouped with a solid.
+ */
+export function addOpening(
+  model: DesignModel,
+  template: DesignItem,
+  shape: { kind: 'box' | 'cylinder'; size: Vec3; pos: Vec3; rot: Vec3 },
+  name?: string,
+): DesignItem {
+  assertRoom(model, 1);
+  const turn = rotationOf(template.rot);
+  const item: DesignItem = {
+    id: newId(model, shape.kind),
+    kind: shape.kind,
+    ...(name ? { name: name.slice(0, 60) } : {}),
+    hole: true,
+    size: [...shape.size],
+    pos: add(template.pos, rotate(turn, shape.pos)),
+    rot: anglesOf(multiply(turn, rotationOf(shape.rot))),
+  };
+  tidyItem(item);
+  model.items.push(item);
+  return item;
+}
+
+/** Templates in a row along X, `gap` millimetres apart, centred on the origin: the parts of a circuit, to design around. */
+export function rowOfTemplates(templates: TemplateShape[], gap = 10): DesignModel {
+  const model = emptyModel();
+  const kept = templates.slice(0, MAX_DESIGN_ITEMS);
+  const width = kept.reduce((sum, template) => sum + template.size[0], 0) + gap * Math.max(0, kept.length - 1);
+  let x = -width / 2;
+  for (const template of kept) {
+    addTemplate(model, template, [round(x + template.size[0] / 2), 0]);
+    x += template.size[0] + gap;
+  }
+  return model;
+}
+
 /** Removes items and everything inside them. Locked ones stay. */
 export function removeItems(model: DesignModel, ids: string[]): void {
   const free = ids.filter(id => !itemOf(model, id)?.locked);

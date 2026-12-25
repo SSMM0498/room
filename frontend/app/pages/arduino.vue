@@ -211,6 +211,18 @@
             BOM
           </DsButton>
           <DsButton
+            v-if="course.mode === 'edit'"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            icon="i-ri-box-3-line"
+            :title="uiLocale === 'fr' ? 'Concevoir un boîtier en 3D autour des composants de ce montage' : 'Design a 3D enclosure around the parts of this circuit'"
+            :to="localePath({ path: '/design', query: { parts: montage.parts.map(part => part.type).slice(0, 60).join(',') } })"
+            data-testid="design-enclosure"
+          >
+            {{ uiLocale === 'fr' ? 'Boîtier 3D' : '3D enclosure' }}
+          </DsButton>
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"

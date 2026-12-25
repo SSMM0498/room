@@ -81,6 +81,24 @@
           />
         </label>
       </div>
+
+      <div v-if="openings.length" class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 space-y-1.5" data-testid="design-openings">
+        <p class="font-semibold text-gray-500">{{ fr ? 'Ouvertures à percer' : 'Openings to dig' }}</p>
+        <p class="text-[11px] leading-snug text-gray-500">
+          {{ fr ? 'Ajoute le trou à sa place. Groupez-le ensuite avec votre boîtier.' : 'Adds the hole in its place. Then group it with your enclosure.' }}
+        </p>
+        <div class="flex flex-wrap gap-1">
+          <DsButton
+            v-for="opening in openings" :key="opening.id" size="xs" variant="soft" color="neutral" :disabled="readonly"
+            :data-testid="`design-opening-${opening.id}`" @click="emit('opening', opening.id)"
+          >
+            {{ fr ? opening.nameFr : opening.nameEn }}
+          </DsButton>
+          <DsButton v-if="openings.length > 1" size="xs" variant="soft" :disabled="readonly" data-testid="design-opening-all" @click="emit('opening', undefined)">
+            {{ fr ? 'Toutes' : 'All' }}
+          </DsButton>
+        </div>
+      </div>
     </template>
 
     <div v-else-if="count > 1" class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-gray-500">
@@ -100,7 +118,13 @@ import { templateOf } from '~/lib/design/templates';
 
 /** The panel of the picked object: its name, what it is, its size, place and angles. */
 const props = defineProps<{ item: DesignItem | null; count: number; locale: 'fr' | 'en'; readonly?: boolean }>();
-const emit = defineEmits<{ edit: [id: string, change: (item: DesignItem) => void] }>();
+const emit = defineEmits<{
+  edit: [id: string, change: (item: DesignItem) => void];
+  /** Add the hole of this opening of the picked template, or all of them. */
+  opening: [id: string | undefined];
+}>();
+
+const openings = computed(() => (props.item?.kind === 'template' ? templateOf(props.item.props?.ref)?.openings ?? [] : []));
 
 const fr = computed(() => props.locale === 'fr');
 const locked = computed(() => props.readonly || !!props.item?.locked);

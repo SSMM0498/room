@@ -81,7 +81,8 @@
             </DsButton>
           </div>
         </div>
-        <div class="flex-1 overflow-y-auto p-2 grid grid-cols-2 gap-1.5 content-start">
+        <div class="flex-1 overflow-y-auto">
+        <div class="p-2 grid grid-cols-2 gap-1.5 content-start">
           <button
             v-for="shape in SHAPES" :key="shape.kind" type="button"
             class="flex flex-col items-center gap-1 px-1 py-2.5 rounded-lg border text-xs font-medium touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-primary hover:bg-primary/5"
@@ -92,6 +93,26 @@
             <Icon :name="shape.icon" class="size-6" :class="asHole ? 'text-gray-400' : 'text-primary'" />
             {{ fr ? shape.nameFr : shape.nameEn }}
           </button>
+        </div>
+        <template v-if="TEMPLATES.length">
+          <p class="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500" :title="fr ? 'Des pièces électroniques à leur vraie taille, pour concevoir autour. Elles ne sont pas imprimées.' : 'Electronic parts at their real size, to design around. They are not printed.'">
+            {{ fr ? 'Gabarits' : 'Templates' }}
+          </p>
+          <div class="p-2 space-y-1">
+            <button
+              v-for="template in TEMPLATES" :key="template.ref" type="button"
+              class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-xs text-left touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-emerald-500 hover:bg-emerald-500/5"
+              :data-testid="`design-template-${template.ref}`" data-pointer="shapes"
+              @pointerdown="startPlacing($event, 'template', template.ref)"
+            >
+              <Icon name="i-ri-cpu-line" class="size-4 shrink-0 text-emerald-600" />
+              <span class="flex-1 min-w-0">
+                <span class="block truncate font-medium">{{ fr ? template.nameFr : template.nameEn }}</span>
+                <span class="block font-mono text-[10px] text-gray-500">{{ template.size.map(short).join(' × ') }}</span>
+              </span>
+            </button>
+          </div>
+        </template>
         </div>
         <div class="px-3 py-2 border-t border-gray-200 dark:border-gray-800 text-[11px] leading-relaxed text-gray-500">
           <p>{{ fr ? 'Glissez une forme sur le plan, ou cliquez-la.' : 'Drag a shape onto the plane, or click it.' }}</p>
@@ -167,7 +188,7 @@
 
       <!-- Dimensions and objects -->
       <aside class="w-64 shrink-0 flex flex-col border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" />
+        <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="editor.addOpenings(uiLocale, $event)" />
         <p class="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
           {{ fr ? 'Objets' : 'Objects' }} <span class="opacity-60">({{ objects.length }})</span>
         </p>
@@ -214,8 +235,8 @@
 <script setup lang="ts">
 import type { DesignItem, DesignModel, DesignShapeKind, Vec3 } from '~/types/design';
 import type { DsMenuItem, DsOption } from '~/utils/ds';
-import { checkModel, SHAPES, shapeOf, topLevel } from '~/lib/design/model';
-import { TEMPLATE_REFS, templateOf } from '~/lib/design/templates';
+import { checkModel, rowOfTemplates, SHAPES, shapeOf, topLevel } from '~/lib/design/model';
+import { TEMPLATE_REFS, TEMPLATES, templateOf } from '~/lib/design/templates';
 import { to3mf, toStl } from '~/lib/design/export';
 import type { DesignDraft, DesignTool } from '~/components/design/DesignViewport.vue';
 import DesignViewport from '~/components/design/DesignViewport.vue';
@@ -334,11 +355,11 @@ function pickFromList(event: MouseEvent, id: string) {
 
 const asHole = ref(false);
 const draft = ref<DesignDraft | null>(null);
-let placing: { kind: DesignShapeKind; x: number; y: number; moved: boolean } | null = null;
+let placing: { kind: DesignShapeKind | 'template'; ref?: string; x: number; y: number; moved: boolean } | null = null;
 
-function startPlacing(event: PointerEvent, kind: DesignShapeKind) {
+function startPlacing(event: PointerEvent, kind: DesignShapeKind | 'template', ref?: string) {
   if (event.button !== 0) return;
-  placing = { kind, x: event.clientX, y: event.clientY, moved: false };
+  placing = { kind, ref, x: event.clientX, y: event.clientY, moved: false };
   window.addEventListener('pointermove', onPlacingMove);
   window.addEventListener('pointerup', onPlacingEnd, { once: true });
   event.preventDefault();
@@ -349,7 +370,7 @@ function onPlacingMove(event: PointerEvent) {
   if (!placing.moved && Math.hypot(event.clientX - placing.x, event.clientY - placing.y) < 5) return;
   placing.moved = true;
   const at = viewport.value?.planePoint(event.clientX, event.clientY) ?? null;
-  draft.value = at ? { kind: placing.kind, at, hole: asHole.value } : null;
+  draft.value = at ? { kind: placing.kind, ref: placing.ref, at, hole: asHole.value } : null;
 }
 
 function onPlacingEnd(event: PointerEvent) {
@@ -358,13 +379,11 @@ function onPlacingEnd(event: PointerEvent) {
   placing = null;
   draft.value = null;
   if (!was) return;
-  if (!was.moved) {
-    // A click: the shape arrives in the middle of the view.
-    editor.add(was.kind, viewport.value?.centre() ?? [0, 0], asHole.value);
-    return;
-  }
-  const at = viewport.value?.planePoint(event.clientX, event.clientY);
-  if (at) editor.add(was.kind, at, asHole.value, true);
+  // A click: the shape arrives in the middle of the view.
+  const at = was.moved ? viewport.value?.planePoint(event.clientX, event.clientY) : viewport.value?.centre() ?? [0, 0];
+  if (!at) return;
+  if (was.kind === 'template') editor.addPart(was.ref ?? '', at, was.moved);
+  else editor.add(was.kind, at, asHole.value, was.moved);
 }
 
 // ------------------------------------------------------------------ Files
@@ -471,6 +490,51 @@ const modelsMenu = computed<DsMenuItem[][]>(() => {
   return [head, list];
 });
 
+// ------------------------------------------------------------------ Around a circuit
+
+/** Parts of the Arduino workshop that share the template of another. */
+const SAME_TEMPLATE: Record<string, string> = { 'led-rgb': 'led' };
+
+/**
+ * `?montage=<id>` or `?parts=led,servo`: starts a model with the templates of the
+ * parts of a circuit, in a row, to design an enclosure around them.
+ */
+async function startFromCircuit() {
+  const { montage: fromMontage, parts: fromParts, ...rest } = route.query;
+  let types: string[] = [];
+  if (typeof fromParts === 'string') types = fromParts.split(',');
+  else if (typeof fromMontage === 'string') {
+    try {
+      const detail = await $fetch<{ circuit: { parts?: Array<{ type?: unknown }> } | null }>(`/api/montages/${encodeURIComponent(fromMontage)}`);
+      types = (detail.circuit?.parts ?? []).map(part => String(part?.type ?? ''));
+    } catch {
+      toast.add({ title: fr.value ? 'Montage introuvable' : 'Montage not found', color: 'error' });
+    }
+  } else return;
+  void router.replace({ query: rest });
+
+  const found = types.slice(0, 60)
+    .map(type => TEMPLATES.find(template => template.part === (SAME_TEMPLATE[type] ?? type)))
+    .filter((template): template is NonNullable<typeof template> => !!template);
+  if (found.length === 0) {
+    toast.add({ title: fr.value ? 'Aucun gabarit pour ce montage' : 'No template for this circuit', color: 'warning' });
+    return;
+  }
+  if (editor.model.items.length > 0 && !window.confirm(fr.value
+    ? 'Remplacer le modèle en cours par les gabarits de ce montage ?'
+    : 'Replace the current model with the templates of this circuit?')) return;
+  account.detach();
+  editor.open(rowOfTemplates(found));
+  nextTick(() => viewport.value?.fit());
+  toast.add({
+    title: fr.value ? `${found.length} gabarits posés` : `${found.length} templates placed`,
+    description: fr.value
+      ? 'Ils sont à leur vraie taille. Construisez votre boîtier autour : ils ne seront pas imprimés.'
+      : 'They are at their real size. Build your enclosure around them: they will not be printed.',
+    color: 'success',
+  });
+}
+
 // ------------------------------------------------------------------ This browser
 
 let keepTimer: ReturnType<typeof setTimeout> | null = null;
@@ -558,7 +622,9 @@ onMounted(async () => {
   if (!(await kernelReady)) return;
   void account.refresh();
   const wanted = typeof route.query.model === 'string' ? route.query.model : '';
-  if (!wanted || !(await openFromAccount(wanted))) restore();
+  if (wanted && await openFromAccount(wanted)) return;
+  restore();
+  await startFromCircuit();
   nextTick(() => viewport.value?.fit());
 });
 

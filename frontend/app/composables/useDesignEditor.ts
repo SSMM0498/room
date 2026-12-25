@@ -3,8 +3,9 @@ import type { DesignBox, DesignItem, DesignModel, DesignShapeKind, Vec3 } from '
 import type { DesignKernel } from '~/lib/design/kernel';
 import type { ItemChange } from '~/components/design/DesignViewport.vue';
 import type { AlignMode } from '~/lib/design/model';
+import { templateOf } from '~/lib/design/templates';
 import {
-  addShape, alignItems, clone, DesignLimitError, dropItems, duplicateItems, emptyModel, groupItems, itemOf, moveItems,
+  addOpening, addShape, addTemplate, alignItems, clone, DesignLimitError, dropItems, duplicateItems, emptyModel, groupItems, itemOf, moveItems,
   removeItems, round, tidyItem, topLevel, ungroupItems, unionBox,
 } from '~/lib/design/model';
 
@@ -128,6 +129,32 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
     return made;
   }
 
+  /** Brings an electronic part at its real size. */
+  function addPart(ref: string, at: [number, number], exact = false): DesignItem | null {
+    const template = templateOf(ref);
+    if (!template) return null;
+    let made: DesignItem | null = null;
+    act(() => {
+      made = addTemplate(model.value, template, exact ? at : freeSpot(at));
+    });
+    if (made) selection.value = [(made as DesignItem).id];
+    return made;
+  }
+
+  /** Adds the holes the picked template needs: the one named, or all of them. They are picked, ready to be grouped. */
+  function addOpenings(locale: 'fr' | 'en', only?: string) {
+    const item = single.value;
+    const template = item?.kind === 'template' ? templateOf(item.props?.ref) : undefined;
+    if (!item || !template) return;
+    const made: string[] = [];
+    if (act(() => {
+      for (const opening of template.openings) {
+        if (only && opening.id !== only) continue;
+        made.push(addOpening(model.value, item, opening.shape, locale === 'fr' ? opening.nameFr : opening.nameEn).id);
+      }
+    }) && made.length) selection.value = made;
+  }
+
   function remove() {
     if (selection.value.length === 0) return;
     act(() => removeItems(model.value, selection.value));
@@ -203,6 +230,6 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
   return reactive({
     model, selection, selected, single, undoStack, redoStack,
     undo, redo, open, boxes, applyChanges, select,
-    add, remove, duplicate, group, ungroup, align, drop, nudge, selectAll, edit,
+    add, addPart, addOpenings, remove, duplicate, group, ungroup, align, drop, nudge, selectAll, edit,
   });
 }
