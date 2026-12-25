@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rOOm : cinq headers avec avatar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#fff;--page:#f4f5f7;--soft:#eceef2;--text:#0d0d0f;--muted:#656b78;--dim:#9399a5;--line:#e5e7eb;--field:#d0d4dc;--blue:#155dfc;--shadow:0 16px 40px -12px rgb(13 13 15/.22);color-scheme:light}
+.dark{--bg:#101828;--page:#0b111d;--soft:#1e2939;--text:#e5e7eb;--muted:#99a1af;--dim:#808999;--line:#1e2939;--field:#364153;--blue:#2b7fff;--shadow:0 16px 40px -8px rgb(0 0 0/.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:400 16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:2px}
+.top{max-width:1240px;margin:0 auto;padding:40px 24px 8px;display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:0}
+.btn{border:1px solid var(--field);border-radius:99px;padding:7px 16px;font-weight:600;font-size:14px;background:var(--bg);white-space:nowrap}
+.btn:hover{border-color:var(--dim)}
+.demo{max-width:1240px;margin:0 auto;padding:32px 24px 12px}
+.cap{display:flex;align-items:start;justify-content:space-between;gap:16px;margin-bottom:14px}
+h2{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:0}
+.cap p{margin:2px 0 0;color:var(--muted);max-width:68ch;font-size:15px}
+.frame{border:1px solid var(--line);border-radius:18px;background:var(--bg);min-height:148px;position:relative}
+/* The header, as on the site */
+.hdr{position:relative;height:60px;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid var(--line)}
+.ask{flex:1;max-width:520px;margin:0 auto;height:40px;border:1px solid var(--field);border-radius:99px;padding:0 18px;background:transparent;min-width:0;font-size:15px}
+.ask::placeholder{color:var(--dim)}
+.right{display:flex;align-items:center;gap:12px;flex:none;min-height:40px;min-width:195px;justify-content:flex-end}
+.lang{font-size:14px;color:var(--muted);font-weight:500}
+.signin{background:var(--blue);color:#fff;border-radius:99px;padding:8px 18px;font-weight:600;font-size:14px;white-space:nowrap}
+.hint{padding:26px 18px;color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+/* The logo */
+.logo{position:relative;flex:none;font-weight:700;font-size:30px;line-height:40px;white-space:pre;display:inline-flex;align-items:center;min-width:195px;cursor:text}
+.logo>span:first-child{display:inline-flex;align-items:center}
+.logo .l{display:inline-block}
+.cur{color:var(--blue);display:inline-block}
+.blink{animation:blink .9s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.logo input{position:absolute;inset:0;width:100%;opacity:0;pointer-events:none;font-size:16px}
+/* Avatar */
+.av{width:38px;height:38px;border-radius:50%;overflow:hidden;display:block;flex:none;position:relative}
+.av svg{width:100%;height:100%;display:block}
+.pop{animation:pop .42s cubic-bezier(.3,1.7,.5,1)}
+@keyframes pop{from{transform:scale(0)}}
+.fly{position:absolute;z-index:20;pointer-events:none;white-space:pre}
+/* Menu */
+.menu{position:absolute;z-index:30;top:56px;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:7px;min-width:224px;animation:drop .16s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+.menu .who{padding:8px 12px 10px;border-bottom:1px solid var(--line);margin-bottom:6px;font-size:14px}
+.menu .who b{display:block}.menu .who span{color:var(--muted)}
+.menu button{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:12px;font-size:14px;font-weight:500}
+.menu button:hover,.menu button.on{background:var(--soft)}
+/* 2: the photo in the O */
+.inO{width:31px;height:31px;margin:0 6px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue);cursor:pointer;display:block}
+.inO svg{width:100%;height:100%;display:block}
+.turn{animation:turn .6s cubic-bezier(.3,1.4,.5,1)}
+@keyframes turn{from{transform:rotateY(180deg) scale(.7)}}
+.inO:hover{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--blue)}
+/* 3: the path */
+.path{display:inline-flex;align-items:center;gap:0;font-weight:600;font-size:20px;color:var(--muted);margin-left:-10px;white-space:pre;line-height:40px;flex:none;min-width:235px}
+.path .av{width:30px;height:30px;margin:0 7px 0 5px}
+.path b{font-weight:600;color:var(--text)}
+/* 4: the mood */
+.bubble{font-size:14px;font-weight:600;border-radius:16px 16px 4px 16px;background:var(--soft);padding:6px 13px;min-height:33px;min-width:34px;white-space:pre;cursor:text;transform-origin:100% 100%}
+.bubble.empty{color:var(--muted);font-weight:500}
+/* 5: O_O */
+.face{display:block;border-radius:32%;flex:none}
+.face svg{display:block;width:100%;height:100%;overflow:visible}
+.face .p{transition:transform .09s linear}
+.face .m{animation:blink .9s steps(1) infinite}
+.face.still .m{animation:none}
+.face .happy,.face .sleep{display:none}
+.face[data-mood=happy] .open,.face[data-mood=sleep] .open{display:none}
+.face[data-mood=happy] .happy,.face[data-mood=sleep] .sleep{display:inline}
+.face[data-mood=wide] .open{transform:scale(1.13);transform-origin:20px 17px}
+.crowd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 18px 22px;color:var(--muted);font-size:14px}
+.crowd .big{width:84px;height:84px;margin-right:8px}
+.crowd .face:not(.big){width:44px;height:44px}
+@media(max-width:760px){
+  .ask,.lang{display:none}.right{margin-left:auto;min-width:0}.hdr{gap:8px}.demo,.top{padding-left:14px;padding-right:14px}
+  .path{font-size:16px;min-width:0}.logo{font-size:26px;min-width:86px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Cinq headers où le logo<br>présente l'utilisateur</h1>
+  <button class="btn" id="theme">Mode sombre</button>
+</div>
+<main id="demos"></main>
+
+<script>
+/* ---------- small tools ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 60) : ms));
+const el = (tag, cls = '', html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+const USER = { name: 'Awa Diop', first: 'Awa', nick: 'awa' };
+const ITEMS = [['Mon profil', 'profil'], ['Mes cours', 'mes-cours'], ['Publier un tutoriel', 'publier'], ['Réglages', 'reglages'], ['Se déconnecter', 'sortir']];
+const PHOTO = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#fde4cf"/><circle cx="20" cy="15" r="11" fill="#2a1a16"/><path d="M4 42c1-11 8-15 16-15s15 4 16 15z" fill="#155dfc"/><rect x="16.5" y="21" width="7" height="9" rx="3.5" fill="#8a5138"/><ellipse cx="20" cy="17.5" rx="6.6" ry="7.8" fill="#a5643f"/><path d="M12.8 15.5C14 9.500 26 9.500 27.200 15.500 24 12.800 17 12.800 12.800 15.500z" fill="#2a1a16"/></svg>`;
+
+/** Moves something from one place of a header to another. Boxes are relative to the header. */
+function box(node, hdr) {
+  const a = node.getBoundingClientRect(), b = hdr.getBoundingClientRect();
+  return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+}
+async function fly(hdr, node, from, to, ms = 620, extra = [{}, {}]) {
+  if (calm) return;
+  node.classList.add('fly');
+  hdr.append(node);
+  const at = b => ({ left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+  const lift = { ...at({ x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + 14, w: (from.w + to.w) / 2, h: (from.h + to.h) / 2 }), offset: .5 };
+  await node.animate([{ ...at(from), ...extra[0] }, lift, { ...at(to), ...extra[1] }], { duration: ms, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'both' }).finished;
+  node.remove();
+}
+
+/* ---------- the logo: types, erases, and lets the visitor write (10 letters, 5 seconds) ---------- */
+class Logo {
+  constructor({ slot = null, onWritten = null, onWriting = null } = {}) {
+    this.root = el('span', 'logo');
+    this.root.title = 'Cliquez pour écrire';
+    this.letters = el('span'); this.cur = el('span', 'cur', '_');
+    this.input = Object.assign(el('input'), { maxLength: 10, tabIndex: -1 });
+    this.input.setAttribute('aria-label', 'Écrire dans le logo');
+    this.root.append(this.letters, this.cur, this.input);
+    this.slot = slot; this.onWritten = onWritten; this.onWriting = onWriting;
+    this.run = 0; this.writing = false;
+    this.draw('rOOm');
+    this.root.addEventListener('click', e => { if (!e.target.closest('[data-account]')) this.write(); });
+    this.input.addEventListener('input', () => { this.draw(this.input.value); this.keep(); });
+    this.input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') this.finish();
+      if (e.key === 'Escape') { this.draw(''); this.finish(); }
+      if (e.key.startsWith('Arrow')) e.preventDefault();
+    });
+    this.input.addEventListener('blur', () => { if (this.writing && !this.input.value) this.finish(); });
+  }
+  draw(text) {
+    this.text = text;
+    this.letters.replaceChildren(...[...text].map((ch, i) => { const s = el('span', 'l'); s.textContent = ch; s.dataset.i = i; return s; }));
+    this.slot?.(this);
+  }
+  letter(i) { return this.letters.querySelector(`[data-i="${i}"]`); }
+  async type(text, ms = 120) {
+    const run = ++this.run; this.cur.classList.add('blink');
+    for (let i = this.text && text.startsWith(this.text) ? this.text.length : 0; i <= text.length; i++) {
+      if (run !== this.run) return false;
+      this.draw(text.slice(0, i)); await sleep(ms);
+    }
+    setTimeout(() => { if (run === this.run) this.cur.classList.remove('blink'); }, 1500);
+    return run === this.run;
+  }
+  async erase(ms = 55) {
+    const run = ++this.run; this.cur.classList.add('blink');
+    while (this.text) { if (run !== this.run) return false; this.draw(this.text.slice(0, -1)); await sleep(ms); }
+    return run === this.run;
+  }
+  async say(text) { return await this.erase() && await this.type(text); }
+  write() {
+    if (this.writing) return;
+    this.run++; this.writing = true; this.cur.style.visibility = ''; this.cur.classList.add('blink');
+    this.input.value = ''; this.draw(''); this.input.focus({ preventScroll: true }); this.onWriting?.(true); this.keep();
+  }
+  keep() { clearTimeout(this.timer); this.timer = setTimeout(() => this.finish(), 5000); }
+  async finish() {
+    if (!this.writing) return;
+    clearTimeout(this.timer); this.writing = false; this.input.blur();
+    const text = this.text.trim();
+    if (text && this.onWritten) await this.onWritten(text); else if (text) await sleep(300);
+    if (await this.say('rOOm')) this.onWriting?.(false);
+  }
+}
+
+/* ---------- a header, and its menu ---------- */
+const demos = [];
+function demo(title, text, hint, build) {
+  const s = el('section', 'demo', `<div class="cap"><div><h2>${demos.length + 1}. ${title}</h2><p>${text}</p></div><button class="btn replay">Rejouer</button></div>
+    <div class="frame"><div class="hdr"><input class="ask" placeholder="Que voulez-vous construire ou apprendre ?" aria-label="Demander à rOOm"><div class="right"><span class="lang">fr</span><button class="signin">Se connecter</button></div></div><div class="hint">${hint}</div></div>`);
+  document.getElementById('demos').append(s);
+  const h = { s, hdr: s.querySelector('.hdr'), frame: s.querySelector('.frame'), right: s.querySelector('.right'), signin: s.querySelector('.signin'), ask: s.querySelector('.ask'), on: false, busy: false };
+  const { logo, enter, leave } = build(h);
+  h.hdr.prepend(logo.root);
+  const step = async fn => { if (h.busy) return; h.busy = true; closeMenu(); try { await fn(); } finally { h.busy = false; } };
+  h.login = () => step(async () => { if (h.on) return; h.on = true; h.signin.hidden = true; await enter(); });
+  h.logout = () => step(async () => { if (!h.on) return; await leave(); h.on = false; h.signin.hidden = false; });
+  h.signin.onclick = h.login;
+  s.querySelector('.replay').onclick = async () => { await h.logout(); await sleep(350); await h.login(); };
+  demos.push(h);
+}
+let opened = null;
+function closeMenu() { opened?.done?.(); opened?.node.remove(); opened = null; }
+function openMenu(h, anchor, { hover, pick, done, side = 'right' } = {}) {
+  if (opened) { const same = opened.anchor === anchor; closeMenu(); if (same) return; }
+  const node = el('div', 'menu', `<div class="who"><b>${USER.name}</b><span>@${USER.nick}</span></div>`);
+  ITEMS.forEach((item, i) => {
+    const b = el('button'); b.textContent = item[0];
+    b.onmouseenter = b.onfocus = () => { node.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); hover?.(item); };
+    b.onclick = () => { if (i === ITEMS.length - 1) return h.logout(); if (pick) { pick(item); opened.done = null; } closeMenu(); };
+    node.append(b);
+  });
+  h.hdr.append(node);
+  const a = box(anchor, h.hdr);
+  if (side === 'right') node.style.right = '12px'; else node.style.left = Math.max(8, a.x - 14) + 'px';
+  opened = { node, anchor, done };
+}
+document.addEventListener('pointerdown', e => { if (opened && !e.target.closest('.menu') && !opened.anchor.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => {
+  if (!opened) return;
+  if (e.key === 'Escape') { opened.anchor.focus?.(); closeMenu(); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); const all = [...opened.node.querySelectorAll('button')], i = all.indexOf(document.activeElement);
+    all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus();
+  }
+});
+const accountButton = (cls, html) => { const b = el('button', cls, html); b.dataset.account = ''; b.setAttribute('aria-label', 'Mon compte'); return b; };
+
+/* ---------- 1. the logo says hello, its cursor becomes the avatar ---------- */
+demo('Le curseur devient l\'avatar', 'À la connexion, le logo vous salue. Son curseur se détache, traverse le header et s\'ouvre en photo. À la déconnexion, la photo redevient le curseur.', 'Cliquez sur la photo pour le menu, puis « Se déconnecter » pour voir le retour.', h => {
+  const logo = new Logo(), av = accountButton('av', PHOTO);
+  av.onclick = () => openMenu(h, av);
+  const line = b => ({ x: b.x, y: b.y + b.h * .74, w: b.w, h: 3 });
+  const bar = () => { const n = el('div'); n.style.background = 'var(--blue)'; return n; };
+  return {
+    logo,
+    async enter() {
+      await logo.say('Salut ' + USER.first); await sleep(450);
+      h.right.append(av); av.style.visibility = 'hidden'; logo.cur.style.visibility = 'hidden';
+      await fly(h.hdr, bar(), line(box(logo.cur, h.hdr)), box(av, h.hdr), 800, [{ borderRadius: '2px' }, { borderRadius: '50%' }]);
+      av.style.visibility = ''; av.classList.add('pop');
+      await sleep(1100); logo.cur.style.visibility = ''; await logo.say('rOOm');
+    },
+    async leave() {
+      await logo.say('À bientôt'); logo.cur.style.visibility = 'hidden';
+      const from = box(av, h.hdr); av.style.visibility = 'hidden';
+      await fly(h.hdr, bar(), from, line(box(logo.cur, h.hdr)), 700, [{ borderRadius: '50%' }, { borderRadius: '2px' }]);
+      av.classList.remove('pop'); av.remove(); logo.cur.style.visibility = ''; await sleep(500); await logo.say('rOOm');
+    },
+  };
+});
+
+/* ---------- 2. the photo lives in an O of the logo ---------- */
+demo('La photo dans le O', 'Le deuxième O du logo se retourne et devient votre photo. Plus d\'avatar à droite : le logo est votre compte. Si vous écrivez dans le logo, la photo saute dans le premier « o » de votre mot.', 'Cliquez sur la photo pour le menu. Cliquez sur les lettres et écrivez « robot », puis « LED ».', h => {
+  let turn = false;
+  const photo = accountButton('inO', PHOTO);
+  photo.onclick = e => { e.stopPropagation(); openMenu(h, photo, { side: 'left' }); };
+  const logo = new Logo({ slot(l) {
+    if (!h.on || !l) return;
+    const i = 'rOOm'.startsWith(l.text) && !l.writing ? 2 : l.text.search(/o/i);
+    photo.classList.toggle('turn', turn);
+    const place = i >= 0 && l.letter(i);
+    if (place) place.replaceWith(photo); else if (l.writing || turn) l.letters.append(photo);
+  } });
+  return {
+    logo,
+    async enter() { turn = true; logo.draw('rOOm'); await sleep(700); turn = false; },
+    async leave() { h.on = false; logo.draw('rOOm'); await sleep(200); },
+  };
+});
+
+/* ---------- 3. the account is a path typed after the logo ---------- */
+demo('Le chemin', 'Le logo est une ligne de commande : votre compte est un dossier de rOOm. En parcourant le menu, l\'adresse s\'écrit toute seule derrière votre nom, et reste comme fil d\'Ariane.', 'Cliquez sur la photo, puis survolez le menu (ou utilisez les flèches du clavier).', h => {
+  const path = el('span', 'path'), slash = el('span', '', '/'), who = accountButton('', ''), rest = el('span'), cur = el('span', 'cur', '_');
+  who.style.cssText = 'display:inline-flex;align-items:center'; const av = el('span', 'av', PHOTO), nick = el('b'); who.append(av, nick);
+  path.append(slash, who, rest, cur);
+  let run = 0, kept = '';
+  async function to(text) {
+    const mine = ++run; cur.classList.add('blink');
+    while (!text.startsWith(rest.textContent)) { if (mine !== run) return; rest.textContent = rest.textContent.slice(0, -1); await sleep(18); }
+    while (rest.textContent !== text) { if (mine !== run) return; rest.textContent = text.slice(0, rest.textContent.length + 1); await sleep(38); }
+    setTimeout(() => { if (mine === run) cur.classList.remove('blink'); }, 1200);
+  }
+  who.onclick = () => openMenu(h, who, { side: 'left', hover: item => to('/' + item[1]), pick: item => { kept = '/' + item[1]; to(kept); }, done: () => to(kept) });
+  const logo = new Logo({ onWriting(on) { if (h.on) { path.hidden = on; logo.cur.hidden = !on; } } });
+  return {
+    logo,
+    async enter() {
+      kept = ''; rest.textContent = ''; nick.textContent = ''; logo.cur.hidden = true; av.hidden = true;
+      logo.root.style.minWidth = '0'; path.style.marginLeft = '-8px'; path.hidden = false; logo.root.after(path); cur.classList.add('blink');
+      await sleep(350); av.hidden = false; av.classList.add('pop'); await sleep(300);
+      for (const ch of USER.nick) { nick.textContent += ch; await sleep(120); }
+    },
+    async leave() {
+      kept = ''; await to(''); while (nick.textContent) { nick.textContent = nick.textContent.slice(0, -1); await sleep(60); }
+      av.classList.remove('pop'); path.remove(); logo.cur.hidden = false; logo.root.style.minWidth = '';
+    },
+  };
+});
+
+/* ---------- 4. what is written in the logo becomes the mood of the avatar ---------- */
+demo('L\'humeur du jour', 'Ce que vous écrivez dans le logo s\'envole et devient la bulle de votre avatar. Les autres la verraient aussi à côté de vos commentaires et de vos cours.', 'Cliquez sur le logo (ou sur la bulle), écrivez par exemple « Soudure », puis Entrée.', h => {
+  const av = accountButton('av', PHOTO), bubble = el('button', 'bubble empty');
+  av.onclick = () => openMenu(h, av);
+  const typeIn = async text => { for (let i = 0; i <= text.length; i++) { bubble.textContent = text.slice(0, i); await sleep(45); } };
+  const logo = new Logo({ async onWritten(text) {
+    if (!h.on) return sleep(300);
+    const from = box(logo.letters, h.hdr); bubble.classList.remove('empty'); bubble.textContent = text; bubble.style.visibility = 'hidden';
+    const word = el('div'); word.textContent = text; Object.assign(word.style, { fontWeight: 700, color: 'var(--blue)', lineHeight: '33px' });
+    const goal = box(bubble, h.hdr); logo.draw('');
+    await fly(h.hdr, word, from, { ...goal, x: goal.x + 13 }, 750, [{ fontSize: '30px' }, { fontSize: '14px' }]);
+    bubble.style.visibility = ''; bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+  } });
+  bubble.onclick = () => logo.write();
+  return {
+    logo,
+    async enter() { h.right.append(bubble, av); bubble.className = 'bubble empty'; bubble.textContent = ''; av.classList.add('pop'); await sleep(400); await typeIn('Quoi de neuf ?'); },
+    async leave() { bubble.remove(); av.classList.remove('pop'); av.remove(); await sleep(100); },
+  };
+});
+
+/* ---------- 5. O_O: a face made of the letters of the logo ---------- */
+const TILES = [['#fde4cf', '#9a3412'], ['#d7f2e3', '#065f46'], ['#e6e0fa', '#5b21b6'], ['#fef3c7', '#92400e'], ['#dcebfb', '#1e40af'], ['#fbe0f1', '#9d174d']];
+const faces = [];
+function face([bg, ink], mood = '', tag = 'span', cls = '') {
+  const f = el(tag, 'face ' + cls, `<svg viewBox="0 0 40 40" aria-hidden="true"><g class="open" fill="none" stroke="${ink}" stroke-width="2.700"><circle cx="12.500" cy="17" r="5.700"/><circle cx="27.500" cy="17" r="5.700"/><g class="p" fill="${ink}" stroke="none"><circle cx="12.500" cy="17" r="2.100"/><circle cx="27.500" cy="17" r="2.100"/></g></g>
+    <g class="happy" fill="none" stroke="${ink}" stroke-width="2.900" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 19l5-5.500 5 5.500M22.500 19l5-5.500 5 5.500"/></g><g class="sleep" stroke="${ink}" stroke-width="2.900" stroke-linecap="round"><path d="M7.500 18h10M22.500 18h10"/></g>
+    <rect class="m" x="14" y="28" width="12" height="2.900" rx=".6" fill="#155dfc"/></svg>`);
+  f.style.background = bg; f.dataset.mood = mood; faces.push(f); return f;
+}
+const look = (x, y) => faces.forEach(f => {
+  if (!f.isConnected) return; const b = f.getBoundingClientRect(), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 60) * 2.1;
+  f.querySelector('.p').style.transform = `translate(${dx / d * k}px,${dy / d * k}px)`;
+});
+addEventListener('pointermove', e => look(e.clientX, e.clientY), { passive: true });
+demo('O_O', 'Les deux O et le curseur du logo sautent à droite et forment un visage : l\'avatar de ceux qui n\'ont pas de photo. Il suit la souris, sourit au survol, et regarde ce que vous demandez.', 'Bougez la souris, survolez l\'avatar, puis écrivez dans le champ du milieu.', h => {
+  const me = face(TILES[0], '', 'button'); me.dataset.account = ''; me.setAttribute('aria-label', 'Mon compte'); me.style.width = me.style.height = '42px';
+  const logo = new Logo();
+  me.onclick = () => openMenu(h, me);
+  me.onmouseenter = () => { me.dataset.mood = 'happy'; }; me.onmouseleave = () => { me.dataset.mood = ''; };
+  h.ask.addEventListener('focus', () => { me.dataset.mood = 'wide'; });
+  h.ask.addEventListener('blur', () => { me.dataset.mood = ''; });
+  h.ask.addEventListener('input', () => { const b = h.ask.getBoundingClientRect(); look(b.left + 20 + Math.min(h.ask.value.length * 8, b.width - 40), b.top + 20); });
+  setInterval(() => { if (me.dataset.mood === '' && h.on) { me.dataset.mood = 'sleep'; setTimeout(() => { if (me.dataset.mood === 'sleep' && h.on) me.dataset.mood = ''; }, 140); } }, 4200);
+  const crowd = el('div', 'crowd'); const big = face(TILES[0], '', 'span', 'big');
+  crowd.append(big, 'Une couleur et une humeur par membre :', ...TILES.slice(1).map((t, i) => face(t, ['happy', '', 'sleep', '', 'happy'][i], 'span', 'still')));
+  h.frame.append(crowd);
+  const eye = () => { const n = el('div'); n.style.border = '4px solid var(--text)'; return n; };
+  return {
+    logo,
+    async enter() {
+      logo.draw('rOOm'); h.right.append(me); me.dataset.mood = ''; me.style.visibility = 'hidden';
+      const a = box(me, h.hdr), k = a.w / 40, eyeAt = x => ({ x: a.x + (x - 7) * k, y: a.y + 10 * k, w: 14 * k, h: 14 * k });
+      const o = i => { const b = box(logo.letter(i), h.hdr); return { x: b.x + 1, y: b.y + b.h / 2 - b.w / 2 + 2, w: b.w - 2, h: b.w - 2 }; }, c = box(logo.cur, h.hdr);
+      const [o1, o2] = [o(1), o(2)]; [logo.letter(1), logo.letter(2), logo.cur].forEach(n => { n.style.visibility = 'hidden'; });
+      const mouth = el('div'); mouth.style.background = 'var(--blue)';
+      const r = [{ borderRadius: '50%' }, { borderRadius: '50%', borderWidth: '3px' }];
+      await Promise.all([fly(h.hdr, eye(), o1, eyeAt(12.5), 760, r), sleep(90).then(() => fly(h.hdr, eye(), o2, eyeAt(27.5), 760, r)), sleep(180).then(() => fly(h.hdr, mouth, { x: c.x, y: c.y + c.h * .74, w: c.w, h: 3 }, { x: a.x + 14 * k, y: a.y + 28 * k, w: 12 * k, h: 3 }, 760))]);
+      me.style.visibility = ''; me.classList.add('pop'); await sleep(350); me.dataset.mood = 'happy'; await sleep(800); if (me.dataset.mood === 'happy' && !me.matches(':hover')) me.dataset.mood = '';
+      logo.cur.style.visibility = ''; await logo.say('rOOm');
+    },
+    async leave() { me.dataset.mood = 'sleep'; await sleep(900); me.classList.remove('pop'); me.remove(); },
+  };
+});
+
+/* ---------- each one plays the first time it is seen ---------- */
+const seen = new IntersectionObserver(list => list.forEach(e => {
+  if (!e.isIntersecting) return; seen.unobserve(e.target); const h = demos.find(d => d.frame === e.target); setTimeout(() => h.login(), 500);
+}), { threshold: .9 });
+document.fonts.ready.then(() => demos.forEach(d => seen.observe(d.frame)));
+const theme = document.getElementById('theme');
+theme.onclick = () => { const dark = document.documentElement.classList.toggle('dark'); theme.textContent = dark ? 'Mode clair' : 'Mode sombre'; };
+</script>
+</body>
+</html>
