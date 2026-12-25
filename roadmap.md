@@ -97,6 +97,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 ### **Phase 4: ESP32 and guest authors**
 
 * [ ] ESP32 board and simulated WiFi
+    * To study: run the ESP32 emulation in server pods (Espressif's version of QEMU, for example) if it is too heavy for the browser. The Uno stays simulated in the browser.
 * [ ] Upload to a real board from the browser
 * [ ] Private montages, embeddable player
 * [ ] Guest authors, with review and payment
