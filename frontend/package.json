@@ -2,7 +2,7 @@
   "name": "room-app",
   "description": "Nuxt3 project for room Platform",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../LICENSE",
   "private": true,
   "scripts": {
     "build": "nuxt build",

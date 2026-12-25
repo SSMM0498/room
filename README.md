@@ -4,7 +4,7 @@
 
 **An online electronics school: replay a course inside a real Arduino simulator, then take control.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![License: MIT + NO CLAUDE](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-yellow.svg)](./LICENSE)
 
 </div>
 
@@ -88,4 +88,4 @@ mockups/    design studies
 
 ## License
 
-[MIT](./LICENSE)
+[MIT + NO CLAUDE (MITNC-1.0)](./LICENSE): the rights of the MIT license for everyone except Anthropic, its affiliates and its systems, Claude included.
