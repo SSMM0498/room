@@ -1,58 +1,336 @@
 {
-  "search": "Seach",
-  "filters": {
-    "title": "Filters",
-    "reset": "Reset filters",
-    "clear_search": "Clear the search",
-    "no_results": "No course matches your filters.",
-    "type": {
-      "label": "Room Type",
-      "all": "All",
-      "cursus": "Cursus",
-      "live": "Live",
-      "single": "Single"
+  "header": {
+    "catalog": "Catalog",
+    "workshop": "Workshop",
+    "search": "Search courses...",
+    "sign_in": "Sign in",
+    "sign_up": "Sign up",
+    "account_menu": "Account menu",
+    "menu": {
+      "my_courses": "My courses",
+      "my_montages": "My montages",
+      "publish": "Publish",
+      "my_contents": "My contents",
+      "profile": "Profile",
+      "settings": "Settings",
+      "admin": "Administration",
+      "logout": "Sign out"
     },
-    "price": {
-      "label": "Pricing",
-      "all": "All",
-      "free": "Free",
-      "under5": "<5$",
-      "under10": "<10$",
-      "under20": "<20$"
-    },
-    "duration": {
-      "label": "Duration",
-      "all": "All",
-      "short": "Short",
-      "medium": "Medium",
-      "long": "Long"
-    },
-    "sort": {
-      "label": "Sort by",
-      "relevance": "Relevance",
-      "recent": "Upload date",
-      "participation": "Participation",
-      "rating": "Rating"
+    "verify": {
+      "button": "Verify your e-mail",
+      "title": "Your e-mail address is not verified",
+      "text": "You can learn and use the workshop as usual. Publishing and commenting need a verified address: open the link we sent to {email}.",
+      "resend": "Send the e-mail again",
+      "sent": "E-mail sent. Check your inbox.",
+      "wait": "Please wait {seconds} s before asking again.",
+      "failed": "The e-mail could not be sent. Try again later."
     }
   },
-  "catalog": "Catalog",
-  "about": "About",
-  "privacy-policy": "Privacy Policy",
-  "terms": "Terms",
-  "help": "Help",
-  "ide": {
-    "run": "Run",
-    "preview": "Preview",
-    "terminal": "Terminal",
-    "invite": "Invite",
-    "record": "Record",
-    "stop_recording": "Stop Recording",
-    "recording": "Recording in progress...",
-    "player": "Player",
-    "loading": "Loading...",
-    "error": {
-      "title": "Project Loading Error",
-      "message": "Unable to load the project. Please try again later."
+  "footer": {
+    "about": "About",
+    "contact": "Contact",
+    "terms": "Terms of use",
+    "privacy": "Privacy policy",
+    "rights": "© {year} rOOm. Learn electronics by doing."
+  },
+  "hero": {
+    "title": "Learn electronics\nby doing, not just watching.",
+    "subtitle": "A rOOm course is not a video. It is the recording of an instructor building a circuit and programming an Arduino, replayed live in a simulator in your browser. Pause at any moment, take control of a copy, then return to the course.",
+    "start_learning": "Start free",
+    "watch_video": "Try a course"
+  },
+  "features": {
+    "badge": "Features",
+    "title": "Built around a real workshop",
+    "subtitle": "Every course is a recorded session in the same Arduino workshop you practise in, not a video.",
+    "recording": {
+      "title": "Record a real session",
+      "description": "Instructors build a circuit, wire it up and write the Arduino sketch while narrating. Every action is captured, not just the screen."
+    },
+    "control": {
+      "title": "Pause and take control",
+      "description": "Stop the replay anywhere, take control of a copy of the circuit and the code, experiment freely, then return to the course where you left it."
+    },
+    "simulator": {
+      "title": "An in-browser simulator",
+      "description": "The sketch is compiled and runs on an emulated ATmega328P with LEDs, sensors, a servo and more. Nothing to install, no board required."
+    },
+    "community": {
+      "title": "Schools and community",
+      "description": "Official courses sit alongside tutorials published by the community, grouped by theme from LEDs to robotics."
+    }
+  },
+  "learn": {
+    "title": "Browse by theme",
+    "subtitle": "From LEDs and sensors to motors, sound, communication and robotics: pick a theme and start building."
+  },
+  "community": {
+    "title": "A community of makers",
+    "subtitle": "Learners and makers publish their own tutorials and montages. Share what you built, and learn from what others recorded.",
+    "build": {
+      "title": "Build a circuit",
+      "text": "Place real parts on a breadboard around an Arduino Uno and wire it up in the workshop."
+    },
+    "record": {
+      "title": "Record your session",
+      "text": "Narrate your build and your code as you go. The workshop captures every action, ready to replay."
+    },
+    "share": {
+      "title": "Share and learn",
+      "text": "Publish your tutorial in the Community, and replay what other makers have recorded."
+    },
+    "start_teaching": "Start teaching",
+    "browse": "Browse the Community"
+  },
+  "faq": {
+    "pre_header": "FAQ",
+    "title": "Questions you might have",
+    "items": [
+      {
+        "question": "Is a rOOm course a video?",
+        "answer": "No. A course is a recording of the instructor's actions in the workshop, with their voice. It replays in the simulator, which is why you can pause it and work on a copy of what you see."
+      },
+      {
+        "question": "Do I need to install or buy anything?",
+        "answer": "No. The simulator runs in your browser and the Arduino program is compiled for you. You do not need a board, only a recent browser."
+      },
+      {
+        "question": "Can I take control during a course?",
+        "answer": "Yes. Pause at any moment, take control of a copy of the circuit and the code, experiment, break it, fix it, then return to the course exactly where you left it."
+      },
+      {
+        "question": "What are checkpoints?",
+        "answer": "Some courses ask you to build or fix something before moving on. The workshop checks your circuit or your program and tells you what is missing."
+      },
+      {
+        "question": "Can I publish my own course?",
+        "answer": "Yes. Record a session in the workshop with your voice and publish it as a tutorial in the Community. Publishing and commenting require a verified e-mail address."
+      }
+    ],
+    "button_more": "See all courses",
+    "button_contact": "Contact us"
+  },
+  "home": {
+    "title": "rOOm: learn electronics by doing",
+    "hero": {
+      "title": "Learn electronics\nby doing, not just watching.",
+      "subtitle": "A rOOm course is not a video. It is the recording of an instructor building a circuit and programming an Arduino, replayed live in a simulator in your browser. Pause at any moment, take control of a copy, then return to the course.",
+      "start": "Start for free",
+      "try": "Try a course",
+      "workshop": "Open the workshop"
+    },
+    "how": {
+      "title": "A course you can step into",
+      "subtitle": "The lesson plays inside the same workshop you will use to practise, so what you see is what you can touch.",
+      "replay": {
+        "title": "A recording, not a video",
+        "text": "Every part placed, wire drawn and line of code typed is recorded with the instructor's voice. It replays in a real simulator, so you can look closely at any detail."
+      },
+      "control": {
+        "title": "Pause and take control",
+        "text": "Stop the course anywhere, then change a copy of the circuit and the code, run it, break it, fix it. When you are done, go back to the course exactly where you left it."
+      },
+      "checkpoints": {
+        "title": "Checkpoints",
+        "text": "Instructors can ask you to build something before moving on. The workshop checks your circuit or your program and tells you what is missing."
+      },
+      "board": {
+        "title": "A real Arduino Uno, in the browser",
+        "text": "Your sketch is compiled with the official Arduino toolchain and runs on an emulated ATmega328P, with LEDs, buttons, a servo, an ultrasonic sensor, a buzzer, an I2C display and the serial monitor. Nothing to install."
+      }
+    },
+    "try": {
+      "title": "Try a course without an account",
+      "subtitle": "No sign-up needed to watch a course and take control of it. Your work is kept in this browser.",
+      "open": "Watch this course",
+      "workshop_title": "Try the workshop",
+      "workshop_text": "Build a circuit around an Arduino Uno, write the sketch and run it right now.",
+      "workshop_button": "Open the workshop"
+    },
+    "paths": {
+      "title": "Learning paths",
+      "subtitle": "Courses put in order, from the first LED to a final project.",
+      "courses": "no course | 1 course | {count} courses",
+      "all": "See the whole catalog"
+    },
+    "featured": {
+      "title": "Featured courses",
+      "all": "See all courses"
+    },
+    "community": {
+      "title": "The Community",
+      "subtitle": "Learners and makers publish their own tutorials and montages. Share what you built, and learn from what others recorded.",
+      "publish": "Publish a tutorial",
+      "browse": "Browse the Community"
+    },
+    "faq": {
+      "title": "Questions",
+      "items": [
+        {
+          "q": "Is a rOOm course a video?",
+          "a": "No. A course is a recording of the instructor's actions in the workshop, with their voice. It replays in the simulator, which is why you can pause it and work on a copy of what you see."
+        },
+        {
+          "q": "Do I need to install or buy anything?",
+          "a": "No. The simulator runs in your browser and the Arduino program is compiled for you. You do not need a board, only a recent browser."
+        },
+        {
+          "q": "Which boards and parts can I use?",
+          "a": "The workshop is built around the Arduino Uno. It offers LEDs, resistors, buttons, a potentiometer, a servo motor, an ultrasonic distance sensor, a buzzer and an I2C character display."
+        },
+        {
+          "q": "Is my work saved?",
+          "a": "In the workshop, your montage is kept in your browser. With an account, your progress in the courses is saved too, and you can find your work again on another device."
+        },
+        {
+          "q": "Can I publish my own course?",
+          "a": "Yes. Record a session in the workshop with your voice and publish it as a tutorial in the Community. Publishing and commenting require a verified e-mail address."
+        }
+      ]
+    }
+  },
+  "about": {
+    "title": "About rOOm",
+    "lead": "rOOm is an online electronics school. You learn by replaying real courses inside a simulator, and by taking over whenever you want to try for yourself.",
+    "sections": [
+      {
+        "title": "How a course works",
+        "body": "An instructor records a session in the workshop: they place parts, draw wires and write the Arduino program while they explain. The session is saved as a sequence of actions with the voice, not as a video. When you play it, the workshop rebuilds the circuit step by step, in sync with the audio."
+      },
+      {
+        "title": "Pause, try, come back",
+        "body": "At any moment you can pause and take control of a copy of the montage. You can change anything, run the simulation and look at the serial monitor. Your attempt never touches the course: when you return, the course resumes where you paused it."
+      },
+      {
+        "title": "What the simulator covers",
+        "body": "The program is compiled with the official Arduino toolchain for the Uno and runs on an emulated ATmega328P. The circuit is simulated for LEDs, resistors, buttons, a potentiometer, a servo, an ultrasonic sensor, a buzzer and an I2C character display. It is a learning tool: it approximates the real components and does not replace a real bench."
+      },
+      {
+        "title": "Courses and Community",
+        "body": "The catalog holds the courses made by rOOm, organised in learning paths. The Community holds tutorials and montages published by its members, which are checked before or after publication."
+      }
+    ],
+    "cta": "Start for free",
+    "catalog": "Browse the catalog"
+  },
+  "contact": {
+    "title": "Contact",
+    "text": "A question, a bug, a course idea or a request about your account? Write to us and we will answer as soon as we can.",
+    "email_label": "E-mail",
+    "account_hint": "To export or delete your data, you do not need to write: both are in your settings."
+  },
+  "legal": {
+    "review": "Draft to be reviewed by a lawyer before publication. This text is a neutral description of how the service works and has no legal value yet. Items in square brackets are still to be filled in.",
+    "updated": "Draft of December 2026",
+    "terms": {
+      "title": "Terms of use",
+      "sections": [
+        {
+          "title": "1. The service",
+          "paragraphs": [
+            "rOOm is an online electronics school. It offers courses that replay inside an Arduino simulator, a workshop to build and program circuits, and a Community where members publish tutorials and montages.",
+            "The service is operated by [name of the legal entity, address]."
+          ]
+        },
+        {
+          "title": "2. Accounts",
+          "paragraphs": [
+            "Reading the catalog and using the workshop do not need an account. Saving your progress, publishing and commenting do.",
+            "You give a valid e-mail address and choose a username and a password. You are responsible for keeping your password secret and for what is done with your account. Publishing and commenting require a verified e-mail address.",
+            "You can delete your account at any time from your settings. An account may be suspended if these terms are not respected."
+          ]
+        },
+        {
+          "title": "3. Content published by members",
+          "paragraphs": [
+            "You remain the author of what you publish. By publishing a tutorial, a montage or a comment, you allow rOOm to store it and show it to other users as part of the service, for as long as it is published.",
+            "You publish only content you have the right to publish. Content may be refused, hidden or removed when it breaks these terms, and its author may be told why. Content can be reported from its page."
+          ]
+        },
+        {
+          "title": "4. Acceptable use",
+          "paragraphs": [
+            "You do not use the service to publish unlawful, offensive or misleading content, to harm other users, to try to access accounts or data that are not yours, or to overload the service. The compilation service must only be used for Arduino programs."
+          ]
+        },
+        {
+          "title": "5. Safety and limits of the simulator",
+          "paragraphs": [
+            "Courses and tutorials are educational. The simulator approximates real components and can behave differently from a physical circuit. Before building a real circuit, check it against the documentation of the parts. Never work on mains voltage following a course on this site.",
+            "The service is provided as it is, without guarantee of availability or of results. [Limits of liability to be set by the lawyer.]"
+          ]
+        },
+        {
+          "title": "6. Paid offers",
+          "paragraphs": [
+            "Some courses may be marked premium. [Prices, payment, withdrawal and refunds will be written here when paid offers open.]"
+          ]
+        },
+        {
+          "title": "7. Changes",
+          "paragraphs": [
+            "These terms may change. The date of the last change is shown above. [Procedure to inform members to be defined.]"
+          ]
+        },
+        {
+          "title": "8. Contact and applicable law",
+          "paragraphs": [
+            "Questions about these terms: {'contact@roomcursor.com'}. [Applicable law and competent courts to be set by the lawyer.]"
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "sections": [
+        {
+          "title": "1. Who is responsible",
+          "paragraphs": [
+            "The data controller is [name of the legal entity, address]. Contact: {'contact@roomcursor.com'}."
+          ]
+        },
+        {
+          "title": "2. Data we hold",
+          "paragraphs": [
+            "Account: e-mail address, username, name, profile picture, short biography, language, role, whether the address is verified, and the password in hashed form.",
+            "Your activity: the montages you save, your attempts at courses, your progress, your reviews and comments, the tutorials you publish, and the reports you send.",
+            "Technical data: the address of the visitor is used to limit abuse (rate limits) and may appear in server logs. [Retention period of logs to be defined.]"
+          ]
+        },
+        {
+          "title": "3. Why we use it",
+          "paragraphs": [
+            "To run your account and the service (sign-in, progress, publication), to send the e-mails the service needs (address verification, password reset, address change), to moderate the Community, and to protect the service against abuse."
+          ]
+        },
+        {
+          "title": "4. Cookies and browser storage",
+          "paragraphs": [
+            "A session cookie keeps you signed in. It is needed for the service to work. A short-lived cookie is used during sign-in with Google or GitHub.",
+            "The workshop keeps your current montage and your recordings in your browser (local storage and IndexedDB). This data stays on your device until you save or publish it."
+          ]
+        },
+        {
+          "title": "5. Who receives data",
+          "paragraphs": [
+            "E-mails are sent through [e-mail provider]. If you sign in with Google or GitHub, that provider tells us your address, name and picture. [Hosting provider and other processors to be listed.]",
+            "Content you publish is visible to other users."
+          ]
+        },
+        {
+          "title": "6. Your rights",
+          "paragraphs": [
+            "From your settings you can edit your profile, download all your data as a JSON file, and delete your account; deleting it removes your contents, montages, attempts, progress and comments.",
+            "For any other request, write to {'contact@roomcursor.com'}. [Rights, delay and complaint authority to be completed by the lawyer.]"
+          ]
+        },
+        {
+          "title": "7. Retention",
+          "paragraphs": [
+            "Account data is kept until you delete your account. [Other retention periods to be defined.]"
+          ]
+        }
+      ]
     }
   },
   "error": {
@@ -73,193 +351,8 @@
     },
     "home": "Go Back Home"
   },
-  "all": "See all",
-  "overview": "Overview",
-  "course-content": "Course Content",
-  "cursus": {
-    "count": "No course | 1 course | {count} courses",
-    "empty": "This cursus does not group any course yet."
-  },
-  "feedback": "Feedback",
-  "welcome": "Welcome 👋!",
-  "quick-start": "Quick start",
-  "quick_start": {
-    "title": "Quick Start",
-    "keep_learning": "Keep Learning",
-    "loading": "Loading courses...",
-    "no_courses": "No courses in progress. Start learning something new!",
-    "action_shortcuts": "Action Shortcuts",
-    "join_school": "Join a school",
-    "find_room": "Find a room",
-    "start_room": "Start a room",
-    "create_school": "Create a school"
-  },
-  "home": "Home",
   "sign_up": "Sign up",
   "sign_in": "Sign in",
-  "logout": "Logout",
-  "go_home": "Go home",
-  "login": {
-    "sign_in_with_google": "Sign in with Google",
-    "sign_in_with_microsoft": "Sign in with Microsoft",
-    "dont_have_an_account_yet": "Don't have an account yet?"
-  },
-  "profile": "Profile",
-  "student_dashboard": "Student Dashboard",
-  "my_school": "My School",
-  "instructor_dashboard": "Instructor Dashboard",
-  "user_profile": {
-    "edit_profile": "Edit Profile",
-    "followers": "followers",
-    "courses": "courses",
-    "views": "views",
-    "continue_learning": "Continue Learning",
-    "no_courses_in_progress": "No courses in progress yet",
-    "follow": "Follow",
-    "following": "Following",
-    "add_skill": "Add skill",
-    "drafts": "Drafts"
-  },
-  "nav": {
-    "features": "Features",
-    "learn": "Learning",
-    "community": "Community",
-    "help": "Help"
-  },
-  "hero": {
-    "title": "Learn by Doing,\n Not Just Watching.",
-    "subtitle": "Go beyond video tutorials. rOOm lets you record, replay, and run code from interactive lessons, just as if the instructor were right beside you.",
-    "start_learning": "Start for Free",
-    "watch_video": "Watch a Demo"
-  },
-  "features": {
-    "title": "A Better Way to Learn Code",
-    "subtitle": "Our platform is built from the ground up to provide a truly hands-on learning experience that traditional videos can't match.",
-    "interactive_replays": {
-      "title": "Interactive Replays",
-      "description": "Don't just watch a video. See every keystroke, command, and file change as it happened. Pause anytime to copy code or inspect the state."
-    },
-    "recording": {
-      "title": "Builtin Recorder",
-      "description": "Start recording your lessons with a single click. Capture every interaction, from code execution to terminal commands, and share them instantly."
-    },
-    "live_streaming": {
-      "title": "Live Streaming & Collab",
-      "description": "Join live classes where you can interact with the code in real-time. Teachers can even hand over control for a truly collaborative session."
-    },
-    "schools_and_community": {
-      "title": "Schools & Community",
-      "description": "Create or join schools, manage multiple instructors, and build a community around your content. Monetize your expertise with ease."
-    }
-  },
-  "learn": {
-    "title": "Master Any Technology",
-    "subtitle": "From frontend frameworks to backend systems, our growing library of interactive courses has everything you need."
-  },
-  "community": {
-    "title": "Ready to Share Your Knowledge?",
-    "subtitle": "Become an instructor on rOOm and create the next generation of coding tutorials. Our all-in-one platform makes content creation fast and simple.",
-    "start_teaching": "Start Teaching Today",
-    "learn_title": "Start Your Learning Journey",
-    "learn_subtitle": "Join our community of learners and access interactive coding tutorials from expert instructors.",
-    "start_learning": "Start Learning Now",
-    "switch": {
-      "tutor": "Student mode",
-      "student": "Tutor mode"
-    }
-  },
-  "faq": {
-    "pre_header": "FREQUENTLY ASKED QUESTIONS",
-    "title": "Got Questions? We've Got Answers!",
-    "items": [
-      {
-        "question": "How is rOOm different from a regular video course?",
-        "answer": "rOOm goes beyond video. It records every action—keystrokes, commands, and file changes—allowing you to pause at any moment and interact with a fully functional code workspace, exactly as the instructor left it."
-      },
-      {
-        "question": "What types of courses are available?",
-        "answer": "You can find a wide range of courses covering technologies like VueJS, NuxtJS, Python, Go, Docker, and more. Our library is constantly expanding with content from individual creators and tech schools."
-      },
-      {
-        "question": "Do I need to install anything to take a course?",
-        "answer": "Absolutely not! Everything you need, including the IDE, terminal, and a secure Docker environment, runs directly in your browser. Just click play and start learning."
-      },
-      {
-        "question": "Can I interact with instructors and other learners?",
-        "answer": "Yes! You can leave time-stamped comments on lessons, participate in live-streamed classes with real-time code collaboration, and join school communities to discuss topics with peers."
-      },
-      {
-        "question": "How do I track my progress in a course?",
-        "answer": "Your progress is saved automatically. The platform remembers where you left off in any lesson, allowing you to easily resume your learning journey anytime, on any device."
-      },
-      {
-        "question": "Can I access courses on multiple devices?",
-        "answer": "Yes, rOOm is a web-based platform. You can access your account and all your courses from any modern web browser on your desktop, laptop, or tablet."
-      }
-    ],
-    "button_more": "See More FAQs",
-    "button_contact": "Contact Us"
-  },
-  "settings": {
-    "title": "Settings",
-    "nav": {
-      "profile": "Profile",
-      "email": "Email",
-      "password": "Password",
-      "delete_account": "Delete Account"
-    },
-    "profile": {
-      "title": "Profile Informations",
-      "avatar_label": "New Avatar",
-      "name_label": "Name",
-      "name_placeholder": "Your full name",
-      "username_label": "Username",
-      "bio": "Bio",
-      "validation": "Name must be at least 2 characters",
-      "button_save": "Save Profile",
-      "toast_success": "Profile updated successfully!",
-      "toast_error": "Error updating profile"
-    },
-    "email": {
-      "title": "Change Email",
-      "alert_title": "Current Email: {email}",
-      "label": "New Email Address",
-      "placeholder": "{'eg:you@example.com'}",
-      "button": "Request Email Change",
-      "validation": "Invalid email address",
-      "toast_success_title": "Request Sent",
-      "toast_success_desc": "A confirmation link has been sent to your new email.",
-      "toast_error": "Error changing email"
-    },
-    "password": {
-      "title": "Change Password",
-      "old_password_label": "Old Password",
-      "new_password_label": "New Password",
-      "confirm_password_label": "Confirm New Password",
-      "button": "Change Password",
-      "toast_success": "Password changed successfully!",
-      "toast_error": "Error changing password",
-      "validation": {
-        "required": "Current password is required",
-        "min_length": "New password must be at least 8 characters",
-        "mismatch": "New passwords don't match"
-      }
-    },
-    "delete": {
-      "title": "Delete Account",
-      "description": "Once you delete your account, there is no going back. All of your data, including created courses and learning progress, will be permanently removed. Please be certain.",
-      "button": "Delete My Account",
-      "modal": {
-        "title": "Are you absolutely sure?",
-        "description": "This action is irreversible. To confirm, please type your username {username} in the box below.",
-        "button_cancel": "Cancel",
-        "button_confirm": "I understand, delete my account"
-      },
-      "toast_success_title": "Account deleted",
-      "toast_success_desc": "We're sorry to see you go.",
-      "toast_error": "Could not delete account"
-    }
-  },
   "avatar": {
     "save": "Save avatar",
     "upload": "Upload image",

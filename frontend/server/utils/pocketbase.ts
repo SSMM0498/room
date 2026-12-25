@@ -1,6 +1,6 @@
 import PocketBase, { ClientResponseError } from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
-import { type H3Event } from 'h3';
+import type { H3Event } from 'h3';
 import { useRuntimeConfig } from '#imports';
 
 /**

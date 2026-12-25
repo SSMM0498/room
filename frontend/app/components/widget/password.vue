@@ -75,11 +75,13 @@ const text = computed(() => {
 <template>
     <div class="space-y-2">
         <UFormField :label="label">
-            <UInput v-model="password" :placeholder="placeholder" :color="color" :size="size" :type="show ? 'text' : 'password'"
+            <UInput
+v-model="password" :placeholder="placeholder" :color="color" :size="size" :type="show ? 'text' : 'password'"
                 :aria-invalid="score < requirements.length" aria-describedby="password-strength"
-                :ui="{ trailing: 'pe-1' }" class="w-full" @focus="isFocused = true" @blur="isFocused = false" icon="i-heroicons:lock-closed">
+                :ui="{ trailing: 'pe-1' }" class="w-full" icon="i-heroicons:lock-closed" @focus="isFocused = true" @blur="isFocused = false">
                 <template #trailing>
-                    <UButton color="neutral" variant="link" size="sm" :icon="show ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                    <UButton
+color="neutral" variant="link" size="sm" :icon="show ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                         :aria-label="show ? 'Hide password' : 'Show password'" :aria-pressed="show"
                         aria-controls="password" @click="show = !show" />
                 </template>
@@ -94,7 +96,8 @@ const text = computed(() => {
             </p>
 
             <ul class="space-y-1" aria-label="Password requirements">
-                <li v-for="(req, index) in strength" :key="index" class="flex items-center gap-0.5"
+                <li
+v-for="(req, index) in strength" :key="index" class="flex items-center gap-0.5"
                     :class="req.met ? 'text-success' : 'text-muted'">
                     <UIcon :name="req.met ? 'i-lucide-circle-check' : 'i-lucide-circle-x'" class="size-4 shrink-0" />
                     <span class="text-xs font-light">

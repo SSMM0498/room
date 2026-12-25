@@ -1,7 +1,8 @@
 <template>
     <div class="space-y-2">
         <p class="text-sm font-medium">{{ label }}</p>
-        <div class="relative flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900"
+        <div
+class="relative flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900"
             :class="previewClass">
             <img v-if="previewUrl" :src="previewUrl" :alt="label" class="h-full w-full object-cover">
             <UIcon v-else :name="placeholderIcon" class="h-8 w-8 text-gray-400" />

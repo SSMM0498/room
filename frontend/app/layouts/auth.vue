@@ -1,7 +1,11 @@
 <template>
-  <main class="w-screen h-screen bg-base m-0 p-0 overflow-hidden flex justify-center items-center">
-    <NuxtLink :to="localePath('/')" class="font-inter fixed top-10 left-20 flex justify-center items-center mr-2 mt-[-5px] text-black/70 dark:text-white/70 text-4xl font-bold">room_</NuxtLink>
-    <slot></slot>
+  <main class="w-screen h-screen bg-base m-0 p-0 overflow-y-auto flex justify-center items-stretch">
+    <NuxtLink
+:to="localePath('/')"
+      class="font-inter fixed top-6 left-6 sm:left-10 z-10 text-gray-900 dark:text-white text-3xl font-bold">
+      rOOm
+    </NuxtLink>
+    <slot/>
   </main>
 </template>
 <script setup lang="ts">

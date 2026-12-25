@@ -1,0 +1,173 @@
+{
+  "auth": {
+    "side_title": "Apprenez l'électronique en pratiquant.",
+    "side_text": "Rejouez de vrais cours dans un simulateur Arduino, mettez en pause, prenez la main sur une copie et revenez à la leçon.",
+    "or": "ou",
+    "continue_google": "Continuer avec Google",
+    "continue_github": "Continuer avec GitHub",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "password_placeholder": "Au moins 8 caractères",
+    "confirm_password": "Confirmez le mot de passe",
+    "show_password": "Afficher le mot de passe",
+    "hide_password": "Masquer le mot de passe",
+    "login": {
+      "title": "Se connecter",
+      "subtitle": "Content de vous revoir.",
+      "identity": "E-mail ou nom d'utilisateur",
+      "forgot": "Mot de passe oublié ?",
+      "submit": "Se connecter",
+      "no_account": "Pas encore de compte ?",
+      "page_title": "Connexion"
+    },
+    "register": {
+      "title": "Créez votre compte",
+      "subtitle": "C'est gratuit et vous êtes connecté tout de suite.",
+      "username": "Nom d'utilisateur",
+      "username_hint": "3 à 30 caractères : lettres, chiffres, « _ », « . » et « - ».",
+      "submit": "Créer mon compte",
+      "have_account": "Vous avez déjà un compte ?",
+      "terms": "En créant un compte, vous acceptez les {terms} et la {privacy}.",
+      "terms_link": "conditions d'utilisation",
+      "privacy_link": "politique de confidentialité",
+      "page_title": "Créer un compte"
+    },
+    "forgot": {
+      "title": "Réinitialiser le mot de passe",
+      "text": "Saisissez votre adresse e-mail. Si un compte l'utilise, nous envoyons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien",
+      "sent_title": "Consultez votre boîte de réception",
+      "sent_text": "Si un compte utilise cette adresse, un e-mail avec un lien est en route. Le lien reste valable un temps limité.",
+      "remember": "Vous vous en souvenez ?",
+      "page_title": "Mot de passe oublié"
+    },
+    "reset": {
+      "title": "Choisissez un nouveau mot de passe",
+      "text": "Choisissez un mot de passe d'au moins 8 caractères.",
+      "submit": "Enregistrer le nouveau mot de passe",
+      "success_title": "Mot de passe modifié",
+      "success_text": "Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.",
+      "invalid_title": "Ce lien ne fonctionne plus",
+      "invalid_text": "Il a peut-être expiré ou déjà servi. Demandez-en un nouveau.",
+      "ask_again": "Demander un nouveau lien",
+      "missing": "Cette page a besoin du lien reçu par e-mail.",
+      "page_title": "Nouveau mot de passe"
+    },
+    "verify": {
+      "working": "Vérification de votre adresse e-mail...",
+      "success_title": "Adresse e-mail vérifiée",
+      "success_text": "Merci. Vous pouvez maintenant publier et commenter.",
+      "failed_title": "Ce lien ne fonctionne plus",
+      "failed_text": "Il a peut-être expiré ou déjà servi. Si vous êtes connecté, demandez un nouvel e-mail depuis le bandeau en haut de la page.",
+      "continue": "Continuer",
+      "page_title": "Vérifier votre e-mail"
+    },
+    "confirm_email": {
+      "title": "Confirmez votre nouvelle adresse e-mail",
+      "text": "Saisissez votre mot de passe pour confirmer le changement. Vous devrez vous reconnecter.",
+      "submit": "Confirmer le changement",
+      "success_title": "Adresse e-mail modifiée",
+      "success_text": "Reconnectez-vous avec votre nouvelle adresse.",
+      "failed_title": "Ce lien ne fonctionne plus",
+      "failed_text": "Il a peut-être expiré ou déjà servi. Demandez un nouveau changement depuis vos réglages.",
+      "page_title": "Nouvelle adresse e-mail"
+    },
+    "taken": {
+      "username": "Ce nom d'utilisateur est déjà pris.",
+      "email": "Un compte utilise déjà cette adresse e-mail.",
+      "newEmail": "Un compte utilise déjà cette adresse e-mail."
+    },
+    "field_errors": {
+      "validation_is_email": "Saisissez une adresse e-mail valide.",
+      "validation_invalid_username": "3 à 30 caractères : lettres, chiffres, « _ », « . » et « - ».",
+      "validation_min_text_constraint": "C'est trop court (8 caractères au minimum).",
+      "validation_max_text_constraint": "C'est trop long.",
+      "validation_invalid_mime_type": "Utilisez une image PNG, JPEG ou WebP.",
+      "validation_file_size_limit": "Le fichier est trop lourd.",
+      "mismatch": "Les mots de passe ne correspondent pas.",
+      "required": "Ce champ est obligatoire.",
+      "invalid": "Cette valeur n'est pas valide."
+    },
+    "errors": {
+      "invalid_credentials": "L'identifiant ou le mot de passe est incorrect.",
+      "suspended": "Ce compte a été suspendu. Contactez-nous si vous pensez à une erreur.",
+      "rate_limited": "Trop de tentatives. Réessayez dans quelques minutes.",
+      "oauth_failed": "La connexion avec ce fournisseur n'a pas fonctionné. Veuillez réessayer.",
+      "oauth_cancelled": "La connexion a été annulée.",
+      "generic": "Une erreur est survenue. Veuillez réessayer."
+    }
+  },
+  "settings": {
+    "title": "Réglages",
+    "nav": {
+      "profile": "Profil",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "language": "Langue",
+      "data": "Mes données",
+      "delete": "Supprimer le compte"
+    },
+    "saved": "Enregistré",
+    "error": "Enregistrement impossible",
+    "profile": {
+      "title": "Profil",
+      "name": "Nom",
+      "name_placeholder": "Votre nom",
+      "username": "Nom d'utilisateur",
+      "bio": "Biographie",
+      "bio_placeholder": "Quelques mots sur vous et ce que vous construisez",
+      "bio_count": "{count} / {max}",
+      "save": "Enregistrer le profil",
+      "public_hint": "Votre nom d'utilisateur, votre nom, votre photo et votre biographie sont visibles sur votre profil public."
+    },
+    "avatar": {
+      "remove": "Retirer la photo"
+    },
+    "email": {
+      "title": "Adresse e-mail",
+      "current": "Adresse actuelle : {email}",
+      "verified": "Vérifiée",
+      "not_verified": "Non vérifiée",
+      "new": "Nouvelle adresse e-mail",
+      "submit": "Envoyer un lien de confirmation",
+      "sent_title": "Consultez votre nouvelle boîte",
+      "sent_text": "Nous avons envoyé un lien de confirmation à la nouvelle adresse. Votre adresse actuelle reste utilisée tant que vous n'avez pas confirmé."
+    },
+    "password": {
+      "title": "Mot de passe",
+      "old": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmez le nouveau mot de passe",
+      "submit": "Changer le mot de passe",
+      "success": "Mot de passe modifié.",
+      "wrong": "Le mot de passe actuel est incorrect.",
+      "oauth_hint": "Inscrit avec Google ou GitHub sans avoir choisi de mot de passe ? Utilisez « Mot de passe oublié ? » sur la page de connexion pour en créer un."
+    },
+    "language": {
+      "title": "Langue",
+      "text": "La langue de l'interface et des e-mails que nous vous envoyons.",
+      "en": "English",
+      "fr": "Français"
+    },
+    "data": {
+      "title": "Mes données",
+      "text": "Téléchargez tout ce que rOOm conserve sur votre compte dans un fichier JSON : profil, montages, essais, progression, avis, commentaires et tutoriels. Le mot de passe et les clés de sécurité n'y figurent jamais.",
+      "download": "Télécharger mes données"
+    },
+    "delete": {
+      "title": "Supprimer le compte",
+      "text": "C'est définitif. Votre profil, vos montages, essais, progression, commentaires et tutoriels publiés sont supprimés avec le compte.",
+      "button": "Supprimer mon compte",
+      "modal_title": "Supprimer votre compte ?",
+      "modal_text": "Pour confirmer, saisissez votre nom d'utilisateur {username} et votre mot de passe.",
+      "username": "Nom d'utilisateur",
+      "password": "Mot de passe",
+      "password_hint": "Inscrit avec Google ou GitHub ? Laissez le mot de passe vide.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer le compte définitivement",
+      "mismatch": "Le nom d'utilisateur ne correspond pas.",
+      "wrong": "Le mot de passe est incorrect.",
+      "done_title": "Compte supprimé"
+    }
+  }
+}

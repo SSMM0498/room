@@ -1,14 +1,112 @@
 package main
 
 import (
+	"errors"
 	"log"
+	"os"
+	"strings"
+
 	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/spf13/cobra"
+
+	_ "room-backend/migrations"
 )
 
 func main() {
 	app := pocketbase.New()
 
+	// The migrations of backend/migrations run when the server starts.
+	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: "migrations"})
+
+	registerMails(app)
+
+	// The first administrator is designated here; the others in the app.
+	app.RootCmd.AddCommand(&cobra.Command{
+		Use:   "promote <email>",
+		Short: "Give the administrator role of rOOm to an account",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := app.Bootstrap(); err != nil {
+				return err
+			}
+			user, err := app.FindAuthRecordByEmail("users", args[0])
+			if err != nil {
+				return errors.New("no account with this e-mail")
+			}
+			user.Set("role", "admin")
+			if err := app.Save(user); err != nil {
+				return err
+			}
+			log.Printf("%s is now an administrator", args[0])
+			return nil
+		},
+	})
+
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// registerMails writes the account e-mails in the language of the account,
+// with links to the pages of the app rather than to PocketBase.
+func registerMails(app *pocketbase.PocketBase) {
+	app.OnMailerRecordVerificationSend("users").BindFunc(func(e *core.MailerRecordEvent) error {
+		writeMail(app, e, "verify")
+		return e.Next()
+	})
+	app.OnMailerRecordPasswordResetSend("users").BindFunc(func(e *core.MailerRecordEvent) error {
+		writeMail(app, e, "reset")
+		return e.Next()
+	})
+	app.OnMailerRecordEmailChangeSend("users").BindFunc(func(e *core.MailerRecordEvent) error {
+		writeMail(app, e, "confirm-email")
+		return e.Next()
+	})
+}
+
+type mailText struct{ subject, intro, action, outro string }
+
+var mailTexts = map[string]map[string]mailText{
+	"en": {
+		"verify":        {"Confirm your e-mail address", "Welcome to rOOm! Confirm your e-mail address to publish and comment.", "Confirm my address", "If you did not create an account, ignore this e-mail."},
+		"reset":         {"Reset your password", "Someone asked to reset the password of your rOOm account.", "Choose a new password", "If it was not you, ignore this e-mail: your password does not change."},
+		"confirm-email": {"Confirm your new e-mail address", "You asked to change the e-mail address of your rOOm account.", "Confirm the new address", "If it was not you, ignore this e-mail."},
+	},
+	"fr": {
+		"verify":        {"Confirmez votre adresse e-mail", "Bienvenue sur rOOm ! Confirmez votre adresse pour publier et commenter.", "Confirmer mon adresse", "Si vous n'avez pas créé de compte, ignorez ce message."},
+		"reset":         {"Réinitialisez votre mot de passe", "Quelqu'un a demandé à réinitialiser le mot de passe de votre compte rOOm.", "Choisir un nouveau mot de passe", "Si ce n'est pas vous, ignorez ce message : votre mot de passe ne change pas."},
+		"confirm-email": {"Confirmez votre nouvelle adresse e-mail", "Vous avez demandé à changer l'adresse e-mail de votre compte rOOm.", "Confirmer la nouvelle adresse", "Si ce n'est pas vous, ignorez ce message."},
+	},
+}
+
+func writeMail(app core.App, e *core.MailerRecordEvent, page string) {
+	token, _ := e.Meta["token"].(string)
+	if token == "" {
+		return
+	}
+	language := e.Record.GetString("language")
+	if language != "fr" {
+		language = "en"
+	}
+	text := mailTexts[language][page]
+
+	base := strings.TrimRight(os.Getenv("ROOM_APP_URL"), "/")
+	if base == "" {
+		base = strings.TrimRight(app.Settings().Meta.AppURL, "/")
+	}
+	prefix := ""
+	if language == "fr" {
+		prefix = "/fr"
+	}
+	link := base + prefix + "/auth/" + page + "?token=" + token
+
+	e.Message.Subject = text.subject + " · rOOm"
+	e.Message.HTML = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;line-height:1.5">` +
+		`<p>` + text.intro + `</p>` +
+		`<p><a href="` + link + `" style="display:inline-block;padding:10px 16px;background:#111827;color:#fff;border-radius:6px;text-decoration:none">` + text.action + `</a></p>` +
+		`<p style="color:#6b7280;font-size:13px">` + text.outro + `</p>` +
+		`</div>`
+	e.Message.Text = text.intro + "\n\n" + link + "\n\n" + text.outro
 }

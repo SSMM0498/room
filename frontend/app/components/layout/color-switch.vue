@@ -7,6 +7,5 @@ function toggleMode() {
 </script>
 
 <template>
-  <UButton :icon="colorMode.value === 'dark'? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone' " @click="toggleMode" variant="ghost">
-  </UButton>
+  <UButton :icon="colorMode.value === 'dark'? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone' " variant="ghost" @click="toggleMode"/>
 </template>

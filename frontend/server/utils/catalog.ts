@@ -1,0 +1,162 @@
+import type PocketBase from 'pocketbase';
+import type { RecordModel } from 'pocketbase';
+import type { CourseStats } from './school';
+import type { ChapterSummary, CheckpointSummary, CommentView, PartLine } from '#shared/types/school';
+
+/**
+ * Helpers of the catalog routes. The functions of the first part are pure
+ * (tests/school/catalog.test.ts); the rest talks to PocketBase.
+ */
+
+export const COURSE_EXPAND = 'author,themes';
+export const PATH_EXPAND = 'themes';
+
+export const DURATION_BANDS = {
+  short: { max: 5 * 60_000 },
+  medium: { min: 5 * 60_000, max: 15 * 60_000 },
+  long: { min: 15 * 60_000 },
+} as const;
+
+// --- Pure -------------------------------------------------------------------------
+
+/** Chapters as stored in the course (a JSON field), cleaned and in time order. */
+export function parseChapters(value: unknown): ChapterSummary[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((c): c is ChapterSummary => !!c && typeof c.title === 'string' && Number.isFinite(c.at))
+    .map(c => ({ title: c.title, at: c.at }))
+    .sort((a, b) => a.at - b.at);
+}
+
+export function parseCheckpoints(value: unknown): CheckpointSummary[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((c): c is CheckpointSummary => !!c && typeof c.id === 'string' && Number.isFinite(c.at))
+    .map(c => ({ id: c.id, title: String(c.title ?? ''), at: c.at }))
+    .sort((a, b) => a.at - b.at);
+}
+
+export function parseParts(value: unknown): PartLine[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((p): p is PartLine => !!p && typeof p.type === 'string')
+    .map(p => ({ type: p.type, label: String(p.label ?? p.type), count: Math.max(1, Number(p.count) || 1) }));
+}
+
+/**
+ * Where playback stops for someone who may not read a premium course in full:
+ * the end of the first chapter, i.e. the start of the second. With fewer than
+ * two chapters there is no chapter boundary to stop at, so nothing is offered (0).
+ * Null when there is no limit.
+ */
+export function previewLimit(access: 'free' | 'premium', chapters: ChapterSummary[], fullAccess: boolean): number | null {
+  if (access !== 'premium' || fullAccess) return null;
+  return chapters.length >= 2 ? chapters[1]!.at : 0;
+}
+
+interface Timed { t: number }
+interface CuttableRecording {
+  duration: number;
+  events?: Timed[];
+  snapshots?: Timed[];
+  chapters?: Timed[];
+  checkpoints?: Timed[];
+  [key: string]: unknown;
+}
+
+/**
+ * Drops from a recording everything after `until`, so that the part a visitor
+ * may not watch never leaves the server. The snapshot at t = 0 stays, so the
+ * player always has a state to start from.
+ */
+export function cutRecording<T extends CuttableRecording>(recording: T, until: number): T {
+  const keep = <E extends Timed>(list: E[] | undefined) => list?.filter(e => e.t <= until);
+  const cut: CuttableRecording = { ...recording, duration: Math.min(recording.duration, until) };
+  for (const key of ['events', 'snapshots', 'chapters', 'checkpoints'] as const) {
+    if (recording[key]) cut[key] = keep(recording[key]);
+  }
+  return cut as T;
+}
+
+/** Filter fragment for the duration bands of the catalog. */
+export function durationFilter(band: string): string | null {
+  switch (band) {
+    case 'short': return `duration > 0 && duration < ${DURATION_BANDS.short.max}`;
+    case 'medium': return `duration >= ${DURATION_BANDS.medium.min} && duration <= ${DURATION_BANDS.medium.max}`;
+    case 'long': return `duration > ${DURATION_BANDS.long.min}`;
+    default: return null;
+  }
+}
+
+// --- Database ------------------------------------------------------------------------
+
+export async function findCourseBySlug(pb: PocketBase, slug: string): Promise<RecordModel> {
+  try {
+    return await pb.collection('courses').getFirstListItem(pb.filter('slug = {:slug}', { slug }), { expand: COURSE_EXPAND });
+  } catch {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
+}
+
+export async function findCourse(pb: PocketBase, id: string, expand = COURSE_EXPAND): Promise<RecordModel> {
+  try {
+    return await pb.collection('courses').getOne(id, { expand });
+  } catch {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
+}
+
+/** A course the caller may read, or a 404. */
+export async function findReadableCourse(pb: PocketBase, id: string, user: RecordModel | null): Promise<RecordModel> {
+  const course = await findCourse(pb, id);
+  assertReadable(course as never, user);
+  return course;
+}
+
+/** Whether the caller reads a premium course in full: its author and the administrators. Nobody can buy it yet (phase 2). */
+export const hasFullAccess = (course: RecordModel, user: RecordModel | null): boolean =>
+  isOwner(course as never, user) || isAdmin(user);
+
+export function previewUntilFor(course: RecordModel, user: RecordModel | null): number | null {
+  return previewLimit(course.access === 'premium' ? 'premium' : 'free', parseChapters(course.chapters), hasFullAccess(course, user));
+}
+
+export async function findProgress(pb: PocketBase, userId: string, courseId: string): Promise<RecordModel | null> {
+  try {
+    return await pb.collection('progress').getFirstListItem(pb.filter('user = {:u} && course = {:c}', { u: userId, c: courseId }));
+  } catch {
+    return null;
+  }
+}
+
+/** Statistics of many courses, by slices so that the filter stays short. */
+export async function courseStatsChunked(pb: PocketBase, ids: string[]) {
+  const all = new Map<string, CourseStats>();
+  for (let i = 0; i < ids.length; i += 40) {
+    for (const [id, s] of await courseStats(pb, ids.slice(i, i + 40))) all.set(id, s);
+  }
+  return all;
+}
+
+/** Maps a comment; a removed one keeps its place in the thread but loses its content and author. */
+export function toCommentView(comment: RecordModel): CommentView {
+  const removed = !!comment.removed;
+  return {
+    id: comment.id,
+    author: toPublicUser(removed ? null : comment.expand?.author),
+    content: removed ? '' : comment.content,
+    replyTo: comment.replyTo || null,
+    removed,
+    created: comment.created,
+    updated: comment.updated,
+  };
+}
+
+/** The active (not suspended) account of a username, or a 404. */
+export async function findUserByUsername(pb: PocketBase, username: string): Promise<RecordModel> {
+  const user = await pb.collection('users')
+    .getFirstListItem(pb.filter('username = {:u}', { u: username }))
+    .catch(() => null);
+  if (!user || user.suspended) throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  return user;
+}

@@ -1,101 +1,91 @@
 <template>
-  <Head>
-    <Title>{{ profileData?.user?.username ?? 'Loading' }}</Title>
-  </Head>
-  <widget-pinned-section>
-    <panel-profile />
-  </widget-pinned-section>
-  <div v-if="pending" class="p-6">Loading sections...</div>
-  <div v-else-if="error" class="p-6 text-red-500">Failed to load courses. Please try again.</div>
-  <layout-section v-else v-for="section in sectionUI.visibleSections" :key="section.title" :section="section" />
+  <div v-if="profile" class="w-full max-w-6xl mx-auto p-6 flex flex-col gap-8">
+    <header class="flex flex-wrap items-center gap-4">
+      <UAvatar :src="profile.user.avatar ?? undefined" :alt="profile.user.username" size="3xl" />
+      <div class="flex flex-col gap-1 grow">
+        <h1 class="text-2xl font-semibold">{{ profile.user.name || profile.user.username }}</h1>
+        <span class="text-muted">@{{ profile.user.username }}</span>
+        <p v-if="profile.user.bio" class="whitespace-pre-line max-w-2xl">{{ profile.user.bio }}</p>
+        <p class="text-sm text-muted">
+          {{ $t('catalog.profile.followers', followers) }} · {{ $t('catalog.profile.following', profile.following) }}
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <UButton v-if="isMe" variant="outline" color="neutral" :to="localePath('/settings')">{{ $t('catalog.profile.edit') }}</UButton>
+        <UButton v-else :variant="isFollowing ? 'outline' : 'solid'" :loading="busy" @click="toggleFollow()">
+          {{ isFollowing ? $t('catalog.profile.unfollow') : $t('catalog.profile.follow') }}
+        </UButton>
+        <UButton v-if="!isMe" variant="ghost" color="neutral" icon="i-ri-flag-line" :aria-label="$t('catalog.report.button')" @click="startReport()" />
+      </div>
+    </header>
+    <p v-if="problem" class="text-sm text-error -mt-6">{{ problem }}</p>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-medium">{{ $t('catalog.profile.tutorials') }}</h2>
+      <p v-if="!profile.tutorials.length" class="text-muted">{{ $t('catalog.profile.noTutorials') }}</p>
+      <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+        <CatalogCourseCard v-for="course in profile.tutorials" :key="course.id" :course="course" />
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl font-medium">{{ $t('catalog.profile.montages') }}</h2>
+      <p v-if="!profile.montages.length" class="text-muted">{{ $t('catalog.profile.noMontages') }}</p>
+      <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+        <NuxtLink
+v-for="montage in profile.montages" :key="montage.id" :to="localePath(`/montage/${montage.id}`)"
+          class="flex flex-col gap-2 rounded-lg border border-default p-4 hover:ring-2 hover:ring-primary transition">
+          <UIcon name="i-ri-cpu-line" class="size-8 text-primary" />
+          <h3 class="font-medium">{{ montage.title }}</h3>
+          <p v-if="montage.description" class="text-sm text-muted line-clamp-2">{{ montage.description }}</p>
+          <span class="text-sm text-muted mt-auto">{{ $t('catalog.profile.parts', montage.partCount) }}</span>
+        </NuxtLink>
+      </div>
+    </section>
+
+    <CatalogReportModal v-model:open="reporting" target-type="user" :target-id="profile.user.id" />
+  </div>
 </template>
 
 <script setup lang="ts">
-import type { Section } from '~~/types/ui'
+import type { UserPage } from '~~/server/api/users/[username].get';
 
-definePageMeta({
-  alias: ["/@/:username()"],
-  layout: "content",
-  name: 'profile'
-});
+const { t } = useI18n();
+const localePath = useLocalePath();
+const route = useRoute();
+const authUser = useAuthUser();
 
-const { profileData, pending, error, fetchProfile } = useUserProfile()
-const route = useRoute()
-const authUser = useAuthUser()
-const username = computed(() => route.params.username as string)
+definePageMeta({ alias: ['/@/:username()'], name: 'profile' });
 
-const sectionUI = useSectionUIStore()
-sectionUI.sectionType = 'tech'
+const { data: profile, error } = await useFetch<UserPage>(() => `/api/users/${route.params.username}`);
+if (error.value || !profile.value) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true });
+useHead({ title: () => profile.value?.user.username ?? '' });
 
-await useAsyncData(
-  () => `profile-${username.value}`,
-  async () => await fetchProfile(username.value),
-  {
-    watch: [username]
+const isMe = computed(() => !!authUser.value && authUser.value.id === profile.value?.user.id);
+const isFollowing = ref(profile.value!.isFollowing);
+const followers = ref(profile.value!.followers);
+const busy = ref(false);
+const problem = ref('');
+
+async function toggleFollow() {
+  if (!authUser.value) return navigateTo(localePath('/login'));
+  busy.value = true;
+  problem.value = '';
+  const username = profile.value!.user.username;
+  try {
+    await $fetch(`/api/users/${username}/follow`, { method: isFollowing.value ? 'DELETE' : 'POST' });
+    followers.value += isFollowing.value ? -1 : 1;
+    isFollowing.value = !isFollowing.value;
+  } catch (e) {
+    problem.value = getApiErrorMessage(e, t('catalog.profile.followFailed'));
+  } finally {
+    busy.value = false;
   }
-)
+}
 
-watch([profileData, authUser], () => {
-  if (!profileData.value?.courses || !profileData.value?.user) {
-    sectionUI.sections = []
-    return
-  }
-
-  const sectionsArray: Section[] = []
-  const allCourses = profileData.value.courses
-  const isOwner = profileData.value?.user?.id === authUser.value?.id
-
-  // Show draft courses section only for the profile owner
-  if (isOwner) {
-    const draftCourses = allCourses.filter(course => course.status === 'draft')
-    if (draftCourses.length > 0) {
-      sectionsArray.push({
-        title: 'Drafts',
-        courses: draftCourses.map(c => ({ ...c, section: 'Drafts' })),
-      })
-    }
-  }
-
-  // Show published courses grouped by tags
-  const publishedCourses = allCourses
-
-  // Collect unique tags from published courses
-  const uniqueTagMap = new Map()
-  publishedCourses.forEach(course => {
-    if (course.tags && course.tags.length > 0) {
-      course.tags.forEach(tag => {
-        if (tag && tag.id && tag.name && !uniqueTagMap.has(tag.id)) {
-          uniqueTagMap.set(tag.id, tag)
-        }
-      })
-    }
-  })
-  const uniqueTags = Array.from(uniqueTagMap.values())
-
-  // Create a section for each tag
-  for (const tag of uniqueTags) {
-    const coursesForTag = publishedCourses.filter(course =>
-      course.tags?.some(t => t && t.id === tag.id)
-    )
-    if (coursesForTag.length > 0) {
-      sectionsArray.push({
-        title: tag.name,
-        courses: coursesForTag.map(c => ({ ...c, section: tag.name })),
-      })
-    }
-  }
-
-  // Handle published courses without tags
-  const coursesWithoutTags = publishedCourses.filter(course =>
-    !course.tags || course.tags.length === 0
-  )
-  if (coursesWithoutTags.length > 0) {
-    sectionsArray.push({
-      title: 'Other Courses',
-      courses: coursesWithoutTags.map(c => ({ ...c, section: 'Other Courses' })),
-    })
-  }
-
-  sectionUI.sections = sectionsArray
-}, { immediate: true })
+const reporting = ref(false);
+const startReport = () => {
+  if (!authUser.value) return navigateTo(localePath('/login'));
+  reporting.value = true;
+};
 </script>

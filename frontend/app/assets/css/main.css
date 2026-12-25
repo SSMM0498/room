@@ -4,4 +4,17 @@
 @import "./reset.css";
 @import "./mouse.css";
 
+/*
+ * Nuxt UI resolves its light surfaces from `var(--color-white)` (and dark from
+ * `--color-black`). Tailwind v4 only emits a theme variable when a scanned file
+ * uses it, so once nothing referenced white/black these dropped out and every
+ * overlay (popovers, modals, selects) lost its background. `static` forces them
+ * to stay.
+ */
+@theme static {
+  --color-white: #fff;
+  --color-black: #000;
+}
+
 @source "../../../content/**/*";
+@source "../../../layers/**/*.{vue,ts}";

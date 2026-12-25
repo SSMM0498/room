@@ -149,6 +149,12 @@ export class CourseRecorder {
     if (patch) this.emit({ a: 'circuit', p: patch });
     const edit = diffText(this.state.montage.code.text, montage.code.text);
     if (edit) this.emit({ a: 'code', p: edit });
+    // Blocks are small: the whole program is recorded at each change (the editor sends at most ~3 per second).
+    const mode = montage.code.mode ?? 'text';
+    const before = this.state.montage.code;
+    if ((before.mode ?? 'text') !== mode || (mode === 'blocks' && JSON.stringify(before.blocks ?? null) !== JSON.stringify(montage.code.blocks ?? null))) {
+      this.emit({ a: 'blocks', p: { mode, blocks: mode === 'blocks' ? JSON.parse(JSON.stringify(montage.code.blocks ?? null)) : null } });
+    }
   }
 
   setCodeSelection(anchor: number, head: number): void {

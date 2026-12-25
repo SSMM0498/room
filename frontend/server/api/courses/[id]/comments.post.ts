@@ -1,0 +1,30 @@
+import type { CommentView } from '#shared/types/school';
+
+export default defineEventHandler(async (event): Promise<CommentView> => {
+  const user = await requireVerified(event);
+  const pb = await adminPb();
+  const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
+  const body = await readBody<{ content?: string; replyTo?: string | null }>(event);
+
+  const content = typeof body?.content === 'string' ? body.content.trim() : '';
+  if (!content || content.length > 2000) {
+    throw createError({ statusCode: 400, statusMessage: 'A comment has 1 to 2000 characters' });
+  }
+
+  if (body.replyTo) {
+    // One level of replies: the parent must itself be a top-level comment of this course.
+    const parent = await pb.collection('comments').getOne(body.replyTo).catch(() => null);
+    if (!parent || parent.course !== course.id || parent.replyTo || parent.removed) {
+      throw createError({ statusCode: 400, statusMessage: 'Cannot reply to this comment' });
+    }
+  }
+
+  const created = await pb.collection('comments').create({
+    author: user.id,
+    course: course.id,
+    content,
+    replyTo: body.replyTo || '',
+    removed: false,
+  }, { expand: 'author' });
+  return { ...toCommentView(created), replies: [] };
+});

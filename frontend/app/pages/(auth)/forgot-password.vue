@@ -1,41 +1,44 @@
 <template>
-  <div class="h-full w-full flex justify-center">
-    <div class="mx-auto max-w-md w-full flex items-center px-6">
+  <div class="min-h-full w-full flex justify-center">
+    <div class="mx-auto max-w-md w-full flex items-center px-6 py-24">
       <div class="flex-1">
-        <div class="text-center">
-          <h4 class="mt-3">Reset Password</h4>
-          <p class="mt-2 text-sm text-gray-500">
-            Enter your email address and we'll send you a link to reset your password.
-          </p>
-        </div>
+        <template v-if="!sent">
+          <div class="text-center">
+            <h1 class="text-3xl font-semibold text-black dark:text-white">{{ $t('auth.forgot.title') }}</h1>
+            <p class="mt-3 text-sm text-gray-500 dark:text-gray-300">{{ $t('auth.forgot.text') }}</p>
+          </div>
 
-        <div class="mt-8">
-          <UForm :schema="schema" :state="state" class="space-y-8" @submit="onSubmit" ref="form">
-            <UFormField label="Email" required name="email">
-              <UInput class="w-full"  placeholder="you@example.com" required type="email" input-class="input-base" size="xl"
-                color="neutral" icon="i-heroicons-envelope" v-model="state.email" />
-            </UFormField>
+          <div class="mt-8">
+            <UForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+              <UFormField :label="$t('auth.email')" required name="email">
+                <UInput
+v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete="email" type="email"
+                  size="xl" color="neutral" icon="i-heroicons-envelope" />
+              </UFormField>
 
-            <UButton type="submit" color="primary" block size="lg">
-              Send Reset Link
-            </UButton>
-          </UForm>
+              <UButton type="submit" color="primary" block size="lg" :loading="pending">
+                {{ $t('auth.forgot.submit') }}
+              </UButton>
+            </UForm>
+          </div>
+        </template>
 
-          <p class="mt-6 text-center text-sm text-gray-400">
-            Remember your password?
-            <ULink :to="localePath('/login')" inactive-class="text-primary">
-              Sign in
-            </ULink>
-          </p>
-        </div>
+        <UAlert
+v-else color="success" variant="subtle" icon="i-lucide-mail-check" :title="$t('auth.forgot.sent_title')"
+          :description="$t('auth.forgot.sent_text')" />
+
+        <p class="mt-6 text-center text-sm text-gray-500">
+          {{ $t('auth.forgot.remember') }}
+          <ULink :to="localePath('/login')" inactive-class="text-primary">{{ $t('header.sign_in') }}</ULink>
+        </p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { z } from 'zod'
-import type { FormSubmitEvent } from '#ui/types'
+import { z } from 'zod';
+import type { FormSubmitEvent } from '#ui/types';
 
 definePageMeta({
   alias: ["/forgot-password"],
@@ -45,37 +48,31 @@ definePageMeta({
 });
 
 const localePath = useLocalePath();
-const toast = useToast();
+const { t } = useI18n();
+const { message } = useAccountErrors();
+
+useHead({ title: t('auth.forgot.page_title') });
+
 const form = ref();
+const pending = ref(false);
+const sent = ref(false);
 
 const schema = z.object({
-  email: z.string().email('Invalid email'),
-})
+  email: z.string().trim().email(t('auth.field_errors.validation_is_email')),
+});
+const state = reactive({ email: '' });
 
-type Schema = z.output<typeof schema>
-
-const state = reactive({
-  email: undefined,
-})
-
-async function onSubmit(event: FormSubmitEvent<Schema>) {
-  form.value.clear()
+async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+  form.value.clear();
+  pending.value = true;
   try {
-    const response = await $fetch('/api/auth/request-password-reset', {
-      method: 'POST',
-      body: { email: event.data.email },
-    });
-
-    toast.add({
-      title: 'Success',
-      description: response.message,
-      color: 'success',
-    });
-  } catch (error: any) {
-    console.error(error);
-    form.value.setErrors([
-      { path: 'email', message: error.data?.statusMessage || 'Failed to send reset link. Please try again.' },
-    ]);
+    // The server answers the same whether or not the address has an account.
+    await $fetch('/api/auth/request-password-reset', { method: 'POST', body: { email: event.data.email } });
+    sent.value = true;
+  } catch (error) {
+    useToast().add({ title: message(error), color: 'error' });
+  } finally {
+    pending.value = false;
   }
 }
 </script>

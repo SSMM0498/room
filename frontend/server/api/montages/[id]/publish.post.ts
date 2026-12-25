@@ -1,0 +1,68 @@
+/**
+ * Publishes a montage to the Community. It must contain something besides the
+ * board and its program must compile; the pre-sort then publishes it, holds it
+ * for review, or sends it back.
+ */
+export default defineEventHandler(async (event) => {
+  const user = await requireVerified(event);
+  const pb = await adminPb();
+  const montage = await loadOwnedMontage(pb, getRouterParam(event, 'id')!, user);
+  const body = await readBody<{ visibility?: string; description?: string; themes?: string[] }>(event) ?? {};
+  const visibility = body.visibility === 'unlisted' ? 'unlisted' : body.visibility === 'public' ? 'public' : null;
+  if (!visibility) throw createError({ statusCode: 400, statusMessage: 'Visibility must be public or unlisted' });
+  if (montage.status === 'removed') throw createError({ statusCode: 403, statusMessage: 'This content was removed' });
+  // An already published montage was counted when it was first published.
+  if (!montage.published_at) await assertPublicationQuota(pb, user.id);
+
+  const circuit = montage.circuit as { code?: { text?: string } };
+  if (partLines(circuit).length === 0) {
+    throw createError({ statusCode: 422, statusMessage: 'The montage has no part besides the board', data: { code: 'no-parts' } });
+  }
+
+  // Same path as /api/arduino/compile: the cache first, then the service.
+  const code: string = circuit?.code?.text ?? '';
+  let compiled;
+  try {
+    const key = compileCacheKey('uno', await compilerToolchain(), code);
+    compiled = await readCompileCache(key);
+    if (!compiled) {
+      compiled = await callCompilerService('uno', code);
+      await writeCompileCache(key, compiled);
+    }
+  } catch (error) {
+    console.error('[montage] compilation service unreachable:', error);
+    throw createError({ statusCode: 503, statusMessage: 'Compilation service unavailable' });
+  }
+  if (!compiled.ok) {
+    throw createError({
+      statusCode: 422,
+      statusMessage: 'The program does not compile',
+      data: { code: 'compile-errors', errors: compiled.errors },
+    });
+  }
+
+  const description = typeof body.description === 'string' ? body.description.slice(0, 5000) : montage.description ?? '';
+  const themes = body.themes !== undefined ? await checkedThemes(pb, body.themes) : montage.themes ?? [];
+  const result = await runPreSort({
+    title: montage.title,
+    description,
+    duration: 0,
+    chapterCount: 0,
+    partCount: partLines(circuit).length,
+    eventCount: 0,
+    texts: [code],
+    authorAgeMs: accountAgeMs(user.created),
+    subject: 'montage',
+  });
+
+  const data: Record<string, unknown> = { description, themes };
+  if (result.verdict === 'publish') {
+    Object.assign(data, { status: visibility, published_at: montage.published_at || new Date().toISOString(), moderation_note: '' });
+  } else if (result.verdict === 'review') {
+    Object.assign(data, { status: 'review', moderation_note: result.reasons.join(', ') });
+  } else {
+    Object.assign(data, { status: 'draft', moderation_note: result.reasons.join(', ') });
+  }
+  await pb.collection('montages').update(montage.id, data);
+  return result;
+});

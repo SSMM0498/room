@@ -1,0 +1,276 @@
+{
+  "community": {
+    "loading": "Chargement...",
+    "error": "Une erreur est survenue. Réessayez.",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "unpublish": "Dépublier",
+    "verifyRequired": "Vérifiez d'abord votre adresse e-mail",
+    "verifyLink": "Aller aux paramètres",
+    "status": {
+      "draft": "Brouillon",
+      "review": "En attente de relecture",
+      "public": "Public",
+      "unlisted": "Non répertorié",
+      "archived": "Archivé",
+      "removed": "Retiré"
+    },
+    "levels": {
+      "beginner": "Débutant",
+      "intermediate": "Intermédiaire",
+      "advanced": "Avancé"
+    },
+    "languages": {
+      "en": "Anglais",
+      "fr": "Français"
+    },
+    "visibility": {
+      "label": "Qui peut le voir ?",
+      "public": "Public",
+      "publicText": "Répertorié dans la Communauté et trouvable par la recherche.",
+      "unlisted": "Non répertorié",
+      "unlistedText": "Seules les personnes qui ont le lien peuvent l'ouvrir."
+    },
+    "fields": {
+      "title": "Titre",
+      "description": "Description",
+      "level": "Niveau",
+      "language": "Langue de la voix",
+      "themes": "Thèmes",
+      "themesHint": "Cinq au plus",
+      "prerequisites": "Prérequis",
+      "thumbnail": "Vignette"
+    },
+    "themes": {
+      "none": "Aucun thème pour l'instant."
+    },
+    "reasons": {
+      "empty-recording": "L'enregistrement est vide.",
+      "recording-too-short": "L'enregistrement dure moins de 20 secondes.",
+      "blocked-words": "Le texte contient des mots interdits.",
+      "contains-links": "Le texte contient des liens.",
+      "title-too-short": "Le titre est très court.",
+      "description-too-short": "La description est très courte.",
+      "no-chapters": "Un long enregistrement sans chapitres.",
+      "new-account": "Votre compte a moins de 24 heures."
+    },
+    "verdict": {
+      "publish": {
+        "title": "Publié",
+        "text": "Votre contenu est en ligne."
+      },
+      "review": {
+        "title": "En attente de relecture",
+        "text": "Un administrateur le regardera avant sa mise en ligne. Vous le retrouverez dans votre tableau de bord."
+      },
+      "refuse": {
+        "title": "Non accepté",
+        "text": "Il est revenu dans vos brouillons. Corrigez ce qui suit puis soumettez-le de nouveau."
+      }
+    },
+    "publish": {
+      "title": "Publier un tutoriel",
+      "subtitle": "Enregistrez une séance dans l'atelier, puis partagez-la avec la Communauté.",
+      "verifyText": "Publier demande une adresse e-mail vérifiée.",
+      "steps": "Étapes",
+      "step": {
+        "info": "Informations",
+        "montage": "Montage de départ",
+        "recording": "Enregistrement",
+        "checkpoints": "Points de contrôle",
+        "publish": "Publication"
+      },
+      "kind": "Que créez-vous ?",
+      "kindTutorial": "Un tutoriel pour la Communauté",
+      "kindCourse": "Un cours du catalogue officiel",
+      "access": "Accès",
+      "free": "Gratuit",
+      "premium": "Premium",
+      "create": "Créer le brouillon",
+      "saveNext": "Enregistrer et continuer",
+      "montageText": "Le montage de départ est le circuit avec lequel vos apprenants commencent. Construisez-le dans l'atelier, puis lancez l'enregistrement à partir de lui. L'enregistrement, ses chapitres et ses points de contrôle se font là-bas et sont envoyés depuis là-bas.",
+      "recordingText": "Enregistrez votre séance dans l'atelier, avec votre voix. À l'arrêt, l'atelier envoie l'enregistrement à ce brouillon.",
+      "checkpointsText": "Les points de contrôle sont les moments où l'apprenant compare son circuit ou son code au vôtre. Ajoutez-les pendant l'enregistrement, ou après, dans l'atelier.",
+      "openWorkshop": "Ouvrir l'atelier",
+      "refresh": "Actualiser",
+      "next": "Continuer",
+      "recordingState": "Enregistrement",
+      "audioState": "Voix",
+      "uploaded": "Envoyé",
+      "notYet": "Pas encore",
+      "duration": "Durée",
+      "chapters": "Chapitres",
+      "checkpoints": "Points de contrôle",
+      "parts": "Composants",
+      "needsRecording": "Un tutoriel exige un enregistrement avant d'être publié.",
+      "returned": "Votre soumission vous a été renvoyée",
+      "alreadyPublished": "Ce contenu est en ligne.",
+      "toDashboard": "Mes contenus",
+      "officialText": "C'est un cours du catalogue officiel. Le publier le fait apparaître dans le catalogue.",
+      "officialPublish": "Publier dans le catalogue",
+      "submit": "Soumettre"
+    },
+    "dashboard": {
+      "title": "Mes contenus",
+      "subtitle": "Vos tutoriels et montages, et leur audience.",
+      "new": "Nouveau tutoriel",
+      "all": "Tous",
+      "empty": "Rien ici pour l'instant.",
+      "type": {
+        "course": "Cours",
+        "montage": "Montage"
+      },
+      "reads": "Apprenants",
+      "completed": "Terminés",
+      "useful": "Utile",
+      "notUseful": "Pas utile",
+      "edit": "Modifier",
+      "view": "Voir",
+      "archive": "Archiver",
+      "publishAgain": "Republier",
+      "note": "Note de modération",
+      "noteTitle": "Note de modération",
+      "noNote": "Il n'y a pas de note.",
+      "deleteTitle": "Supprimer ce contenu ?",
+      "deleteText": "« {title} » sera supprimé définitivement."
+    },
+    "montages": {
+      "title": "Mes montages",
+      "subtitle": "Les circuits que vous avez construits dans l'atelier.",
+      "new": "Nouveau montage",
+      "empty": "Vous n'avez encore aucun montage enregistré. Construisez-en un dans l'atelier.",
+      "copiedFrom": "copié de",
+      "parts": "aucun composant | 1 composant | {count} composants",
+      "open": "Ouvrir dans l'atelier",
+      "rename": "Renommer",
+      "duplicate": "Dupliquer",
+      "share": "Partager",
+      "linkCopied": "Lien copié",
+      "publish": "Publier dans la Communauté",
+      "publishTitle": "Publier dans la Communauté",
+      "publishText": "Votre montage doit contenir au moins un composant en plus de la carte, et son programme doit compiler.",
+      "compileErrors": "Le programme ne compile pas. Corrigez ces erreurs dans l'atelier d'abord.",
+      "noParts": "Ajoutez au moins un composant en plus de la carte.",
+      "deleteTitle": "Supprimer ce montage ?",
+      "deleteText": "« {title} » sera supprimé définitivement."
+    },
+    "montagePage": {
+      "title": "Montage",
+      "notFound": "Ce montage n'existe pas ou n'est pas public.",
+      "by": "par",
+      "parts": "Composants",
+      "noParts": "La carte seule.",
+      "open": "Ouvrir dans l'atelier",
+      "copy": "Copier dans mes montages",
+      "copyNeedsAccount": "Connectez-vous pour copier",
+      "report": "Signaler"
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "subtitle": "Modération, comptes et catalogue officiel.",
+    "loading": "Chargement...",
+    "tabs": {
+      "metrics": "Vue d'ensemble",
+      "queue": "File de relecture",
+      "reports": "Signalements",
+      "users": "Utilisateurs",
+      "themes": "Thèmes",
+      "catalog": "Catalogue officiel",
+      "audit": "Journal d'audit"
+    },
+    "metrics": {
+      "signupsTotal": "Comptes",
+      "signups7": "Nouveaux comptes, 7 jours",
+      "signups30": "Nouveaux comptes, 30 jours",
+      "active7": "Apprenants actifs, 7 jours",
+      "active30": "Apprenants actifs, 30 jours",
+      "started": "Cours commencés",
+      "completed": "Cours terminés",
+      "contentByStatus": "Contenus par statut"
+    },
+    "queue": {
+      "empty": "Rien n'attend de relecture.",
+      "kind": {
+        "course": "Cours",
+        "tutorial": "Tutoriel",
+        "montage": "Montage"
+      },
+      "open": "Ouvrir",
+      "why": "Pourquoi il a été retenu :",
+      "notePlaceholder": "Note pour l'auteur (facultative)",
+      "publish": "Publier",
+      "publishUnlisted": "Publier, non répertorié",
+      "refuse": "Refuser (retour en brouillon)",
+      "remove": "Retirer"
+    },
+    "reports": {
+      "empty": "Aucun signalement ouvert.",
+      "gone": "Ce contenu n'existe plus",
+      "resolve": "Marquer comme traité",
+      "dismiss": "Écarter",
+      "target": {
+        "course": "Cours",
+        "montage": "Montage",
+        "comment": "Commentaire",
+        "user": "Compte"
+      },
+      "remove": {
+        "course": "Retirer le cours",
+        "montage": "Retirer le montage",
+        "comment": "Masquer le commentaire",
+        "user": "Suspendre le compte"
+      }
+    },
+    "users": {
+      "search": "Rechercher par nom, pseudo ou e-mail",
+      "none": "Aucun compte trouvé.",
+      "suspended": "Suspendu",
+      "unverified": "Non vérifié",
+      "suspend": "Suspendre",
+      "reinstate": "Rétablir",
+      "role": {
+        "learner": "Apprenant",
+        "admin": "Administrateur"
+      }
+    },
+    "themes": {
+      "name": "Nom",
+      "nameFr": "Nom (français)",
+      "slug": "Adresse",
+      "description": "Description",
+      "order": "Ordre",
+      "add": "Ajouter"
+    },
+    "catalog": {
+      "courses": "Cours officiels",
+      "newCourse": "Nouveau cours",
+      "noCourses": "Aucun cours officiel pour l'instant.",
+      "featured": "À la une",
+      "paths": "Parcours",
+      "newPath": "Nouveau parcours",
+      "editPath": "Modifier le parcours",
+      "noPaths": "Aucun parcours pour l'instant.",
+      "pathStatus": {
+        "draft": "Brouillon",
+        "public": "Public",
+        "archived": "Archivé"
+      },
+      "courseCount": "aucun cours | 1 cours | {count} cours",
+      "status": "Statut",
+      "pathCourses": "Cours, dans l'ordre",
+      "pathCoursesHint": "Les apprenants les suivent dans cet ordre",
+      "addCourse": "Ajouter un cours",
+      "up": "Monter",
+      "down": "Descendre",
+      "removeFromPath": "Retirer du parcours",
+      "finalProject": "Projet final",
+      "finalProjectHint": "Un cours avec des points de contrôle"
+    },
+    "audit": {
+      "empty": "Aucune action enregistrée."
+    }
+  }
+}

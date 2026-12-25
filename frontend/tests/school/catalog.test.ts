@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit } from '../../server/utils/catalog';
+
+const chapters = [{ title: 'One', at: 0 }, { title: 'Two', at: 60_000 }, { title: 'Three', at: 120_000 }];
+
+describe('previewLimit', () => {
+  it('has no limit for a free course or for someone with full access', () => {
+    expect(previewLimit('free', chapters, false)).toBeNull();
+    expect(previewLimit('premium', chapters, true)).toBeNull();
+  });
+
+  it('stops a premium preview at the start of the second chapter', () => {
+    expect(previewLimit('premium', chapters, false)).toBe(60_000);
+  });
+
+  it('offers nothing when there is no second chapter to stop at', () => {
+    expect(previewLimit('premium', [chapters[0]!], false)).toBe(0);
+    expect(previewLimit('premium', [], false)).toBe(0);
+  });
+});
+
+describe('cutRecording', () => {
+  it('drops what comes after the limit and shortens the duration', () => {
+    const recording = {
+      kind: 'room-arduino-course',
+      duration: 180_000,
+      events: [{ t: 0 }, { t: 59_000 }, { t: 60_001 }, { t: 170_000 }],
+      snapshots: [{ t: 0 }, { t: 60_000 }, { t: 120_000 }],
+      chapters: [{ t: 0, title: 'One' }, { t: 60_000, title: 'Two' }],
+      checkpoints: [{ t: 90_000 }],
+      programs: { p: 1 },
+    };
+    const cut = cutRecording(recording, 60_000);
+    expect(cut.duration).toBe(60_000);
+    expect(cut.events).toEqual([{ t: 0 }, { t: 59_000 }]);
+    expect(cut.snapshots).toEqual([{ t: 0 }, { t: 60_000 }]);
+    expect(cut.chapters).toHaveLength(2);
+    expect(cut.checkpoints).toEqual([]);
+    expect(cut.programs).toEqual({ p: 1 });
+    expect(recording.events).toHaveLength(4); // the input is left alone
+  });
+
+  it('does not lengthen a recording shorter than the limit', () => {
+    expect(cutRecording({ duration: 10, events: [] }, 60_000).duration).toBe(10);
+  });
+});
+
+describe('stored JSON', () => {
+  it('keeps well-formed chapters and checkpoints, in time order', () => {
+    expect(parseChapters([{ title: 'b', at: 5 }, { title: 'a', at: 1 }, { nope: true }, null])).toEqual([
+      { title: 'a', at: 1 }, { title: 'b', at: 5 },
+    ]);
+    expect(parseChapters(null)).toEqual([]);
+    expect(parseCheckpoints([{ id: 'x', title: 'T', at: 3 }, { title: 'no id', at: 1 }])).toEqual([{ id: 'x', title: 'T', at: 3 }]);
+  });
+});
+
+describe('durationFilter', () => {
+  it('knows the three bands and nothing else', () => {
+    expect(durationFilter('short')).toContain('300000');
+    expect(durationFilter('medium')).toContain('900000');
+    expect(durationFilter('long')).toContain('900000');
+    expect(durationFilter('forever')).toBeNull();
+  });
+});

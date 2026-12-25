@@ -1,275 +1,368 @@
 {
-  "search": "Rechercher",
-  "filters": {
-    "title": "Filtres",
-    "reset": "Réinitialiser les filtres",
-    "clear_search": "Effacer la recherche",
-    "no_results": "Aucun cours ne correspond à vos filtres.",
-    "type": {
-      "label": "Type de room",
-      "all": "Tous",
-      "cursus": "Cursus",
-      "live": "Live",
-      "single": "Unique"
+  "header": {
+    "catalog": "Catalogue",
+    "workshop": "Atelier",
+    "search": "Rechercher un cours...",
+    "sign_in": "Se connecter",
+    "sign_up": "Créer un compte",
+    "account_menu": "Menu du compte",
+    "menu": {
+      "my_courses": "Mes cours",
+      "my_montages": "Mes montages",
+      "publish": "Publier",
+      "my_contents": "Mes contenus",
+      "profile": "Profil",
+      "settings": "Réglages",
+      "admin": "Administration",
+      "logout": "Se déconnecter"
     },
-    "price": {
-      "label": "Prix",
-      "all": "Tous",
-      "free": "Gratuit",
-      "under5": "<5$",
-      "under10": "<10$",
-      "under20": "<20$"
-    },
-    "duration": {
-      "label": "Durée",
-      "all": "Toutes",
-      "short": "Courte",
-      "medium": "Moyenne",
-      "long": "Longue"
-    },
-    "sort": {
-      "label": "Trier par",
-      "relevance": "Pertinence",
-      "recent": "Date de publication",
-      "participation": "Participation",
-      "rating": "Note"
+    "verify": {
+      "button": "Vérifiez votre e-mail",
+      "title": "Votre adresse e-mail n'est pas vérifiée",
+      "text": "Vous pouvez suivre les cours et utiliser l'atelier normalement. Publier et commenter demandent une adresse vérifiée : ouvrez le lien envoyé à {email}.",
+      "resend": "Renvoyer l'e-mail",
+      "sent": "E-mail envoyé. Consultez votre boîte de réception.",
+      "wait": "Patientez {seconds} s avant de redemander.",
+      "failed": "L'e-mail n'a pas pu être envoyé. Réessayez plus tard."
     }
   },
-  "catalog": "Catalogue",
-  "about": "À propos",
-  "privacy-policy": "Politique de confidentialité",
-  "terms": "Termes",
-  "help": "Aide",
-  "ide": {
-    "run": "Exécuter",
-    "preview": "Aperçu",
-    "terminal": "Terminal",
-    "invite": "Inviter",
-    "record": "Enregistrer",
-    "stop_recording": "Arrêter l'enregistrement",
-    "recording": "Enregistrement en cours...",
-    "player": "Lecteur",
-    "loading": "Chargement...",
-    "error": {
-      "title": "Erreur de chargement du projet",
-      "message": "Impossible de charger le projet. Veuillez réessayer plus tard."
+  "footer": {
+    "about": "À propos",
+    "contact": "Contact",
+    "terms": "Conditions d'utilisation",
+    "privacy": "Politique de confidentialité",
+    "rights": "© {year} rOOm. Apprendre l'électronique en pratiquant."
+  },
+  "hero": {
+    "title": "Apprenez l'électronique\nen faisant, pas seulement en regardant.",
+    "subtitle": "Un cours rOOm n'est pas une vidéo. C'est l'enregistrement d'un instructeur qui monte un circuit et programme un Arduino, rejoué en direct dans un simulateur de votre navigateur. Mettez en pause à tout moment, prenez la main sur une copie, puis revenez au cours.",
+    "start_learning": "Commencer gratuitement",
+    "watch_video": "Essayer un cours"
+  },
+  "features": {
+    "badge": "Fonctionnalités",
+    "title": "Construit autour d'un véritable atelier",
+    "subtitle": "Chaque cours est une session enregistrée dans le même atelier Arduino où vous vous exercez, pas une vidéo.",
+    "recording": {
+      "title": "Enregistrer une vraie session",
+      "description": "Les instructeurs montent un circuit, le câblent et écrivent le programme Arduino en narrant leur travail. Chaque action est capturée, pas seulement l'écran."
+    },
+    "control": {
+      "title": "Pause et prise en main",
+      "description": "Arrêtez la lecture où vous voulez, prenez la main sur une copie du circuit et du code, expérimentez librement, puis revenez au cours là où vous l'aviez laissé."
+    },
+    "simulator": {
+      "title": "Un simulateur dans le navigateur",
+      "description": "Le programme est compilé et s'exécute sur un ATmega328P émulé, avec LED, capteurs, servomoteur et plus. Rien à installer, aucune carte nécessaire."
+    },
+    "community": {
+      "title": "Écoles et communauté",
+      "description": "Les cours officiels côtoient les tutoriels publiés par la communauté, regroupés par thème : des LED à la robotique."
+    }
+  },
+  "learn": {
+    "title": "Parcourir par thème",
+    "subtitle": "Des LED et capteurs aux moteurs, au son, à la communication et à la robotique : choisissez un thème et commencez à construire."
+  },
+  "community": {
+    "title": "Une communauté de makers",
+    "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et montages. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
+    "build": {
+      "title": "Montez un circuit",
+      "text": "Placez de vrais composants sur une breadboard autour d'un Arduino Uno et câblez-les dans l'atelier."
+    },
+    "record": {
+      "title": "Enregistrez votre session",
+      "text": "Racontez votre montage et votre code au fur et à mesure. L'atelier capture chaque action, prête à être rejouée."
+    },
+    "share": {
+      "title": "Partagez et apprenez",
+      "text": "Publiez votre tutoriel dans la Communauté et rejouez ce que d'autres makers ont enregistré."
+    },
+    "start_teaching": "Commencer à enseigner",
+    "browse": "Parcourir la Communauté"
+  },
+  "faq": {
+    "pre_header": "FAQ",
+    "title": "Des questions ?",
+    "items": [
+      {
+        "question": "Un cours rOOm est-il une vidéo ?",
+        "answer": "Non. Un cours est l'enregistrement des actions de l'instructeur dans l'atelier, avec sa voix. Il se rejoue dans le simulateur, ce qui permet de le mettre en pause et de travailler sur une copie de ce que vous voyez."
+      },
+      {
+        "question": "Dois-je installer ou acheter quelque chose ?",
+        "answer": "Non. Le simulateur tourne dans votre navigateur et le programme Arduino est compilé pour vous. Pas besoin de carte, seulement d'un navigateur récent."
+      },
+      {
+        "question": "Puis-je prendre la main pendant un cours ?",
+        "answer": "Oui. Mettez en pause à tout moment, prenez la main sur une copie du circuit et du code, expérimentez, cassez-la, réparez-la, puis revenez au cours exactement là où vous l'aviez laissé."
+      },
+      {
+        "question": "Que sont les points de contrôle ?",
+        "answer": "Certains cours vous demandent de construire ou de réparer quelque chose avant de continuer. L'atelier vérifie votre circuit ou votre programme et vous dit ce qui manque."
+      },
+      {
+        "question": "Puis-je publier mon propre cours ?",
+        "answer": "Oui. Enregistrez une session dans l'atelier avec votre voix et publiez-la comme tutoriel dans la Communauté. Publier et commenter demandent une adresse e-mail vérifiée."
+      }
+    ],
+    "button_more": "Voir tous les cours",
+    "button_contact": "Nous contacter"
+  },
+  "home": {
+    "title": "rOOm : apprendre l'électronique en pratiquant",
+    "hero": {
+      "title": "Apprenez l'électronique\nen faisant, pas seulement en regardant.",
+      "subtitle": "Un cours rOOm n'est pas une vidéo. C'est l'enregistrement d'un instructeur qui monte un circuit et programme un Arduino, rejoué en direct dans un simulateur de votre navigateur. Mettez en pause à tout moment, prenez la main sur une copie, puis revenez au cours.",
+      "start": "Commencer gratuitement",
+      "try": "Essayer un cours",
+      "workshop": "Ouvrir l'atelier"
+    },
+    "how": {
+      "title": "Un cours dans lequel on entre",
+      "subtitle": "La leçon se joue dans le même atelier que celui où vous vous exercez : ce que vous voyez, vous pouvez le manipuler.",
+      "replay": {
+        "title": "Un enregistrement, pas une vidéo",
+        "text": "Chaque composant posé, chaque fil tiré et chaque ligne de code tapée est enregistré avec la voix de l'instructeur. Tout se rejoue dans un vrai simulateur : vous pouvez observer le moindre détail."
+      },
+      "control": {
+        "title": "Pause et prise en main",
+        "text": "Arrêtez le cours où vous voulez, puis modifiez une copie du circuit et du code, lancez-la, cassez-la, réparez-la. Ensuite, reprenez le cours exactement là où vous l'aviez laissé."
+      },
+      "checkpoints": {
+        "title": "Points de contrôle",
+        "text": "Les instructeurs peuvent vous demander de réaliser quelque chose avant de continuer. L'atelier vérifie votre circuit ou votre programme et vous dit ce qui manque."
+      },
+      "board": {
+        "title": "Un vrai Arduino Uno, dans le navigateur",
+        "text": "Votre programme est compilé avec la chaîne d'outils Arduino officielle et s'exécute sur un ATmega328P émulé, avec LED, boutons, servomoteur, capteur à ultrasons, buzzer, afficheur I2C et moniteur série. Rien à installer."
+      }
+    },
+    "try": {
+      "title": "Essayer un cours sans compte",
+      "subtitle": "Pas besoin de compte pour regarder un cours et en prendre la main. Votre travail reste dans ce navigateur.",
+      "open": "Regarder ce cours",
+      "workshop_title": "Essayer l'atelier",
+      "workshop_text": "Montez un circuit autour d'un Arduino Uno, écrivez le programme et lancez-le tout de suite.",
+      "workshop_button": "Ouvrir l'atelier"
+    },
+    "paths": {
+      "title": "Parcours",
+      "subtitle": "Des cours mis dans l'ordre, de la première LED jusqu'à un projet final.",
+      "courses": "aucun cours | 1 cours | {count} cours",
+      "all": "Voir tout le catalogue"
+    },
+    "featured": {
+      "title": "Cours à la une",
+      "all": "Voir tous les cours"
+    },
+    "community": {
+      "title": "La Communauté",
+      "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et montages. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
+      "publish": "Publier un tutoriel",
+      "browse": "Parcourir la Communauté"
+    },
+    "faq": {
+      "title": "Questions",
+      "items": [
+        {
+          "q": "Un cours rOOm est-il une vidéo ?",
+          "a": "Non. Un cours est l'enregistrement des actions de l'instructeur dans l'atelier, avec sa voix. Il se rejoue dans le simulateur, ce qui permet de le mettre en pause et de travailler sur une copie de ce que vous voyez."
+        },
+        {
+          "q": "Dois-je installer ou acheter quelque chose ?",
+          "a": "Non. Le simulateur tourne dans votre navigateur et le programme Arduino est compilé pour vous. Pas besoin de carte, seulement d'un navigateur récent."
+        },
+        {
+          "q": "Quelles cartes et quels composants puis-je utiliser ?",
+          "a": "L'atelier est construit autour de l'Arduino Uno. Il propose des LED, des résistances, des boutons, un potentiomètre, un servomoteur, un capteur de distance à ultrasons, un buzzer et un afficheur de caractères I2C."
+        },
+        {
+          "q": "Mon travail est-il sauvegardé ?",
+          "a": "Dans l'atelier, votre montage est conservé dans votre navigateur. Avec un compte, votre progression dans les cours est aussi sauvegardée et vous retrouvez votre travail sur un autre appareil."
+        },
+        {
+          "q": "Puis-je publier mon propre cours ?",
+          "a": "Oui. Enregistrez une session dans l'atelier avec votre voix et publiez-la comme tutoriel dans la Communauté. Publier et commenter demandent une adresse e-mail vérifiée."
+        }
+      ]
+    }
+  },
+  "about": {
+    "title": "À propos de rOOm",
+    "lead": "rOOm est une école d'électronique en ligne. On y apprend en rejouant de vrais cours dans un simulateur, et en reprenant la main dès qu'on veut essayer soi-même.",
+    "sections": [
+      {
+        "title": "Comment fonctionne un cours",
+        "body": "Un instructeur enregistre une session dans l'atelier : il pose des composants, tire des fils et écrit le programme Arduino en expliquant. La session est conservée sous forme d'une suite d'actions avec la voix, pas comme une vidéo. Quand vous la lancez, l'atelier reconstruit le circuit pas à pas, en phase avec le son."
+      },
+      {
+        "title": "Pause, essai, retour",
+        "body": "À tout moment, vous pouvez mettre en pause et prendre la main sur une copie du montage. Vous pouvez tout changer, lancer la simulation et regarder le moniteur série. Votre essai ne touche jamais au cours : à votre retour, le cours reprend là où vous l'aviez arrêté."
+      },
+      {
+        "title": "Ce que couvre le simulateur",
+        "body": "Le programme est compilé avec la chaîne d'outils Arduino officielle pour l'Uno et s'exécute sur un ATmega328P émulé. Le circuit est simulé pour les LED, les résistances, les boutons, un potentiomètre, un servomoteur, un capteur à ultrasons, un buzzer et un afficheur de caractères I2C. C'est un outil d'apprentissage : il approche les vrais composants et ne remplace pas un vrai établi."
+      },
+      {
+        "title": "Cours et Communauté",
+        "body": "Le catalogue réunit les cours réalisés par rOOm, organisés en parcours. La Communauté réunit les tutoriels et montages publiés par ses membres, qui sont contrôlés avant ou après publication."
+      }
+    ],
+    "cta": "Commencer gratuitement",
+    "catalog": "Parcourir le catalogue"
+  },
+  "contact": {
+    "title": "Contact",
+    "text": "Une question, un bogue, une idée de cours ou une demande concernant votre compte ? Écrivez-nous, nous répondrons dès que possible.",
+    "email_label": "E-mail",
+    "account_hint": "Pour exporter ou supprimer vos données, inutile de nous écrire : les deux sont dans vos réglages."
+  },
+  "legal": {
+    "review": "Brouillon à faire relire par un juriste avant publication. Ce texte décrit de façon neutre le fonctionnement du service et n'a pas encore de valeur juridique. Les éléments entre crochets restent à compléter.",
+    "updated": "Brouillon de décembre 2026",
+    "terms": {
+      "title": "Conditions d'utilisation",
+      "sections": [
+        {
+          "title": "1. Le service",
+          "paragraphs": [
+            "rOOm est une école d'électronique en ligne. Elle propose des cours qui se rejouent dans un simulateur Arduino, un atelier pour construire et programmer des circuits, et une Communauté où les membres publient des tutoriels et des montages.",
+            "Le service est exploité par [nom de la personne morale, adresse]."
+          ]
+        },
+        {
+          "title": "2. Comptes",
+          "paragraphs": [
+            "Consulter le catalogue et utiliser l'atelier ne demandent pas de compte. Sauvegarder sa progression, publier et commenter en demandent un.",
+            "Vous indiquez une adresse e-mail valide et choisissez un nom d'utilisateur et un mot de passe. Vous êtes responsable de la confidentialité de votre mot de passe et de l'usage fait de votre compte. Publier et commenter demandent une adresse e-mail vérifiée.",
+            "Vous pouvez supprimer votre compte à tout moment depuis vos réglages. Un compte peut être suspendu si ces conditions ne sont pas respectées."
+          ]
+        },
+        {
+          "title": "3. Contenus publiés par les membres",
+          "paragraphs": [
+            "Vous restez l'auteur de ce que vous publiez. En publiant un tutoriel, un montage ou un commentaire, vous autorisez rOOm à le conserver et à le montrer aux autres utilisateurs dans le cadre du service, tant qu'il est publié.",
+            "Vous ne publiez que des contenus que vous avez le droit de publier. Un contenu peut être refusé, masqué ou retiré s'il enfreint ces conditions, et son auteur peut en être informé. Les contenus peuvent être signalés depuis leur page."
+          ]
+        },
+        {
+          "title": "4. Usage acceptable",
+          "paragraphs": [
+            "Vous n'utilisez pas le service pour publier des contenus illicites, choquants ou trompeurs, pour nuire à d'autres utilisateurs, pour tenter d'accéder à des comptes ou des données qui ne sont pas les vôtres, ou pour surcharger le service. Le service de compilation ne doit servir qu'à des programmes Arduino."
+          ]
+        },
+        {
+          "title": "5. Sécurité et limites du simulateur",
+          "paragraphs": [
+            "Les cours et tutoriels sont pédagogiques. Le simulateur approche les composants réels et peut se comporter autrement qu'un circuit physique. Avant de monter un vrai circuit, vérifiez-le avec la documentation des composants. Ne travaillez jamais sur la tension du secteur en suivant un cours de ce site.",
+            "Le service est fourni tel quel, sans garantie de disponibilité ni de résultat. [Limites de responsabilité à fixer par le juriste.]"
+          ]
+        },
+        {
+          "title": "6. Offres payantes",
+          "paragraphs": [
+            "Certains cours pourront être marqués premium. [Prix, paiement, rétractation et remboursement seront rédigés ici à l'ouverture des offres payantes.]"
+          ]
+        },
+        {
+          "title": "7. Modifications",
+          "paragraphs": [
+            "Ces conditions peuvent évoluer. La date de la dernière modification figure ci-dessus. [Procédure d'information des membres à définir.]"
+          ]
+        },
+        {
+          "title": "8. Contact et droit applicable",
+          "paragraphs": [
+            "Questions sur ces conditions : {'contact@roomcursor.com'}. [Droit applicable et tribunaux compétents à fixer par le juriste.]"
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "sections": [
+        {
+          "title": "1. Responsable du traitement",
+          "paragraphs": [
+            "Le responsable du traitement est [nom de la personne morale, adresse]. Contact : {'contact@roomcursor.com'}."
+          ]
+        },
+        {
+          "title": "2. Données conservées",
+          "paragraphs": [
+            "Compte : adresse e-mail, nom d'utilisateur, nom, photo de profil, courte biographie, langue, rôle, état de vérification de l'adresse, et mot de passe sous forme hachée.",
+            "Votre activité : les montages que vous sauvegardez, vos essais dans les cours, votre progression, vos avis et commentaires, les tutoriels que vous publiez et les signalements que vous envoyez.",
+            "Données techniques : l'adresse du visiteur sert à limiter les abus (limites de débit) et peut figurer dans les journaux du serveur. [Durée de conservation des journaux à définir.]"
+          ]
+        },
+        {
+          "title": "3. Pourquoi nous les utilisons",
+          "paragraphs": [
+            "Pour faire fonctionner votre compte et le service (connexion, progression, publication), envoyer les e-mails nécessaires au service (vérification de l'adresse, réinitialisation du mot de passe, changement d'adresse), modérer la Communauté et protéger le service contre les abus."
+          ]
+        },
+        {
+          "title": "4. Cookies et stockage du navigateur",
+          "paragraphs": [
+            "Un cookie de session vous garde connecté. Il est nécessaire au fonctionnement du service. Un cookie de courte durée sert pendant la connexion avec Google ou GitHub.",
+            "L'atelier conserve votre montage en cours et vos enregistrements dans votre navigateur (stockage local et IndexedDB). Ces données restent sur votre appareil tant que vous ne les sauvegardez ou ne les publiez pas."
+          ]
+        },
+        {
+          "title": "5. Destinataires des données",
+          "paragraphs": [
+            "Les e-mails sont envoyés par [prestataire d'e-mail]. Si vous vous connectez avec Google ou GitHub, ce fournisseur nous communique votre adresse, votre nom et votre photo. [Hébergeur et autres sous-traitants à lister.]",
+            "Les contenus que vous publiez sont visibles des autres utilisateurs."
+          ]
+        },
+        {
+          "title": "6. Vos droits",
+          "paragraphs": [
+            "Depuis vos réglages, vous pouvez modifier votre profil, télécharger toutes vos données dans un fichier JSON et supprimer votre compte ; la suppression retire vos contenus, montages, essais, progression et commentaires.",
+            "Pour toute autre demande, écrivez à {'contact@roomcursor.com'}. [Droits, délais et autorité de réclamation à compléter par le juriste.]"
+          ]
+        },
+        {
+          "title": "7. Durées de conservation",
+          "paragraphs": [
+            "Les données du compte sont conservées jusqu'à la suppression du compte. [Autres durées à définir.]"
+          ]
+        }
+      ]
     }
   },
   "error": {
     "label": "Erreur",
     "title": {
-      "400": "Mauvaise requête",
+      "400": "Requête invalide",
       "403": "Accès interdit",
       "404": "Page introuvable",
       "500": "Erreur interne du serveur",
-      "default": "Un problème est survenu"
+      "default": "Une erreur est survenue"
     },
     "message": {
-      "400": "Le serveur n'a pas pu traiter votre demande.",
-      "403": "Vous n'avez pas la permission d'accéder à cette page.",
-      "404": "La page que vous recherchez a peut-être été déplacée ou supprimée.",
-      "500": "Une erreur inattendue est survenue sur notre serveur.",
-      "default": "Veuillez réessayer plus tard ou retourner à la page d’accueil."
+      "400": "Le serveur n'a pas pu traiter votre requête.",
+      "403": "Vous n'avez pas l'autorisation de voir cette page.",
+      "404": "La page que vous cherchez a peut-être été déplacée ou supprimée.",
+      "500": "Une erreur inattendue s'est produite sur notre serveur.",
+      "default": "Réessayez plus tard ou retournez à l'accueil."
     },
-    "home": "Retour à l’accueil"
+    "home": "Retour à l'accueil"
   },
-  "all": "Voir tous",
-  "overview": "Aperçu",
-  "course-content": "Contenu du cours",
-  "cursus": {
-    "count": "Aucun cours | 1 cours | {count} cours",
-    "empty": "Ce cursus ne regroupe encore aucun cours."
-  },
-  "feedback": "Retour",
-  "welcome": "Bienvenue 👋!",
-  "quick-start": "Démarrage rapide",
-  "quick_start": {
-    "title": "Démarrage Rapide",
-    "keep_learning": "Continuer l'Apprentissage",
-    "loading": "Chargement des cours...",
-    "no_courses": "Aucun cours en cours. Commencez à apprendre quelque chose de nouveau !",
-    "action_shortcuts": "Raccourcis d'Actions",
-    "join_school": "Rejoindre une école",
-    "find_room": "Trouver une salle",
-    "start_room": "Démarrer une salle",
-    "create_school": "Créer une école"
-  },
-  "home": "Accueil",
-  "sign_up": "S'inscrire",
+  "sign_up": "Créer un compte",
   "sign_in": "Se connecter",
-  "logout": "Se déconnecter",
-  "go_home": "Aller à l'accueil",
-  "login": {
-    "sign_in_with_google": "Se connecter avec Google",
-    "sign_in_with_microsoft": "Se connecter avec Microsoft",
-    "dont_have_an_account_yet": "Vous n'avez pas encore de compte?"
-  },
-  "profile": "Profil",
-  "student_dashboard": "Dashboard étudiant",
-  "my_school": "Mon école",
-  "instructor_dashboard": "Dashboard instructeur",
-  "user_profile": {
-    "edit_profile": "Modifier le profil",
-    "followers": "abonnés",
-    "courses": "cours",
-    "views": "vues",
-    "continue_learning": "Continuer l'apprentissage",
-    "no_courses_in_progress": "Aucun cours en cours",
-    "follow": "Suivre",
-    "following": "Abonné",
-    "add_skill": "Ajouter une compétence",
-    "drafts": "Brouillons"
-  },
-  "nav": {
-    "features": "Fonctionnalités",
-    "learn": "Apprentissage",
-    "community": "Communauté",
-    "help": "Aide"
-  },
-  "hero": {
-    "title": "Apprenez en Faisant,\n Pas Juste en Regardant.",
-    "subtitle": "Allez au-delà des tutoriels vidéo. rOOm vous permet d'enregistrer, de rejouer et d'exécuter le code de leçons interactives, comme si l'instructeur était à côté de vous.",
-    "start_learning": "Commencer Gratuitement",
-    "watch_video": "Voir une Démo"
-  },
-  "features": {
-    "title": "Une Meilleure Façon d'Apprendre à Coder",
-    "subtitle": "Notre plateforme est conçue pour offrir une expérience d'apprentissage pratique que les vidéos traditionnelles ne peuvent égaler.",
-    "interactive_replays": {
-      "title": "Replays Interactifs",
-      "description": "Ne regardez pas seulement une vidéo. Voyez chaque frappe, commande et modification de fichier telle qu'elle s'est produite. Mettez en pause à tout moment pour copier le code ou inspecter l'état."
-    },
-    "recording": {
-      "title": "Enregistreur intégré",
-      "description": "Enregistrez vos cours en un seul clic. Capturez chaque interaction, de l'exécution du code aux commandes du terminal, et partagez-les instantanément."
-    },
-    "live_streaming": {
-      "title": "Streaming & Collaboration",
-      "description": "Participez à des cours en direct où vous pouvez interagir avec le code en temps réel. Les enseignants peuvent même passer la main pour une session vraiment collaborative."
-    },
-    "schools_and_community": {
-      "title": "Écoles & Communauté",
-      "description": "Créez ou rejoignez des écoles, gérez plusieurs instructeurs et bâtissez une communauté autour de votre contenu. Monétisez facilement votre expertise."
-    }
-  },
-  "learn": {
-    "title": "Maîtrisez N'importe Quelle Technologie",
-    "subtitle": "Des frameworks frontend aux systèmes backend, notre bibliothèque grandissante de cours interactifs répond à tous vos besoins."
-  },
-  "community": {
-    "title": "Prêt à Partager Votre Savoir ?",
-    "subtitle": "Devenez instructeur sur rOOm et créez la nouvelle génération de tutoriels de code. Notre plateforme tout-en-un rend la création de contenu simple et rapide.",
-    "start_teaching": "Commencez à Enseigner Aujourd'hui",
-    "learn_title": "Commencez Votre Parcours d'Apprentissage",
-    "learn_subtitle": "Rejoignez notre communauté d'apprenants et accédez à des tutoriels de code interactifs créés par des experts.",
-    "start_learning": "Commencer à Apprendre",
-    "switch": {
-      "tutor": "Mode Étudiant",
-      "student": "Mode Tuteur"
-    }
-  },
-  "faq": {
-    "pre_header": "QUESTIONS FRÉQUEMMENT POSÉES",
-    "title": "Des Questions ? Nous Avons les Réponses !",
-    "items": [
-      {
-        "question": "En quoi rOOm est-il différent d'un cours vidéo classique ?",
-        "answer": "rOOm va au-delà de la vidéo. Il enregistre chaque action — frappes, commandes et modifications de fichiers — vous permettant de pauser à tout moment et d'interagir avec un espace de travail fonctionnel, exactement comme l'instructeur l'a laissé."
-      },
-      {
-        "question": "Quels types de cours sont disponibles ?",
-        "answer": "Vous trouverez une large gamme de cours couvrant des technologies comme VueJS, NuxtJS, Python, Go, Docker, et plus encore. Notre bibliothèque s'agrandit constamment avec du contenu de créateurs et d'écoles tech."
-      },
-      {
-        "question": "Dois-je installer quelque chose pour suivre un cours ?",
-        "answer": "Absolument pas ! Tout ce dont vous avez besoin, y compris l'IDE, le terminal et un environnement Docker sécurisé, fonctionne directement dans votre navigateur. Cliquez simplement sur play et commencez à apprendre."
-      },
-      {
-        "question": "Puis-je interagir avec les instructeurs et les autres apprenants ?",
-        "answer": "Oui ! Vous pouvez laisser des commentaires horodatés sur les leçons, participer à des cours en direct avec collaboration de code en temps réel, et rejoindre des communautés d'écoles pour discuter avec vos pairs."
-      },
-      {
-        "question": "Comment puis-je suivre ma progression dans un cours ?",
-        "answer": "Votre progression est sauvegardée automatiquement. La plateforme se souvient où vous vous êtes arrêté dans chaque leçon, vous permettant de reprendre facilement votre apprentissage à tout moment, sur n'importe quel appareil."
-      },
-      {
-        "question": "Puis-je accéder aux cours sur plusieurs appareils ?",
-        "answer": "Oui, rOOm est une plateforme web. Vous pouvez accéder à votre compte et à tous vos cours depuis n'importe quel navigateur web moderne sur votre ordinateur de bureau, portable ou tablette."
-      }
-    ],
-    "button_more": "Voir plus de FAQs",
-    "button_contact": "Nous Contacter"
-  },
-  "settings": {
-    "title": "Paramètres",
-    "nav": {
-      "profile": "Profil",
-      "email": "E-mail",
-      "password": "Mot de passe",
-      "delete_account": "Supprimer le compte"
-    },
-    "profile": {
-      "title": "Informations du Profil",
-      "avatar_label": "Nouvel Avatar",
-      "name_label": "Nom",
-      "name_placeholder": "Votre nom complet",
-      "username_label": "Nom d'utilisateur",
-      "bio": "Bio",
-      "validation": "Le nom doit comporter au moins 2 caractères",
-      "button_save": "Enregistrer le Profil",
-      "toast_success": "Profil mis à jour avec succès !",
-      "toast_error": "Erreur lors de la mise à jour du profil"
-    },
-    "email": {
-      "title": "Changer d'E-mail",
-      "alert_title": "E-mail actuel : {email}",
-      "label": "Nouvelle Adresse E-mail",
-      "placeholder": "{'ex:you@example.com'}",
-      "validation": "Adresse e-mail non valide",
-      "button": "Demander le Changement d'E-mail",
-      "toast_success_title": "Demande Envoyée",
-      "toast_success_desc": "Un lien de confirmation a été envoyé à votre nouvelle adresse e-mail.",
-      "toast_error": "Erreur lors du changement d'e-mail"
-    },
-    "password": {
-      "title": "Changer de Mot de Passe",
-      "old_password_label": "Ancien Mot de Passe",
-      "new_password_label": "Nouveau Mot de Passe",
-      "confirm_password_label": "Confirmer le Nouveau Mot de Passe",
-      "button": "Changer de Mot de Passe",
-      "toast_success": "Mot de passe changé avec succès !",
-      "toast_error": "Erreur lors du changement de mot de passe",
-      "validation": {
-        "required": "Le mot de passe actuel est requis",
-        "min_length": "Le nouveau mot de passe doit comporter au moins 8 caractères",
-        "mismatch": "Les nouveaux mots de passe ne correspondent pas"
-      }
-    },
-    "delete": {
-      "title": "Supprimer le Compte",
-      "description": "Une fois votre compte supprimé, il n'y a pas de retour en arrière. Toutes vos données, y compris les cours créés et la progression d'apprentissage, seront définitivement supprimées. Soyez certain.",
-      "button": "Supprimer Mon Compte",
-      "modal": {
-        "title": "Êtes-vous absolument certain(e) ?",
-        "description": "Cette action est irréversible. Pour confirmer, veuillez taper votre nom d'utilisateur {username} dans la case ci-dessous.",
-        "button_cancel": "Annuler",
-        "button_confirm": "Je comprends, supprimer mon compte"
-      },
-      "toast_success_title": "Compte supprimé",
-      "toast_success_desc": "Nous sommes désolés de vous voir partir.",
-      "toast_error": "Impossible de supprimer le compte"
-    }
-  },
   "avatar": {
-    "save": "Sauvegarder le avatar",
-    "upload": "Télécharger l'image",
-    "change": " Changer l'image",
+    "save": "Enregistrer l'avatar",
+    "upload": "Téléverser une image",
+    "change": "Changer l'image",
     "remove": "Retirer"
   },
   "errors": {
-    "selectOne": "Veuillez sélectionner un fichier image.",
-    "imageTooLarge": " L'image est trop grande.Veuillez choisir une image inférieure à 2 Mo.",
-    "invalidImageType": " Veuillez télécharger un fichier image valide (jpeg, png ou webp).",
-    "invalidDimensions": " Les dimensions de l'image ne sont pas valides.Veuillez télécharger une image entre 200x200 et 4096x4096 pixels."
+    "selectOne": "Veuillez choisir un fichier image.",
+    "imageTooLarge": "L'image est trop lourde. Choisissez une image de moins de 2 Mo.",
+    "invalidImageType": "Veuillez choisir une image valide (JPEG, PNG ou WebP).",
+    "invalidDimensions": "Les dimensions de l'image sont invalides. Choisissez une image entre 200x200 et 4096x4096 pixels."
   }
 }

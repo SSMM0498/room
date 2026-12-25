@@ -1,0 +1,12 @@
+export default defineEventHandler(async (event) => {
+  const me = await requireUser(event);
+  const pb = await adminPb();
+  const target = await findUserByUsername(pb, getRouterParam(event, 'username')!);
+  if (target.id === me.id) throw createError({ statusCode: 400, statusMessage: 'You cannot follow yourself' });
+
+  // The pair is unique in the database: following twice is not an error.
+  const filter = pb.filter('user = {:u} && following = {:t}', { u: me.id, t: target.id });
+  const existing = await pb.collection('followers').getFirstListItem(filter).catch(() => null);
+  if (!existing) await pb.collection('followers').create({ user: me.id, following: target.id });
+  return { isFollowing: true };
+});

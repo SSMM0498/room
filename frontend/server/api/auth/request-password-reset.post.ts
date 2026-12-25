@@ -1,37 +1,19 @@
-import { ClientResponseError } from 'pocketbase';
+import { looksLikeEmail } from '#shared/utils/account';
 
+/**
+ * Always answers the same, so the page cannot be used to find out which
+ * addresses have an account.
+ */
 export default defineEventHandler(async (event) => {
-  const pb = await createPocketBaseInstance(event);
-
-  const { email } = await readBody(event);
-
-  if (!email) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Email is required.',
-    });
+  accountRateLimit(`reset:${clientIp(event)}`, 5, 10 * 60 * 1000);
+  const email = String((await readBody(event))?.email ?? '').trim();
+  if (!looksLikeEmail(email)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid e-mail', data: { code: 'validation', fields: { email: 'validation_is_email' } } });
   }
-
   try {
-    await pb.collection('users').requestPasswordReset(email);
-
-    return {
-      success: true,
-      message: 'If an account exists with this email, you will receive a password reset link.',
-    };
-  } catch (error) {
-    console.error('Password Reset Error:', error);
-
-    if (error instanceof ClientResponseError) {
-      throw createError({
-        statusCode: error.status,
-        statusMessage: 'Failed to send reset link due to a server configuration issue.',
-      });
-    }
-
-    throw createError({
-      statusCode: 500,
-      statusMessage: 'An unexpected error occurred. Please try again later.',
-    });
+    await plainPb().collection('users').requestPasswordReset(email);
+  } catch {
+    // Unknown address or mail failure: same answer, nothing logged (no address in logs).
   }
+  return { ok: true };
 });

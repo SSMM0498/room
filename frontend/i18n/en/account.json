@@ -1,0 +1,173 @@
+{
+  "auth": {
+    "side_title": "Learn electronics by doing.",
+    "side_text": "Replay real courses in an Arduino simulator, pause, take control of a copy, and come back to the lesson.",
+    "or": "or",
+    "continue_google": "Continue with Google",
+    "continue_github": "Continue with GitHub",
+    "email": "E-mail",
+    "password": "Password",
+    "password_placeholder": "At least 8 characters",
+    "confirm_password": "Confirm the password",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Welcome back.",
+      "identity": "E-mail or username",
+      "forgot": "Forgot your password?",
+      "submit": "Sign in",
+      "no_account": "No account yet?",
+      "page_title": "Sign in"
+    },
+    "register": {
+      "title": "Create your account",
+      "subtitle": "Free, and you are signed in right away.",
+      "username": "Username",
+      "username_hint": "3 to 30 characters: letters, digits, \"_\", \".\" and \"-\".",
+      "submit": "Create my account",
+      "have_account": "Already have an account?",
+      "terms": "By creating an account you accept the {terms} and the {privacy}.",
+      "terms_link": "terms of use",
+      "privacy_link": "privacy policy",
+      "page_title": "Create an account"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "text": "Enter your e-mail address. If an account uses it, we send a link to choose a new password.",
+      "submit": "Send the link",
+      "sent_title": "Check your inbox",
+      "sent_text": "If an account uses this address, an e-mail with a link is on its way. The link works for a limited time.",
+      "remember": "Remembered it?",
+      "page_title": "Forgot password"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "text": "Pick a password of at least 8 characters.",
+      "submit": "Save the new password",
+      "success_title": "Password changed",
+      "success_text": "You can now sign in with your new password.",
+      "invalid_title": "This link no longer works",
+      "invalid_text": "It may have expired or already been used. Ask for a new one.",
+      "ask_again": "Ask for a new link",
+      "missing": "This page needs the link from the e-mail.",
+      "page_title": "New password"
+    },
+    "verify": {
+      "working": "Verifying your e-mail address...",
+      "success_title": "E-mail verified",
+      "success_text": "Thank you. You can now publish and comment.",
+      "failed_title": "This link no longer works",
+      "failed_text": "It may have expired or already been used. If you are signed in, ask for a new e-mail from the banner at the top of the page.",
+      "continue": "Continue",
+      "page_title": "Verify your e-mail"
+    },
+    "confirm_email": {
+      "title": "Confirm your new e-mail address",
+      "text": "Type your password to confirm the change. You will have to sign in again.",
+      "submit": "Confirm the change",
+      "success_title": "E-mail address changed",
+      "success_text": "Sign in again with your new address.",
+      "failed_title": "This link no longer works",
+      "failed_text": "It may have expired or already been used. Ask for a new change from your settings.",
+      "page_title": "New e-mail address"
+    },
+    "taken": {
+      "username": "This username is already taken.",
+      "email": "An account already uses this e-mail address.",
+      "newEmail": "An account already uses this e-mail address."
+    },
+    "field_errors": {
+      "validation_is_email": "Enter a valid e-mail address.",
+      "validation_invalid_username": "3 to 30 characters: letters, digits, \"_\", \".\" and \"-\".",
+      "validation_min_text_constraint": "This is too short (8 characters at least).",
+      "validation_max_text_constraint": "This is too long.",
+      "validation_invalid_mime_type": "Use a PNG, JPEG or WebP image.",
+      "validation_file_size_limit": "The file is too large.",
+      "mismatch": "The passwords do not match.",
+      "required": "This field is required.",
+      "invalid": "This value is not valid."
+    },
+    "errors": {
+      "invalid_credentials": "The identifier or the password is wrong.",
+      "suspended": "This account has been suspended. Contact us if you think this is a mistake.",
+      "rate_limited": "Too many attempts. Try again in a few minutes.",
+      "oauth_failed": "The sign-in with this provider did not work. Please try again.",
+      "oauth_cancelled": "The sign-in was cancelled.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "nav": {
+      "profile": "Profile",
+      "email": "E-mail",
+      "password": "Password",
+      "language": "Language",
+      "data": "My data",
+      "delete": "Delete account"
+    },
+    "saved": "Saved",
+    "error": "Could not save",
+    "profile": {
+      "title": "Profile",
+      "name": "Name",
+      "name_placeholder": "Your name",
+      "username": "Username",
+      "bio": "Biography",
+      "bio_placeholder": "A few words about you and what you build",
+      "bio_count": "{count} / {max}",
+      "save": "Save the profile",
+      "public_hint": "Your username, name, picture and biography are visible on your public profile."
+    },
+    "avatar": {
+      "remove": "Remove the picture"
+    },
+    "email": {
+      "title": "E-mail address",
+      "current": "Current address: {email}",
+      "verified": "Verified",
+      "not_verified": "Not verified",
+      "new": "New e-mail address",
+      "submit": "Send a confirmation link",
+      "sent_title": "Check your new inbox",
+      "sent_text": "We sent a confirmation link to the new address. Your current address stays in use until you confirm."
+    },
+    "password": {
+      "title": "Password",
+      "old": "Current password",
+      "new": "New password",
+      "confirm": "Confirm the new password",
+      "submit": "Change the password",
+      "success": "Password changed.",
+      "wrong": "The current password is wrong.",
+      "oauth_hint": "Signed up with Google or GitHub and never chose a password? Use \"Forgot your password?\" on the sign-in page to create one."
+    },
+    "language": {
+      "title": "Language",
+      "text": "The language of the interface and of the e-mails we send you.",
+      "en": "English",
+      "fr": "Français"
+    },
+    "data": {
+      "title": "My data",
+      "text": "Download everything rOOm holds about your account as a JSON file: profile, montages, attempts, progress, reviews, comments and tutorials. The password and security keys are never included.",
+      "download": "Download my data"
+    },
+    "delete": {
+      "title": "Delete the account",
+      "text": "This is permanent. Your profile, montages, attempts, progress, comments and published tutorials are deleted with the account.",
+      "button": "Delete my account",
+      "modal_title": "Delete your account?",
+      "modal_text": "To confirm, type your username {username} and your password.",
+      "username": "Username",
+      "password": "Password",
+      "password_hint": "Signed up with Google or GitHub? Leave the password empty.",
+      "cancel": "Cancel",
+      "confirm": "Delete the account for good",
+      "mismatch": "The username does not match.",
+      "wrong": "The password is wrong.",
+      "done_title": "Account deleted"
+    }
+  }
+}

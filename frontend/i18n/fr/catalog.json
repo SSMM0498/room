@@ -1,0 +1,168 @@
+{
+  "catalog": {
+    "title": "Catalogue",
+    "subtitle": "Parcourez les cours d'électronique par thème.",
+    "search": "Rechercher un cours...",
+    "empty": "Aucun cours ne correspond à vos filtres.",
+    "error": "Le catalogue n'a pas pu être chargé. Veuillez réessayer.",
+    "sections": {
+      "featured": "À la une",
+      "latest": "Derniers",
+      "seeAll": "Tout voir"
+    },
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "shelves": {
+      "official": "Cours rOOm",
+      "community": "Communauté",
+      "officialHint": "Des cours réalisés par l'équipe rOOm, avec exercices et points de contrôle.",
+      "communityHint": "Des tutoriels partagés par les membres de l'école."
+    },
+    "filters": {
+      "level": "Niveau",
+      "theme": "Thème",
+      "board": "Carte",
+      "duration": "Durée",
+      "language": "Langue",
+      "access": "Accès",
+      "sort": "Trier par",
+      "anyLevel": "Tous niveaux",
+      "anyTheme": "Tous thèmes",
+      "anyBoard": "Toutes cartes",
+      "anyDuration": "Toutes durées",
+      "anyLanguage": "Toutes langues",
+      "anyAccess": "Gratuit et premium",
+      "reset": "Réinitialiser les filtres",
+      "clearSearch": "Effacer la recherche"
+    },
+    "level": {
+      "beginner": "Débutant",
+      "intermediate": "Intermédiaire",
+      "advanced": "Avancé"
+    },
+    "duration": {
+      "short": "Moins de 5 min",
+      "medium": "5 à 15 min",
+      "long": "Plus de 15 min"
+    },
+    "access": {
+      "free": "Gratuit",
+      "premium": "Premium"
+    },
+    "type": {
+      "single": "Cours",
+      "cursus": "Cursus",
+      "live": "Live"
+    },
+    "tabs": {
+      "about": "À propos",
+      "assignment": "Exercice",
+      "tools": "Matériel",
+      "review": "Avis",
+      "empty": "Rien pour l'instant."
+    },
+    "meta": {
+      "modules": "Aucun module | 1 module | {n} modules",
+      "students": "Aucun étudiant | 1 étudiant | {n} étudiants",
+      "reviews": "Aucun avis | 1 avis | {n} avis",
+      "new": "Nouveau",
+      "lifetime": "Accès à vie",
+      "freeAccess": "Gratuit, pour toujours"
+    },
+    "sort": {
+      "recent": "Plus récents",
+      "popular": "Plus suivis",
+      "useful": "Plus utiles"
+    },
+    "board": {
+      "uno": "Arduino Uno"
+    },
+    "language": {
+      "en": "Anglais",
+      "fr": "Français"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "review": "En relecture",
+      "public": "Public",
+      "unlisted": "Non répertorié",
+      "archived": "Archivé",
+      "removed": "Retiré"
+    },
+    "paths": {
+      "title": "Parcours",
+      "label": "Parcours",
+      "count": "Aucun cours | 1 cours | {n} cours",
+      "progress": "{done} sur {total} terminés",
+      "finalProject": "Projet final"
+    },
+    "course": {
+      "watch": "Regarder le cours",
+      "watchAgain": "Revoir",
+      "resume": "Reprendre",
+      "resumeAt": "Vous vous êtes arrêté à {time}.",
+      "completed": "Terminé",
+      "noRecording": "Ce cours n'a pas encore d'enregistrement.",
+      "previewOnly": "Cours premium : vous pouvez voir le premier chapitre, jusqu'à {time}.",
+      "premiumOnly": "Cours premium : il n'est pas encore disponible.",
+      "checkpointsPassed": "Points de contrôle réussis : {done} sur {total}",
+      "chapters": "Chapitres",
+      "prerequisites": "Prérequis",
+      "parts": "Composants nécessaires",
+      "partsHint": "La liste de courses de ce cours.",
+      "edit": "Modifier ce cours",
+      "moderationNote": "Note de modération :"
+    },
+    "review": {
+      "question": "Ce cours vous a-t-il été utile ?",
+      "useful": "Utile",
+      "notUseful": "Pas utile",
+      "failed": "Votre avis n'a pas pu être enregistré."
+    },
+    "report": {
+      "button": "Signaler",
+      "title": "Signaler ce contenu",
+      "description": "Dites-nous ce qui ne va pas. Un modérateur l'examinera.",
+      "placeholder": "Pourquoi le signalez-vous ?",
+      "send": "Envoyer le signalement",
+      "sent": "Merci, votre signalement a été envoyé.",
+      "failed": "Le signalement n'a pas pu être envoyé."
+    },
+    "comments": {
+      "title": "Commentaires",
+      "signIn": "Connectez-vous pour commenter.",
+      "verifyFirst": "Vérifiez votre adresse e-mail pour commenter. Le lien de vérification est dans votre boîte de réception.",
+      "placeholder": "Écrire un commentaire",
+      "replyPlaceholder": "Écrire une réponse",
+      "post": "Commenter",
+      "reply": "Répondre",
+      "removed": "Ce commentaire a été retiré.",
+      "moderate": "Retirer",
+      "empty": "Aucun commentaire pour l'instant.",
+      "failed": "L'action a échoué. Veuillez réessayer."
+    },
+    "profile": {
+      "followers": "Aucun abonné | 1 abonné | {n} abonnés",
+      "following": "{n} abonnements",
+      "follow": "Suivre",
+      "unfollow": "Ne plus suivre",
+      "edit": "Modifier le profil",
+      "tutorials": "Tutoriels",
+      "noTutorials": "Aucun tutoriel publié pour l'instant.",
+      "montages": "Montages publics",
+      "noMontages": "Aucun montage public pour l'instant.",
+      "parts": "Aucun composant | 1 composant | {n} composants",
+      "followFailed": "L'action a échoué. Veuillez réessayer."
+    },
+    "myCourses": {
+      "title": "Mes cours",
+      "started": "En cours",
+      "completed": "Terminés",
+      "noneStarted": "Vous n'avez aucun cours en cours.",
+      "browse": "Parcourir le catalogue"
+    }
+  }
+}

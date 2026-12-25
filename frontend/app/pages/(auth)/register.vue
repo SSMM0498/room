@@ -1,70 +1,74 @@
 <template>
-  <div class="h-full w-full flex justify-center">
-    <div class="hidden bg-cover lg:block lg:w-1/2 login-background">
-      <div class="h-full flex items-center bg-white/50 px-20 dark:bg-gray-900/70">
-        <div>
-          <h2 class="text-2xl text-black font-bold sm:text-3xl dark:text-white">
-            {{ $t("welcome") }}
-          </h2>
+  <div class="min-h-full w-full flex justify-center">
+    <landing-auth-aside />
 
-          <p class="mt-3 text-xl max-w-xl text-black dark:text-white">
-            Teach code. Learn code. Break stuff (safely). <br/>
-            Record tutorials, code along with videos, and join a community that actually gets it.<br/>
-            Sign in and start your interactive coding adventure.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <div class="mx-auto max-w-md w-full flex items-center px-6 lg:w-1/2">
+    <div class="mx-auto max-w-md w-full flex items-center px-6 py-24 lg:w-1/2">
       <div class="flex-1">
         <div class="flex w-full items-center justify-center flex-col">
-          <div class="text-black dark:text-white text-4xl text-center w-full font-semibold font-['Poppins'] leading-[44px] mb-2">
-            {{ $t("sign_up") }}
-          </div>
-          <div class="text-gray-50 dark:text-white text-base text-center font-normal font-['Poppins'] leading-normal">
-            Register to create an account
-          </div>
+          <h1 class="text-black dark:text-white text-4xl text-center w-full font-semibold mb-2">
+            {{ $t('auth.register.title') }}
+          </h1>
+          <p class="text-gray-500 dark:text-gray-300 text-base text-center">
+            {{ $t('auth.register.subtitle') }}
+          </p>
         </div>
 
         <div class="mt-8">
-          <UForm :schema="schema" :state="state" class="space-y-8" @submit="onSubmit" ref="form">
-            <UFormField label="Email" required name="email">
-              <UInput class="w-full" placeholder="you@example.com" required autocomplete="username" type="email"
-                input-class="input-base" size="xl" color="neutral" icon="i-heroicons-envelope" v-model="state.email" />
+          <UForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+            <UFormField :label="$t('auth.email')" required name="email">
+              <UInput
+v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete="email" type="email"
+                size="xl" color="neutral" icon="i-heroicons-envelope" />
             </UFormField>
 
-            <UFormField label="Username" required name="username">
-              <UInput class="w-full" placeholder="Enter your username" required type="text" input-class="input-base"
-                size="xl" color="neutral" icon="i-heroicons-user" v-model="state.username" />
+            <UFormField
+:label="$t('auth.register.username')" :hint="$t('auth.register.username_hint')" required
+              name="username">
+              <UInput
+v-model="state.username" class="w-full" autocomplete="username" size="xl" color="neutral"
+                icon="i-heroicons-user" />
             </UFormField>
 
-            <widget-password v-model="state.password" size="xl" />
+            <UFormField :label="$t('auth.password')" required name="password">
+              <UInput
+v-model="state.password" class="w-full" :placeholder="$t('auth.password_placeholder')"
+                autocomplete="new-password" :type="showPassword ? 'text' : 'password'" size="xl" color="neutral"
+                icon="i-heroicons:lock-closed" :ui="{ trailing: 'pe-1' }">
+                <template #trailing>
+                  <UButton
+color="neutral" variant="link" size="sm" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                    :aria-label="showPassword ? $t('auth.hide_password') : $t('auth.show_password')"
+                    @click="showPassword = !showPassword" />
+                </template>
+              </UInput>
+            </UFormField>
 
-            <widget-password v-model="state.passwordConfirm" label="Confirm Password"
-              placeholder="Confirm your password" :showStrengthTips="false" size="xl" />
+            <UFormField :label="$t('auth.confirm_password')" required name="passwordConfirm">
+              <UInput
+v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type="showPassword ? 'text' : 'password'"
+                size="xl" color="neutral" icon="i-heroicons:lock-closed" />
+            </UFormField>
 
-            <UButton type="submit" color="primary" block size="lg">
-              {{ $t("sign_up") }}
+            <UButton type="submit" color="primary" block size="lg" :loading="pending">
+              {{ $t('auth.register.submit') }}
             </UButton>
+
+            <i18n-t keypath="auth.register.terms" tag="p" class="text-xs text-gray-500 text-center">
+              <template #terms>
+                <ULink :to="localePath('/terms')" class="underline">{{ $t('auth.register.terms_link') }}</ULink>
+              </template>
+              <template #privacy>
+                <ULink :to="localePath('/privacy')" class="underline">{{ $t('auth.register.privacy_link') }}</ULink>
+              </template>
+            </i18n-t>
           </UForm>
 
-          <USeparator label="OR" class="my-4" />
-          <div class="flex flex-col w-full gap-2">
-            <UButton size="lg" block variant="outline" color="neutral">
-              <UIcon name="i-logos:google-icon" />
-              {{ $t("login.sign_in_with_google") }}
-            </UButton>
-            <UButton type="submit" size="lg" block variant="outline" color="neutral">
-              <UIcon name="i-logos:microsoft-icon" />
-              {{ $t("login.sign_in_with_microsoft") }}
-            </UButton>
-          </div>
+          <landing-oauth-buttons :redirect="redirect" />
 
-          <p class="mt-6 text-center text-sm text-gray-400">
-            {{ $t("login.dont_have_an_account_yet") }}
-            <ULink :to="localePath('/login')" inactive-class="text-primary">
-              {{ $t("sign_in") }}
+          <p class="mt-6 text-center text-sm text-gray-500">
+            {{ $t('auth.register.have_account') }}
+            <ULink :to="loginLink" inactive-class="text-primary">
+              {{ $t('header.sign_in') }}
             </ULink>
           </p>
         </div>
@@ -74,8 +78,8 @@
 </template>
 
 <script setup lang="ts">
-import { z } from 'zod'
-import type { FormSubmitEvent } from '#ui/types'
+import { z } from 'zod';
+import type { FormSubmitEvent } from '#ui/types';
 
 definePageMeta({
   alias: ["/register"],
@@ -85,53 +89,51 @@ definePageMeta({
 });
 
 const { register } = useAuth();
+const { fieldErrors, message } = useAccountErrors();
 const localePath = useLocalePath();
+const route = useRoute();
+const { t } = useI18n();
 
-const form = ref()
+useHead({ title: t('auth.register.page_title') });
+
+const form = ref();
+const pending = ref(false);
+const showPassword = ref(false);
 
 const schema = z.object({
-  username: z.string(),
-  email: z.string().email('Invalid email'),
-  password: z.string().min(8, 'Must be at least 8 characters'),
-  passwordConfirm: z.string().min(8, 'Must be at least 8 characters'),
-}).refine(data => data.password === data.passwordConfirm, {
-  message: "Passwords don't match",
-  path: ["passwordConfirm"],
+  email: z.string().trim().email(t('auth.field_errors.validation_is_email')),
+  username: z.string().trim().regex(USERNAME_PATTERN, t('auth.field_errors.validation_invalid_username')),
+  password: z.string().min(PASSWORD_MIN_LENGTH, t('auth.field_errors.validation_min_text_constraint')),
+  passwordConfirm: z.string(),
+}).refine((data) => data.password === data.passwordConfirm, {
+  message: t('auth.field_errors.mismatch'),
+  path: ['passwordConfirm'],
 });
 
-type Schema = z.output<typeof schema>
+const state = reactive({ email: '', username: '', password: '', passwordConfirm: '' });
 
-const state = reactive({
-  email: undefined,
-  username: undefined,
-  password: undefined,
-  passwordConfirm: undefined
-})
+const redirect = computed(() => safeRedirect(route.query.redirect, '') || undefined);
+const loginLink = computed(() => ({
+  path: localePath('/login'),
+  query: redirect.value ? { redirect: redirect.value } : {},
+}));
 
-async function onSubmit(event: FormSubmitEvent<Schema>) {
-  form.value.clear()
+async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+  form.value.clear();
+  pending.value = true;
   try {
-    await register(event.data);
-    navigateTo(localePath('/'));
-  } catch (error: any) {
-    console.error('Registration failed:', error);
-    form.value.setErrors([
-      { path: 'email', message: error.data?.statusMessage || 'An error occurred' },
-    ]);
+    await register({ email: event.data.email, username: event.data.username, password: event.data.password });
+    await navigateTo(redirect.value ?? localePath('/catalog'));
+  } catch (error) {
+    const fields = fieldErrors(error);
+    if (Object.keys(fields).length) {
+      // Each message sits under its own field (a taken username, for instance).
+      form.value.setErrors(Object.entries(fields).map(([name, text]) => ({ name, message: text })));
+    } else {
+      useToast().add({ title: message(error), color: 'error' });
+    }
+  } finally {
+    pending.value = false;
   }
 }
-
-// async function loginWithGithub() {
-//   try {
-//     await loginWithGithub(event.data);
-//     navigateTo("/");
-//   } catch (error) {
-//     console.log(error);
-//   }
-// }
 </script>
-<style scoped lang="css">
-.login-background {
-  background-image: url('~/assets/img/login-background.avif')
-}
-</style>

@@ -1,0 +1,273 @@
+/**
+ * Shapes exchanged between the pages and the server routes of the school.
+ *
+ * The server never sends a raw PocketBase record: it maps each record to one of
+ * these, so that private fields (e-mail, moderation notes of others, ...) never
+ * leave it. See server/utils/school.ts for the mappers.
+ */
+
+export type Role = 'learner' | 'admin';
+export type Language = 'en' | 'fr';
+export type Level = 'beginner' | 'intermediate' | 'advanced';
+export type Access = 'free' | 'premium';
+/** course: the official catalog (rOOm courses). tutorial: the Community. */
+export type CourseKind = 'course' | 'tutorial';
+/** The format of a course: a single course, a cursus (a series), or a live session. */
+export type CourseType = 'single' | 'cursus' | 'live';
+export type ContentStatus = 'draft' | 'review' | 'public' | 'unlisted' | 'archived' | 'removed';
+export type PathStatus = 'draft' | 'public' | 'archived';
+export type ReportTarget = 'course' | 'montage' | 'comment' | 'user';
+
+export const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
+export const LANGUAGES: Language[] = ['en', 'fr'];
+export const CONTENT_STATUSES: ContentStatus[] = ['draft', 'review', 'public', 'unlisted', 'archived', 'removed'];
+
+/** Publications a Community author may submit per rolling 24 hours. */
+export const COMMUNITY_DAILY_LIMIT = 3;
+/** Share of the duration that completes a course without checkpoints. */
+export const COMPLETION_SHARE = 0.95;
+/** Largest recording or voice file accepted. */
+export const MAX_RECORDING_BYTES = 512 * 1024 * 1024;
+/** Size of one piece of a chunked upload. */
+export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
+
+/** What anyone may see of an account. */
+export interface PublicUser {
+  id: string;
+  username: string;
+  name: string;
+  avatar: string | null;
+  bio: string;
+}
+
+/** The signed-in account, as the account itself sees it. */
+export interface SessionUser extends PublicUser {
+  email: string;
+  verified: boolean;
+  role: Role;
+  language: Language;
+  created: string;
+}
+
+export interface Theme {
+  id: string;
+  slug: string;
+  name: string;
+  name_fr: string;
+}
+
+export interface PartLine {
+  /** Part type of the workshop (app/types/arduino.ts), e.g. "led". */
+  type: string;
+  label: string;
+  count: number;
+}
+
+export interface ChapterSummary {
+  title: string;
+  /** Millisecond of the recording. */
+  at: number;
+}
+
+export interface CheckpointSummary {
+  id: string;
+  title: string;
+  at: number;
+}
+
+/** A course or a tutorial, as listed in the catalog. */
+export interface CourseCard {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  kind: CourseKind;
+  /** Format: single course, cursus (series), or live session. */
+  type: CourseType;
+  access: Access;
+  status: ContentStatus;
+  level: Level | null;
+  language: Language | null;
+  board: 'uno';
+  themes: Theme[];
+  /** Milliseconds. */
+  duration: number;
+  author: PublicUser;
+  thumbnail: string | null;
+  featured: boolean;
+  published_at: string | null;
+  created: string;
+  stats: { learners: number; completed: number; useful: number; notUseful: number };
+}
+
+/** The course page. */
+export interface CourseDetail extends CourseCard {
+  prerequisites: string;
+  parts: PartLine[];
+  chapters: ChapterSummary[];
+  checkpoints: CheckpointSummary[];
+  /** URLs of the files, through /api/courses/:id/recording and /audio. */
+  recording: string | null;
+  audio: string | null;
+  /** Set for the author and the administrators only. */
+  moderation_note?: string;
+  /** For a premium course read by someone without the right: playback stops here (ms). */
+  previewUntil: number | null;
+  canEdit: boolean;
+  progress: CourseProgress | null;
+  myReview: boolean | null;
+}
+
+export interface CourseProgress {
+  position: number;
+  furthest: number;
+  passed: string[];
+  skipped: string[];
+  completed: boolean;
+  completed_at: string | null;
+}
+
+export interface PathCard {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  access: Access;
+  status: PathStatus;
+  level: Level | null;
+  themes: Theme[];
+  featured: boolean;
+  courseCount: number;
+}
+
+export interface PathDetail extends PathCard {
+  courses: (CourseCard & { completed: boolean })[];
+  finalProject: (CourseCard & { completed: boolean }) | null;
+  /** Courses completed by the learner, final project included. */
+  completedCount: number;
+}
+
+export interface MontageCard {
+  id: string;
+  title: string;
+  description: string;
+  status: ContentStatus;
+  owner: PublicUser;
+  originalAuthor: PublicUser | null;
+  copiedFrom: string | null;
+  themes: Theme[];
+  featured: boolean;
+  partCount: number;
+  published_at: string | null;
+  created: string;
+  updated: string;
+}
+
+export interface MontageDetail extends MontageCard {
+  /** The montage document of the workshop (ArduinoMontage). */
+  circuit: unknown;
+  canEdit: boolean;
+  moderation_note?: string;
+}
+
+export interface AttemptSummary {
+  id: string;
+  course: string;
+  at: number;
+  created: string;
+  updated: string;
+}
+
+export interface CommentView {
+  id: string;
+  author: PublicUser;
+  content: string;
+  replyTo: string | null;
+  removed: boolean;
+  created: string;
+  updated: string;
+  replies?: CommentView[];
+}
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  perPage: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** Result of the automatic pre-sort of a Community submission. */
+export type PreSortVerdict = 'publish' | 'review' | 'refuse';
+
+// --- Authoring, montages and administration (appended) ----------------------------
+
+/** A course or tutorial as its author or an administrator edits it. */
+export interface CourseEdit extends CourseCard {
+  prerequisites: string;
+  parts: PartLine[];
+  chapters: ChapterSummary[];
+  checkpoints: CheckpointSummary[];
+  moderation_note: string;
+  hasRecording: boolean;
+  hasAudio: boolean;
+  themeIds: string[];
+}
+
+export interface PreSortResponse {
+  verdict: PreSortVerdict;
+  reasons: string[];
+}
+
+/** What the author dashboard lists. */
+export interface AuthorContents {
+  courses: CourseCard[];
+  montages: MontageCard[];
+  counts: Record<ContentStatus, number>;
+}
+
+export interface AdminUserRow extends SessionUser {
+  suspended: boolean;
+}
+
+export interface AdminReportRow {
+  id: string;
+  reporter: PublicUser | null;
+  target_type: ReportTarget;
+  target_id: string;
+  /** Title or excerpt of what is reported, empty when it no longer exists. */
+  target_title: string;
+  reason: string;
+  status: 'open' | 'resolved' | 'dismissed';
+  created: string;
+}
+
+export interface AdminQueueItem {
+  type: 'course' | 'montage';
+  id: string;
+  /** Address of a course, to open it; empty for a montage. */
+  slug: string;
+  title: string;
+  kind: CourseKind | 'montage';
+  author: PublicUser;
+  moderation_note: string;
+  created: string;
+}
+
+export interface AdminMetrics {
+  signups: { total: number; last7: number; last30: number };
+  activeLearners: { last7: number; last30: number };
+  coursesStarted: number;
+  coursesCompleted: number;
+  contentByStatus: Record<ContentStatus, number>;
+}
+
+export interface AuditEntry {
+  id: string;
+  actor: PublicUser;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: unknown;
+  created: string;
+}

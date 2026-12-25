@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { z } from 'zod'
 import type { FormSubmitEvent } from '#ui/types'
-import type { UserModel } from '~~/types/api'
+import type { SessionUser } from '#shared/types/school'
+
+const { t } = useI18n()
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
 const MIN_DIMENSIONS = { width: 200, height: 200 }
@@ -13,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const props = defineProps<{
-    user: UserModel | null
+    user: SessionUser | null
     onAvatarUpdate?: (file: File) => Promise<void>
     disabled?: boolean
 }>()
@@ -30,13 +32,13 @@ const formatBytes = (bytes: number, decimals = 2) => {
 const schema = z.object({
     avatar: z
         .instanceof(File, {
-            message: 'errors.selectOne'
+            message: t('errors.selectOne')
         })
         .refine((file) => file.size <= MAX_FILE_SIZE, {
-            message: 'errors.imageTooLarge'
+            message: t('errors.imageTooLarge')
         })
         .refine((file) => ACCEPTED_IMAGE_TYPES.includes(file.type), {
-            message: 'errors.invalidImageType'
+            message: t('errors.invalidImageType')
         })
         .refine(
             (file) =>
@@ -59,7 +61,7 @@ const schema = z.object({
                     reader.readAsDataURL(file)
                 }),
             {
-                message: 'errors.invalidDimensions'
+                message: t('errors.invalidDimensions')
             }
         )
 })
@@ -74,8 +76,8 @@ const isUploading = ref(false)
 const previewUrl = ref<string | null>(null)
 
 const currentAvatarUrl = computed(() => {
-    if (!props.user?.avatar) return null
-    return useFileUrl(props.user, 'avatar')
+    // The server already gives a URL; the thumbnail query is dropped for the large preview.
+    return props.user?.avatar ? props.user.avatar.split('?')[0]! : null
 })
 
 watch(() => state.avatar, (file) => {
@@ -110,9 +112,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         }
         // Reset form state after successful upload
         state.avatar = undefined
-    } catch (error: any) {
-        // Error should be handled by parent component
-        throw error
     } finally {
         isUploading.value = false
     }
@@ -134,20 +133,23 @@ const displayUrl = computed<string>(() => {
 <template>
     <UForm :schema="schema" :state="state" class="space-y-4" @submit.stop="onSubmit">
         <UFormField name="avatar">
-            <UFileUpload v-slot="{ open }" v-model="state.avatar" accept="image/*" :disabled="disabled || isUploading"
+            <UFileUpload
+v-slot="{ open }" v-model="state.avatar" accept="image/*" :disabled="disabled || isUploading"
                 :max-files="1">
                 <div
                     class="w-100 flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                     <div class="flex-shrink-0">
-                        <UAvatar :src="displayUrl" :alt="user?.username"
+                        <UAvatar
+:src="displayUrl" :alt="user?.username"
                             class="w-30 h-30 rounded-md border-2 border-gray-200 dark:border-gray-700" />
                     </div>
 
                     <div class="flex-1 space-y-3 min-w-0">
                         <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                            <UButton :label="state.avatar ? $t('avatar.change') : $t('avatar.upload')" color="neutral"
+                            <UButton
+:label="state.avatar ? $t('avatar.change') : $t('avatar.upload')" color="neutral"
                                 variant="outline" :loading="isUploading" :disabled="disabled || isUploading"
-                                @click="open()" icon="i-lucide-upload" />
+                                icon="i-lucide-upload" @click="open()" />
                         </div>
 
                         <div v-if="state.avatar" class="space-y-4">
@@ -159,9 +161,11 @@ const displayUrl = computed<string>(() => {
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <UButton type="submit" :label="$t('avatar.save')" size="sm"
+                                <UButton
+type="submit" :label="$t('avatar.save')" size="sm"
                                     :loading="isUploading" :disabled="disabled" />
-                                <UButton :label="$t('avatar.remove')" color="error" variant="ghost" size="sm"
+                                <UButton
+:label="$t('avatar.remove')" color="error" variant="ghost" size="sm"
                                     :disabled="isUploading" @click="handleRemoveFile" />
                             </div>
                         </div>

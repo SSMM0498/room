@@ -1,68 +1,75 @@
+<template>
+  <!-- The catalog is a horizontal board of columns: Featured, Latest, then one
+       column per theme. Each column scrolls vertically on its own. -->
+  <div class="catalog-board">
+    <template v-if="pending">
+      <section v-for="n in 4" :key="n" class="board-col-skeleton">
+        <USkeleton class="h-8 w-40 mb-2" />
+        <USkeleton v-for="c in 3" :key="c" class="h-80 w-full shrink-0" />
+      </section>
+    </template>
+
+    <div v-else-if="error" class="p-6 text-error">{{ $t('catalog.error') }}</div>
+
+    <template v-else-if="sections">
+      <CatalogBoardColumn
+        v-if="sections.featured.length"
+        :id="CATALOG_FEATURED_ID"
+        :title="$t('catalog.sections.featured')"
+        :courses="sections.featured"
+      />
+      <CatalogBoardColumn
+        v-if="sections.latest.length"
+        :id="CATALOG_LATEST_ID"
+        :title="$t('catalog.sections.latest')"
+        :courses="sections.latest"
+      />
+      <CatalogBoardColumn
+        v-for="shelf in sections.shelves"
+        :key="shelf.theme.id"
+        :id="catalogColumnId(shelf.theme.slug)"
+        :title="themeName(shelf.theme, locale)"
+        :courses="shelf.courses"
+        :to="localePath(`/catalog/theme/${shelf.theme.slug}`)"
+      />
+
+      <div v-if="!hasAnything" class="p-6 text-muted">{{ $t('catalog.empty') }}</div>
+    </template>
+  </div>
+</template>
+
 <script setup lang="ts">
-import type { Section } from '~~/types/ui';
+import type { CatalogSections } from '~~/server/api/catalog/sections.get';
 
-const { t } = useI18n();
-const user = useAuthUser();
+const { t, locale } = useI18n();
+const localePath = useLocalePath();
+useHead({ title: () => t('catalog.title') });
 
-definePageMeta({
-  alias: ["/catalog"],
-  layout: "content",
-});
+const { data: sections, pending, error } = await useFetch<CatalogSections>('/api/catalog/sections', { key: 'catalog-sections' });
 
-useHead({
-  title: t('catalog'),
-})
-
-const { courses, fetchCourses, pending: isPending, error: hasError } = useCourses();
-const { tags } = useTags();
-
-await useAsyncData('home-page-data', async () => await fetchCourses());
-
-const sectionUI = useSectionUIStore();
-sectionUI.sectionType = 'tech'
-
-watch([courses, tags], () => {
-  if (!courses.value || !tags.value) {
-    sectionUI.sections = []
-    return
-  }
-
-  const parsedCourses = courses.value
-  const sectionsArray: Section[] = []
-
-  sectionsArray.push({
-    title: 'Latest',
-    courses: parsedCourses.slice(0, Math.min(parsedCourses.length, 5)).map(c => ({ ...c, section: 'Latest' })),
-  })
-
-  if (parsedCourses.length > 5) {
-    sectionsArray.push({
-      title: 'Top',
-      courses: parsedCourses.slice(5, 10).map(c => ({ ...c, section: 'Top' })),
-    })
-  }
-
-  for (const tag of tags.value) {
-    const coursesForTag = parsedCourses.filter(course =>
-      course.tags.some((t: any) => t.id === tag.id)
-    )
-    if (coursesForTag.length > 0) {
-      sectionsArray.push({
-        title: tag.name,
-        courses: coursesForTag.map(c => ({ ...c, section: tag.name })),
-      })
-    }
-  }
-
-  sectionUI.sections = sectionsArray
-}, { immediate: true })
+const hasAnything = computed(() =>
+  !!sections.value && (sections.value.featured.length || sections.value.latest.length || sections.value.shelves.length));
 </script>
 
-<template>
-  <widget-pinned-section v-if="user">
-    <panel-quick-start />
-  </widget-pinned-section>
-  <div v-if="isPending" class="p-6">Loading sections...</div>
-  <div v-else-if="hasError" class="p-6 text-red-500">Failed to load courses. Please try again.</div>
-  <layout-section :section="section" v-for="section in sectionUI.visibleSections" :key="section.title"></layout-section>
-</template>
+<style scoped lang="css">
+@reference "tailwindcss";
+@variant dark (&:where(.dark, .dark *));
+
+.catalog-board {
+  @apply flex flex-row items-stretch w-full overflow-x-auto;
+  height: calc(100vh - 85px);
+  /* The board scrolls sideways but hides its own scrollbar: the header tags and
+     the trackpad/shift-wheel move between columns; each column keeps its own. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.catalog-board::-webkit-scrollbar {
+  display: none;
+}
+
+.board-col-skeleton {
+  flex: none;
+  width: clamp(300px, 27.5vw, 440px);
+  @apply flex flex-col gap-5 px-4 pt-5 border-r border-gray-200 dark:border-gray-800;
+}
+</style>

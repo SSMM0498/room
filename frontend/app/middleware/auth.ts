@@ -1,10 +1,9 @@
-export default defineNuxtRouteMiddleware((to, from) => {
+export default defineNuxtRouteMiddleware((to) => {
   const user = useAuthUser();
-  const nuxt = useNuxtApp()
+  const nuxt = useNuxtApp();
 
   if (!user.value) {
-    return navigateTo(nuxt.$localePath('/login'), {
-      replace: true,
-    });
+    // Come back to this page after signing in (the login page checks that it is a local path).
+    return navigateTo({ path: nuxt.$localePath('/login'), query: { redirect: to.fullPath } }, { replace: true });
   }
 });

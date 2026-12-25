@@ -364,16 +364,93 @@
             </UButton>
           </div>
         </div>
+
+        <!-- A checkpoint stopped the course: the learner acts, then checks. -->
+        <arduino-checkpoint-panel
+          v-if="course.activeCheckpoint && inCourse"
+          :checkpoint="course.activeCheckpoint"
+          :state="activeCheckpointState"
+          :result="course.checkpointResult"
+          :verifying="course.verifying"
+          :hints-shown="course.hintsShown"
+          :trying="course.mode === 'try'"
+          :can-take-control="course.canTakeControl"
+          :locale="uiLocale"
+          @verify="course.verifyActiveCheckpoint"
+          @hint="course.showNextHint()"
+          @skip="course.skipActiveCheckpoint()"
+          @continue="course.continueAfterCheckpoint()"
+          @take-control="course.takeControl()"
+        />
+
+        <!-- The free part of a premium course ends here. -->
+        <div
+          v-if="course.previewReached && course.mode === 'watch'"
+          class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none"
+          data-testid="course-preview-end"
+        >
+          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-violet-300 dark:border-violet-800 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
+            <p class="font-semibold text-sm">{{ uiLocale === 'fr' ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
+            <p class="text-gray-500">
+              {{ uiLocale === 'fr'
+                ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.'
+                : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
+            </p>
+          </div>
+        </div>
       </main>
 
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
       <section class="w-[460px] xl:w-[520px] shrink-0 border-l border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
-        <div class="flex-[60] min-h-0">
+        <div class="flex-[60] min-h-0 flex flex-col">
+          <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
+          <div class="h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
+            <UButton
+              size="xs"
+              :variant="montage.code.mode === 'blocks' ? 'ghost' : 'soft'"
+              color="neutral"
+              icon="i-heroicons-code-bracket"
+              :disabled="course.mode === 'watch' || isRunning"
+              @click="convertBlocksToText"
+            >
+              {{ montage.code.mode === 'blocks' ? (uiLocale === 'fr' ? 'Convertir en texte' : 'Convert to text') : (uiLocale === 'fr' ? 'Texte' : 'Text') }}
+            </UButton>
+            <UButton
+              size="xs"
+              :variant="montage.code.mode === 'blocks' ? 'soft' : 'ghost'"
+              color="neutral"
+              icon="i-heroicons-puzzle-piece"
+              :disabled="course.mode === 'watch' || isRunning || montage.code.mode === 'blocks'"
+              data-testid="code-mode-blocks"
+              @click="switchToBlocks"
+            >
+              {{ uiLocale === 'fr' ? 'Blocs' : 'Blocks' }}
+            </UButton>
+            <span v-if="accountMontage.current" class="ml-auto truncate text-gray-500" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes montages' : 'Saved in My montages'">
+              <UIcon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
+              {{ accountMontage.current.title }}
+            </span>
+            <span v-else-if="accountMontage.foreign" class="ml-auto truncate text-gray-500">
+              {{ uiLocale === 'fr' ? 'Montage de' : 'Montage by' }} {{ accountMontage.foreign.owner.username }}
+            </span>
+          </div>
+          <div v-if="montage.code.mode === 'blocks'" class="flex-1 min-h-0">
+            <ClientOnly>
+              <arduino-blocks-editor
+                v-model="montage.code.blocks"
+                :readonly="course.mode === 'watch'"
+                :locale="uiLocale"
+                @code="onBlocksCode"
+              />
+            </ClientOnly>
+          </div>
           <arduino-code-editor
+            v-else
             ref="editorRef"
             v-model="montage.code.text"
+            class="flex-1 min-h-0"
             :problems="allProblems"
-            :saving="autoSaving"
+            :saving="autoSaving || accountMontage.saving"
             :locale="uiLocale"
             :read-only="course.mode === 'watch'"
             @run-shortcut="handleLaunchOrRestart"
@@ -415,6 +492,8 @@
       :prepare-progress="course.prepareProgress"
       :trying="course.mode === 'try'"
       :try-at="course.tryAt"
+      :checkpoints="course.checkpointMarkers"
+      :preview-until="course.previewUntil"
       :locale="uiLocale"
       @toggle="course.togglePlay()"
       @seek="course.seek"
@@ -431,8 +510,20 @@
       @add-chapter="course.addChapterHere()"
       @rename-chapter="course.renameChapter"
       @remove-chapter="course.removeChapter"
+      @add-checkpoint="course.addCheckpointHere()"
+      @edit-checkpoint="course.editCheckpoint"
       @fullscreen="course.toggleFullscreen()"
       @close="course.closeCourse()"
+    />
+
+    <arduino-checkpoint-editor
+      v-if="course.editingCheckpoint"
+      :key="course.editingCheckpoint.id"
+      :checkpoint="course.editingCheckpoint"
+      :locale="uiLocale"
+      @save="course.saveCheckpoint"
+      @remove="course.removeCheckpoint"
+      @cancel="course.editingCheckpoint = null"
     />
 
     <!-- Courses: record one, replay one -->
@@ -512,11 +603,11 @@
                     </UButton>
                     <NuxtLink
                       v-if="saved.remote"
-                      :to="{ path: '/arduino', query: { course: saved.remote.courseId } }"
+                      :to="localePath({ path: '/publish', query: { id: saved.remote.courseId } })"
                       class="text-violet-600 hover:underline ml-auto"
                       @click="showCourses = false"
                     >
-                      {{ uiLocale === 'fr' ? 'Version publiée' : 'Published version' }}
+                      {{ uiLocale === 'fr' ? 'Voir la publication' : 'See the publication' }}
                     </NuxtLink>
                   </div>
 
@@ -532,8 +623,8 @@
                     </p>
                     <p v-else-if="publishState === 'empty'" class="text-amber-600">
                       {{ uiLocale === 'fr'
-                        ? 'Créez d’abord un cours dans rOOm : l’enregistrement en deviendra le contenu.'
-                        : 'First create a course in rOOm: the recording becomes its content.' }}
+                        ? 'Créez d’abord un tutoriel dans « Publier » : l’enregistrement en deviendra le contenu.'
+                        : 'First create a tutorial in “Publish”: the recording becomes its content.' }}
                     </p>
                     <div v-else class="flex items-center gap-1.5">
                       <select
@@ -544,7 +635,9 @@
                         <option v-for="mine in myCourses" :key="mine.id" :value="mine.id">{{ mine.title }}</option>
                       </select>
                       <UButton size="xs" :loading="publishState === 'sending'" icon="i-heroicons-cloud-arrow-up" @click="confirmPublish">
-                        {{ uiLocale === 'fr' ? 'Envoyer' : 'Send' }}
+                        {{ course.uploadProgress !== null
+                          ? `${Math.round(course.uploadProgress * 100)} %`
+                          : (uiLocale === 'fr' ? 'Envoyer' : 'Send') }}
                       </UButton>
                     </div>
                   </div>
@@ -763,6 +856,7 @@ import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
+import type { AuthorContents } from '#shared/types/school';
 
 definePageMeta({
   layout: false,
@@ -934,6 +1028,10 @@ const course = reactive(useArduinoCourse({
 }));
 /** A course is open: being watched, or paused with the viewer in control. */
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
+/** The montage of the account being edited (saved automatically), for a signed-in user. */
+const accountMontage = reactive(useWorkshopMontage(montage, () => inCourse.value || course.mode === 'recording'));
+const activeCheckpointState = computed(() =>
+  course.checkpointMarkers.find(marker => marker.id === course.activeCheckpoint?.id)?.state ?? 'open');
 
 const showCourses = ref(false);
 const courseFileInput = ref<HTMLInputElement | null>(null);
@@ -988,9 +1086,17 @@ async function openPublish(id: string) {
   publishFor.value = id;
   publishState.value = 'loading';
   try {
-    myCourses.value = await $fetch<Array<{ id: string; title: string }>>('/api/courses/my-list');
+    const contents = await $fetch<AuthorContents>('/api/me/contents');
+    // Only courses the author may still change: not withdrawn by the administration.
+    myCourses.value = contents.courses
+      .filter(item => item.status !== 'removed')
+      .map(item => ({ id: item.id, title: item.title }));
+    const recordFor = typeof route.query.record === 'string' ? route.query.record : '';
+    if (recordFor && !myCourses.value.some(item => item.id === recordFor)) throw new Error('not yours');
     const already = course.courses.find(saved => saved.id === id)?.remote?.courseId;
-    publishTarget.value = myCourses.value.find(mine => mine.id === already)?.id ?? myCourses.value[0]?.id ?? '';
+    publishTarget.value = myCourses.value.find(mine => mine.id === already)?.id
+      ?? myCourses.value.find(mine => mine.id === route.query.record)?.id
+      ?? myCourses.value[0]?.id ?? '';
     publishState.value = myCourses.value.length > 0 ? 'ready' : 'empty';
   } catch {
     publishState.value = 'signed-out';
@@ -1007,8 +1113,8 @@ async function confirmPublish() {
     ? {
         title: uiLocale.value === 'fr' ? 'Cours publié' : 'Course published',
         description: uiLocale.value === 'fr'
-          ? 'Le serveur l’a confirmé. La copie de ce navigateur est conservée.'
-          : 'The server confirmed it. The copy in this browser is kept.',
+          ? 'Le serveur l’a confirmé. La copie de ce navigateur est conservée. Terminez la publication dans « Publier ».'
+          : 'The server confirmed it. The copy in this browser is kept. Finish publishing in “Publish”.',
         color: 'success',
       }
     : {
@@ -1021,9 +1127,16 @@ async function confirmPublish() {
 }
 
 /** Copies an attempt into the saved montages, where it lives on without the course. */
-function keepMontageCopy(data: ArduinoMontage, at: number) {
+async function keepMontageCopy(data: ArduinoMontage, at: number) {
   const label = uiLocale.value === 'fr' ? 'Essai' : 'Attempt';
   const name = `${label} · ${course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course')} · ${formatClock(at)}`.slice(0, 60);
+  if (accountMontage.signedIn) {
+    const ok = await accountMontage.keepCopy(name, JSON.parse(JSON.stringify(data)) as ArduinoMontage);
+    toast.add(ok
+      ? { title: uiLocale.value === 'fr' ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
+      : { title: uiLocale.value === 'fr' ? 'Copie impossible' : 'Could not copy', color: 'error' });
+    return;
+  }
   savedMontages.value.unshift({
     id: `save_${Date.now()}`,
     name,
@@ -1041,11 +1154,40 @@ function keepMontageCopy(data: ArduinoMontage, at: number) {
 
 function keepAttempt(id: string) {
   const attempt = course.attempts.find(candidate => candidate.id === id);
-  if (attempt) keepMontageCopy(attempt.montage, attempt.t);
+  if (attempt) void keepMontageCopy(attempt.montage, attempt.t);
 }
 
 function keepCurrentAttempt() {
-  keepMontageCopy(montage.value, course.tryAt);
+  void keepMontageCopy(montage.value, course.tryAt);
+}
+
+// ---- Blocks ----
+async function switchToBlocks() {
+  if (montage.value.code.mode === 'blocks') return;
+  const { emptyBlocksProgram } = await import('~/lib/arduino/blocks');
+  const hasProgram = montage.value.code.text.trim().length > 0;
+  if (hasProgram && !window.confirm(uiLocale.value === 'fr'
+    ? 'Programmer en blocs remplace le programme texte par un programme en blocs vide. Les blocs se convertissent en texte, pas l’inverse. Continuer ?'
+    : 'Programming with blocks replaces the text program with an empty block program. Blocks turn into text, not the other way. Continue?')) return;
+  pushUndoSnapshot();
+  montage.value.code = { mode: 'blocks', text: montage.value.code.text, blocks: emptyBlocksProgram() };
+  recordAction('code:mode', { mode: 'blocks' });
+}
+
+async function convertBlocksToText() {
+  if (montage.value.code.mode !== 'blocks') return;
+  if (!window.confirm(uiLocale.value === 'fr'
+    ? 'Le programme devient du texte que vous pourrez modifier. Il ne pourra plus revenir en blocs. Continuer ?'
+    : 'The program becomes text you can edit. It cannot go back to blocks. Continue?')) return;
+  const { blocksToText } = await import('~/lib/arduino/blocks');
+  montage.value.code = { mode: 'text', text: blocksToText(montage.value.code.blocks) };
+  recordAction('code:mode', { mode: 'text' });
+}
+
+/** The C++ generated from the blocks is what compiles, runs and is recorded. */
+function onBlocksCode(text: string) {
+  if (course.mode === 'watch' || montage.value.code.mode !== 'blocks') return;
+  if (montage.value.code.text !== text) montage.value.code.text = text;
 }
 
 function onClearSerial() {
@@ -1534,13 +1676,37 @@ function persistSaves() {
 
 function openSaveModal() {
   if (isRunning.value) return;
-  saveNameInput.value = `Montage ${new Date().toLocaleDateString()}`;
+  saveNameInput.value = accountMontage.foreign?.title ?? `Montage ${new Date().toLocaleDateString()}`;
   showSaveModal.value = true;
 }
 
-function confirmSaveMontage() {
+async function openAccountMontage(id: string) {
+  stopSimulation();
+  runtime?.clearEeprom();
+  if (!(await accountMontage.open(id))) {
+    toast.add({ title: uiLocale.value === 'fr' ? 'Montage introuvable' : 'Montage not found', color: 'error' });
+    return;
+  }
+  compilerProblems.value = [];
+  compileResult.value = null;
+  undoStack.value = [];
+  redoStack.value = [];
+  selectedPartIds.value = new Set();
+  selectedWireIds.value = new Set();
+  nextTick(() => workbenchRef.value?.fitToScreen());
+}
+
+async function confirmSaveMontage() {
   const name = saveNameInput.value.trim().slice(0, 40);
   if (!name) return;
+  if (accountMontage.signedIn) {
+    const saved = await accountMontage.saveAs(name);
+    showSaveModal.value = false;
+    toast.add(saved
+      ? { title: uiLocale.value === 'fr' ? 'Enregistré dans Mes montages' : 'Saved to My montages', description: uiLocale.value === 'fr' ? 'Les changements suivants sont sauvegardés automatiquement.' : 'Further changes are saved automatically.', color: 'success' }
+      : { title: uiLocale.value === 'fr' ? 'Enregistrement impossible' : 'Could not save', description: accountMontage.lastError ?? undefined, color: 'error' });
+    return;
+  }
   const data = JSON.parse(JSON.stringify(montage.value)) as ArduinoMontage;
   const existing = savedMontages.value.find(s => s.name === name);
   if (existing) {
@@ -1571,6 +1737,7 @@ function loadSavedMontage(id: string) {
   redoStack.value = [];
   selectedPartIds.value = new Set();
   selectedWireIds.value = new Set();
+  accountMontage.detach();
   recordAction('montage:load-saved', { id: s.id, name: s.name });
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
@@ -1581,6 +1748,25 @@ function deleteSavedMontage(id: string) {
 }
 
 const savesMenuItems = computed<DropdownMenuItem[][]>(() => {
+  if (accountMontage.signedIn) {
+    const head: DropdownMenuItem[] = [{
+      label: uiLocale.value === 'fr' ? 'Enregistrer dans Mes montages…' : 'Save to My montages…',
+      icon: 'i-heroicons-bookmark',
+      onSelect: openSaveModal,
+    }, {
+      label: uiLocale.value === 'fr' ? 'Gérer Mes montages' : 'Manage My montages',
+      icon: 'i-heroicons-squares-2x2',
+      to: localePath('/me/montages'),
+    }];
+    const list: DropdownMenuItem[] = accountMontage.mine.length === 0
+      ? [{ label: uiLocale.value === 'fr' ? '(aucun montage)' : '(no montage)', disabled: true }]
+      : accountMontage.mine.slice(0, 30).map(item => ({
+        label: item.title,
+        icon: accountMontage.current?.id === item.id ? 'i-heroicons-check' : 'i-heroicons-cpu-chip',
+        onSelect: () => void openAccountMontage(item.id),
+      }));
+    return [head, list];
+  }
   const header: DropdownMenuItem[] = [{
     label: uiLocale.value === 'fr' ? 'Sauvegarder le montage actuel…' : 'Save current montage…',
     icon: 'i-heroicons-bookmark',
@@ -1644,7 +1830,13 @@ function exportMontagePng() {
   img.src = svgUrl;
 }
 
+/** The program as a sketch to open in the Arduino IDE (spec, "Télécharger le programme"). */
+function downloadSketch() {
+  downloadBlob(new Blob([montage.value.code.text], { type: 'text/plain;charset=utf-8' }), 'sketch.ino');
+}
+
 const exportMenuItems = computed<DropdownMenuItem[][]>(() => [[
+  { label: uiLocale.value === 'fr' ? 'Programme (.ino)' : 'Sketch (.ino)', icon: 'i-heroicons-document-text', onSelect: downloadSketch },
   { label: uiLocale.value === 'fr' ? 'Image PNG' : 'PNG image', icon: 'i-heroicons-photo', onSelect: exportMontagePng },
   { label: 'SVG', icon: 'i-heroicons-code-bracket', onSelect: exportMontageSvg },
 ]]);
@@ -1661,6 +1853,7 @@ function loadExample(exampleId: string) {
   redoStack.value = [];
   selectedPartIds.value = new Set();
   selectedWireIds.value = new Set();
+  accountMontage.detach();
   recordAction('example:load', { id: exampleId });
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
@@ -1924,6 +2117,7 @@ function importJson() {
     stopSimulation();
     runtime?.clearEeprom();
     montage.value = parsed;
+    accountMontage.detach();
     showShareModal.value = false;
     nextTick(() => workbenchRef.value?.fitToScreen());
   } catch {
@@ -2088,9 +2282,17 @@ onMounted(() => {
   }
 
   loadSavesFromStorage();
+  void accountMontage.refresh();
+  // A montage of the account: /arduino?montage=<id>
+  if (typeof route.query.montage === 'string' && route.query.montage) void openAccountMontage(route.query.montage);
   // A link to a published course: /arduino?course=<id of the rOOm course>
   const linked = route.query.course;
-  if (typeof linked === 'string' && linked) void course.openPublishedCourse(linked);
+  const startAt = Number(route.query.t);
+  if (typeof linked === 'string' && linked) {
+    void course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined);
+  }
+  // Coming from the publication wizard: record the course here, then send it to that course.
+  if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
   window.addEventListener('keydown', onGlobalKeyDown);
   document.addEventListener('visibilitychange', onVisibilityChange);
 });

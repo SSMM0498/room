@@ -20,7 +20,7 @@ export default function map(): LangMap {
 
 map.languages = function languages(ext: string) {
   ext = normalize(ext);
-  var langs = map().languages;
+  const langs = map().languages;
   return langs[ext] || [ext];
 };
 

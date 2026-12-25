@@ -52,6 +52,24 @@
         :style="{ left: `${percent(chapter.t)}%` }"
         :title="chapter.title"
       />
+      <!-- Beyond the free preview of a premium course: shaded, out of reach. -->
+      <div
+        v-if="previewUntil !== null && previewUntil < duration"
+        class="absolute right-0 h-1.5 rounded-r-full bg-gray-400/50 dark:bg-gray-500/50 pointer-events-none"
+        :style="{ left: `${percent(previewUntil)}%` }"
+        :title="fr ? 'Réservé aux membres premium' : 'For premium members'"
+      />
+      <button
+        v-for="checkpoint in checkpoints"
+        :key="checkpoint.id"
+        class="absolute -top-1 size-3 -ml-1.5 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
+        :class="checkpoint.state === 'passed' ? 'bg-green-500' : checkpoint.state === 'skipped' ? 'bg-gray-400' : 'bg-sky-500'"
+        :style="{ left: `${percent(checkpoint.t)}%` }"
+        :title="`${fr ? 'Point de contrôle' : 'Checkpoint'} · ${checkpoint.title}`"
+        :data-testid="`course-checkpoint-${checkpoint.id}`"
+        @pointerdown.stop
+        @click.stop="emit('seek', checkpoint.t)"
+      />
       <button
         v-for="attempt in attempts"
         :key="attempt.id"
@@ -164,6 +182,38 @@
               >
                 {{ fr ? `Nouveau chapitre à ${format(shownTime)}` : `New chapter at ${format(shownTime)}` }}
               </UButton>
+              <UButton
+                v-if="canEditChapters"
+                size="xs"
+                variant="soft"
+                color="info"
+                icon="i-heroicons-flag"
+                block
+                :disabled="trying"
+                data-testid="course-add-checkpoint"
+                @click="emit('add-checkpoint')"
+              >
+                {{ fr ? `Point de contrôle à ${format(shownTime)}` : `Checkpoint at ${format(shownTime)}` }}
+              </UButton>
+              <div v-if="checkpoints.length > 0" class="pt-1 mt-1 border-t border-gray-200 dark:border-gray-700 space-y-1">
+                <p class="font-semibold px-1.5">{{ fr ? 'Points de contrôle' : 'Checkpoints' }}</p>
+                <div v-for="checkpoint in checkpoints" :key="checkpoint.id" class="flex items-center gap-1.5 px-1.5">
+                  <button class="font-mono text-sky-600 dark:text-sky-400 shrink-0" @click="emit('seek', checkpoint.t)">
+                    {{ format(checkpoint.t) }}
+                  </button>
+                  <span class="flex-1 min-w-0 truncate">{{ checkpoint.title }}</span>
+                  <UIcon v-if="checkpoint.state === 'passed'" name="i-heroicons-check-circle" class="size-4 text-green-500 shrink-0" />
+                  <UButton
+                    v-if="canEditChapters"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    icon="i-heroicons-pencil-square"
+                    :title="fr ? 'Modifier' : 'Edit'"
+                    @click="emit('edit-checkpoint', checkpoint.id)"
+                  />
+                </div>
+              </div>
             </div>
           </template>
         </UPopover>
@@ -304,6 +354,10 @@ const props = defineProps<{
   trying: boolean;
   tryAt: number;
   locale: 'fr' | 'en';
+  /** Where playback stops until the learner acts, and where they stand on each. */
+  checkpoints: Array<{ id: string; t: number; title: string; state: 'open' | 'passed' | 'skipped' }>;
+  /** End of the free part of a premium course, or null. */
+  previewUntil: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -322,6 +376,8 @@ const emit = defineEmits<{
   'add-chapter': [];
   'rename-chapter': [index: number, title: string];
   'remove-chapter': [index: number];
+  'add-checkpoint': [];
+  'edit-checkpoint': [id: string];
   'fullscreen': [];
   'close': [];
 }>();

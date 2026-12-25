@@ -7,7 +7,7 @@ const items = locales.value.map((item) => {
   if (typeof item == "object") {
     return [{
       label: item.name!,
-      onSelect(e: Event) {
+      onSelect() {
         setLocale(item.code);
       }
     }]
@@ -17,7 +17,8 @@ const items = locales.value.map((item) => {
 
 <template>
   <UDropdownMenu :items="items" arrow>
-    <UButton variant="link" size="xs" color="neutral" :label="locale" icon="i-ri-global-line"
+    <UButton
+variant="link" size="xs" color="neutral" :label="locale" icon="i-ri-global-line"
       trailing-icon="i-heroicons-chevron-down-20-solid" />
   </UDropdownMenu>
 </template>

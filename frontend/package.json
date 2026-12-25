@@ -30,6 +30,7 @@
     "@vueuse/nuxt": "^14.0.0",
     "avr8js": "^0.21.1",
     "better-sqlite3": "^12.2.0",
+    "blockly": "^13.5.1",
     "eslint": "^9.0.0",
     "minio": "^8.0.5",
     "monaco-editor": "^0.54.0",
@@ -51,6 +52,7 @@
   "devDependencies": {
     "@faker-js/faker": "^9.9.0",
     "@types/object-path": "^0.11.4",
+    "jsdom": "^31",
     "rehype-external-links": "^3.0.0",
     "vitest": "^5.1.2"
   },

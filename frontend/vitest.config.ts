@@ -1,13 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// Tests of the Arduino simulator. They run without a browser: the simulation
-// core does not depend on the display. See tests/arduino/README.md.
+// Tests without a browser: the Arduino simulator (tests/arduino, see its
+// README.md) and the pure rules of the school (tests/school).
 export default defineConfig({
   resolve: {
     alias: {
       '~~': fileURLToPath(new URL('.', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
+      '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
   test: {

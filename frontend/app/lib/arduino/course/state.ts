@@ -38,6 +38,21 @@ export function initialCourseState(montage: ArduinoMontage, out = ''): CourseSta
   };
 }
 
+/**
+ * Fills a recording's starting state with anything an older or hand-made file
+ * left out (a missing `ui`, `compile`, …), so playback never reads an
+ * undefined field. The montage must be there — a recording without one is
+ * rejected before it reaches here (`isValidRecording`).
+ */
+export function normalizeInitialState(initial: CourseState): CourseState {
+  const base = initialCourseState(initial.montage, initial.out ?? '');
+  return {
+    ...base,
+    ...initial,
+    ui: { ...base.ui, ...initial.ui },
+  };
+}
+
 // ------------------------------------------------------------------ Circuit
 
 interface Identified { id: string }
@@ -236,6 +251,11 @@ export function applyEvent(state: CourseState, event: CourseEvent): void {
       state.ui.sel = [caret, caret];
       break;
     }
+    case 'blocks':
+      state.montage.code.mode = event.p.mode;
+      if (event.p.mode === 'blocks') state.montage.code.blocks = clone(event.p.blocks);
+      else delete state.montage.code.blocks;
+      break;
     case 'code:sel':
       state.ui.sel = [event.p.a, event.p.h];
       break;

@@ -1,0 +1,422 @@
+/**
+ * Checkpoints of a replayable course.
+ *
+ * The author pins an instruction on the timeline; playback stops there and the
+ * learner has to act: take control, change the montage or the program, then
+ * ask for a check. A checkpoint holds checks of three kinds (spec, "Points de
+ * contrôle"):
+ *   - the montage: a component is there, two points are connected, a resistor
+ *     value is in a range;
+ *   - the program: it compiles, it contains an expected call or structure;
+ *   - the behaviour, over a few seconds of simulation: state or frequency of a
+ *     pin, text sent on the serial link, angle of a servo;
+ * and optionally a multiple-choice question. The result is "passed", or the
+ * list, in plain words, of what is still missing.
+ *
+ * Everything here is pure or headless (the simulation core needs no display),
+ * so the same code runs in the page and in the tests.
+ */
+import type { ArduinoMontage, ArduinoPartType } from '~/types/arduino';
+import { buildCircuitTopology } from '~/lib/arduino/circuit';
+import { getCatalogItem } from '~/lib/arduino/parts';
+import { ArduinoSimCore, PinDrive } from '~/lib/arduino/sim/core';
+
+/** One pin of a kind of component: "the anode of an LED", "pin 13 of the Uno". */
+export interface PinPoint {
+  partType: ArduinoPartType;
+  pin: string;
+}
+
+export type CheckpointCheck =
+  | { kind: 'part'; partType: ArduinoPartType; min: number }
+  | { kind: 'link'; a: PinPoint; b: PinPoint }
+  | { kind: 'resistor'; minOhms: number; maxOhms: number }
+  | { kind: 'compiles' }
+  /** `pattern` is looked for in the program without its comments; a regular expression when `regex`. */
+  | { kind: 'code'; pattern: string; regex?: boolean; label: string }
+  /** A pin of the Uno: steady high or low, or blinking within a frequency range. */
+  | { kind: 'pin'; pin: string; expect: 'high' | 'low' | 'blinking'; minHz?: number; maxHz?: number }
+  | { kind: 'serial'; contains: string }
+  | { kind: 'servo'; angle: number; tolerance: number };
+
+export type CheckKind = CheckpointCheck['kind'];
+
+export interface CheckpointQuiz {
+  question: string;
+  choices: Array<{ text: string; correct: boolean }>;
+  explanation: string;
+}
+
+export interface CourseCheckpoint {
+  id: string;
+  /** Millisecond of the recording where playback stops. */
+  t: number;
+  title: string;
+  instruction: string;
+  checks: CheckpointCheck[];
+  quiz?: CheckpointQuiz;
+  /** Up to three hints, from the vaguest to the most precise. */
+  hints: string[];
+  /** Simulated seconds the behaviour checks observe. 3 by default. */
+  seconds?: number;
+}
+
+export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo'];
+export const PROGRAM_KINDS: CheckKind[] = ['compiles', 'code'];
+export const MONTAGE_KINDS: CheckKind[] = ['part', 'link', 'resistor'];
+export const DEFAULT_BEHAVIOUR_SECONDS = 3;
+const CYCLES_PER_MILLI = 16_000;
+
+export interface CheckOutcome {
+  check: CheckpointCheck;
+  ok: boolean;
+  /** What is checked, or what is missing when it fails, in plain words. */
+  message: string;
+}
+
+export interface CheckpointResult {
+  ok: boolean;
+  outcomes: CheckOutcome[];
+  /** Set when the checkpoint has a question. */
+  quiz?: { ok: boolean; explanation: string };
+}
+
+type Locale = 'fr' | 'en';
+
+const partName = (type: ArduinoPartType, locale: Locale): string => {
+  if (type === 'arduino-uno') return 'Arduino Uno';
+  const item = getCatalogItem(type);
+  return (locale === 'fr' ? item?.nameFr : item?.nameEn) ?? type;
+};
+
+const pinName = (point: PinPoint, locale: Locale): string => {
+  const pins = point.partType === 'arduino-uno' ? null : getCatalogItem(point.partType)?.pins;
+  const label = pins?.find(pin => pin.name === point.pin)?.label ?? point.pin;
+  return locale === 'fr'
+    ? `${label} (${partName(point.partType, locale)})`
+    : `${label} (${partName(point.partType, locale)})`;
+};
+
+/** Removes the comments, so that a commented-out call does not count. */
+export function stripComments(code: string): string {
+  return code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+}
+
+// --- The montage -------------------------------------------------------------
+
+export function checkMontage(montage: ArduinoMontage, check: CheckpointCheck, locale: Locale): CheckOutcome | null {
+  const fr = locale === 'fr';
+  if (check.kind === 'part') {
+    const count = montage.parts.filter(part => part.type === check.partType).length;
+    const name = partName(check.partType, locale);
+    const min = Math.max(1, check.min || 1);
+    const ok = count >= min;
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `${name} présent` : `${name} present`)
+        : min > 1
+          ? (fr ? `Il faut ${min} × ${name} (vous en avez ${count})` : `${min} × ${name} needed (you have ${count})`)
+          : (fr ? `Ajoutez : ${name}` : `Add: ${name}`),
+    };
+  }
+  if (check.kind === 'link') {
+    const topo = buildCircuitTopology(montage.parts, montage.wires);
+    const nodesOf = (point: PinPoint) => new Set(
+      montage.parts
+        .filter(part => part.type === point.partType)
+        .map(part => topo.pinToNode.get(`${part.id}:${point.pin}`))
+        .filter((node): node is number => node !== undefined),
+    );
+    const a = nodesOf(check.a);
+    const ok = [...nodesOf(check.b)].some(node => a.has(node));
+    const label = `${pinName(check.a, locale)} ↔ ${pinName(check.b, locale)}`;
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Liaison ${label}` : `Connection ${label}`)
+        : (fr ? `Reliez ${label}` : `Connect ${label}`),
+    };
+  }
+  if (check.kind === 'resistor') {
+    const values = montage.parts
+      .filter(part => part.type === 'resistor')
+      .map(part => Number(part.props?.ohms ?? 220));
+    const ok = values.some(ohms => ohms >= check.minOhms && ohms <= check.maxOhms);
+    const range = `${formatOhmsShort(check.minOhms)} – ${formatOhmsShort(check.maxOhms)}`;
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Résistance entre ${range}` : `Resistor between ${range}`)
+        : values.length === 0
+          ? (fr ? `Ajoutez une résistance entre ${range}` : `Add a resistor between ${range}`)
+          : (fr ? `Aucune résistance n'a une valeur entre ${range}` : `No resistor has a value between ${range}`),
+    };
+  }
+  return null;
+}
+
+function formatOhmsShort(ohms: number): string {
+  if (ohms >= 1_000_000) return `${+(ohms / 1_000_000).toFixed(2)} MΩ`;
+  if (ohms >= 1000) return `${+(ohms / 1000).toFixed(2)} kΩ`;
+  return `${ohms} Ω`;
+}
+
+// --- The program --------------------------------------------------------------
+
+export function checkCode(code: string, check: Extract<CheckpointCheck, { kind: 'code' }>, locale: Locale): CheckOutcome {
+  const text = stripComments(code);
+  let ok = false;
+  if (check.regex) {
+    try {
+      ok = new RegExp(check.pattern, 'm').test(text);
+    } catch {
+      ok = false;
+    }
+  } else {
+    // Spaces do not matter: "digitalWrite(13,HIGH)" matches "digitalWrite(13, HIGH)".
+    const squash = (value: string) => value.replace(/\s+/g, '');
+    ok = squash(text).includes(squash(check.pattern));
+  }
+  const label = check.label || check.pattern;
+  return {
+    check,
+    ok,
+    message: ok
+      ? (locale === 'fr' ? `Le programme contient ${label}` : `The program contains ${label}`)
+      : (locale === 'fr' ? `Le programme doit contenir ${label}` : `The program must contain ${label}`),
+  };
+}
+
+// --- The behaviour --------------------------------------------------------------
+
+/** What a few seconds of simulation showed. */
+export interface BehaviourObservation {
+  seconds: number;
+  /** Per pin of the Uno: number of level changes, share of time high, level at the end. */
+  pins: Record<string, { changes: number; highShare: number; endHigh: boolean }>;
+  serial: string;
+  /** Final arm angle of each servo, by part id. */
+  servoAngles: number[];
+}
+
+/**
+ * Runs the program on the montage for a few simulated seconds, out of sight,
+ * and records what the checks look at. It yields to the page between slices
+ * so that the interface stays responsive.
+ */
+export async function observeBehaviour(
+  montage: ArduinoMontage,
+  hex: string,
+  seconds = DEFAULT_BEHAVIOUR_SECONDS,
+  yieldToPage: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 0)),
+): Promise<BehaviourObservation> {
+  const levels = new Map<string, { high: boolean; since: number; highCycles: number; changes: number }>();
+  const core = new ArduinoSimCore({
+    montage,
+    hex,
+    locale: 'fr',
+    seed: 1,
+    onPinDrive: (pin, drive, cycles) => {
+      const high = drive === PinDrive.OutputHigh;
+      const state = levels.get(pin);
+      if (!state) {
+        levels.set(pin, { high, since: cycles, highCycles: 0, changes: 0 });
+        return;
+      }
+      if (state.high === high) return;
+      if (state.high) state.highCycles += cycles - state.since;
+      state.high = high;
+      state.since = cycles;
+      state.changes++;
+    },
+  });
+  const decoder = new TextDecoder();
+  let serial = '';
+  const end = Math.round(seconds * 1000 * CYCLES_PER_MILLI);
+  const slice = 100 * CYCLES_PER_MILLI;
+  for (let target = slice; ; target += slice) {
+    core.runUntil(Math.min(target, end));
+    serial += decoder.decode(core.takeSerialOutput(), { stream: true });
+    if (target >= end) break;
+    await yieldToPage();
+  }
+  const total = core.cycles;
+  const pins: BehaviourObservation['pins'] = {};
+  for (const [pin, state] of levels) {
+    const highCycles = state.highCycles + (state.high ? total - state.since : 0);
+    pins[pin] = { changes: state.changes, highShare: total > 0 ? highCycles / total : 0, endHigh: state.high };
+  }
+  const visuals = core.snapshot().componentVisuals;
+  const servoAngles = montage.parts
+    .filter(part => part.type === 'servo')
+    .map(part => visuals[part.id]?.servoAngle)
+    .filter((angle): angle is number => typeof angle === 'number');
+  return { seconds, pins, serial, servoAngles };
+}
+
+export function checkBehaviour(observation: BehaviourObservation, check: CheckpointCheck, locale: Locale): CheckOutcome | null {
+  const fr = locale === 'fr';
+  if (check.kind === 'pin') {
+    const pin = observation.pins[check.pin];
+    const label = /^\d+$/.test(check.pin) ? `D${check.pin}` : check.pin;
+    if (check.expect === 'blinking') {
+      // Two changes make one period.
+      const hz = pin ? pin.changes / 2 / observation.seconds : 0;
+      const min = check.minHz ?? 0.2;
+      const max = check.maxHz ?? 1000;
+      const ok = hz >= min && hz <= max;
+      const range = `${min}–${max} Hz`;
+      return {
+        check,
+        ok,
+        message: ok
+          ? (fr ? `${label} clignote (${hz.toFixed(1)} Hz)` : `${label} blinks (${hz.toFixed(1)} Hz)`)
+          : hz === 0
+            ? (fr ? `${label} doit clignoter (${range}) : elle ne change pas` : `${label} must blink (${range}): it does not change`)
+            : (fr ? `${label} doit clignoter entre ${range} (mesuré : ${hz.toFixed(1)} Hz)` : `${label} must blink at ${range} (measured: ${hz.toFixed(1)} Hz)`),
+      };
+    }
+    const wantHigh = check.expect === 'high';
+    // "Steady": at the level for at least 90 % of the time, and there at the end.
+    const share = pin ? (wantHigh ? pin.highShare : 1 - pin.highShare) : (wantHigh ? 0 : 1);
+    const endOk = pin ? pin.endHigh === wantHigh : !wantHigh;
+    const ok = share >= 0.9 && endOk;
+    const level = wantHigh ? (fr ? 'haute' : 'HIGH') : (fr ? 'basse' : 'LOW');
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `${label} reste à l'état ${level}` : `${label} stays ${level}`)
+        : (fr ? `${label} doit rester à l'état ${level}` : `${label} must stay ${level}`),
+    };
+  }
+  if (check.kind === 'serial') {
+    const ok = observation.serial.includes(check.contains);
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Le moniteur série affiche « ${check.contains} »` : `The serial monitor shows "${check.contains}"`)
+        : (fr ? `Le moniteur série doit afficher « ${check.contains} »` : `The serial monitor must show "${check.contains}"`),
+    };
+  }
+  if (check.kind === 'servo') {
+    const ok = observation.servoAngles.some(angle => Math.abs(angle - check.angle) <= check.tolerance);
+    const measured = observation.servoAngles.length ? ` (${observation.servoAngles.map(a => `${Math.round(a)}°`).join(', ')})` : '';
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Le servo est à ${check.angle}°` : `The servo is at ${check.angle}°`)
+        : observation.servoAngles.length === 0
+          ? (fr ? 'Ajoutez et branchez un servomoteur' : 'Add and connect a servo')
+          : (fr ? `Le servo doit finir à ${check.angle}° ± ${check.tolerance}${measured}` : `The servo must end at ${check.angle}° ± ${check.tolerance}${measured}`),
+    };
+  }
+  return null;
+}
+
+// --- The whole checkpoint ---------------------------------------------------------
+
+export type CompileFn = (code: string) => Promise<{ ok: true; hex: string } | { ok: false; firstError: string }>;
+
+export interface VerifyOptions {
+  locale: Locale;
+  compile: CompileFn;
+  /** Indexes of the choices the learner ticked, when the checkpoint has a question. */
+  answers?: number[];
+  observe?: typeof observeBehaviour;
+}
+
+/**
+ * Runs every check of a checkpoint on the learner's montage. The program is
+ * compiled only when a check needs it, and simulated only for behaviour checks.
+ */
+export async function verifyCheckpoint(
+  checkpoint: CourseCheckpoint,
+  montage: ArduinoMontage,
+  options: VerifyOptions,
+): Promise<CheckpointResult> {
+  const { locale } = options;
+  const fr = locale === 'fr';
+  const outcomes: CheckOutcome[] = [];
+
+  for (const check of checkpoint.checks) {
+    if (MONTAGE_KINDS.includes(check.kind)) outcomes.push(checkMontage(montage, check, locale)!);
+    else if (check.kind === 'code') outcomes.push(checkCode(montage.code.text, check, locale));
+  }
+
+  const needsProgram = checkpoint.checks.some(check => check.kind === 'compiles' || BEHAVIOUR_KINDS.includes(check.kind));
+  if (needsProgram) {
+    const compiled = await options.compile(montage.code.text);
+    for (const check of checkpoint.checks.filter(c => c.kind === 'compiles')) {
+      outcomes.push({
+        check,
+        ok: compiled.ok,
+        message: compiled.ok
+          ? (fr ? 'Le programme compile' : 'The program compiles')
+          : (fr ? `Le programme ne compile pas : ${compiled.firstError}` : `The program does not compile: ${compiled.firstError}`),
+      });
+    }
+    const behaviour = checkpoint.checks.filter(check => BEHAVIOUR_KINDS.includes(check.kind));
+    if (behaviour.length > 0) {
+      if (!compiled.ok) {
+        for (const check of behaviour) {
+          outcomes.push({
+            check,
+            ok: false,
+            message: fr ? 'Le comportement ne peut pas être vérifié tant que le programme ne compile pas' : 'The behaviour cannot be checked until the program compiles',
+          });
+        }
+      } else {
+        const observation = await (options.observe ?? observeBehaviour)(
+          montage,
+          compiled.hex,
+          checkpoint.seconds ?? DEFAULT_BEHAVIOUR_SECONDS,
+        );
+        for (const check of behaviour) outcomes.push(checkBehaviour(observation, check, locale)!);
+      }
+    }
+  }
+
+  let quiz: CheckpointResult['quiz'];
+  if (checkpoint.quiz && checkpoint.quiz.choices.length > 0) {
+    const answers = new Set(options.answers ?? []);
+    const ok = checkpoint.quiz.choices.every((choice, index) => choice.correct === answers.has(index));
+    quiz = { ok, explanation: checkpoint.quiz.explanation };
+  }
+
+  return {
+    ok: outcomes.every(outcome => outcome.ok) && (quiz?.ok ?? true),
+    outcomes,
+    quiz,
+  };
+}
+
+/** A new checkpoint, with an id unique enough inside one recording. */
+export function newCheckpoint(t: number, title: string): CourseCheckpoint {
+  return {
+    id: `cp_${Math.round(t).toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    t: Math.round(t),
+    title,
+    instruction: '',
+    checks: [],
+    hints: [],
+  };
+}
+
+/** Keeps only well-formed checkpoints, sorted by time: recordings come from files and the network. */
+export function sanitizeCheckpoints(value: unknown, duration: number): CourseCheckpoint[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((cp): cp is CourseCheckpoint =>
+      !!cp && typeof cp === 'object'
+      && typeof cp.id === 'string' && typeof cp.t === 'number' && cp.t >= 0 && cp.t <= duration
+      && typeof cp.title === 'string' && Array.isArray(cp.checks) && Array.isArray(cp.hints))
+    .map(cp => ({ ...cp, hints: cp.hints.filter(h => typeof h === 'string').slice(0, 3) }))
+    .sort((a, b) => a.t - b.t);
+}

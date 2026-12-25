@@ -1,154 +1,96 @@
-import type { AuthModel } from 'pocketbase';
-import { type AuthResponse, type UserModel } from '~~/types/api'
+import type { SessionUser } from '#shared/types/school';
+import type { AccountErrorData, AuthResponse } from '~~/types/api';
+
+/** The error payload of a failed account call, whatever shape it arrived in. */
+export const accountErrorData = (error: unknown): AccountErrorData =>
+  ((error as { data?: { data?: AccountErrorData } } | null)?.data?.data ?? {}) as AccountErrorData;
 
 export const useAuth = () => {
   const authUser = useAuthUser();
+  // The global i18n instance, not useI18n(): this also runs outside components
+  // (the auth plugin, route middleware).
+  const { locale, setLocale } = useNuxtApp().$i18n;
 
-  const setUser = (user: UserModel | null) => {
+  const setUser = (user: SessionUser | null) => {
     authUser.value = user;
   };
 
-  /**
-   * Logs in the user by calling our server API endpoint.
-   * @param credentials - The user's email and password.
-   * @returns The authenticated user model.
-   */
-  const login = async (credentials: { email?: string; password?: string }) => {
-    try {
-      const response = await $fetch<AuthResponse>('/api/auth/login', {
-        method: 'POST',
-        body: credentials,
-      });
-      setUser(response.user);
-      return response.user;
-    } catch (error: any) {
-      throw error
-    }
+  /** Signs in with an e-mail or a username; the UI follows the language saved on the account. */
+  const login = async (credentials: { identity: string; password: string }) => {
+    const response = await $fetch<AuthResponse>('/api/auth/login', { method: 'POST', body: credentials });
+    setUser(response.user);
+    return response.user;
   };
 
-  /**
-   * Registers a new user by calling our server API endpoint.
-   * @param details - The user's details for registration.
-   * @returns The newly created user model.
-  */
-  const register = async (details: Record<string, any>) => {
-    try {
-      const response = await $fetch<AuthResponse>('/api/auth/register', {
-        method: 'POST',
-        body: details,
-      });
-      setUser(response.user);
-      return response.user;
-    } catch (error: any) {
-      throw error
-    }
+  /** Creates the account (language = current UI language) and signs in at once. */
+  const register = async (details: { email: string; username: string; password: string }) => {
+    const response = await $fetch<AuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: { ...details, language: locale.value },
+    });
+    setUser(response.user);
+    return response.user;
   };
 
-  /**
-   * Logs out the current user by calling the server endpoint.
-  */
   const logout = async () => {
     try {
-      await $fetch('/api/auth/logout', {
-        method: 'POST',
-      });
-    } catch (error: any) {
-      // Even if logout fails, clear local state
-      console.warn('Logout request failed, but clearing local state:', error)
+      await $fetch('/api/auth/logout', { method: 'POST' });
+    } catch (error) {
+      // The local state is cleared in any case.
+      console.warn('Logout request failed, but clearing local state:', error);
     } finally {
       setUser(null);
     }
   };
 
   /**
-   * Fetches the current user from the server to validate the session.
-   * This is the key to synchronizing the client state with the server.
+   * Re-reads the account from the server (role, verification and suspension
+   * change behind the persisted copy). Only a 401 signs the user out locally:
+   * a server that is momentarily unreachable must not.
    */
-  const checkAuth = async (): Promise<AuthModel | null> => {
+  const checkAuth = async (): Promise<SessionUser | null> => {
     try {
       const response = await $fetch<AuthResponse>('/api/auth/me');
-      // Update the local persisted state with the fresh user data from the server.
       setUser(response.user);
       return response.user;
     } catch (error) {
-      // If the /me endpoint fails (e.g., 401 Unauthorized), it means the cookie is invalid.
-      // Ensure the local state is cleared.
-      setUser(null);
-      return null;
+      const failure = error as { statusCode?: number; response?: { status?: number } };
+      const status = failure?.statusCode ?? failure?.response?.status;
+      if (status === 401 || status === 403 || status === 404) setUser(null);
+      return authUser.value;
     }
   };
 
-  /**
-   * Updates the user's profile information (name and/or avatar).
-   * @param data - The new profile data containing name and/or avatar file.
-   * @returns The updated user model.
-   */
-  const updateProfile = async (data: Partial<UserModel> | FormData) => {
-    try {
-      const response = await $fetch<AuthResponse>('/api/auth/profile', {
-        method: 'PATCH',
-        body: data,
-      });
-
-      setUser(response.user);
-      return response.user;
-    } catch (error: any) {
-      throw error
-    }
+  /** Sends name / username / bio / language / avatar (FormData). */
+  const updateProfile = async (data: FormData) => {
+    const response = await $fetch<AuthResponse>('/api/auth/profile', { method: 'PATCH', body: data });
+    setUser(response.user);
+    return response.user;
   };
 
-  /**
-   * Updates the user's password.
-   * @param passwords - An object containing the old password, new password, and confirmation.
-   * * This function does not return the updated user model, as the response is not needed.
-   */
-  const changePassword = async (passwords: Record<string, any>) => {
-    try {
-      // We don't need the response, but fetching it confirms success.
-      await $fetch<AuthResponse>('/api/auth/change-password', {
-        method: 'POST',
-        body: passwords,
-      });
-    } catch (error: any) {
-      throw error
-    }
+  const changePassword = async (passwords: { oldPassword: string; newPassword: string }) => {
+    const response = await $fetch<AuthResponse>('/api/auth/change-password', { method: 'POST', body: passwords });
+    setUser(response.user);
   };
 
-  /**
-   * Sends a request to change the user's email address.
-   * @param newEmail - The new email address to request.
-   * @returns A success message indicating the request was sent.
-   */
-  const requestEmailChange = async (newEmail: string) => {
-    try {
-      return await $fetch<{ success: boolean; message: string }>('/api/auth/request-email-change', {
-        method: 'POST',
-        body: { newEmail },
-      });
-    } catch (error: any) {
-      throw error
-    }
+  const requestEmailChange = (newEmail: string) =>
+    $fetch<{ ok: boolean }>('/api/auth/request-email-change', { method: 'POST', body: { newEmail } });
+
+  const resendVerification = () =>
+    $fetch<{ ok: boolean; alreadyVerified: boolean }>('/api/auth/request-verification', { method: 'POST' });
+
+  /** Deletes the account for good, then goes home. */
+  const deleteAccount = async (confirmation: { username: string; password: string }) => {
+    await $fetch('/api/auth/delete-account', { method: 'DELETE', body: confirmation });
+    setUser(null);
+    await navigateTo('/');
   };
 
-  /**
-   * Permanently deletes the user's account.
-   */
-  const deleteAccount = async () => {
-    try {
-      const response = await $fetch('/api/auth/delete-account', {
-        method: 'DELETE',
-      });
-      // On success, clear local state and redirect
-      setUser(null);
-      await navigateTo('/');
-      return response;
-    } catch (error: any) {
-      throw error
-    }
+  /** Moves the UI to the account's language, unless it already is. */
+  const followAccountLanguage = async (user: SessionUser | null) => {
+    if (user && user.language !== locale.value) await setLocale(user.language);
   };
 
-
-  // Expose the user state and auth functions
   return {
     setUser,
     checkAuth,
@@ -158,6 +100,35 @@ export const useAuth = () => {
     updateProfile,
     changePassword,
     requestEmailChange,
-    deleteAccount
+    resendVerification,
+    deleteAccount,
+    followAccountLanguage,
   };
+};
+
+/** Turns the error of an account call into sentences for the current language. */
+export const useAccountErrors = () => {
+  const { t, te } = useI18n();
+
+  const fieldMessage = (field: string, code: string): string => {
+    if (code === 'validation_not_unique' && te(`auth.taken.${field}`)) return t(`auth.taken.${field}`);
+    return te(`auth.field_errors.${code}`) ? t(`auth.field_errors.${code}`) : t('auth.field_errors.invalid');
+  };
+
+  /** { field: sentence } for the fields a validation error names. */
+  const fieldErrors = (error: unknown): Record<string, string> => {
+    const fields = accountErrorData(error).fields ?? {};
+    return Object.fromEntries(Object.entries(fields).map(([field, code]) => [field, fieldMessage(field, code)]));
+  };
+
+  /** One sentence for the whole failure (never the server's own text). */
+  const message = (error: unknown): string => {
+    const { code, retryAfter } = accountErrorData(error);
+    if (code && te(`auth.errors.${code}`)) {
+      return t(`auth.errors.${code}`) + (code === 'rate_limited' && retryAfter ? ` (${retryAfter} s)` : '');
+    }
+    return t('auth.errors.generic');
+  };
+
+  return { fieldMessage, fieldErrors, message };
 };

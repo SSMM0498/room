@@ -1,19 +1,18 @@
 <template>
   <footer
-    class="fixed bottom-0 left-0 z-20 w-full flex items-center justify-end border-t ui-base p-1 text-xs border-gray-200 dark:border-gray-800">
-    <nav class="absolute left-1 flex flex-wrap items-center">
-      <layout-lang-switch />
-      <nuxt-link class="ml-2 me-6 hover:underline" :to="localePath('/about')">{{ $t('about') }}</nuxt-link>
-      <nuxt-link class="me-6 hover:underline" :to="localePath('/privacy')">{{ $t('privacy-policy') }}</nuxt-link>
-      <nuxt-link class="me-6 hover:underline" :to="localePath('/terms')">{{ $t('terms') }}</nuxt-link>
-      <nuxt-link class="me-6 hover:underline" :to="localePath('/contact')">{{ $t('help') }}</nuxt-link>
+    class="fixed bottom-0 left-0 z-20 w-full flex items-center justify-between gap-4 border-t bg-default px-2 py-1 text-xs border-gray-200 dark:border-gray-800">
+    <nav class="flex flex-wrap items-center gap-x-5">
+      <nuxt-link class="hover:underline" :to="localePath('/about')">{{ $t('footer.about') }}</nuxt-link>
+      <nuxt-link class="hover:underline" :to="localePath('/contact')">{{ $t('footer.contact') }}</nuxt-link>
+      <nuxt-link class="hover:underline" :to="localePath('/terms')">{{ $t('footer.terms') }}</nuxt-link>
+      <nuxt-link class="hover:underline" :to="localePath('/privacy')">{{ $t('footer.privacy') }}</nuxt-link>
     </nav>
-    Copyright ©️ 2024 | Made with <span class="heart mx-1">❤️</span> and ☕ by ArkadSquad
+    <span class="hidden sm:inline text-gray-500">made with <span class="heart">❤️</span> by ssmm0498</span>
   </footer>
 </template>
 
 <script setup lang="ts">
-const localePath = useLocalePath()
+const localePath = useLocalePath();
 </script>
 
 <style scoped lang="css">
@@ -23,28 +22,15 @@ footer {
   @apply h-[25px]
 }
 
-@-webkit-keyframes beat {
-  0% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: translateY(-4px) scale(1.4);
-  }
+.heart {
+  display: inline-block;
+  animation: heartbeat 1s ease-in-out infinite;
 }
-
-@keyframes beat {
-  0% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: translateY(-4px) scale(1.4);
-  }
-}
-
-span.heart {
-  transform-origin: center;
-  animation: beat 1.5s infinite alternate;
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.3); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.3); }
+  60% { transform: scale(1); }
 }
 </style>

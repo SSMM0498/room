@@ -260,7 +260,7 @@ This roadmap is divided into sequential phases. Each phase builds upon the previ
 
 * [x] **Task 1: School Pages**
     * [x] Build the public **School Page** (`/school/:school-id`) to display a school's profile and its courses.
-    * [x] Build the **School Edition Page** (`/dashboard/edit/:school-id`) with a form for owners to update school details (name, description, topics, logo, banner).
+    * [x] Build the **School EditBion Page** (`/dashboard/edit/:school-id`) with a form for owners to update school details (name, description, topics, logo, banner).
 * [x] **Task 2: Instructor Dashboard**
     * [x] Build the main **Dashboard Page** (`/dashboard/:school-id`). `/dashboard` redirects to the school owned by the logged-in user.
     * [x] Create a "My Courses" tab that lists all courses created by the instructor, with draft/published/archived filters and per-course actions (record, publish, unpublish, archive, delete).

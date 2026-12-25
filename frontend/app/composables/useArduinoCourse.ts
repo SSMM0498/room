@@ -3,6 +3,7 @@ import type {
   ActionLogEntry,
   ArduinoMontage,
   CompileErrorItem,
+  CompileResponse,
   CompileSuccessResponse,
   ProblemItem,
   SimulationSnapshot,
@@ -11,7 +12,7 @@ import { translateCompileError } from '~/lib/arduino/errors';
 import type { ArduinoRuntime } from '~/lib/arduino/runtime';
 import { CoursePlayer, type PlayerHost, type PlayerStatus, SKIP_MS } from '~/lib/arduino/course/player';
 import { base64ToBytes, CourseRecorder } from '~/lib/arduino/course/recorder';
-import { appendOutput, applyCircuitPatch, clone, isCourseRecording, stateAt } from '~/lib/arduino/course/state';
+import { appendOutput, applyCircuitPatch, clone, isCourseRecording, normalizeInitialState, stateAt } from '~/lib/arduino/course/state';
 import {
   attemptId,
   courseFromFile,
@@ -27,6 +28,15 @@ import {
   type StoredAttempt,
   type StoredCourse,
 } from '~/lib/arduino/course/store';
+import {
+  newCheckpoint,
+  sanitizeCheckpoints,
+  verifyCheckpoint,
+  type CheckpointResult,
+  type CourseCheckpoint,
+} from '~/lib/arduino/course/checkpoints';
+import { uploadCourseFile } from '~/lib/arduino/course/upload';
+import type { CourseProgress } from '#shared/types/school';
 import type {
   CourseChapter,
   CourseCompileState,
@@ -98,6 +108,24 @@ interface OpenCourse {
   local: StoredCourse | null;
   /** Published courses ask for an account before taking control. */
   published: boolean;
+  /** A course of the school, played from the server. */
+  remote?: RemoteCourse | null;
+  /** Instant to start from (a "resume" link), in milliseconds. */
+  startAt?: number;
+}
+
+/** What the server says about a published course (GET /api/courses/:id/player). */
+interface RemoteCourse {
+  id: string;
+  slug: string;
+  title: string;
+  recording: string | null;
+  audio: string | null;
+  /** End of the free part of a premium course for this reader, or null. */
+  previewUntil: number | null;
+  canEdit: boolean;
+  signedIn: boolean;
+  progress: CourseProgress | null;
 }
 
 const POSITIONS_KEY = 'room_arduino_course_positions_v1';
@@ -423,6 +451,34 @@ export function useArduinoCourse(w: CourseWorkshop) {
   /** A visitor watches; an account is needed to take control of a published course. */
   const canTakeControl = computed(() => !isPublished.value || !!authUser.value);
 
+  // ------------------------------------------------------------ Checkpoints
+
+  const checkpoints = ref<CourseCheckpoint[]>([]);
+  const passedCheckpoints = ref<Set<string>>(new Set());
+  const skippedCheckpoints = ref<Set<string>>(new Set());
+  /** The checkpoint playback stopped at, until the learner passes or skips it. */
+  const activeCheckpoint = ref<CourseCheckpoint | null>(null);
+  const checkpointResult = ref<CheckpointResult | null>(null);
+  const verifying = ref(false);
+  /** Hints of the active checkpoint shown so far, from the vaguest. */
+  const hintsShown = ref(0);
+  /** The checkpoint whose editor is open (author of a course in this browser). */
+  const editingCheckpoint = ref<CourseCheckpoint | null>(null);
+  /** End of the free part of a premium course, and whether playback reached it. */
+  const previewUntil = ref<number | null>(null);
+  const previewReached = ref(false);
+  let lastLoopTime = 0;
+
+  const checkpointMarkers = computed(() => checkpoints.value.map(cp => ({
+    id: cp.id,
+    t: cp.t,
+    title: cp.title,
+    state: passedCheckpoints.value.has(cp.id) ? 'passed' as const : skippedCheckpoints.value.has(cp.id) ? 'skipped' as const : 'open' as const,
+  })));
+
+  const remote = (): RemoteCourse | null => opened?.remote ?? null;
+  const onAccount = (): boolean => !!opened?.remote?.signedIn && !!authUser.value;
+
   function attemptsKey(): string {
     return `${authUser.value?.id ?? 'local'}|${opened?.key ?? ''}`;
   }
@@ -688,9 +744,47 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }
     if (mode.value === 'watch') {
       simBehind.value = !player.tracked && player.simulationBehind;
-      if (player.status === 'playing' && now - lastPositionSave > 5000) savePosition();
+      if (player.status === 'playing') {
+        stopAtCheckpointOrPreview(lastLoopTime, player.time);
+        if (now - lastPositionSave > 5000) savePosition();
+      }
     }
+    lastLoopTime = player?.time ?? 0;
     frame = requestAnimationFrame(loop);
+  }
+
+  /**
+   * Playback that crosses an open checkpoint stops on it (spec: the course
+   * goes on only after an attempt); playback that reaches the end of a premium
+   * preview stops there.
+   */
+  function stopAtCheckpointOrPreview(from: number, to: number) {
+    if (!player || to <= from) return;
+    const limit = previewUntil.value;
+    const crossed = checkpoints.value.find(cp =>
+      cp.t > from && cp.t <= to
+      && !passedCheckpoints.value.has(cp.id) && !skippedCheckpoints.value.has(cp.id)
+      && (limit === null || cp.t < limit));
+    if (crossed) {
+      player.pause();
+      player.seek(crossed.t);
+      lastLoopTime = crossed.t;
+      openCheckpoint(crossed);
+      return;
+    }
+    if (limit !== null && to >= limit) {
+      player.pause();
+      player.seek(limit);
+      lastLoopTime = limit;
+      previewReached.value = true;
+    }
+  }
+
+  function openCheckpoint(cp: CourseCheckpoint) {
+    activeCheckpoint.value = cp;
+    checkpointResult.value = null;
+    hintsShown.value = 0;
+    savePosition();
   }
 
   function readPositions(): Record<string, number> {
@@ -714,6 +808,14 @@ export function useArduinoCourse(w: CourseWorkshop) {
       localStorage.setItem(POSITIONS_KEY, JSON.stringify(positions));
     } catch {
       // Storage unavailable: the course simply starts from the beginning next time.
+    }
+    // A signed-in learner finds the course where they left it, on any device (spec, "Reprise").
+    const course = remote();
+    if (course && onAccount()) {
+      void $fetch<CourseProgress>(`/api/progress/${encodeURIComponent(course.id)}`, {
+        method: 'PUT',
+        body: { position: Math.round(player.time) },
+      }).catch(error => console.error('[Arduino Course] Could not save the progress', error));
     }
   }
 
@@ -750,15 +852,27 @@ export function useArduinoCourse(w: CourseWorkshop) {
       audioEl.preload = 'auto';
     }
 
+    course.recording.initial = normalizeInitialState(course.recording.initial);
+    checkpoints.value = sanitizeCheckpoints(course.recording.checkpoints, course.recording.duration);
+    course.recording.checkpoints = checkpoints.value;
+    const progress = course.remote?.progress;
+    passedCheckpoints.value = new Set(progress?.passed ?? []);
+    skippedCheckpoints.value = new Set(progress?.skipped ?? []);
+    activeCheckpoint.value = null;
+    checkpointResult.value = null;
+    previewUntil.value = course.remote?.previewUntil ?? null;
+    previewReached.value = false;
+
     mode.value = 'watch';
     player = new CoursePlayer(course.recording, host);
-    const resumeAt = readPositions()[course.key];
+    const resumeAt = course.startAt ?? progress?.position ?? readPositions()[course.key];
     if (typeof resumeAt === 'number' && resumeAt > 0 && resumeAt < course.recording.duration - 2000) {
-      player.seek(resumeAt);
+      player.seek(previewUntil.value !== null ? Math.min(resumeAt, previewUntil.value) : resumeAt);
     }
+    lastLoopTime = player.time;
     host.changed();
     try {
-      attempts.value = await listAttempts(attemptsKey());
+      attempts.value = await loadAttempts();
     } catch {
       attempts.value = [];
     }
@@ -782,27 +896,24 @@ export function useArduinoCourse(w: CourseWorkshop) {
     });
   }
 
-  /** Opens the course published for a rOOm course, by its id. */
-  async function openPublishedCourse(courseId: string): Promise<boolean> {
+  /** Opens a course of the school, by its id, at an instant when given (a resume link). */
+  async function openPublishedCourse(courseId: string, startAt?: number): Promise<boolean> {
     try {
-      const content = await $fetch<{ data: { id: string; room_json?: string; audio?: string } | null }>(
-        `/api/course-contents/by-course/${encodeURIComponent(courseId)}`,
-      );
-      const record = content.data;
-      if (!record?.room_json) throw new Error('This course has no recording');
-      const base = `/api/files/course_contents/${record.id}`;
-      const recording = await $fetch<unknown>(`${base}/${encodeURIComponent(record.room_json)}`, { responseType: 'json' });
+      const info = await $fetch<RemoteCourse>(`/api/courses/${encodeURIComponent(courseId)}/player`);
+      if (!info.recording) throw new Error('This course has no recording yet');
+      const recording = await $fetch<unknown>(info.recording, { responseType: 'json' });
       if (!isCourseRecording(recording)) throw new Error('Not an Arduino course');
-      const audio = record.audio
-        ? await $fetch<Blob>(`${base}/${encodeURIComponent(record.audio)}`, { responseType: 'blob' })
-        : null;
-      let title = '';
-      try {
-        title = (await $fetch<{ title?: string }>(`/api/courses/${encodeURIComponent(courseId)}`)).title ?? '';
-      } catch {
-        // The title is only a label: the course plays without it.
-      }
-      await openCourse({ key: `course:${courseId}`, title, recording, audio, local: null, published: true });
+      const audio = info.audio ? await $fetch<Blob>(info.audio, { responseType: 'blob' }) : null;
+      await openCourse({
+        key: `course:${courseId}`,
+        title: info.title,
+        recording,
+        audio,
+        local: null,
+        published: true,
+        remote: info,
+        startAt,
+      });
       return true;
     } catch (error) {
       console.error('[Arduino Course] Could not open the published course', error);
@@ -836,6 +947,12 @@ export function useArduinoCourse(w: CourseWorkshop) {
     pressedParts.value = new Set();
     attempts.value = [];
     chapters.value = [];
+    checkpoints.value = [];
+    activeCheckpoint.value = null;
+    checkpointResult.value = null;
+    editingCheckpoint.value = null;
+    previewUntil.value = null;
+    previewReached.value = false;
     w.editor()?.showSelection(null, null);
     showCompile(null);
     w.clearSerial();
@@ -850,6 +967,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   function togglePlay() {
     if (!player || mode.value !== 'watch') return;
+    // At a checkpoint the course waits for an attempt (or a skip); past the preview it stays put.
+    if (player.status === 'paused' && activeCheckpoint.value && isOpen(activeCheckpoint.value)) return;
+    if (previewReached.value && previewUntil.value !== null && player.time >= previewUntil.value - 50) return;
     preparing.value = false;
     if (player.status === 'paused' || player.status === 'ended') player.play(performance.now());
     else player.pause();
@@ -859,13 +979,29 @@ export function useArduinoCourse(w: CourseWorkshop) {
   function seek(t: number) {
     preparing.value = false;
     if (mode.value === 'try') leaveTry();
-    player?.seek(t);
+    const target = previewUntil.value !== null ? Math.min(t, previewUntil.value) : t;
+    player?.seek(target);
+    lastLoopTime = player?.time ?? target;
+    afterJump();
   }
 
   function skip(direction: 1 | -1) {
     preparing.value = false;
     if (mode.value === 'try') leaveTry();
     player?.skip(direction * SKIP_MS);
+    if (player && previewUntil.value !== null && player.time > previewUntil.value) player.seek(previewUntil.value);
+    lastLoopTime = player?.time ?? 0;
+    afterJump();
+  }
+
+  /** A jump leaves the checkpoint: jumping onto it (a click on its mark) opens it again. */
+  function afterJump() {
+    if (!player) return;
+    const at = player.time;
+    previewReached.value = previewUntil.value !== null && at >= previewUntil.value;
+    const here = checkpoints.value.find(cp => Math.abs(cp.t - at) < 30);
+    if (here) openCheckpoint(here);
+    else activeCheckpoint.value = null;
   }
 
   function setRate(value: number) {
@@ -1015,7 +1151,36 @@ export function useArduinoCourse(w: CourseWorkshop) {
       montage: JSON.parse(montage) as ArduinoMontage,
     };
     attempts.value = [...attempts.value.filter(other => other.id !== attempt.id), attempt].sort((a, b) => a.t - b.t);
+    const course = remote();
+    if (course && onAccount()) {
+      // On the account: rattached to the course, the account and the instant (spec, "Essais").
+      void $fetch<{ id: string }>(`/api/courses/${encodeURIComponent(course.id)}/attempts`, {
+        method: 'POST',
+        body: { at: attempt.t, montage: attempt.montage },
+      }).then((saved) => {
+        attempts.value = attempts.value.map(other => (other.id === attempt.id ? { ...other, id: saved.id } : other));
+      }).catch(error => console.error('[Arduino Course] Could not save the attempt', error));
+      return;
+    }
     void putAttempt(attempt).catch(error => console.error('[Arduino Course] Could not save the attempt', error));
+  }
+
+  /** The attempts of the open course: from the account for a course of the school, else from this browser. */
+  async function loadAttempts(): Promise<StoredAttempt[]> {
+    const course = remote();
+    if (course && onAccount()) {
+      const list = await $fetch<Array<{ id: string; at: number; montage: ArduinoMontage; updated: string }>>(
+        `/api/courses/${encodeURIComponent(course.id)}/attempts`,
+      );
+      return list.map(item => ({
+        id: item.id,
+        courseKey: attemptsKey(),
+        t: item.at,
+        savedAt: Date.parse(item.updated) || Date.now(),
+        montage: item.montage,
+      }));
+    }
+    return listAttempts(attemptsKey());
   }
 
   watch(w.montage, () => {
@@ -1056,10 +1221,147 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function removeAttempt(id: string) {
     attempts.value = attempts.value.filter(attempt => attempt.id !== id);
     try {
-      await deleteAttempt(id);
+      if (remote() && onAccount()) await $fetch(`/api/attempts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      else await deleteAttempt(id);
     } catch (error) {
       console.error('[Arduino Course] Could not delete the attempt', error);
     }
+  }
+
+  // ------------------------------------------------- Checkpoints: learner
+
+  function isOpen(cp: CourseCheckpoint): boolean {
+    return !passedCheckpoints.value.has(cp.id) && !skippedCheckpoints.value.has(cp.id);
+  }
+
+  async function compileForCheck(code: string) {
+    try {
+      const res = await $fetch<CompileResponse>('/api/arduino/compile', { method: 'POST', body: { board: 'uno', code } });
+      if (res.ok) return { ok: true as const, hex: res.hex };
+      const first = res.errors[0];
+      return { ok: false as const, firstError: first ? `${fr() ? 'ligne' : 'line'} ${first.line} · ${translateCompileError(first, w.locale.value)}` : '' };
+    } catch {
+      return { ok: false as const, firstError: fr() ? 'le service de compilation ne répond pas' : 'the compilation service does not answer' };
+    }
+  }
+
+  /**
+   * Checks the learner's work against the active checkpoint: their copy when
+   * they took control, otherwise what the workshop shows.
+   */
+  async function verifyActiveCheckpoint(answers: number[] = []) {
+    const cp = activeCheckpoint.value;
+    if (!cp || verifying.value) return;
+    verifying.value = true;
+    try {
+      const result = await verifyCheckpoint(cp, clone(w.montage.value), { locale: w.locale.value, compile: compileForCheck, answers });
+      checkpointResult.value = result;
+      if (result.ok) await recordCheckpoint(cp, 'passed');
+    } catch (error) {
+      console.error('[Arduino Course] Could not check the checkpoint', error);
+      w.notify(fr() ? 'Vérification impossible' : 'Could not check', undefined, 'error');
+    } finally {
+      verifying.value = false;
+    }
+  }
+
+  async function recordCheckpoint(cp: CourseCheckpoint, result: 'passed' | 'skipped') {
+    if (result === 'passed') {
+      passedCheckpoints.value = new Set([...passedCheckpoints.value, cp.id]);
+      const skipped = new Set(skippedCheckpoints.value);
+      skipped.delete(cp.id);
+      skippedCheckpoints.value = skipped;
+    } else if (!passedCheckpoints.value.has(cp.id)) {
+      skippedCheckpoints.value = new Set([...skippedCheckpoints.value, cp.id]);
+    }
+    const course = remote();
+    if (course && onAccount()) {
+      try {
+        await $fetch(`/api/progress/${encodeURIComponent(course.id)}/checkpoint`, { method: 'POST', body: { id: cp.id, result } });
+      } catch (error) {
+        console.error('[Arduino Course] Could not save the checkpoint', error);
+      }
+    }
+  }
+
+  function showNextHint() {
+    const cp = activeCheckpoint.value;
+    if (cp && hintsShown.value < cp.hints.length) hintsShown.value++;
+  }
+
+  /** Skipping is always allowed: the rest of the course shows the solution, and the checkpoint does not count. */
+  async function skipActiveCheckpoint() {
+    const cp = activeCheckpoint.value;
+    if (!cp) return;
+    await recordCheckpoint(cp, 'skipped');
+    continueAfterCheckpoint();
+  }
+
+  /** Back to the course after a checkpoint: from the learner's copy when they took control. */
+  function continueAfterCheckpoint() {
+    const cp = activeCheckpoint.value;
+    if (cp && isOpen(cp)) return;
+    activeCheckpoint.value = null;
+    checkpointResult.value = null;
+    if (mode.value === 'try') {
+      returnToCourse();
+      return;
+    }
+    if (player && mode.value === 'watch') {
+      player.play(performance.now());
+      savePosition();
+    }
+  }
+
+  // ------------------------------------------------- Checkpoints: author
+
+  async function persistCheckpoints() {
+    if (!opened?.local) return;
+    opened.recording.checkpoints = [...checkpoints.value].sort((a, b) => a.t - b.t);
+    checkpoints.value = opened.recording.checkpoints;
+    try {
+      await putCourse(opened.local);
+      await refreshCourses();
+    } catch (error) {
+      console.error('[Arduino Course] Could not save the checkpoints', error);
+    }
+  }
+
+  /** Pins a new checkpoint at the instant shown and opens its editor. */
+  async function addCheckpointHere() {
+    if (!player || !opened?.local || !canEditChapters.value) return;
+    const t = Math.round(player.time);
+    if (checkpoints.value.some(cp => Math.abs(cp.t - t) < 500)) return;
+    // The complete state of that instant is kept, as for a chapter, so that a jump there is immediate.
+    const recording = opened.recording;
+    if (!recording.snapshots.some(snapshot => snapshot.t === t)) {
+      const { state, index } = stateAt(recording, t);
+      recording.snapshots.push({ t, i: index, state });
+      recording.snapshots.sort((a, b) => a.t - b.t || a.i - b.i);
+    }
+    const cp = newCheckpoint(t, `${fr() ? 'Point de contrôle' : 'Checkpoint'} ${checkpoints.value.length + 1}`);
+    checkpoints.value = [...checkpoints.value, cp];
+    await persistCheckpoints();
+    editingCheckpoint.value = cp;
+  }
+
+  function editCheckpoint(id: string) {
+    editingCheckpoint.value = checkpoints.value.find(cp => cp.id === id) ?? null;
+  }
+
+  async function saveCheckpoint(updated: CourseCheckpoint) {
+    if (!canEditChapters.value) return;
+    checkpoints.value = checkpoints.value.map(cp => (cp.id === updated.id ? clone(updated) : cp));
+    editingCheckpoint.value = null;
+    await persistCheckpoints();
+  }
+
+  async function removeCheckpoint(id: string) {
+    if (!canEditChapters.value) return;
+    checkpoints.value = checkpoints.value.filter(cp => cp.id !== id);
+    if (activeCheckpoint.value?.id === id) activeCheckpoint.value = null;
+    editingCheckpoint.value = null;
+    await persistCheckpoints();
   }
 
   // -------------------------------------------------- Managing saved courses
@@ -1107,29 +1409,39 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }
   }
 
+  /** Progress of the upload in progress, 0 to 1, or null. */
+  const uploadProgress = ref<number | null>(null);
+
   /**
-   * Sends a saved course to the server, as the content of one of the author's
-   * rOOm courses. The copy in this browser is kept whatever happens.
+   * Sends a course of this browser to a course of the school: the recording,
+   * then the voice, in pieces with resume. The copy in this browser is kept
+   * whatever happens (spec: it stays on the computer until the server confirmed).
    */
   async function publishCourse(id: string, courseId: string): Promise<boolean> {
     const stored = await getCourse(id);
     if (!stored) return false;
-    const form = new FormData();
-    form.append('courseId', courseId);
-    form.append('room_json', new File([JSON.stringify(stored.recording)], 'course.json', { type: 'application/json' }));
-    if (stored.audio) {
-      const type = (stored.audio.type || 'audio/webm').split(';')[0]!;
-      form.append('audio', new File([stored.audio], `voice.${type.includes('ogg') ? 'ogg' : 'webm'}`, { type }));
-    }
+    const recordingBlob = new Blob([JSON.stringify(stored.recording)], { type: 'application/json' });
+    const total = recordingBlob.size + (stored.audio?.size ?? 0);
+    uploadProgress.value = 0;
     try {
-      const response = await $fetch<{ data: { id: string } }>('/api/course-contents/upload', { method: 'POST', body: form });
-      stored.remote = { courseId, contentId: response.data.id, publishedAt: Date.now() };
+      await uploadCourseFile(courseId, 'recording', recordingBlob, 'course.json', (p) => {
+        uploadProgress.value = total > 0 ? p.sent / total : 1;
+      });
+      if (stored.audio) {
+        const type = (stored.audio.type || 'audio/webm').split(';')[0]!;
+        await uploadCourseFile(courseId, 'audio', stored.audio, `voice.${type.includes('ogg') ? 'ogg' : 'webm'}`, (p) => {
+          uploadProgress.value = total > 0 ? (recordingBlob.size + p.sent) / total : 1;
+        });
+      }
+      stored.remote = { courseId, contentId: courseId, publishedAt: Date.now() };
       await putCourse(stored);
       await refreshCourses();
       return true;
     } catch (error) {
       console.error('[Arduino Course] Could not publish the course', error);
       return false;
+    } finally {
+      uploadProgress.value = null;
     }
   }
 
@@ -1228,5 +1540,25 @@ export function useArduinoCourse(w: CourseWorkshop) {
     returnToCourse,
     openAttempt,
     removeAttempt,
+    // Checkpoints
+    checkpoints,
+    checkpointMarkers,
+    activeCheckpoint,
+    checkpointResult,
+    verifying,
+    hintsShown,
+    editingCheckpoint,
+    verifyActiveCheckpoint,
+    showNextHint,
+    skipActiveCheckpoint,
+    continueAfterCheckpoint,
+    addCheckpointHere,
+    editCheckpoint,
+    saveCheckpoint,
+    removeCheckpoint,
+    // Premium preview and upload
+    previewUntil,
+    previewReached,
+    uploadProgress,
   };
 }

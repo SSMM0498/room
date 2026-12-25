@@ -21,3 +21,6 @@ CLAUDE.md
 docker/bridge/cmd/bridge/bridge
 docker/worker/cmd/worker/worker
 WORKSPACE.md
+
+# Local dev workspace checkout (embedded repo)
+/workspace/

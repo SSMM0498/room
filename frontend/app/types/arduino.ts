@@ -61,8 +61,14 @@ export interface ArduinoMontage {
   parts: ArduinoPart[];
   wires: ArduinoWire[];
   code: {
-    mode: 'text';
+    /**
+     * 'blocks': the program is edited as blocks (`blocks`, the Blockly JSON) and
+     * `text` holds the C++ generated from them, which is what compiles, runs
+     * and is recorded. The conversion goes one way only: blocks to text.
+     */
+    mode: 'text' | 'blocks';
     text: string;
+    blocks?: unknown;
   };
 }
 

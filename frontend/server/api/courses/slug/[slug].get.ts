@@ -1,26 +1,33 @@
-export default defineEventHandler(async (event) => {
-  const pb = await createPocketBaseInstance(event);
-  const slug = event.context.params?.slug as string;
+import type { CourseDetail } from '#shared/types/school';
 
-  try {
-    // Fetch the first record that matches the slug
-    const course = await pb.collection('courses').getFirstListItem(`slug = "${slug}"`, {
-      expand: 'author,tags,school',
-    });
+export default defineEventHandler(async (event): Promise<CourseDetail> => {
+  const pb = await adminPb();
+  const user = await getUser(event);
+  const course = await findCourseBySlug(pb, getRouterParam(event, 'slug')!);
+  assertReadable(course as never, user);
 
-    if (course.type === 'cursus') {
-      const courseItems = await pb.collection('course_items').getFullList({
-        filter: `cursus = "${course.id}"`,
-        sort: 'order',
-        expand: 'course,course.author,course.tags,course.school',
-      });
-      // Attach the items to the main course object
-      course.items = courseItems;
-    }
+  const [stats, progressRow, reviewRow] = await Promise.all([
+    courseStats(pb, [course.id]),
+    user ? findProgress(pb, user.id, course.id) : null,
+    user
+      ? pb.collection('reviews').getFirstListItem(pb.filter('user = {:u} && course = {:c}', { u: user.id, c: course.id })).catch(() => null)
+      : null,
+  ]);
 
-    return course;
-  } catch (error) {
-    console.error(`Failed to fetch course with slug ${slug}:`, error);
-    throw createError({ statusCode: 404, statusMessage: 'Course not found.' });
-  }
+  const canEdit = hasFullAccess(course, user);
+  const detail: CourseDetail = {
+    ...toCourseCard(course, stats.get(course.id)),
+    prerequisites: course.prerequisites ?? '',
+    parts: parseParts(course.parts),
+    chapters: parseChapters(course.chapters),
+    checkpoints: parseCheckpoints(course.checkpoints),
+    recording: course.recording ? `/api/courses/${course.id}/recording` : null,
+    audio: course.audio ? `/api/courses/${course.id}/audio` : null,
+    previewUntil: previewUntilFor(course, user),
+    canEdit,
+    progress: progressRow ? toCourseProgress(toProgressState(progressRow)) : null,
+    myReview: reviewRow ? !!reviewRow.useful : null,
+  };
+  if (canEdit) detail.moderation_note = course.moderation_note ?? '';
+  return detail;
 });

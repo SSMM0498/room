@@ -1,0 +1,168 @@
+{
+  "catalog": {
+    "title": "Catalog",
+    "subtitle": "Browse electronics courses by theme.",
+    "search": "Search a course...",
+    "empty": "No course matches your filters.",
+    "error": "The catalog could not be loaded. Please try again.",
+    "sections": {
+      "featured": "Featured",
+      "latest": "Latest",
+      "seeAll": "See all"
+    },
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "shelves": {
+      "official": "rOOm courses",
+      "community": "Community",
+      "officialHint": "Courses made by the rOOm team, with exercises and checkpoints.",
+      "communityHint": "Tutorials shared by members of the school."
+    },
+    "filters": {
+      "level": "Level",
+      "theme": "Theme",
+      "board": "Board",
+      "duration": "Duration",
+      "language": "Language",
+      "access": "Access",
+      "sort": "Sort by",
+      "anyLevel": "Any level",
+      "anyTheme": "Any theme",
+      "anyBoard": "Any board",
+      "anyDuration": "Any duration",
+      "anyLanguage": "Any language",
+      "anyAccess": "Free and premium",
+      "reset": "Reset filters",
+      "clearSearch": "Clear the search"
+    },
+    "level": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "duration": {
+      "short": "Under 5 min",
+      "medium": "5 to 15 min",
+      "long": "Over 15 min"
+    },
+    "access": {
+      "free": "Free",
+      "premium": "Premium"
+    },
+    "type": {
+      "single": "Course",
+      "cursus": "Cursus",
+      "live": "Live"
+    },
+    "tabs": {
+      "about": "About",
+      "assignment": "Assignment",
+      "tools": "Tools",
+      "review": "Review",
+      "empty": "Nothing here yet."
+    },
+    "meta": {
+      "modules": "No module | 1 module | {n} modules",
+      "students": "No student | 1 student | {n} students",
+      "reviews": "No review | 1 review | {n} reviews",
+      "new": "New",
+      "lifetime": "Full lifetime access",
+      "freeAccess": "Free, forever"
+    },
+    "sort": {
+      "recent": "Most recent",
+      "popular": "Most followed",
+      "useful": "Most useful"
+    },
+    "board": {
+      "uno": "Arduino Uno"
+    },
+    "language": {
+      "en": "English",
+      "fr": "French"
+    },
+    "status": {
+      "draft": "Draft",
+      "review": "Under review",
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "archived": "Archived",
+      "removed": "Removed"
+    },
+    "paths": {
+      "title": "Learning paths",
+      "label": "Learning path",
+      "count": "No course | 1 course | {n} courses",
+      "progress": "{done} of {total} completed",
+      "finalProject": "Final project"
+    },
+    "course": {
+      "watch": "Watch the course",
+      "watchAgain": "Watch again",
+      "resume": "Resume",
+      "resumeAt": "You stopped at {time}.",
+      "completed": "Completed",
+      "noRecording": "This course has no recording yet.",
+      "previewOnly": "Premium course: you can watch the first chapter, up to {time}.",
+      "premiumOnly": "Premium course: it is not available yet.",
+      "checkpointsPassed": "Checkpoints passed: {done} of {total}",
+      "chapters": "Chapters",
+      "prerequisites": "Prerequisites",
+      "parts": "Components needed",
+      "partsHint": "The shopping list of this course.",
+      "edit": "Edit this course",
+      "moderationNote": "Moderation note:"
+    },
+    "review": {
+      "question": "Was this course useful?",
+      "useful": "Useful",
+      "notUseful": "Not useful",
+      "failed": "Your opinion could not be saved."
+    },
+    "report": {
+      "button": "Report",
+      "title": "Report this content",
+      "description": "Tell us what is wrong. A moderator will look at it.",
+      "placeholder": "Why are you reporting it?",
+      "send": "Send the report",
+      "sent": "Thank you, your report was sent.",
+      "failed": "The report could not be sent."
+    },
+    "comments": {
+      "title": "Comments",
+      "signIn": "Sign in to comment.",
+      "verifyFirst": "Verify your e-mail address to comment. Check your inbox for the verification link.",
+      "placeholder": "Write a comment",
+      "replyPlaceholder": "Write a reply",
+      "post": "Comment",
+      "reply": "Reply",
+      "removed": "This comment was removed.",
+      "moderate": "Remove",
+      "empty": "No comment yet.",
+      "failed": "The action failed. Please try again."
+    },
+    "profile": {
+      "followers": "No follower | 1 follower | {n} followers",
+      "following": "{n} following",
+      "follow": "Follow",
+      "unfollow": "Unfollow",
+      "edit": "Edit profile",
+      "tutorials": "Tutorials",
+      "noTutorials": "No tutorial published yet.",
+      "montages": "Public montages",
+      "noMontages": "No public montage yet.",
+      "parts": "No component | 1 component | {n} components",
+      "followFailed": "The action failed. Please try again."
+    },
+    "myCourses": {
+      "title": "My courses",
+      "started": "In progress",
+      "completed": "Completed",
+      "noneStarted": "You have no course in progress.",
+      "browse": "Browse the catalog"
+    }
+  }
+}

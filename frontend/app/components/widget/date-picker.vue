@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CalendarDate, DateFormatter, getLocalTimeZone } from '@internationalized/date'
+import type { CalendarDate} from '@internationalized/date';
+import { DateFormatter, getLocalTimeZone } from '@internationalized/date'
 
 const {locale } = useI18n();
 

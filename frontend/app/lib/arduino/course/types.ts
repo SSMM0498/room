@@ -6,6 +6,7 @@ import type {
   ComponentRuntimeVisual,
   ProblemItem,
 } from '~/types/arduino';
+import type { CourseCheckpoint } from './checkpoints';
 
 /**
  * A replayable course: what an instructor did in the workshop, with the voice.
@@ -129,6 +130,8 @@ export interface CodeEdit {
 export type CourseEvent =
   | { t: number; a: 'circuit'; p: CircuitPatch }
   | { t: number; a: 'code'; p: CodeEdit }
+  /** The program is edited as blocks: the whole block program and the mode, each time they change. */
+  | { t: number; a: 'blocks'; p: { mode: 'text' | 'blocks'; blocks: unknown } }
   | { t: number; a: 'code:sel'; p: { a: number; h: number } }
   | { t: number; a: 'code:top'; p: { line: number } }
   | { t: number; a: 'ui:tab'; p: { tab: 'problems' | 'serial' } }
@@ -194,6 +197,8 @@ export interface CourseRecording {
   chapters: CourseChapter[];
   /** The compiled programs the simulation ran, by id. */
   programs: Record<string, CourseProgram>;
+  /** Where playback stops until the learner acts (see checkpoints.ts). Absent in older recordings. */
+  checkpoints?: CourseCheckpoint[];
 }
 
 /** One gesture of a simulation run, in the form the simulation runner takes. */

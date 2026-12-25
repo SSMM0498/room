@@ -1,10 +1,17 @@
-import type { AuthModel } from 'pocketbase';
+import type { SessionUser } from '#shared/types/school';
 
-export type UserModel = AuthModel & {
-  username: string;
-  school?: any;
-}
+/** The signed-in account, as /api/auth/* routes return it. */
+export type UserModel = SessionUser;
 
 export interface AuthResponse {
-  user: UserModel | null;
+  user: SessionUser | null;
+}
+
+/** Body of the errors the account routes raise (`error.data.data`). */
+export interface AccountErrorData {
+  code?: 'validation' | 'invalid_credentials' | 'suspended' | 'invalid_token' | 'rate_limited' | 'username_mismatch' | 'missing_fields' | 'failed';
+  /** PocketBase validation codes by field, e.g. { username: 'validation_not_unique' }. */
+  fields?: Record<string, string>;
+  /** Seconds before another attempt is accepted (rate limits). */
+  retryAfter?: number;
 }

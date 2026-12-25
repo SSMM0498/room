@@ -4,7 +4,8 @@
       <div class="flex items-start w-full justify-between">
         <!-- Left side: Title and Subtitle -->
         <div class="flex flex-col items-start justify-start w-1/3 flex-shrink-0 space-y-5 pr-20">
-          <UBadge :label="$t('nav.features')" variant="subtle" size="md"
+          <UBadge
+:label="$t('features.badge')" variant="subtle" size="md"
                     class="tracking-wider uppercase rounded-full px-4 py-1.5" />
           <h2 class="text-4xl lg:text-5xl font-bold text-black dark:text-white tracking-tighter">
             {{ $t('features.title') }}
@@ -14,7 +15,8 @@
 
         <!-- Right side: Feature Carousel -->
         <div class="w-2/3">
-          <UCarousel v-slot="{ item }" align="start" loop wheel-gestures :autoplay="{ delay: 7500 }" :items="features" :ui="{
+          <UCarousel
+v-slot="{ item }" align="start" loop wheel-gestures :autoplay="{ delay: 7500 }" :items="features" :ui="{
             item: 'basis-[340px] h-full flex self-stretch',
             container: 'gap-8 h-full justify-start ml-1 my-3'
           }">
@@ -36,29 +38,28 @@ const { t } = useI18n()
 
 const features = computed(() => [
   {
-    icon: 'i-ri:record-circle-line',
+    icon: 'i-lucide-circle-play',
     iconColor: 'text-gray-900 dark:text-gray-100 hover:text-red-600',
     title: t('features.recording.title'),
     description: t('features.recording.description')
   },
   {
-    icon: 'i-heroicons-play-pause',
+    icon: 'i-lucide-hand',
     iconColor: 'text-gray-900 dark:text-gray-100 hover:text-purple-600',
-    title: t('features.interactive_replays.title'),
-    description: t('features.interactive_replays.description')
+    title: t('features.control.title'),
+    description: t('features.control.description')
   },
   {
-    icon: 'i-heroicons-signal',
+    icon: 'i-lucide-cpu',
     iconColor: 'text-gray-900 dark:text-gray-100 hover:text-blue-600',
-    title: t('features.live_streaming.title'),
-    description: t('features.live_streaming.description'),
-    isComingSoon: true,
+    title: t('features.simulator.title'),
+    description: t('features.simulator.description')
   },
   {
     icon: 'i-heroicons-users',
     iconColor: 'text-gray-900 dark:text-gray-100 hover:text-green-600',
-    title: t('features.schools_and_community.title'),
-    description: t('features.schools_and_community.description')
+    title: t('features.community.title'),
+    description: t('features.community.description')
   }
 ])
 </script>

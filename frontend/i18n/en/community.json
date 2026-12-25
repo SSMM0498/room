@@ -1,0 +1,276 @@
+{
+  "community": {
+    "loading": "Loading...",
+    "error": "Something went wrong. Please try again.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "delete": "Delete",
+    "unpublish": "Unpublish",
+    "verifyRequired": "Verify your e-mail address first",
+    "verifyLink": "Go to the settings",
+    "status": {
+      "draft": "Draft",
+      "review": "Waiting for review",
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "archived": "Archived",
+      "removed": "Removed"
+    },
+    "levels": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "languages": {
+      "en": "English",
+      "fr": "French"
+    },
+    "visibility": {
+      "label": "Who can see it?",
+      "public": "Public",
+      "publicText": "Listed in the Community and found by search.",
+      "unlisted": "Unlisted",
+      "unlistedText": "Only people with the link can open it."
+    },
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "level": "Level",
+      "language": "Language of the voice",
+      "themes": "Themes",
+      "themesHint": "Up to five",
+      "prerequisites": "Prerequisites",
+      "thumbnail": "Thumbnail"
+    },
+    "themes": {
+      "none": "No theme yet."
+    },
+    "reasons": {
+      "empty-recording": "The recording is empty.",
+      "recording-too-short": "The recording is shorter than 20 seconds.",
+      "blocked-words": "The text contains words that are not allowed.",
+      "contains-links": "The text contains links.",
+      "title-too-short": "The title is very short.",
+      "description-too-short": "The description is very short.",
+      "no-chapters": "A long recording without chapters.",
+      "new-account": "Your account is less than 24 hours old."
+    },
+    "verdict": {
+      "publish": {
+        "title": "Published",
+        "text": "Your content is online."
+      },
+      "review": {
+        "title": "Waiting for review",
+        "text": "An administrator will look at it before it goes online. You will find it in your dashboard."
+      },
+      "refuse": {
+        "title": "Not accepted",
+        "text": "It was sent back to your drafts. Fix the following and submit again."
+      }
+    },
+    "publish": {
+      "title": "Publish a tutorial",
+      "subtitle": "Record a session in the workshop, then share it with the Community.",
+      "verifyText": "Publishing needs a verified e-mail address.",
+      "steps": "Steps",
+      "step": {
+        "info": "Information",
+        "montage": "Starting montage",
+        "recording": "Recording",
+        "checkpoints": "Checkpoints",
+        "publish": "Publication"
+      },
+      "kind": "What are you creating?",
+      "kindTutorial": "A tutorial for the Community",
+      "kindCourse": "An official catalog course",
+      "access": "Access",
+      "free": "Free",
+      "premium": "Premium",
+      "create": "Create the draft",
+      "saveNext": "Save and continue",
+      "montageText": "The starting montage is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
+      "recordingText": "Record your session in the workshop with your voice. When you stop, the workshop sends the recording to this draft.",
+      "checkpointsText": "Checkpoints are the moments where the learner checks their circuit or code against yours. Add them while recording, or afterwards in the workshop.",
+      "openWorkshop": "Open the workshop",
+      "refresh": "Refresh",
+      "next": "Continue",
+      "recordingState": "Recording",
+      "audioState": "Voice",
+      "uploaded": "Uploaded",
+      "notYet": "Not yet",
+      "duration": "Duration",
+      "chapters": "Chapters",
+      "checkpoints": "Checkpoints",
+      "parts": "Parts",
+      "needsRecording": "A tutorial needs a recording before it can be published.",
+      "returned": "Your submission was sent back",
+      "alreadyPublished": "This content is online.",
+      "toDashboard": "My contents",
+      "officialText": "This is an official catalog course. Publishing it makes it appear in the catalog.",
+      "officialPublish": "Publish in the catalog",
+      "submit": "Submit"
+    },
+    "dashboard": {
+      "title": "My contents",
+      "subtitle": "Your tutorials and montages, with how they are doing.",
+      "new": "New tutorial",
+      "all": "All",
+      "empty": "Nothing here yet.",
+      "type": {
+        "course": "Course",
+        "montage": "Montage"
+      },
+      "reads": "Learners",
+      "completed": "Completed",
+      "useful": "Useful",
+      "notUseful": "Not useful",
+      "edit": "Edit",
+      "view": "View",
+      "archive": "Archive",
+      "publishAgain": "Publish again",
+      "note": "Moderation note",
+      "noteTitle": "Moderation note",
+      "noNote": "There is no note.",
+      "deleteTitle": "Delete this content?",
+      "deleteText": "\"{title}\" will be deleted for good."
+    },
+    "montages": {
+      "title": "My montages",
+      "subtitle": "Circuits you built in the workshop.",
+      "new": "New montage",
+      "empty": "You have no saved montage yet. Build one in the workshop.",
+      "copiedFrom": "copied from",
+      "parts": "no part | 1 part | {count} parts",
+      "open": "Open in the workshop",
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "share": "Share",
+      "linkCopied": "Link copied",
+      "publish": "Publish to the Community",
+      "publishTitle": "Publish to the Community",
+      "publishText": "Your montage must have at least one part besides the board and its program must compile.",
+      "compileErrors": "The program does not compile. Fix these errors in the workshop first.",
+      "noParts": "Add at least one part besides the board.",
+      "deleteTitle": "Delete this montage?",
+      "deleteText": "\"{title}\" will be deleted for good."
+    },
+    "montagePage": {
+      "title": "Montage",
+      "notFound": "This montage does not exist or is not public.",
+      "by": "by",
+      "parts": "Parts",
+      "noParts": "Only the board.",
+      "open": "Open in the workshop",
+      "copy": "Copy to my montages",
+      "copyNeedsAccount": "Sign in to copy",
+      "report": "Report"
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "subtitle": "Moderation, accounts and the official catalog.",
+    "loading": "Loading...",
+    "tabs": {
+      "metrics": "Overview",
+      "queue": "Review queue",
+      "reports": "Reports",
+      "users": "Users",
+      "themes": "Themes",
+      "catalog": "Official catalog",
+      "audit": "Audit log"
+    },
+    "metrics": {
+      "signupsTotal": "Accounts",
+      "signups7": "New accounts, 7 days",
+      "signups30": "New accounts, 30 days",
+      "active7": "Active learners, 7 days",
+      "active30": "Active learners, 30 days",
+      "started": "Courses started",
+      "completed": "Courses completed",
+      "contentByStatus": "Content by status"
+    },
+    "queue": {
+      "empty": "Nothing is waiting for review.",
+      "kind": {
+        "course": "Course",
+        "tutorial": "Tutorial",
+        "montage": "Montage"
+      },
+      "open": "Open",
+      "why": "Why it was held:",
+      "notePlaceholder": "Note for the author (optional)",
+      "publish": "Publish",
+      "publishUnlisted": "Publish, unlisted",
+      "refuse": "Refuse (back to draft)",
+      "remove": "Remove"
+    },
+    "reports": {
+      "empty": "No open report.",
+      "gone": "This content no longer exists",
+      "resolve": "Mark as handled",
+      "dismiss": "Dismiss",
+      "target": {
+        "course": "Course",
+        "montage": "Montage",
+        "comment": "Comment",
+        "user": "Account"
+      },
+      "remove": {
+        "course": "Remove the course",
+        "montage": "Remove the montage",
+        "comment": "Hide the comment",
+        "user": "Suspend the account"
+      }
+    },
+    "users": {
+      "search": "Search by name, username or e-mail",
+      "none": "No account found.",
+      "suspended": "Suspended",
+      "unverified": "Not verified",
+      "suspend": "Suspend",
+      "reinstate": "Reinstate",
+      "role": {
+        "learner": "Learner",
+        "admin": "Administrator"
+      }
+    },
+    "themes": {
+      "name": "Name",
+      "nameFr": "Name (French)",
+      "slug": "Address",
+      "description": "Description",
+      "order": "Order",
+      "add": "Add"
+    },
+    "catalog": {
+      "courses": "Official courses",
+      "newCourse": "New course",
+      "noCourses": "No official course yet.",
+      "featured": "Featured",
+      "paths": "Learning paths",
+      "newPath": "New path",
+      "editPath": "Edit the path",
+      "noPaths": "No path yet.",
+      "pathStatus": {
+        "draft": "Draft",
+        "public": "Public",
+        "archived": "Archived"
+      },
+      "courseCount": "no course | 1 course | {count} courses",
+      "status": "Status",
+      "pathCourses": "Courses, in order",
+      "pathCoursesHint": "Learners follow them in this order",
+      "addCourse": "Add a course",
+      "up": "Move up",
+      "down": "Move down",
+      "removeFromPath": "Remove from the path",
+      "finalProject": "Final project",
+      "finalProjectHint": "A course with checkpoints"
+    },
+    "audit": {
+      "empty": "No action logged yet."
+    }
+  }
+}
