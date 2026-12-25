@@ -19,7 +19,7 @@ import {
   putDesignCourse, type StoredDesignAttempt, type StoredDesignCourse,
 } from '~/lib/design/course/store';
 import type {
-  DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPointer, DesignRecording, DesignTool,
+  DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPeer, DesignPointer, DesignRecording, DesignTool, ModelPatch,
 } from '~/lib/design/course/types';
 import type { CourseProgress } from '#shared/types/school';
 
@@ -42,6 +42,9 @@ export interface DesignCourseWorkshop {
   selection: Ref<string[]>;
   /** Replaces the whole model and forgets its history. */
   open: (model: DesignModel) => void;
+  /** Shows a change made by someone else, keeping the history and the drag in progress. */
+  merge: (model: DesignModel, patch?: ModelPatch) => void;
+  patchHistory: (patch: ModelPatch) => void;
   tool: Ref<DesignTool>;
   ruler: Ref<DesignMeasure | null>;
   draft: Ref<DesignDraft | null>;
@@ -103,6 +106,8 @@ function pickAudioType(): string | undefined {
 export function useDesignCourse(w: DesignCourseWorkshop) {
   const mode = ref<DesignCourseMode>('edit');
   const authUser = useAuthUser();
+  const router = useRouter();
+  const localePath = useLocalePath();
   const fr = () => w.locale.value === 'fr';
 
   // ------------------------------------------------------------- Library
@@ -137,7 +142,10 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   const retakeReady = ref(false);
   let modelBeforeRetake: DesignModel | null = null;
 
-  const capturing = () => mode.value === 'recording' && recorder !== null && !recPaused.value;
+  /** In a live, a learner who shares their model has it captured too. */
+  let sharing = false;
+
+  const capturing = () => (mode.value === 'recording' || sharing) && recorder !== null && !recPaused.value;
 
   /** Records what changed in the model since the last call. Called before any other event, to keep the order. */
   function capture() {
@@ -165,6 +173,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       locale: w.locale.value,
       now: () => performance.now(),
       ui: { selection: w.selection.value.slice(), camera: w.camera(), tool: w.tool.value, measure: w.ruler.value },
+      onEvent: live.onEvent,
     });
     mediaChunks = [];
     mediaStream = stream;
@@ -232,6 +241,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   async function finishRecording(cancelled = false) {
     if (mode.value !== 'recording' || !recorder) return;
     if (recPaused.value) resumeRecording();
+    live.beforeFinish();
     capture();
     const recording = recorder.finish();
     if (recTimer) clearInterval(recTimer);
@@ -265,6 +275,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       createdAt: Date.now(),
       recording: waiting.recording,
       audio: waiting.audio,
+      ...(live.ended.value ? { live: true } : {}),
     };
     try {
       await putDesignCourse(course);
@@ -278,6 +289,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       return null;
     }
     pending.value = null;
+    live.ended.value = null;
     await refreshCourses();
     await openLocalCourse(course.id);
     return course.id;
@@ -285,6 +297,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   function discardPending() {
     pending.value = null;
+    live.ended.value = null;
   }
 
   // Recording one chapter again.
@@ -399,6 +412,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   /** The pointer in the scene, on a named element of the page, or gone. */
   function onPointer(point: DesignPointer | null) {
+    live.touched(point);
     if (capturing()) recorder!.setPointer(point);
   }
 
@@ -436,6 +450,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   /** The instructor's pointer, and what they are doing, while a course is replayed. */
   const ghostPointer = ref<DesignPointer | null>(null);
   const ghostClick = ref(0);
+  /** In a live and in its replay: the pointers of those who take part with the instructor. */
+  const peers = ref<Record<string, DesignPeer>>({});
   const ghostIntent = ref<DesignIntent | null>(null);
   let intentTimer: ReturnType<typeof setTimeout> | null = null;
   const canEditChapters = ref(false);
@@ -482,6 +498,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     w.ruler.value = state.ui.measure ? clone(state.ui.measure) : null;
     w.draft.value = state.ui.draft ? clone(state.ui.draft) : null;
     ghostPointer.value = state.ui.pointer ? clone(state.ui.pointer) : null;
+    // A live chooses whose pointers to show.
+    if (!live.role.value) peers.value = { ...state.ui.peers };
   }
 
   const host: DesignPlayerHost = {
@@ -662,6 +680,10 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   async function openPublishedCourse(courseId: string, startAt?: number): Promise<boolean> {
     try {
       const info = await $fetch<RemoteCourse>(`/api/courses/${encodeURIComponent(courseId)}/player`);
+      if (info.workshop === 'arduino') {
+        await router.replace(localePath({ path: '/arduino', query: { course: courseId, ...(startAt ? { t: startAt } : {}) } }));
+        return true;
+      }
       if (!info.recording) throw new Error('This course has no recording yet');
       const recording = await $fetch<unknown>(info.recording, { responseType: 'json' });
       if (!isDesignRecording(recording)) throw new Error('Not a 3D course');
@@ -677,6 +699,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   function closeCourse() {
     if (mode.value !== 'watch' && mode.value !== 'try') return;
+    peers.value = {};
     flushAttempt();
     if (mode.value === 'watch') savePosition();
     cancelAnimationFrame(frame);
@@ -844,6 +867,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     w.open(safeModel(model ?? w.model.value));
     attemptBase = JSON.stringify(w.model.value);
     ghostPointer.value = null;
+    peers.value = {};
     w.ruler.value = null;
     w.draft.value = null;
     w.tool.value = 'move';
@@ -1096,6 +1120,38 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     }
   }
 
+  // ------------------------------------------------------------------- Live
+
+  const live = useDesignLive(w, {
+    mode,
+    recPaused,
+    peers,
+    recorder: () => recorder,
+    attachRecorder: (next) => {
+      recorder = next;
+      sharing = next !== null;
+    },
+    stream: () => mediaStream,
+    capture,
+    startRecording,
+    finishRecording: () => finishRecording(),
+    showState: state => host.showState(state),
+    showEvent: (event, state) => host.showEvent(event, state),
+    showPointer: (pointer) => { ghostPointer.value = pointer ? clone(pointer) : null; },
+    openView: () => {
+      if (mode.value !== 'edit') closeCourse();
+      workingModel = clone(w.model.value);
+      mode.value = 'watch';
+    },
+    closeView: () => {
+      // From a copy or from the live itself, the way out is the same as from a course.
+      if (mode.value === 'edit') mode.value = 'watch';
+      closeCourse();
+    },
+  });
+  /** The model the visitor had before the live: the one they may share when asked. */
+  const ownModel = () => (live.stance.value === 'try' ? w.model.value : live.copy.value ?? workingModel ?? w.model.value);
+
   // ---------------------------------------------------------------- Lifecycle
 
   /** Nothing may be changed by hand: a course is shown, or the recording is paused. */
@@ -1112,6 +1168,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   });
 
   onBeforeUnmount(() => {
+    live.dispose();
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('pagehide', flushAttempt);
     flushAttempt();
@@ -1126,6 +1183,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   return reactive({
     mode, frozen,
+    // Live
+    live, peers, ownModel,
     // Library
     courses, refreshCourses, renameCourse, removeCourse, publishCourse, uploadProgress,
     // Recording

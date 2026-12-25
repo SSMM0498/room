@@ -47,17 +47,21 @@ export interface LiveRoomView {
   hostAway: boolean;
 }
 
-export type ToServer =
+/** What the messages carry, which depends on the workshop the live takes place in. */
+export interface LiveKinds { op: unknown; stage: unknown; event: { t: number }; touch: unknown }
+export interface ArduinoLive extends LiveKinds { op: LiveOp; stage: LiveStage; event: CourseEvent; touch: LiveTouch }
+
+export type ToServer<K extends LiveKinds = ArduinoLive> =
   /** Instructor: the workshop as it is, when the live starts or after a lost connection. */
-  | { m: 'open'; stage: LiveStage }
+  | { m: 'open'; stage: K['stage'] }
   /** Owner of a montage: what happened; `ack` says whose step it comes from. */
-  | { m: 'ev'; events: CourseEvent[]; ack?: string }
+  | { m: 'ev'; events: K['event'][]; ack?: string }
   | { m: 'prog'; id: string; program: CourseProgram }
   /** A learner's montage, once they agreed to share it. */
-  | { m: 'share'; stage: LiveStage }
+  | { m: 'share'; stage: K['stage'] }
   | { m: 'share-no' }
-  | { m: 'op'; op: LiveOp }
-  | { m: 'touch'; touch: LiveTouch }
+  | { m: 'op'; op: K['op'] }
+  | { m: 'touch'; touch: K['touch'] }
   | { m: 'say'; text: string }
   | { m: 'hand'; up: boolean }
   /** Instructor only. */
@@ -68,19 +72,19 @@ export type ToServer =
   | { m: 'expel'; to: string }
   | { m: 'pause'; on: boolean };
 
-export type FromServer =
-  | { m: 'hello'; you: string | null; host: boolean; title: string; author: PublicUser; messages: LiveMessage[]; room: LiveRoomView; stage: LiveStage | null }
-  | { m: 'open'; stage: LiveStage }
-  | { m: 'ev'; events: CourseEvent[]; ack?: string }
+export type FromServer<K extends LiveKinds = ArduinoLive> =
+  | { m: 'hello'; you: string | null; host: boolean; title: string; author: PublicUser; messages: LiveMessage[]; room: LiveRoomView; stage: K['stage'] | null }
+  | { m: 'open'; stage: K['stage'] }
+  | { m: 'ev'; events: K['event'][]; ack?: string }
   | { m: 'prog'; id: string; program: CourseProgram }
   | { m: 'room'; room: LiveRoomView }
   | { m: 'say'; message: LiveMessage }
   | { m: 'unsay'; id: string }
-  | { m: 'op'; from: string; op: LiveOp }
-  | { m: 'touch'; from: string; name: string; n: number; touch: LiveTouch }
+  | { m: 'op'; from: string; op: K['op'] }
+  | { m: 'touch'; from: string; name: string; n: number; touch: K['touch'] }
   /** To the instructor: the montage a learner shares, then what happens to it. */
-  | { m: 'share'; from: string; stage: LiveStage }
-  | { m: 'share-ev'; events: CourseEvent[]; ack?: string }
+  | { m: 'share'; from: string; stage: K['stage'] }
+  | { m: 'share-ev'; events: K['event'][]; ack?: string }
   | { m: 'share-prog'; id: string; program: CourseProgram }
   | { m: 'error'; code: 'too-fast' | 'full' | 'refused' }
   | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' };

@@ -15,7 +15,7 @@ export const getLive = (id: string): LiveRoom | null => rooms.get(id) ?? null;
 export const liveOf = (userId: string): LiveRoom | null => [...rooms.values()].find(room => room.author.id === userId) ?? null;
 
 export const toLiveCard = (room: LiveRoom): LiveCard => ({
-  id: room.id, title: room.title, author: room.author, started: new Date(room.startedAt).toISOString(), viewers: room.viewers,
+  id: room.id, title: room.title, author: room.author, started: new Date(room.startedAt).toISOString(), viewers: room.viewers, workshop: room.workshop,
 });
 
 export const openLives = (): LiveCard[] =>
@@ -26,6 +26,7 @@ export function openLive(record: RecordModel, author: RecordModel): LiveRoom {
     id: record.id,
     title: record.title,
     author: toPublicUser(author),
+    workshop: workshopOf(record),
     onOpen: () => { void announceLive(record, author.id); },
     onEnd: (reason, peak) => {
       rooms.delete(record.id);
@@ -47,7 +48,7 @@ async function announceLive(record: RecordModel, author: string) {
     accountRateLimit(`live-news:${author}`, 5, 24 * 3600_000);
     const pb = await adminPb();
     const rows = await pb.collection('followers').getFullList({ filter: pb.filter('following = {:id}', { id: author }), fields: 'user' });
-    await notify(pb, rows.map(row => row.user), { type: 'live', actor: author, title: record.title, link: `/arduino?live=${record.id}` });
+    await notify(pb, rows.map(row => row.user), { type: 'live', actor: author, title: record.title, link: `${workshopOf(record) === 'design' ? '/design' : '/arduino'}?live=${record.id}` });
   } catch (error) {
     console.error('[live]', error instanceof Error ? error.message : error);
   }

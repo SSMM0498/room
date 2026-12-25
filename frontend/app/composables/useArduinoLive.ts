@@ -1,14 +1,13 @@
 import type { Ref } from 'vue';
 import type { ArduinoMontage } from '~/types/arduino';
-import { getApiErrorMessage } from '~/utils/api-error';
 import { CourseRecorder } from '~/lib/arduino/course/recorder';
 import { applyCircuitPatch, applyEvent, clone, diffCircuit, diffText } from '~/lib/arduino/course/state';
 import type { CourseEvent, CoursePeer, CoursePointer, CourseProgram, CourseState } from '~/lib/arduino/course/types';
 import { applyStep, dropLooseWires, MontageGuest, MontageOwner } from '~/lib/arduino/live/merge';
 import { recentPrograms } from '~/lib/arduino/live/protocol';
-import type { FromServer, LiveMessage, LiveOp, LiveRoomView, LiveStage, ToServer } from '~/lib/arduino/live/protocol';
-import { sendVoice, VoiceListener } from '~/lib/arduino/live/voice';
-import type { PublicUser } from '#shared/types/school';
+import type { ArduinoLive, FromServer, LiveOp, LiveRoomView, LiveStage } from '~/lib/arduino/live/protocol';
+import { LiveDelay } from '~/lib/arduino/live/delay';
+import type { LiveStance } from './useLiveRoom';
 import type { CourseMode, CourseWorkshop } from './useArduinoCourse';
 
 /**
@@ -23,8 +22,10 @@ import type { CourseMode, CourseWorkshop } from './useArduinoCourse';
  *
  * Whoever's montage is on show owns it: the others send what they change, and
  * the owner's browser applies it (lib/arduino/live/merge.ts).
+ *
+ * The connection, the people, the questions and the voice are in `useLiveRoom`,
+ * shared with the 3D workshop (`useDesignLive`).
  */
-export type LiveStance = 'follow' | 'control' | 'try' | 'share';
 
 /** What this composable uses of `useArduinoCourse`. */
 export interface LiveCourse {
@@ -48,15 +49,9 @@ export interface LiveCourse {
   closeView: () => void;
 }
 
-/** The learner's workshop is this far behind, which hides an uneven network and matches the voice. */
-const DELAY_MS = 250;
-/** Beyond this, the instructor's clock stood still (a pause): start again from it. */
-const LATE_MS = 1500;
 const TICK_MS = 33;
-const FLUSH_MS = 40;
 const TOUCH_MS = 50;
 const CYCLES_PER_MILLI = 16_000;
-const RETRIES = 8;
 
 const isMontageEvent = (event: CourseEvent) => event.a === 'circuit' || event.a === 'code' || event.a === 'blocks';
 
@@ -87,18 +82,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   const fr = () => w.locale.value === 'fr';
   const say = (french: string, english: string) => (fr() ? french : english);
 
-  const role = ref<'host' | 'guest' | null>(null);
-  const liveId = ref<string | null>(null);
-  const title = ref('');
-  const author = shallowRef<PublicUser | null>(null);
-  const me = ref<string | null>(null);
-  const messages = ref<LiveMessage[]>([]);
-  const room = shallowRef<LiveRoomView | null>(null);
   const stance = ref<LiveStance>('follow');
-  const connected = ref(false);
   const starting = ref(false);
-  /** The browser waits for a click before it plays the voice. */
-  const soundBlocked = ref(false);
   /** The copy a learner worked on, kept while they follow again. */
   const copy = shallowRef<ArduinoMontage | null>(null);
   /** The live its instructor just ended, whose recording waits for a title. */
@@ -106,84 +91,30 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   /** Instructor: a learner's montage is on show. */
   const showingShare = ref(false);
 
-  // ------------------------------------------------------------- Connection
-
-  let socket: WebSocket | null = null;
-  let retries = 0;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let closing = false;
-  /** Grows with each attempt to connect, so that an abandoned one stops. */
-  let attempt = 0;
-  /** Where the lives are, when it is not the host of the pages. */
-  const liveOrigin = String(useRuntimeConfig().public.LIVE_ORIGIN || '');
-
-  function retry() {
-    if (closing || !role.value) return;
-    if (retries >= RETRIES) return over('lost');
-    retryTimer = setTimeout(connect, Math.min(8000, 500 * 2 ** retries++));
-  }
-
-  async function connect() {
-    const id = liveId.value;
-    if (!id) return;
-    const mine = ++attempt;
-    const url = new URL(`/api/live/${encodeURIComponent(id)}/socket`, liveOrigin || window.location.href);
-    if (role.value === 'host') url.searchParams.set('host', '1');
-    if (liveOrigin) {
-      // The session cookie is not sent to that host: a ticket stands for it.
-      const answer = await $fetch<{ ticket: string | null }>(`/api/live/${encodeURIComponent(id)}/ticket`, { method: 'POST' }).catch(() => null);
-      if (mine !== attempt) return;
-      if (!answer) return retry();
-      if (answer.ticket) url.searchParams.set('ticket', answer.ticket);
-    }
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    const opened = new WebSocket(url);
-    socket = opened;
-    opened.binaryType = 'arraybuffer';
-    opened.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
-      if (socket !== opened) return;
-      if (typeof event.data === 'string') receive(JSON.parse(event.data) as FromServer);
-      else listener?.receive(new Uint8Array(event.data));
-    };
-    opened.onclose = () => {
-      if (socket !== opened) return;
-      socket = null;
-      connected.value = false;
-      retry();
-    };
-  }
-
-  function send(message: ToServer) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-  }
-
-  function disconnect() {
-    closing = true;
-    attempt++;
-    if (retryTimer) clearTimeout(retryTimer);
-    retryTimer = null;
-    socket?.close();
-    socket = null;
-    connected.value = false;
-  }
+  const link = useLiveRoom<ArduinoLive>({
+    workshop: 'arduino',
+    locale: () => w.locale.value,
+    notify: w.notify,
+    onHello(message) {
+      if (role.value === 'host') {
+        sendStage('open');
+        send({ m: 'pause', on: course.recPaused.value });
+      } else if (message.stage) {
+        openStage(message.stage);
+      }
+    },
+    onMessage: receive,
+    onRoom: roomIs,
+    onOver(was) {
+      // What was taught is not lost: it is offered as a course.
+      if (was === 'host' && course.mode.value === 'recording') void course.finishRecording();
+      else leave();
+    },
+  });
+  const { role, liveId, title, author, me, messages, room, connected, soundBlocked, send, flush } = link;
 
   function receive(message: FromServer) {
     switch (message.m) {
-      case 'hello':
-        retries = 0;
-        connected.value = true;
-        title.value = message.title;
-        author.value = message.author;
-        me.value = message.you;
-        messages.value = message.messages;
-        if (role.value === 'host') {
-          sendStage('open');
-          send({ m: 'pause', on: course.recPaused.value });
-        } else if (message.stage) {
-          openStage(message.stage);
-        }
-        roomIs(message.room);
-        break;
       case 'open':
         openStage(message.stage);
         break;
@@ -192,15 +123,6 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
         break;
       case 'ev':
         arrived(message.events, message.ack);
-        break;
-      case 'room':
-        roomIs(message.room);
-        break;
-      case 'say':
-        messages.value = [...messages.value.slice(-199), message.message];
-        break;
-      case 'unsay':
-        messages.value = messages.value.filter(known => known.id !== message.id);
         break;
       case 'op':
         applyOp(message.from, message.op);
@@ -217,48 +139,13 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       case 'share-ev':
         shareArrived(message.events, message.ack);
         break;
-      case 'error':
-        if (message.code === 'too-fast') w.notify(say('Un message à la fois', 'One message at a time'), undefined, 'warning');
-        else if (message.code === 'full' && role.value === 'host') w.notify(say('Trois personnes ont déjà la main', 'Three people already have control'), undefined, 'warning');
-        else if (message.code === 'full') over('full');
-        break;
-      case 'end':
-        over(message.reason);
-        break;
     }
-  }
-
-  function over(reason: Extract<FromServer, { m: 'end' }>['reason'] | 'lost' | 'full') {
-    if (!role.value) return;
-    const wasHost = role.value === 'host';
-    const texts: Record<typeof reason, [string, string]> = {
-      finished: ['Le live est terminé', 'The live is over'],
-      stopped: ['Le live a été arrêté par l’administration', 'The live was stopped by the administration'],
-      expelled: ['L’instructeur vous a retiré du live', 'The instructor removed you from the live'],
-      replaced: ['Vous suivez ce live dans une autre fenêtre', 'You are in this live in another window'],
-      lost: ['Connexion au live perdue', 'Connection to the live lost'],
-      full: ['Ce live est complet', 'This live is full'],
-    };
-    w.notify(say(...texts[reason]), wasHost ? say('Votre enregistrement est gardé.', 'Your recording is kept.') : undefined, reason === 'finished' ? 'success' : 'warning');
-    // What was taught is not lost: it is offered as a course.
-    if (wasHost && course.mode.value === 'recording') void course.finishRecording();
-    else leave();
   }
 
   // ------------------------------------------------- Owner of what is on show
 
   let owner = new MontageOwner();
   let edits = 0;
-  let batch: CourseEvent[] = [];
-  let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function flush(ack?: string) {
-    if (flushTimer) clearTimeout(flushTimer);
-    flushTimer = null;
-    if (batch.length === 0 && ack === undefined) return;
-    send({ m: 'ev', events: batch, ...(ack === undefined ? {} : { ack }) });
-    batch = [];
-  }
 
   /** Given to the recorder: every event it keeps also leaves for the others. */
   const recorderHooks = {
@@ -267,8 +154,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       if (!role.value) return;
       owner.saw(event);
       if (event.a === 'code') edits++;
-      batch.push(event);
-      flushTimer ??= setTimeout(() => flush(), FLUSH_MS);
+      link.queue(event);
     },
     onProgram(id: string, program: CourseProgram) {
       if (!role.value) return;
@@ -281,10 +167,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     const recorder = course.recorder();
     if (!recorder) return;
     course.capture();
-    if (flushTimer) clearTimeout(flushTimer);
-    flushTimer = null;
     // The state already holds what was waiting.
-    batch = [];
+    link.dropQueue();
     const { state, programs } = recorder.current;
     send({ m, stage: { state, programs: recentPrograms(programs, state), rev: edits } });
   }
@@ -330,8 +214,6 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
 
   // ------------------------------------------------------------- Instructor
 
-  let stopVoice: (() => void) | null = null;
-
   async function start(name: string, withVoice: boolean) {
     if (role.value || starting.value || course.mode.value !== 'edit') return;
     starting.value = true;
@@ -340,26 +222,9 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       // The microphone first: a live is not announced before its author can speak.
       await course.startRecording(withVoice);
       if ((course.mode.value as CourseMode) !== 'recording') return;
-      const { id } = await $fetch<{ id: string }>('/api/live', { method: 'POST', body: { title: name } });
-      role.value = 'host';
-      liveId.value = id;
-      title.value = name;
-      closing = false;
-      retries = 0;
-      connect();
-      const stream = course.stream();
-      if (stream) {
-        stopVoice = await sendVoice(stream, () => course.mode.value === 'recording' && !course.recPaused.value, (packet) => {
-          if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 100_000) socket.send(packet);
-        }).catch((error) => {
-          console.error('[Live] No voice', error);
-          w.notify(say('Votre voix n’est pas diffusée', 'Your voice is not broadcast'), say('Elle reste enregistrée pour la rediffusion.', 'It is still recorded for the replay.'), 'warning');
-          return null;
-        });
-      }
+      await link.open(name, course.stream(), () => course.mode.value === 'recording' && !course.recPaused.value);
     } catch (error) {
-      console.error('[Live] Could not start', error);
-      w.notify(say('Le live n’a pas démarré', 'The live did not start'), getApiErrorMessage(error, say('Votre atelier continue d’être enregistré.', 'Your workshop is still being recorded.')), 'error');
+      link.couldNotStart(error);
     } finally {
       starting.value = false;
     }
@@ -368,13 +233,9 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   // The recording ends: so does the live.
   watch(course.mode, (mode, before) => {
     if (role.value !== 'host' || before !== 'recording' || mode === 'recording') return;
-    const id = liveId.value;
     ended.value = { title: title.value };
-    stopVoice?.();
-    stopVoice = null;
-    disconnect();
+    link.endAsHost();
     reset();
-    if (id) void $fetch(`/api/live/${id}/end`, { method: 'POST' }).catch(() => { /* over already */ });
   });
   watch(course.recPaused, (on) => {
     if (role.value !== 'host') return;
@@ -481,24 +342,20 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   let programs: Record<string, CourseProgram> = {};
   /** Program edits already in `state`. */
   let rev = 0;
-  let queue: Array<{ due: number; events: CourseEvent[]; ack?: string }> = [];
-  let base: number | null = null;
+  const delay = new LiveDelay<CourseEvent>();
   let merge: MontageGuest | null = null;
-  let listener: VoiceListener | null = null;
   let ticking: ReturnType<typeof setInterval> | null = null;
   const clock = new FarClock();
 
   function join(id: string) {
     if (role.value || course.mode.value === 'recording') return;
+    // Before the page shows someone else's workshop, so that it knows whose it is.
     role.value = 'guest';
-    liveId.value = id;
     stance.value = 'follow';
-    closing = false;
-    retries = 0;
     course.openView('');
     w.getRuntime().setSoundSource('course');
-    listener = new VoiceListener((blocked) => { soundBlocked.value = blocked; });
-    connect();
+    link.listen();
+    link.enter(id, 'guest');
     startTicking();
   }
 
@@ -506,8 +363,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     state = stage.state;
     programs = stage.programs;
     rev = stage.rev;
-    queue = [];
-    base = null;
+    delay.clear();
     course.setPrograms(programs);
     if (stance.value === 'follow') follow();
     else if (stance.value === 'control') startControl();
@@ -516,11 +372,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   function arrived(events: CourseEvent[], ack?: string) {
     if (!state) return;
     if (stance.value !== 'follow') return play(events, ack);
-    if (events.length === 0) return;
-    const now = performance.now();
-    const lag = now - events[0]!.t;
-    if (base === null || lag < base || lag > base + LATE_MS) base = lag;
-    queue.push({ due: events[0]!.t + base + DELAY_MS, events, ack });
+    delay.add(events, ack, performance.now());
   }
 
   function play(events: CourseEvent[], ack?: string) {
@@ -562,9 +414,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   }
 
   function catchUp() {
-    const waiting = queue;
-    queue = [];
-    for (const item of waiting) play(item.events, item.ack);
+    for (const item of delay.takeAll()) play(item.events, item.ack);
   }
 
   function tick() {
@@ -573,10 +423,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       return;
     }
     const now = performance.now();
-    while (queue.length > 0 && queue[0]!.due <= now) {
-      const item = queue.shift()!;
-      play(item.events, item.ack);
-    }
+    for (let item = delay.next(now); item; item = delay.next(now)) play(item.events, item.ack);
     if (state && (stance.value === 'follow' || stance.value === 'control')) course.drawSim(state.sim, clock.now);
   }
 
@@ -674,7 +521,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     // One's edits are counted from here, as a new recording.
     owner = new MontageOwner();
     edits = 0;
-    batch = [];
+    link.dropQueue();
     const recorder = new CourseRecorder({ montage: w.montage.value, locale: w.locale.value, now: () => performance.now(), ...recorderHooks });
     recorder.start();
     course.attachRecorder(recorder);
@@ -683,10 +530,6 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     sendStage('share');
     shareTimer = setInterval(() => recorder.tick(), 200);
     void nextTick(() => w.workbench()?.fitToScreen());
-  }
-
-  function refuseShare() {
-    send({ m: 'share-no' });
   }
 
   /** The montage stays theirs: they go on alone with it. */
@@ -708,7 +551,6 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   // ------------------------------------------------------------ Both sides
 
   function roomIs(next: LiveRoomView) {
-    room.value = next;
     if (role.value === 'host') {
       if (shareState && next.sharing !== shareFrom) hideShare();
       // Whoever no longer takes part has no pointer.
@@ -769,21 +611,13 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   }
 
   function reset() {
-    role.value = null;
-    liveId.value = null;
-    room.value = null;
-    messages.value = [];
-    me.value = null;
+    link.reset();
     stance.value = 'follow';
-    soundBlocked.value = false;
     copy.value = null;
     course.peers.value = {};
     owner = new MontageOwner();
     edits = 0;
-    batch = [];
-    if (flushTimer) clearTimeout(flushTimer);
-    flushTimer = null;
-    queue = [];
+    delay.clear();
     state = null;
     merge = null;
     programs = {};
@@ -795,9 +629,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     if (role.value !== 'guest') return;
     if (stance.value === 'share') endShare();
     w.stopSimulation();
-    listener?.dispose();
-    listener = null;
-    disconnect();
+    link.silence();
+    link.disconnect();
     course.setPrograms({});
     course.drawSim(null, null);
     reset();
@@ -805,10 +638,9 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   }
 
   function dispose() {
-    stopVoice?.();
-    stopVoice = null;
     if (role.value === 'guest') leave();
-    disconnect();
+    link.silence();
+    link.disconnect();
     reset();
   }
 
@@ -817,19 +649,11 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     start,
     join,
     leave,
-    say: (text: string) => send({ m: 'say', text }),
-    unsay: (id: string) => send({ m: 'unsay', id }),
-    raiseHand: (up: boolean) => send({ m: 'hand', up }),
-    giveControl: (to: string, on: boolean) => send({ m: 'control', to, on }),
-    askShare: (to: string) => send({ m: 'ask-share', to }),
-    stopShare: () => send({ m: 'share-stop' }),
-    expel: (to: string) => send({ m: 'expel', to }),
+    ...link.actions,
     acceptShare,
-    refuseShare,
     stopSharing,
     tryAlone,
     backToLive,
-    unblockSound: () => listener?.unblock(),
     // For useArduinoCourse
     recorderHooks,
     beforeFinish,

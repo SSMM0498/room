@@ -140,6 +140,7 @@ interface RemoteCourse {
   id: string;
   slug: string;
   title: string;
+  workshop: 'arduino' | 'design';
   recording: string | null;
   audio: string | null;
   /** End of the free part of a premium course for this reader, or null. */
@@ -180,6 +181,8 @@ const INTENT_SHOWN_MS = 1800;
 export function useArduinoCourse(w: CourseWorkshop) {
   const mode = ref<CourseMode>('edit');
   const authUser = useAuthUser();
+  const router = useRouter();
+  const localePath = useLocalePath();
   const fr = () => w.locale.value === 'fr';
 
   // ------------------------------------------------------------- Library
@@ -1152,6 +1155,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function openPublishedCourse(courseId: string, startAt?: number): Promise<boolean> {
     try {
       const info = await $fetch<RemoteCourse>(`/api/courses/${encodeURIComponent(courseId)}/player`);
+      if (info.workshop === 'design') {
+        await router.replace(localePath({ path: '/design', query: { course: courseId, ...(startAt ? { t: startAt } : {}) } }));
+        return true;
+      }
       if (!info.recording) throw new Error('This course has no recording yet');
       const recording = await $fetch<unknown>(info.recording, { responseType: 'json' });
       if (!isCourseRecording(recording)) throw new Error('Not an Arduino course');

@@ -4,7 +4,7 @@
     <NuxtLink
       v-for="live in lives"
       :key="live.id"
-      :to="localePath({ path: '/arduino', query: { live: live.id } })"
+      :to="localePath({ path: workshopPath(live.workshop), query: { live: live.id } })"
       class="flex items-center gap-3 shrink-0 max-w-sm rounded-card bg-elevated px-4 py-2.5 shadow-card hover:shadow-card-hover transition"
       :data-testid="`live-${live.id}`"
     >

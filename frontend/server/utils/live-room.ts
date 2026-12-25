@@ -1,18 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
-import type { PublicUser } from '#shared/types/school';
-import { applyEvent } from '../../app/lib/arduino/course/state';
-import type { CourseEvent } from '../../app/lib/arduino/course/types';
-import { checkEvents, checkOp, checkProgram, checkStage, checkTouch } from '../../app/lib/arduino/live/check';
+import type { PublicUser, Workshop } from '#shared/types/school';
 import {
-  type FromServer, HOST_GRACE_MS, type LiveMessage, type LivePerson, type LiveRoomView, type LiveStage,
-  MAX_CONTROL, MAX_GUEST_BYTES, MAX_HOST_BYTES, MAX_MESSAGE_CHARS, MAX_PEOPLE, recentPrograms, VOICE_BYTES,
+  type FromServer as Message, HOST_GRACE_MS, type LiveKinds, type LiveMessage, type LivePerson, type LiveRoomView,
+  MAX_CONTROL, MAX_GUEST_BYTES, MAX_HOST_BYTES, MAX_MESSAGE_CHARS, MAX_PEOPLE, VOICE_BYTES,
 } from '../../app/lib/arduino/live/protocol';
+import { BENCHES, type LiveBench } from './live-bench';
+
+/** The room passes on what its bench has checked, without knowing what it is. */
+type FromServer = Message<LiveKinds>;
 
 /**
  * The room of a live: who is there, and who may do what. It holds the workshop
  * as the instructor's browser last described it, for those who join, and passes
  * on what each one sends once it is checked. It knows nothing of the network:
- * a connection is an object with `send` and `close`.
+ * a connection is an object with `send` and `close`. What is specific to a
+ * workshop (Arduino or 3D) is in its bench (live-bench.ts).
  */
 
 export interface LiveConnection {
@@ -25,6 +27,8 @@ export interface LiveRoomOptions {
   id: string;
   title: string;
   author: PublicUser;
+  /** Where it takes place; the Arduino workshop when it is not said. */
+  workshop?: Workshop;
   /** The workshop is on: called once, when the instructor's browser has sent it. */
   onOpen?: () => void;
   onEnd?: (reason: 'finished' | 'stopped', peak: number) => void;
@@ -57,6 +61,7 @@ export class LiveRoom {
   readonly id: string;
   readonly title: string;
   readonly author: PublicUser;
+  readonly workshop: Workshop;
   readonly startedAt: number;
   ended = false;
   peak = 0;
@@ -64,7 +69,8 @@ export class LiveRoom {
   private readonly options: LiveRoomOptions;
   private readonly now: () => number;
   private host: LiveConnection | null = null;
-  private stage: LiveStage | null = null;
+  private readonly bench: LiveBench;
+  private stage: object | null = null;
   /** Characters received since the stage was last measured. */
   private unmeasured = 0;
   private opened = false;
@@ -87,6 +93,8 @@ export class LiveRoom {
     this.id = options.id;
     this.title = options.title;
     this.author = options.author;
+    this.workshop = options.workshop ?? 'arduino';
+    this.bench = BENCHES[this.workshop];
     this.startedAt = this.now();
     // The instructor's browser has as long to arrive as it has to come back.
     this.waitForHost();
@@ -207,7 +215,7 @@ export class LiveRoom {
   private fromHost(message: any, size: number): void {
     switch (message.m) {
       case 'open': {
-        const stage = checkStage(message.stage);
+        const stage = this.bench.checkStage(message.stage);
         if (!stage) return;
         if (!this.keeps(stage)) return this.end('finished');
         this.stage = stage;
@@ -220,13 +228,10 @@ export class LiveRoom {
         break;
       }
       case 'ev': {
-        if (!this.stage || !checkEvents(message.events)) return;
-        const events = message.events as CourseEvent[];
+        if (!this.stage || !this.bench.checkEvents(message.events)) return;
+        const { events } = message;
         try {
-          for (const event of events) {
-            applyEvent(this.stage.state, event);
-            if (event.a === 'code') this.stage.rev++;
-          }
+          if (!this.bench.apply(this.stage, events)) return this.end('finished');
         } catch {
           return;
         }
@@ -236,14 +241,14 @@ export class LiveRoom {
         break;
       }
       case 'prog': {
-        const program = checkProgram(message.id, message.program);
+        const program = this.bench.checkProgram(message.id, message.program);
         if (!this.stage || !program) return;
-        this.stage.programs = recentPrograms({ ...this.stage.programs, [message.id]: program }, this.stage.state);
+        this.bench.addProgram(this.stage, message.id, program);
         this.toViewers({ m: 'prog', id: message.id, program });
         break;
       }
       case 'op': {
-        const op = checkOp(message.op);
+        const op = this.bench.checkOp(message.op);
         const target = this.sharing && this.members.get(this.sharing);
         if (op && target) this.send(target.connection, { m: 'op', from: this.author.id, op });
         break;
@@ -308,28 +313,28 @@ export class LiveRoom {
     const sharing = this.sharing === member.id;
     switch (message.m) {
       case 'op': {
-        const op = checkOp(message.op);
+        const op = this.bench.checkOp(message.op);
         // While a learner's montage is shown, the instructor's waits: nobody changes it.
         if (op && member.control && !this.sharing) this.send(this.host, { m: 'op', from: member.id, op });
         break;
       }
       case 'touch': {
-        const touch = checkTouch(message.touch);
+        const touch = this.bench.checkTouch(message.touch);
         if (touch && (member.control || sharing)) this.send(this.host, { m: 'touch', from: member.id, name: member.user.username, n: member.n, touch });
         break;
       }
       case 'ev':
-        if (sharing && checkEvents(message.events)) {
+        if (sharing && this.bench.checkEvents(message.events)) {
           this.send(this.host, { m: 'share-ev', events: message.events, ...(typeof message.ack === 'string' ? { ack: message.ack } : {}) });
         }
         break;
       case 'prog': {
-        const program = checkProgram(message.id, message.program);
+        const program = this.bench.checkProgram(message.id, message.program);
         if (sharing && program) this.send(this.host, { m: 'share-prog', id: message.id, program });
         break;
       }
       case 'share': {
-        const stage = checkStage(message.stage);
+        const stage = this.bench.checkStage(message.stage);
         if (!stage || !this.host || (this.asked !== member.id && !sharing)) return;
         this.asked = null;
         this.sharing = member.id;
@@ -400,9 +405,9 @@ export class LiveRoom {
   }
 
   /** Whether the workshop is still of a size that can be kept and sent to each person who joins. */
-  private keeps(stage: LiveStage): boolean {
+  private keeps(stage: object): boolean {
     this.unmeasured = 0;
-    return JSON.stringify(stage.state).length <= MAX_STATE_CHARS;
+    return this.bench.size(stage) <= MAX_STATE_CHARS;
   }
 
   private withinRate(connection: LiveConnection, size: number, perSecond: number): boolean {

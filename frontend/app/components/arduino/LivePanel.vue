@@ -49,10 +49,10 @@
         </div>
         <div v-if="isHost" class="flex flex-wrap gap-1">
           <DsButton v-if="person.control" size="xs" variant="soft" color="warning" data-testid="live-take" @click="emit('control', person.id, false)">{{ fr ? 'Reprendre la main' : 'Take control back' }}</DsButton>
-          <DsButton v-else-if="room?.sharing === person.id" size="xs" variant="soft" color="warning" data-testid="live-share-stop" @click="emit('stopShare')">{{ fr ? 'Revenir à mon montage' : 'Back to my circuit' }}</DsButton>
+          <DsButton v-else-if="room?.sharing === person.id" size="xs" variant="soft" color="warning" data-testid="live-share-stop" @click="emit('stopShare')">{{ fr ? `Revenir à mon ${thing}` : `Back to my ${thing}` }}</DsButton>
           <template v-else>
             <DsButton size="xs" variant="soft" :disabled="!!room?.sharing" data-testid="live-give" @click="emit('control', person.id, true)">{{ fr ? 'Donner la main' : 'Give control' }}</DsButton>
-            <DsButton size="xs" variant="soft" color="neutral" :disabled="!!room?.sharing || !!room?.asked" data-testid="live-ask-share" @click="emit('askShare', person.id)">{{ fr ? 'Demander son montage' : 'Ask for their circuit' }}</DsButton>
+            <DsButton size="xs" variant="soft" color="neutral" :disabled="!!room?.sharing || !!room?.asked" data-testid="live-ask-share" @click="emit('askShare', person.id)">{{ fr ? `Demander son ${thing}` : `Ask for their ${thing}` }}</DsButton>
             <DsButton size="xs" variant="ghost" color="error" @click="emit('expel', person.id)">{{ fr ? 'Retirer' : 'Remove' }}</DsButton>
           </template>
         </div>
@@ -66,12 +66,14 @@
 import { peerColour } from '~/lib/arduino/live/colours';
 import { type LiveMessage, type LivePerson, type LiveRoomView, MAX_MESSAGE_CHARS } from '~/lib/arduino/live/protocol';
 
-const props = defineProps<{ messages: LiveMessage[]; room: LiveRoomView | null; isHost: boolean; signedIn: boolean; locale: 'fr' | 'en' }>();
+const props = defineProps<{ messages: LiveMessage[]; room: LiveRoomView | null; isHost: boolean; signedIn: boolean; locale: 'fr' | 'en'; thing?: 'circuit' | 'model' }>();
 const emit = defineEmits<{
   close: []; say: [text: string]; unsay: [id: string]; control: [id: string, on: boolean]; askShare: [id: string]; stopShare: []; expel: [id: string];
 }>();
 
 const fr = computed(() => props.locale === 'fr');
+/** What is worked on: a circuit, or a model in the 3D workshop. */
+const thing = computed(() => (props.thing === 'model' ? (fr.value ? 'modèle' : 'model') : (fr.value ? 'montage' : 'circuit')));
 const shown = ref<'chat' | 'people'>('chat');
 const text = ref('');
 const list = ref<HTMLElement | null>(null);
@@ -93,7 +95,7 @@ const countLabel = computed(() => {
 
 function stateOf(person: LivePerson) {
   if (person.control) return fr.value ? 'a la main' : 'has control';
-  if (props.room?.sharing === person.id) return fr.value ? 'partage son montage' : 'shares their circuit';
+  if (props.room?.sharing === person.id) return fr.value ? `partage son ${thing.value}` : `shares their ${thing.value}`;
   if (props.room?.asked === person.id) return fr.value ? 'réponse attendue' : 'waiting for an answer';
   return '';
 }

@@ -32,6 +32,16 @@
       <arduino-ghost-click v-if="cursor?.click" :click="cursor.click" />
       <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
     </svg>
+    <!-- Those who take part in a live with the instructor. -->
+    <svg
+      v-for="peer in peerPlaces" :key="peer.id"
+      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none"
+      :style="{ transform: `translate(${peer.x}px, ${peer.y}px)` }"
+      data-testid="design-peer-pointer" aria-hidden="true"
+    >
+      <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" :fill="peer.colour" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+      <arduino-pointer-name :name="peer.name" :colour="peer.colour" />
+    </svg>
     <slot />
   </div>
 </template>
@@ -84,9 +94,11 @@ const props = withDefaults(defineProps<{
   markers?: DesignMarker[];
   /** Someone else's pointer in the scene (a course being replayed); `click` changes at each press. */
   cursor?: { at: Vec3; click: number } | null;
+  /** The other people taking part in a live, where they point in the scene. */
+  peers?: Array<{ id: string; name: string; colour: string; at: Vec3 }>;
   /** Side of the printer's plate drawn on the workplane. */
   plate?: number;
-}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], cursor: null, plate: 220 });
+}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], cursor: null, peers: () => [], plate: 220 });
 
 const emit = defineEmits<{
   select: [ids: string[]];
@@ -102,6 +114,7 @@ const emit = defineEmits<{
 const host = ref<HTMLDivElement>();
 const canvas = ref<HTMLCanvasElement>();
 const cursorPlace = ref<{ x: number; y: number } | null>(null);
+const peerPlaces = ref<Array<{ id: string; name: string; colour: string; x: number; y: number }>>([]);
 const labels = ref<Array<{ id: string; x: number; y: number; text: string; tone: 'size' | 'measure' | 'name' }>>([]);
 
 const SELECTED = 0x2563eb;
@@ -337,8 +350,17 @@ function placeLabels() {
   }
   for (const marker of props.markers) put(`m-${marker.id}`, marker.at, marker.text, 'name');
   labels.value = next;
-  const seen = props.cursor ? new THREE.Vector3(...props.cursor.at).project(camera) : null;
-  cursorPlace.value = seen && Math.abs(seen.z) <= 1 ? { x: ((seen.x + 1) / 2) * el.clientWidth, y: ((1 - seen.y) / 2) * el.clientHeight } : null;
+  const placeOf = (at: Vec3) => {
+    const seen = new THREE.Vector3(...at).project(camera);
+    return Math.abs(seen.z) <= 1 ? { x: ((seen.x + 1) / 2) * el.clientWidth, y: ((1 - seen.y) / 2) * el.clientHeight } : null;
+  };
+  cursorPlace.value = props.cursor ? placeOf(props.cursor.at) : null;
+  if (props.peers.length || peerPlaces.value.length) {
+    peerPlaces.value = props.peers.flatMap(({ at, ...peer }) => {
+      const place = placeOf(at);
+      return place ? [{ ...peer, ...place }] : [];
+    });
+  }
 }
 
 // ------------------------------------------------------------------ Pointing
@@ -679,7 +701,7 @@ watch(() => props.draft, () => {
 }, { deep: true });
 watch(() => props.measure, drawRuler, { deep: true });
 watch(() => props.markers, render, { deep: true });
-watch(() => props.cursor?.at, placeLabels);
+watch(() => [props.cursor?.at, props.peers], placeLabels);
 watch(() => [props.dark, props.plate], () => {
   drawGround();
   sync();

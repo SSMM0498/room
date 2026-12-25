@@ -4,6 +4,9 @@ import type { DesignKernel } from '~/lib/design/kernel';
 import type { ItemChange } from '~/components/design/DesignViewport.vue';
 import type { AlignMode } from '~/lib/design/model';
 import { templateOf } from '~/lib/design/templates';
+import { applyModelPatch, diffModel } from '~/lib/design/course/state';
+import type { ModelPatch } from '~/lib/design/course/types';
+import { withStep } from '~/lib/design/live/merge';
 import {
   addOpening, addShape, addTemplate, alignItems, clone, DesignLimitError, dropItems, duplicateItems, emptyModel, groupItems, itemOf, moveItems,
   removeItems, round, tidyItem, topLevel, ungroupItems, unionBox,
@@ -74,6 +77,31 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
     undoStack.value = [];
     redoStack.value = [];
     baseline = null;
+  }
+
+  // ----------------------------------------------- With others, during a live
+
+  /**
+   * Brings the model to this one, changed by someone else, touching only what
+   * differs: a drag in progress goes on. `patch` is what they changed, which
+   * undoing one's own actions must not take back.
+   */
+  function merge(next: DesignModel, patch?: ModelPatch) {
+    const change = diffModel(model.value, next);
+    if (change) applyModelPatch(model.value, change);
+    if (patch) patchHistory(patch);
+    keepSelection();
+  }
+
+  /** Puts someone else's change in every step of the history. */
+  function patchHistory(patch: ModelPatch) {
+    const patched = (text: string) => {
+      const kept = JSON.parse(text) as DesignModel;
+      return JSON.stringify(withStep(kept, patch) ?? kept);
+    };
+    undoStack.value = undoStack.value.map(patched);
+    redoStack.value = redoStack.value.map(patched);
+    if (baseline !== null) baseline = patched(baseline);
   }
 
   function boxes(): Record<string, DesignBox> {
@@ -229,7 +257,7 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
 
   return reactive({
     model, selection, selected, single, undoStack, redoStack,
-    undo, redo, open, boxes, applyChanges, select,
+    undo, redo, open, merge, patchHistory, boxes, applyChanges, select,
     add, addPart, addOpenings, remove, duplicate, group, ungroup, align, drop, nudge, selectAll, edit,
   });
 }

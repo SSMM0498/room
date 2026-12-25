@@ -37,27 +37,30 @@
 
 <script setup lang="ts">
 /** Under the workshop, for a learner who follows a live. */
-import type { LiveStance } from '~/composables/useArduinoLive';
+import type { LiveStance } from '~/composables/useLiveRoom';
 import type { DsMenuItem } from '~/utils/ds';
 
 const props = defineProps<{
   title: string; author: string; stance: LiveStance; hand: boolean; connected: boolean; paused: boolean; hostAway: boolean; sharing: string;
   soundBlocked: boolean; signedIn: boolean; watchOnly: boolean; hasCopy: boolean; canEnd: boolean; locale: 'fr' | 'en';
+  /** What is worked on: a circuit, or a model in the 3D workshop. */
+  thing?: 'circuit' | 'model';
 }>();
 const emit = defineEmits<{
   sound: []; try: [resume: boolean]; back: []; keep: []; stopSharing: []; hand: [up: boolean]; panel: []; leave: []; report: []; end: [];
 }>();
 const fr = computed(() => props.locale === 'fr');
+const thing = computed(() => (props.thing === 'model' ? { fr: 'modèle', Fr: 'Modèle', en: 'model', En: 'Model' } : { fr: 'montage', Fr: 'Montage', en: 'circuit', En: 'Circuit' }));
 
 const status = computed(() => {
   const say = (french: string, english: string) => (fr.value ? french : english);
   if (!props.connected) return say('Connexion…', 'Connecting…');
   if (props.stance === 'try') return say('Vous essayez sur votre copie. Le live continue.', 'You are trying on your copy. The live goes on.');
-  if (props.stance === 'share') return say('Tout le monde voit votre montage. L’instructeur peut le modifier.', 'Everyone sees your circuit. The instructor can change it.');
+  if (props.stance === 'share') return say(`Tout le monde voit votre ${thing.value.fr}. L’instructeur peut le modifier.`, `Everyone sees your ${thing.value.en}. The instructor can change it.`);
   if (props.hostAway) return say('L’instructeur a perdu la connexion. On l’attend…', 'The instructor lost the connection. Waiting…');
   if (props.paused) return say('Le live est en pause', 'The live is paused');
-  if (props.stance === 'control') return say('Vous avez la main sur le montage de l’instructeur', 'You have control of the instructor’s circuit');
-  if (props.sharing) return say(`Montage de ${props.sharing}`, `Circuit of ${props.sharing}`);
+  if (props.stance === 'control') return say(`Vous avez la main sur le ${thing.value.fr} de l’instructeur`, `You have control of the instructor’s ${thing.value.en}`);
+  if (props.sharing) return say(`${thing.value.Fr} de ${props.sharing}`, `${thing.value.En} of ${props.sharing}`);
   return say(`Avec ${props.author}`, `With ${props.author}`);
 });
 

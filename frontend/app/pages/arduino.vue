@@ -1314,7 +1314,11 @@ async function beginLive() {
 
 async function openLive(id: string) {
   try {
-    const live = await $fetch<{ canEnd: boolean }>(`/api/live/${encodeURIComponent(id)}`);
+    const live = await $fetch<{ canEnd: boolean; workshop: string }>(`/api/live/${encodeURIComponent(id)}`);
+    if (live.workshop === 'design') {
+      await navigateTo(localePath({ path: '/design', query: { live: id } }), { replace: true });
+      return;
+    }
     canEndLive.value = live.canEnd;
     course.live.join(id);
   } catch {
