@@ -78,9 +78,8 @@ v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : '
         <LayoutCreate class="mx-1" />
       </template>
 
-      <layout-lang-switch class="hidden lg:inline-flex" />
       <layout-color-switch class="hidden lg:inline-flex" />
-      <!-- On a small screen, the filters and these two settings share one menu. -->
+      <!-- On a small screen, the filters and the theme share one menu. -->
       <DsMenu align="end" :items="smallScreenItems">
         <DsButton class="lg:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
       </DsMenu>
@@ -122,7 +121,7 @@ import type { DsMenuItem } from '~/utils/ds';
 import type LayoutAccount from './account.vue';
 import type LayoutLogo from './logo.vue';
 
-const { t, locale, locales, setLocale } = useI18n();
+const { t } = useI18n();
 const colorMode = useColorMode();
 const localePath = useLocalePath();
 const route = useRoute();
@@ -196,11 +195,6 @@ function clearSearch() {
 
 const smallScreenItems = computed<DsMenuItem[][]>(() => [
   ...(isCatalogIndex.value ? [[{ label: t('catalog.filters.title'), icon: 'i-ri-equalizer-line', onSelect: () => { filtersOpen.value = !filtersOpen.value; } }]] : []),
-  locales.value.map(l => ({
-    label: l.name ?? l.code,
-    icon: l.code === locale.value ? 'i-ri-check-line' : 'i-ri-global-line',
-    onSelect: () => { void setLocale(l.code); },
-  })),
   [colorMode.value === 'dark'
     ? { label: t('header.light_mode'), icon: 'i-ri-sun-line', onSelect: () => { colorMode.preference = 'light'; } }
     : { label: t('header.dark_mode'), icon: 'i-ri-moon-line', onSelect: () => { colorMode.preference = 'dark'; } }],

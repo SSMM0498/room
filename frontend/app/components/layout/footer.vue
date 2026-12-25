@@ -8,7 +8,10 @@
       <nuxt-link class="hover:underline" :to="localePath('/terms')">{{ $t('footer.terms') }}</nuxt-link>
       <nuxt-link class="hover:underline" :to="localePath('/privacy')">{{ $t('footer.privacy') }}</nuxt-link>
     </nav>
-    <span class="hidden sm:inline text-gray-500">made with <span class="heart">❤️</span> by ssmm0498</span>
+    <div class="flex items-center gap-3 shrink-0">
+      <span class="hidden sm:inline text-gray-500">made with <span class="heart">❤️</span> by ssmm0498</span>
+      <layout-lang-switch class="h-5" />
+    </div>
   </footer>
 </template>
 
