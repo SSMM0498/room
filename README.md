@@ -61,7 +61,7 @@ make dev-compiler    # compilation, on :8200
 
 `make seed-backend` adds sample accounts and courses (local only: their passwords are public). To name an administrator, stop the backend, then `cd backend && go run . promote <e-mail>`.
 
-`yarn dev` listens on every network interface: on a network you do not trust, use `npx nuxt dev --host 127.0.0.1`.
+`yarn dev` only answers this computer. To try the site on a phone, use `yarn dev --host 0.0.0.0`, on a network you trust.
 
 ## Tests
 

@@ -14,6 +14,8 @@ import type { MontageCard, MontageDetail } from '#shared/types/school';
  */
 export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => boolean) {
   const user = useAuthUser();
+  const { t } = useI18n();
+  const toast = useToast();
   /** The montage of the account being edited, saved automatically. */
   const current = ref<MontageDetail | null>(null);
   /** Someone else's montage, opened as it is: saving it copies it. */
@@ -117,9 +119,18 @@ export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => b
     if (!target || !user.value || paused()) return;
     saving.value = true;
     try {
-      await $fetch(`/api/montages/${encodeURIComponent(target.id)}`, { method: 'PATCH', body: { circuit: montage.value } });
+      const saved = await $fetch<MontageDetail>(`/api/montages/${encodeURIComponent(target.id)}`, { method: 'PATCH', body: { circuit: montage.value } });
+      if (saved.status === 'review' && target.status !== 'review') {
+        toast.add({ title: t('community.changeHeld.title'), description: t('community.changeHeld.text'), color: 'warning' });
+      }
+      target.status = saved.status;
       lastError.value = null;
     } catch (error) {
+      const reasons = refusedReasons(error);
+      // Once, not at each save: the program is still being typed.
+      if (reasons && !lastError.value) {
+        toast.add({ title: t('community.changeRefused'), description: reasons.map(reason => t(`community.reasons.${reason}`)).join(' '), color: 'error' });
+      }
       lastError.value = getApiErrorMessage(error, 'save failed');
     } finally {
       saving.value = false;

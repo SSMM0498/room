@@ -5,6 +5,7 @@ import { CourseRecorder } from '~/lib/arduino/course/recorder';
 import { applyCircuitPatch, applyEvent, clone, diffCircuit, diffText } from '~/lib/arduino/course/state';
 import type { CourseEvent, CoursePeer, CoursePointer, CourseProgram, CourseState } from '~/lib/arduino/course/types';
 import { applyStep, dropLooseWires, MontageGuest, MontageOwner } from '~/lib/arduino/live/merge';
+import { recentPrograms } from '~/lib/arduino/live/protocol';
 import type { FromServer, LiveMessage, LiveOp, LiveRoomView, LiveStage, ToServer } from '~/lib/arduino/live/protocol';
 import { sendVoice, VoiceListener } from '~/lib/arduino/live/voice';
 import type { PublicUser } from '#shared/types/school';
@@ -284,7 +285,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     flushTimer = null;
     // The state already holds what was waiting.
     batch = [];
-    send({ m, stage: { ...recorder.current, rev: edits } });
+    const { state, programs } = recorder.current;
+    send({ m, stage: { state, programs: recentPrograms(programs, state), rev: edits } });
   }
 
   /** Someone changed this workshop from theirs. */

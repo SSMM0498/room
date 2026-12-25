@@ -56,6 +56,11 @@
       "no-chapters": "A long recording without chapters.",
       "new-account": "Your account is less than 24 hours old."
     },
+    "changeHeld": {
+      "title": "Change waiting for review",
+      "text": "An administrator has to look at it. Your content will be back online afterwards."
+    },
+    "changeRefused": "This change cannot be published.",
     "verdict": {
       "publish": {
         "title": "Published",

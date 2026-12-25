@@ -776,6 +776,30 @@
                     "rose",
                     "slate"
                 ]
+            },
+            {
+                "hidden": false,
+                "id": "number3417190095",
+                "max": null,
+                "min": 0,
+                "name": "recording_size",
+                "onlyInt": true,
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "number"
+            },
+            {
+                "hidden": false,
+                "id": "number3094427702",
+                "max": null,
+                "min": 0,
+                "name": "audio_size",
+                "onlyInt": true,
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "number"
             }
         ],
         "indexes": [

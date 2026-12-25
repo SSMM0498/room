@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicUser } from '#shared/types/school';
 import type { FromServer } from '~/lib/arduino/live/protocol';
-import { HOST_GRACE_MS, MAX_CONTROL, VOICE_BYTES } from '~/lib/arduino/live/protocol';
+import { HOST_GRACE_MS, MAX_CONTROL, MAX_PROGRAMS, VOICE_BYTES } from '~/lib/arduino/live/protocol';
 import { initialCourseState } from '~/lib/arduino/course/state';
 import { type LiveConnection, LiveRoom } from '../../server/utils/live-room';
 
@@ -156,5 +156,62 @@ describe('the room of a live', () => {
     room.leave(host);
     vi.advanceTimersByTime(HOST_GRACE_MS);
     expect(ended).toEqual(['finished']);
+  });
+
+  describe('what one person sends', () => {
+    const text = () => enter(null).last('hello')!.stage!.state.montage.code.text;
+    const flush = () => vi.advanceTimersByTime(1000);
+
+    it('cannot copy the program into itself', () => {
+      say(host, { m: 'ev', events: [{ t: 1, a: 'code', p: { o: -1, d: -1000, s: '' } }] });
+      say(host, { m: 'ev', events: [{ t: 1, a: 'code', p: { o: 0, d: -2, s: '' } }] });
+      expect(text()).toBe('ab');
+    });
+
+    it('cannot repeat the parts of the circuit', () => {
+      const part = { id: 'a', type: 'led', x: 0, y: 0, rot: 0 };
+      say(host, { m: 'ev', events: [{ t: 1, a: 'circuit', p: { ps: [part] } }] });
+      say(host, { m: 'ev', events: [{ t: 1, a: 'circuit', p: { po: ['a', 'a', 'a'] } }] });
+      expect(enter(null).last('hello')!.stage!.state.montage.parts).toHaveLength(1);
+    });
+
+    it('ends a live whose workshop grows without end', () => {
+      const viewer = enter(null);
+      for (let i = 0; i < 40 && !room.ended; i++) {
+        say(host, { m: 'ev', events: [{ t: i, a: 'code', p: { o: 0, d: 0, s: 'x'.repeat(100_000) } }] });
+        flush();
+      }
+      expect(room.ended).toBe(true);
+      expect(viewer.last('end')!.reason).toBe('finished');
+      expect(JSON.stringify(viewer.got).length).toBeLessThan(2_500_000);
+    });
+
+    it('goes on for hours of ordinary work', () => {
+      for (let i = 0; i < 2000; i++) {
+        say(host, { m: 'ev', events: [{ t: i, a: 'code', p: { o: 0, d: i ? 1000 : 0, s: 'y'.repeat(1000) } }, { t: i, a: 'sim:start', p: { program: 'p' } }, { t: i, a: 'sim:out', p: { s: 'z'.repeat(5000) } }] });
+        flush();
+      }
+      expect(room.ended).toBe(false);
+      expect(host.closed).toBe(false);
+    });
+
+    it('keeps the last programs only, and the one that runs', () => {
+      const program = { hex: ':00', flash: { used: 1, max: 2 }, ram: { used: 1, max: 2 } };
+      say(host, { m: 'prog', id: 'first', program });
+      say(host, { m: 'ev', events: [{ t: 1, a: 'sim:start', p: { program: 'first' } }] });
+      for (let i = 0; i < 40; i++) say(host, { m: 'prog', id: `p${i}`, program });
+      const kept = Object.keys(enter(null).last('hello')!.stage!.programs);
+      expect(kept).toHaveLength(MAX_PROGRAMS + 1);
+      expect(kept).toContain('first');
+      expect(kept).toContain('p39');
+    });
+
+    it('closes the connection of a visitor who sends a lot, and of an instructor who floods', () => {
+      const visitor = enter(null);
+      say(visitor, { m: 'say', text: 'x'.repeat(5000) });
+      expect(visitor.closed).toBe(true);
+      for (let i = 0; i < 10; i++) say(host, { m: 'op', op: 'x'.repeat(1_000_000) });
+      expect(host.closed).toBe(true);
+    });
   });
 });

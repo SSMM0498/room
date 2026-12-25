@@ -26,8 +26,10 @@ export const CONTENT_STATUSES: ContentStatus[] = ['draft', 'review', 'public', '
 export const COMMUNITY_DAILY_LIMIT = 3;
 /** Share of the duration that completes a course without checkpoints. */
 export const COMPLETION_SHARE = 0.95;
-/** Largest recording or voice file accepted. */
-export const MAX_RECORDING_BYTES = 512 * 1024 * 1024;
+/** Largest files accepted for a course. A minute weighs about 1 MB, nearly all of it the voice. */
+export const MAX_UPLOAD_BYTES = { recording: 32 * 1024 * 1024, audio: 200 * 1024 * 1024 };
+/** What the courses of one account may take on the server; administrators have no limit. */
+export const MAX_ACCOUNT_BYTES = 1024 * 1024 * 1024;
 /** Size of one piece of a chunked upload. */
 export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
 

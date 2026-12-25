@@ -6,3 +6,9 @@ export const getApiErrorMessage = (error: unknown, fallback: string): string => 
   const data = (error as { data?: { statusMessage?: string; message?: string } } | null)?.data;
   return data?.statusMessage || data?.message || fallback;
 };
+
+/** Why the server refused to change a content that is online (codes of `community.reasons`), or null for any other error. */
+export const refusedReasons = (error: unknown): string[] | null => {
+  const detail = (error as { data?: { data?: { code?: string; reasons?: string[] } } } | null)?.data?.data;
+  return detail?.code === 'refused' ? detail.reasons ?? [] : null;
+};

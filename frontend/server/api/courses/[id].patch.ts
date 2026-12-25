@@ -1,13 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
+import type { H3Event } from 'h3';
 import { LANGUAGES, LEVELS } from '#shared/types/school';
 
-/** Edits the details of a course or tutorial. `access` and `featured` are for administrators. */
+/** Edits the details of a course or tutorial. `access` and `featured` are for administrators.
+ * On a tutorial that is online, a new text goes through the pre-sort again. */
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!;
+  await requireUser(event);
+  const fields: Record<string, any> = await readBody(event) ?? {};
+  // The status is read once the body is here: the content may have been published meanwhile.
+  return await oneAtATime(`courses:${id}`, () => edit(event, id, fields));
+});
+
+async function edit(event: H3Event, id: string, fields: Record<string, any>) {
   const { pb, user, course } = await loadEditableCourse(event, id);
   const admin = isAdmin(user);
-
-  const fields: Record<string, any> = await readBody(event) ?? {};
   const data: Record<string, any> = {};
   if (typeof fields.title === 'string') {
     const title = fields.title.trim();
@@ -28,10 +35,13 @@ export default defineEventHandler(async (event) => {
 
   if (fields.color !== undefined) data.color = toCourseColor(fields.color) ?? '';
 
+  if (['title', 'description', 'prerequisites'].some(key => data[key] !== undefined && data[key] !== course[key])) {
+    Object.assign(data, await reviewEdit(pb, 'courses', user, course, data));
+  }
   if (Object.keys(data).length) await pb.collection('courses').update(course.id, data);
 
   if (admin && course.author !== user.id) {
     await audit(pb, user, 'course.update', { type: 'course', id: course.id }, { fields: Object.keys(data) });
   }
   return await reloadCourseEdit(pb, course.id);
-});
+}

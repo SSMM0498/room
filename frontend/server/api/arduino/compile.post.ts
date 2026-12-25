@@ -9,10 +9,6 @@ import { ARDUINO_MAX_CODE_BYTES } from '~~/shared/utils/arduino';
  * service cannot be reached.
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ board?: string; code?: string }>(event);
-  const board = body?.board ?? 'uno';
-  const code = typeof body?.code === 'string' ? body.code : '';
-
   const identity = await compileQuotaIdentity(event);
   const quota = consumeCompileQuota(identity.key, identity.limit);
   if (!quota.allowed) {
@@ -24,6 +20,9 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const body = await readBody<{ board?: string; code?: string }>(event);
+  const board = body?.board ?? 'uno';
+  const code = typeof body?.code === 'string' ? body.code : '';
   if (Buffer.byteLength(code, 'utf8') > ARDUINO_MAX_CODE_BYTES) {
     throw createError({ statusCode: 413, statusMessage: 'The sketch is larger than 100 KB' });
   }

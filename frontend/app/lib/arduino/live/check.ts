@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
-import type { LiveOp, LiveStage, LiveTouch } from './protocol';
+import { type LiveOp, type LiveStage, type LiveTouch, recentPrograms } from './protocol';
+import type { CourseProgram, CourseState } from '../course/types';
 import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
 
 /**
@@ -9,6 +10,8 @@ import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
 
 const MAX_CODE = 100_000;
 const MAX_BLOCKS = 500_000;
+/** The Uno holds 32 KB: about 91,000 characters of Intel HEX. */
+const MAX_PROGRAM = 100_000;
 const TYPES = new Set<string>(['arduino-uno', ...COMPONENT_CATALOG.map(item => item.type)]);
 
 const isObject = (value: unknown): value is Record<string, any> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,6 +111,12 @@ export function checkTouch(touch: unknown): LiveTouch | null {
   return { pointer: point, sel: Array.isArray(sel) && sel.length === 2 && sel.every(isNumber) ? [Number(sel[0]), Number(sel[1])] : null };
 }
 
+export function checkProgram(id: unknown, program: unknown): CourseProgram | null {
+  if (typeof id !== 'string' || !/^\w{1,20}$/.test(id) || !isObject(program) || typeof program.hex !== 'string' || program.hex.length > MAX_PROGRAM) return null;
+  const memory = (value: any) => ({ used: Number(value?.used) || 0, max: Number(value?.max) || 0 });
+  return { hex: program.hex, flash: memory(program.flash), ram: memory(program.ram) };
+}
+
 /** A whole workshop, sent when a live starts or when a learner shares their montage. */
 export function checkStage(stage: unknown): LiveStage | null {
   if (!isObject(stage) || !isObject(stage.state) || !isObject(stage.programs)) return null;
@@ -121,7 +130,13 @@ export function checkStage(stage: unknown): LiveStage | null {
   if (!parts || !wires || !blocks) return null;
   const code = { mode: blocks.mode, text: montage.code.text, ...(blocks.mode === 'blocks' ? { blocks: blocks.blocks } : {}) };
   const rev = isNumber(stage.rev) ? stage.rev : 0;
-  return { state: { ...state, montage: { format: 1, parts, wires, code } }, programs: stage.programs, rev } as LiveStage;
+  const clean = { ...state, montage: { format: 1, parts, wires, code } } as unknown as CourseState;
+  const programs: Record<string, CourseProgram> = {};
+  for (const [id, program] of Object.entries(recentPrograms(stage.programs, clean))) {
+    const checked = checkProgram(id, program);
+    if (checked) programs[id] = checked;
+  }
+  return { state: clean, programs, rev };
 }
 
 const EVENTS = new Set([
@@ -130,7 +145,25 @@ const EVENTS = new Set([
   'sim:serial', 'sim:reset', 'sim:clock', 'sim:view', 'sim:out',
 ]);
 
+const isOffset = (value: unknown) => isNumber(value) && Number.isInteger(value) && value >= 0;
+/** An order names each item once: repeated ones would multiply the circuit. */
+const isOrder = (value: unknown) => value === undefined || (Array.isArray(value) && new Set(value).size === value.length);
+
+/**
+ * The events the server applies to the montage it keeps. A small one must not make
+ * a large montage: a negative offset would copy the program into itself.
+ */
+function checkChange(event: Record<string, any>): boolean {
+  const { a, p } = event;
+  if (a === 'code') return isObject(p) && isOffset(p.o) && isOffset(p.d) && typeof p.s === 'string';
+  if (a === 'blocks') return checkBlocks(p) !== null;
+  if (a !== 'circuit') return true;
+  return isObject(p) && isOrder(p.po) && isOrder(p.wo)
+    && !!all(p.ps, MAX_PARTS, checkPart) && !!all(p.ws, MAX_WIRES, checkWire) && !!all(p.pd, MAX_PARTS, id) && !!all(p.wd, MAX_WIRES, id);
+}
+
 /** Events have the shape of a recording's: like a published recording, their content is the author's responsibility. */
 export function checkEvents(events: unknown): boolean {
-  return Array.isArray(events) && events.length <= 5000 && events.every(event => isObject(event) && EVENTS.has(event.a) && isNumber(event.t));
+  return Array.isArray(events) && events.length <= 5000
+    && events.every(event => isObject(event) && EVENTS.has(event.a) && isNumber(event.t) && checkChange(event));
 }

@@ -85,6 +85,19 @@ export type FromServer =
   | { m: 'error'; code: 'too-fast' | 'full' | 'refused' }
   | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' };
 
+/** What one message may weigh, from the instructor and from a learner. */
+export const MAX_HOST_BYTES = 4_000_000;
+export const MAX_GUEST_BYTES = 1_000_000;
+/** The compiled programs a room keeps: an event only ever names one of the last. */
+export const MAX_PROGRAMS = 10;
+
+/** The last programs, and the ones the workshop shows or runs. */
+export function recentPrograms(programs: Record<string, CourseProgram>, state: CourseState): Record<string, CourseProgram> {
+  const used = [state.sim?.program, state.compile?.ok ? state.compile.program : undefined];
+  const ids = Object.keys(programs);
+  return Object.fromEntries(ids.filter((id, index) => index >= ids.length - MAX_PROGRAMS || used.includes(id)).map(id => [id, programs[id]!]));
+}
+
 /** How many learners may have control at once, and people in a room. */
 export const MAX_CONTROL = 3;
 export const MAX_PEOPLE = 200;

@@ -1,3 +1,6 @@
+import type PocketBase from 'pocketbase';
+import type { RecordModel } from 'pocketbase';
+
 /**
  * Publishes a montage to the Community. It must contain something besides the
  * board and its program must compile; the pre-sort then publishes it, holds it
@@ -6,10 +9,16 @@
 export default defineEventHandler(async (event) => {
   const user = await requireVerified(event);
   const pb = await adminPb();
-  const montage = await loadOwnedMontage(pb, getRouterParam(event, 'id')!, user);
+  const id = getRouterParam(event, 'id')!;
+  await loadOwnedMontage(pb, id, user);
   const body = await readBody<{ visibility?: string; description?: string; themes?: string[] }>(event) ?? {};
   const visibility = body.visibility === 'unlisted' ? 'unlisted' : body.visibility === 'public' ? 'public' : null;
   if (!visibility) throw createError({ statusCode: 400, statusMessage: 'Visibility must be public or unlisted' });
+  return await oneAtATime(`montages:${id}`, () => publish(pb, user, id, body, visibility));
+});
+
+async function publish(pb: PocketBase, user: RecordModel, id: string, body: { description?: string; themes?: string[] }, visibility: 'public' | 'unlisted') {
+  const montage = await loadOwnedMontage(pb, id, user);
   if (montage.status === 'removed') throw createError({ statusCode: 403, statusMessage: 'This content was removed' });
   // An already published montage was counted when it was first published.
   if (!montage.published_at) await assertPublicationQuota(pb, user.id);
@@ -43,17 +52,7 @@ export default defineEventHandler(async (event) => {
 
   const description = typeof body.description === 'string' ? body.description.slice(0, 5000) : montage.description ?? '';
   const themes = body.themes !== undefined ? await checkedThemes(pb, body.themes) : montage.themes ?? [];
-  const result = await runPreSort({
-    title: montage.title,
-    description,
-    duration: 0,
-    chapterCount: 0,
-    partCount: partLines(circuit).length,
-    eventCount: 0,
-    texts: [code],
-    authorAgeMs: accountAgeMs(user.created),
-    subject: 'montage',
-  });
+  const result = await runPreSort(montageInput({ ...montage, description }, user.created));
 
   const data: Record<string, unknown> = { description, themes };
   if (result.verdict === 'publish') {
@@ -67,4 +66,4 @@ export default defineEventHandler(async (event) => {
   if (data.status === 'public' && !montage.published_at) await announcePublication(pb, 'montages', montage);
   if (data.status === 'review') await notifyAdmins(pb, { type: 'review', actor: user.id, title: montage.title, link: '/admin?tab=queue' });
   return result;
-});
+}

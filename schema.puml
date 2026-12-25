@@ -77,6 +77,8 @@ package "School" {
     moderation_note : text
     recording : file
     audio : file
+    recording_size : number
+    audio_size : number
     thumbnail : file
     published_at : date
     type : select

@@ -56,6 +56,11 @@
       "no-chapters": "Un long enregistrement sans chapitres.",
       "new-account": "Votre compte a moins de 24 heures."
     },
+    "changeHeld": {
+      "title": "Changement en attente de relecture",
+      "text": "Un administrateur doit le regarder. Votre contenu reviendra en ligne ensuite."
+    },
+    "changeRefused": "Ce changement ne peut pas être publié.",
     "verdict": {
       "publish": {
         "title": "Publié",

@@ -117,7 +117,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['me/export.get', 'account', 'me/export'],
   ['montages/[id].delete', 'owner', 'montages/:montage'],
   ['montages/[id].get', 'anyone', 'montages/:montage'],
-  ['montages/[id].patch', 'owner', 'montages/:montage', { description: 'Autre' }],
+  ['montages/[id].patch', 'owner', 'montages/:hidden', { description: 'Autre' }],
   ['montages/[id]/copy.post', 'account', 'montages/:montage/copy', {}],
   ['montages/[id]/publish.post', 'owner', 'montages/:montage/publish', {}],
   ['montages/[id]/status.post', 'author', 'montages/:montage/status', { status: 'archived' }],
@@ -425,5 +425,105 @@ describe('a live', () => {
     expect(await hello(null, '?host=1', forged)).toMatchObject({ you: null, host: false });
     // The same cookie, on an ordinary route.
     expect((await fetch(`${SITE}/api/me/contents`, { headers: { cookie: forged } })).status).toBe(401);
+  });
+});
+
+describe('a content that is online', () => {
+  const statusOf = async (collection: string, id: string) => (await pb.collection(collection).getOne(id)).status;
+
+  // The accounts of these tests are new: everything they publish goes to an administrator.
+  it('goes back to review when its author changes its text, and refuses some words', async () => {
+    ids.edited = await course('edited', { status: 'public', description: 'Une description assez longue' });
+    expect((await call('author', 'patch', 'courses/:edited', { title: 'casino' })).status).toBe(422);
+    expect(await statusOf('courses', ids.edited)).toBe('public');
+    expect((await call('author', 'patch', 'courses/:edited', { level: 'beginner' })).status).toBe(200);
+    expect(await statusOf('courses', ids.edited)).toBe('public');
+    expect((await call('admin', 'patch', 'courses/:edited', { title: 'Un autre titre' })).status).toBe(200);
+    expect(await statusOf('courses', ids.edited)).toBe('public');
+    expect((await call('author', 'patch', 'courses/:edited', { title: 'Encore un titre' })).status).toBe(200);
+    expect(await statusOf('courses', ids.edited)).toBe('review');
+  });
+
+  it('cannot be changed offline and put back', async () => {
+    ids.back = await course('back', { status: 'public', published_at: '2026-01-01 00:00:00.000Z' });
+    expect((await call('author', 'post', 'courses/:back/status', { status: 'draft' })).status).toBe(200);
+    await call('author', 'patch', 'courses/:back', { description: 'Voir https://example.com/' });
+    expect((await call('author', 'post', 'courses/:back/status', { status: 'public' })).status).toBe(200);
+    expect(await statusOf('courses', ids.back)).toBe('review');
+  });
+
+  it('is the same for a montage: its program counts, not the place of its parts', async () => {
+    ids.shown = (await pb.collection('montages').create({ title: 'Une lampe', owner: users.author.id, circuit, status: 'public' })).id;
+    const moved = { ...circuit, parts: [{ ...circuit.parts[0], x: 40 }] };
+    expect((await call('author', 'patch', 'montages/:shown', { circuit: moved })).status).toBe(200);
+    expect(await statusOf('montages', ids.shown)).toBe('public');
+    expect((await call('author', 'patch', 'montages/:shown', { circuit: { ...circuit, code: { text: '// casino' } } })).status).toBe(422);
+    expect((await call('author', 'patch', 'montages/:shown', { circuit: { ...circuit, code: { text: 'int a;' } } })).status).toBe(200);
+    expect(await statusOf('montages', ids.shown)).toBe('review');
+  });
+});
+
+describe('the files of a course', () => {
+  const start = (id: string, file: string, size: number) => call('author', 'post', `courses/${id}/upload/start`, { file, size });
+  const put = (id: string, upload: string, offset: number, bytes: Uint8Array<ArrayBuffer>) => fetch(`${SITE}/api/courses/${id}/upload/${upload}?offset=${offset}`, {
+    method: 'PUT', headers: { cookie: cookies.author!, 'content-type': 'application/octet-stream' }, body: bytes,
+  });
+
+  it('arrive whole, are measured, and send a course that is online back to review', async () => {
+    const id = await course('sent', { status: 'public' });
+    const bytes = new Uint8Array(await recording().arrayBuffer());
+    const { uploadId } = JSON.parse((await start(id, 'recording', bytes.length)).text);
+    // The same piece twice at once: one is written, the other is told where things stand.
+    const answers = await Promise.all([put(id, uploadId, 0, bytes), put(id, uploadId, 0, bytes)]);
+    expect(answers.map(answer => answer.status).sort()).toEqual([200, 409]);
+    expect((await call('author', 'post', `courses/${id}/upload/${uploadId}/finish`)).status).toBe(200);
+    const saved = await pb.collection('courses').getOne(id);
+    expect([saved.recording_size, saved.duration, saved.status]).toEqual([bytes.length, 20_000, 'review']);
+    expect((await call('author', 'get', `courses/${id}/recording`)).text).toContain(TEXT);
+
+    const voice = new Uint8Array(await new Blob([new Uint8Array([0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6D]), new Uint8Array(500)]).arrayBuffer());
+    const second = JSON.parse((await start(id, 'audio', voice.length)).text);
+    expect((await put(id, second.uploadId, 0, voice)).status).toBe(200);
+    expect((await call('author', 'post', `courses/${id}/upload/${second.uploadId}/finish`)).status).toBe(200);
+    expect((await pb.collection('courses').getOne(id)).audio_size).toBe(voice.length);
+  });
+
+  it('may not pass the space of the account, uploads under way included', async () => {
+    const MB = 1024 * 1024;
+    const [one, two] = [await course('big-one', { status: 'draft', audio_size: 700 * MB }), await course('big-two', { status: 'draft' })];
+    expect((await start(two, 'recording', 33 * MB)).status).toBe(413);
+    expect((await start(two, 'audio', 201 * MB)).status).toBe(413);
+    // Sent together: 700 + 200 fit in 1024, 700 + 200 + 200 do not. A file that replaces another does not count twice.
+    const three = await course('big-three', { status: 'draft' });
+    expect((await Promise.all([start(two, 'audio', 200 * MB), start(three, 'audio', 200 * MB)])).map(answer => answer.status).sort()).toEqual([200, 413]);
+    expect((await start(one, 'audio', 200 * MB)).status).toBe(200);
+  });
+});
+
+describe('what is too large', () => {
+  it('is refused before it is read', async () => {
+    const body = JSON.stringify({ code: 'x'.repeat(5_000_000) });
+    const send = (address: string, init: object) => fetch(`${SITE}/api/${address}`, { method: 'POST', headers: { 'content-type': 'application/json' }, ...init }).then(answer => answer.status, () => 0);
+    // The connection may be closed while the rest is being sent.
+    expect([413, 0]).toContain(await send('arduino/compile', { body }));
+    expect([413, 0]).toContain(await send('auth/login', { body }));
+    expect(await send('auth/login', { body: new Blob(['{}']).stream(), duplex: 'half' })).toBe(411);
+  });
+
+  it('closes the connection to a live', async () => {
+    await startLive();
+    const closed = (who: Who, bytes: number, query = '') => new Promise<number>((done) => {
+      const socket = new WebSocketClient(`${SITE.replace('http', 'ws')}/api/live/${ids.live}/socket${query}`, { headers: cookies[who] ? { cookie: cookies[who] } : {} });
+      socket.once('message', () => socket.send('x'.repeat(bytes)));
+      socket.on('close', done);
+      socket.on('error', () => undefined);
+      setTimeout(() => { done(0); socket.close(); }, 4000).unref();
+    });
+    // More than an instructor may send: refused while it arrives, without being kept.
+    expect(await closed('author', 5_000_000, '?host=1')).not.toBe(0);
+    expect(await closed('visitor', 60_000_000)).not.toBe(0);
+    expect(await closed('visitor', 5000)).not.toBe(0);
+    expect(await closed('learner', 2_000_000)).not.toBe(0);
+    expect(await closed('learner', 50)).toBe(0);
   });
 });

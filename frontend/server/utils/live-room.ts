@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import type { PublicUser } from '#shared/types/school';
 import { applyEvent } from '../../app/lib/arduino/course/state';
-import type { CourseEvent, CourseProgram } from '../../app/lib/arduino/course/types';
-import { checkEvents, checkOp, checkStage, checkTouch } from '../../app/lib/arduino/live/check';
+import type { CourseEvent } from '../../app/lib/arduino/course/types';
+import { checkEvents, checkOp, checkProgram, checkStage, checkTouch } from '../../app/lib/arduino/live/check';
 import {
   type FromServer, HOST_GRACE_MS, type LiveMessage, type LivePerson, type LiveRoomView, type LiveStage,
-  MAX_CONTROL, MAX_MESSAGE_CHARS, MAX_PEOPLE, VOICE_BYTES,
+  MAX_CONTROL, MAX_GUEST_BYTES, MAX_HOST_BYTES, MAX_MESSAGE_CHARS, MAX_PEOPLE, recentPrograms, VOICE_BYTES,
 } from '../../app/lib/arduino/live/protocol';
 
 /**
@@ -33,14 +33,21 @@ export interface LiveRoomOptions {
 
 type EndReason = Extract<FromServer, { m: 'end' }>['reason'];
 
-const MAX_HOST_BYTES = 4_000_000;
-const MAX_GUEST_BYTES = 1_000_000;
-const MAX_PROGRAMS = 30;
-const MAX_PROGRAM_CHARS = 200_000;
+/** The workshop kept for those who join. A real one, blocks and serial monitor included, stays well under. */
+const MAX_STATE_CHARS = 1_500_000;
+/** The workshop is measured again each time this much has been added to it. */
+const MEASURE_EVERY_CHARS = 250_000;
+/** What someone may send at once, and then every second: whole programs and blocks fit in it. */
+const BURST_CHARS = 8_000_000;
+const CHARS_PER_SECOND = 1_000_000;
+/** A visitor's browser sends nothing. */
+const MAX_VISITOR_CHARS = 1000;
 const KEPT_MESSAGES = 200;
 const SAY_INTERVAL_MS = 1500;
 /** Messages a learner may send in a second: their pointer alone takes twenty. */
 const GUEST_PER_SECOND = 80;
+/** The instructor's browser groups its events, and sends 25 packets of voice a second. */
+const HOST_PER_SECOND = 300;
 /** Colours of the pointers. */
 const COLOURS = 6;
 
@@ -58,6 +65,8 @@ export class LiveRoom {
   private readonly now: () => number;
   private host: LiveConnection | null = null;
   private stage: LiveStage | null = null;
+  /** Characters received since the stage was last measured. */
+  private unmeasured = 0;
   private opened = false;
   private paused = false;
   private readonly members = new Map<string, Member>();
@@ -70,7 +79,7 @@ export class LiveRoom {
   private colours = 0;
   private grace: ReturnType<typeof setTimeout> | null = null;
   private roomTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly rates = new WeakMap<LiveConnection, { second: number; count: number; saidAt: number }>();
+  private readonly rates = new WeakMap<LiveConnection, { second: number; count: number; saidAt: number; room: number; at: number }>();
 
   constructor(options: LiveRoomOptions) {
     this.options = options;
@@ -85,6 +94,10 @@ export class LiveRoom {
 
   get isOpen(): boolean {
     return this.opened && !this.ended;
+  }
+
+  isHost(connection: LiveConnection): boolean {
+    return connection === this.host;
   }
 
   get viewers(): number {
@@ -165,11 +178,19 @@ export class LiveRoom {
   receive(connection: LiveConnection, data: string | Uint8Array): void {
     if (this.ended) return;
     const isHost = connection === this.host;
+    const size = typeof data === 'string' ? data.length : data.byteLength;
+    if (!isHost && !connection.user) {
+      // A visitor without an account only watches.
+      if (size > MAX_VISITOR_CHARS || !this.withinRate(connection, size, GUEST_PER_SECOND)) connection.close();
+      return;
+    }
+    // Counted before it is read: reading is what costs.
+    if (!this.withinRate(connection, size, isHost ? HOST_PER_SECOND : GUEST_PER_SECOND)) return;
     if (typeof data !== 'string') {
       if (isHost && !this.paused && data.byteLength === VOICE_BYTES) this.toViewers(data);
       return;
     }
-    if (data.length > (isHost ? MAX_HOST_BYTES : MAX_GUEST_BYTES)) return;
+    if (size > (isHost ? MAX_HOST_BYTES : MAX_GUEST_BYTES)) return;
     let message: any;
     try {
       message = JSON.parse(data);
@@ -177,19 +198,18 @@ export class LiveRoom {
       return;
     }
     if (!message || typeof message !== 'object') return;
-    if (isHost) return this.fromHost(message);
+    if (isHost) return this.fromHost(message, size);
     const member = connection.user && this.members.get(connection.user.id);
-    // A visitor without an account only watches.
     if (!member || member.connection !== connection) return;
-    if (!this.withinRate(connection)) return;
     this.fromMember(member, connection, message);
   }
 
-  private fromHost(message: any): void {
+  private fromHost(message: any, size: number): void {
     switch (message.m) {
       case 'open': {
         const stage = checkStage(message.stage);
         if (!stage) return;
+        if (!this.keeps(stage)) return this.end('finished');
         this.stage = stage;
         this.toViewers({ m: 'open', stage });
         if (!this.opened) {
@@ -210,17 +230,15 @@ export class LiveRoom {
         } catch {
           return;
         }
+        this.unmeasured += size;
+        if (this.unmeasured > MEASURE_EVERY_CHARS && !this.keeps(this.stage)) return this.end('finished');
         this.toViewers({ m: 'ev', events, ...(typeof message.ack === 'string' ? { ack: message.ack } : {}) });
         break;
       }
       case 'prog': {
-        const program = checkProgram(message);
+        const program = checkProgram(message.id, message.program);
         if (!this.stage || !program) return;
-        const { programs } = this.stage;
-        programs[message.id] = program;
-        // Only the last ones can still be named by an event to come.
-        const ids = Object.keys(programs);
-        if (ids.length > MAX_PROGRAMS) Reflect.deleteProperty(programs, ids[0]!);
+        this.stage.programs = recentPrograms({ ...this.stage.programs, [message.id]: program }, this.stage.state);
         this.toViewers({ m: 'prog', id: message.id, program });
         break;
       }
@@ -306,7 +324,7 @@ export class LiveRoom {
         }
         break;
       case 'prog': {
-        const program = checkProgram(message);
+        const program = checkProgram(message.id, message.program);
         if (sharing && program) this.send(this.host, { m: 'share-prog', id: message.id, program });
         break;
       }
@@ -381,18 +399,27 @@ export class LiveRoom {
     return true;
   }
 
-  private withinRate(connection: LiveConnection): boolean {
-    const second = Math.floor(this.now() / 1000);
-    const rate = this.rates.get(connection) ?? { second, count: 0, saidAt: -Infinity };
+  /** Whether the workshop is still of a size that can be kept and sent to each person who joins. */
+  private keeps(stage: LiveStage): boolean {
+    this.unmeasured = 0;
+    return JSON.stringify(stage.state).length <= MAX_STATE_CHARS;
+  }
+
+  private withinRate(connection: LiveConnection, size: number, perSecond: number): boolean {
+    const now = this.now();
+    const second = Math.floor(now / 1000);
+    const rate = this.rates.get(connection) ?? { second, count: 0, saidAt: -Infinity, room: BURST_CHARS, at: now };
+    rate.room = Math.min(BURST_CHARS, rate.room + (now - rate.at) * CHARS_PER_SECOND / 1000) - size;
+    rate.at = now;
     if (rate.second !== second) {
       rate.second = second;
       rate.count = 0;
     }
     rate.count++;
     this.rates.set(connection, rate);
-    if (rate.count <= GUEST_PER_SECOND) return true;
-    // A step that never gets its answer would block this learner: start their connection again.
-    if (rate.count === GUEST_PER_SECOND + 1) connection.close();
+    if (rate.count <= perSecond && rate.room >= 0) return true;
+    // Something lost would leave the two sides different: start this connection again.
+    connection.close();
     return false;
   }
 
@@ -455,11 +482,4 @@ export class LiveRoom {
     const data = JSON.stringify(message);
     for (const connection of this.everyone()) connection.send(data);
   }
-}
-
-function checkProgram(message: any): CourseProgram | null {
-  const { id, program } = message;
-  if (typeof id !== 'string' || !/^\w{1,20}$/.test(id) || !program || typeof program.hex !== 'string' || program.hex.length > MAX_PROGRAM_CHARS) return null;
-  const memory = (value: any) => ({ used: Number(value?.used) || 0, max: Number(value?.max) || 0 });
-  return { hex: program.hex, flash: memory(program.flash), ram: memory(program.ram) };
 }

@@ -165,7 +165,7 @@ v-else-if="course?.status === 'review'" color="warning" icon="i-ri-time-line" :t
 <script setup lang="ts">
 import type { CourseCard, CourseColor, CourseEdit, Language, Level, PreSortResponse, SessionUser, Theme } from '#shared/types/school';
 import { COURSE_COLORS, LANGUAGES, LEVELS } from '#shared/types/school';
-import { getApiErrorMessage } from '~/utils/api-error';
+import { getApiErrorMessage, refusedReasons } from '~/utils/api-error';
 
 type StepId = 'info' | 'montage' | 'recording' | 'checkpoints' | 'publish';
 const STEP_IDS: StepId[] = ['info', 'montage', 'recording', 'checkpoints', 'publish'];
@@ -177,6 +177,7 @@ const router = useRouter();
 const localePath = useLocalePath();
 const user = useAuthUser() as Ref<SessionUser | null>;
 const api = useAuthorContents();
+const toast = useToast();
 useHead({ title: t('community.publish.title') });
 
 const isAdminUser = computed(() => user.value?.role === 'admin');
@@ -274,7 +275,10 @@ async function run(action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
-    problem.value = getApiErrorMessage(error, t('community.error'));
+    const reasons = refusedReasons(error);
+    problem.value = reasons
+      ? [t('community.changeRefused'), ...reasons.map(reason => t(`community.reasons.${reason}`))].join(' ')
+      : getApiErrorMessage(error, t('community.error'));
   } finally {
     busy.value = false;
   }
@@ -309,7 +313,11 @@ async function saveInfo() {
       ...(isAdminUser.value && form.kind === 'course' ? { access: form.access } : {}),
     };
     if (course.value) {
+      const before = course.value.status;
       course.value = await api.update(course.value.id, body);
+      if (course.value.status === 'review' && before !== 'review') {
+        toast.add({ title: t('community.changeHeld.title'), description: t('community.changeHeld.text'), color: 'warning' });
+      }
       await goTo('montage');
     } else {
       const created = await api.create({ ...body, kind: form.kind });

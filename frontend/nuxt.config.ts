@@ -24,7 +24,8 @@ export default defineNuxtConfig({
     // For the pages rendered on Vercel; the browsers' requests take the route below.
     ...(API_ORIGIN ? { '/api/**': { proxy: `${API_ORIGIN}/api/**` } } : {}),
   },
-  devtools: { enabled: true },
+  // Any page open in the browser could send commands to the version this Nuxt comes with.
+  devtools: { enabled: false },
 
   app: {
     head: {
@@ -113,7 +114,8 @@ export default defineNuxtConfig({
     } : {}),
   },
   devServer: {
-    host: '0.0.0.0',
+    // This computer only: the development server gives access to the files of the project.
+    host: '127.0.0.1',
     port: Number(process.env.NUXT_PORT) || 5555,
   },
   runtimeConfig: {
