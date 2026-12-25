@@ -25,3 +25,6 @@ WORKSPACE.md
 
 # Local dev workspace checkout (embedded repo)
 /workspace/
+
+# macOS
+.DS_Store
