@@ -314,8 +314,8 @@ export function voicePieces(recording: Pick<CourseRecording, 'voice' | 'duration
   return recording.voice ?? [{ o: 0, l: size, from: 0, at: 0, d: recording.duration }];
 }
 
-function spliceVoice(
-  course: CourseRecording,
+export function spliceVoice(
+  course: Pick<CourseRecording, 'voice' | 'duration'>,
   voices: { course: VoiceSource | null; take: VoiceSource | null },
   cut: { start: number; end: number; length: number },
 ): { pieces: VoicePiece[]; audio: RetakeResult['audio'] } {

@@ -11,7 +11,7 @@ export function useCourseWatch(course: MaybeRefOrGetter<CourseDetail | null>) {
   const watchUrl = computed(() => {
     const c = toValue(course);
     if (!c?.recording) return null;
-    return localePath({ path: '/arduino', query: { course: c.id, ...(resuming.value ? { t: progress.value!.position } : {}) } });
+    return localePath({ path: workshopPath(c.workshop), query: { course: c.id, ...(resuming.value ? { t: progress.value!.position } : {}) } });
   });
   const watchLabel = computed(() => {
     if (resuming.value) return t('catalog.course.resume');

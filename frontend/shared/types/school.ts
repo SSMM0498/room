@@ -100,6 +100,8 @@ export interface CourseCard {
   kind: CourseKind;
   /** Format: recorded course, or replay of a live. */
   type: CourseType;
+  /** The workshop that plays it. */
+  workshop: Workshop;
   access: Access;
   status: ContentStatus;
   level: Level | null;

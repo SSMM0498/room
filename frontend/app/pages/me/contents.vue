@@ -12,7 +12,7 @@
     <div v-else class="flex flex-col gap-3">
       <article v-for="row in rows" :key="`${row.type}-${row.id}`" class="flex flex-wrap items-center gap-x-5 gap-y-4 rounded-card bg-default dark:bg-elevated shadow-card p-5">
         <span class="grid place-items-center size-12 rounded-full shrink-0" :style="{ backgroundColor: row.style.bg, color: row.style.ink }">
-          <Icon :name="row.type === 'course' ? 'i-ri-slideshow-line' : 'i-ri-cpu-line'" class="size-6" />
+          <Icon :name="row.icon" class="size-6" />
         </span>
         <div class="flex flex-col gap-1.5 grow basis-64 min-w-0">
           <h2 class="text-lg font-extrabold leading-tight break-words">{{ row.title }}</h2>
@@ -31,7 +31,7 @@
           <DsButton v-if="row.type === 'course' && row.status !== 'removed'" color="neutral" :to="localePath(`/publish?id=${row.id}`)">
             {{ $t('community.dashboard.edit') }}
           </DsButton>
-          <DsButton v-else-if="row.type === 'montage'" color="neutral" :aria-label="$t('community.montages.open')" :to="localePath(`/arduino?montage=${row.id}`)">
+          <DsButton v-else-if="row.type === 'montage'" color="neutral" :aria-label="$t('community.montages.open')" :to="localePath(row.open)">
             {{ $t('community.montages.openShort') }}
           </DsButton>
           <DsMenu v-if="menuOf(row).length" :items="menuOf(row)" align="end">
@@ -68,6 +68,9 @@ import { getApiErrorMessage } from '~/utils/api-error';
 interface Row {
   type: 'course' | 'montage';
   id: string;
+  /** Where a montage opens: its workshop. */
+  open: string;
+  icon: string;
   title: string;
   status: ContentStatus;
   everPublished: boolean;
@@ -96,11 +99,11 @@ const tabs = computed(() => [
 
 const allRows = computed<Row[]>(() => [
   ...(data.value?.courses ?? []).map<Row>(c => ({
-    type: 'course', id: c.id, title: c.title, status: c.status, everPublished: !!c.published_at,
+    type: 'course', id: c.id, open: '', icon: 'i-ri-slideshow-line', title: c.title, status: c.status, everPublished: !!c.published_at,
     link: `/catalog/course/${c.slug}`, stats: c.stats, updated: c.created, style: courseStyle(c),
   })),
   ...(data.value?.montages ?? []).map<Row>(m => ({
-    type: 'montage', id: m.id, title: m.title, status: m.status, everPublished: !!m.published_at,
+    type: 'montage', id: m.id, open: montagePath(m), icon: workshopIcon(m.workshop), title: m.title, status: m.status, everPublished: !!m.published_at,
     link: `/montage/${m.id}`, stats: null, updated: m.updated, style: themeStyle(m.themes[0] ?? m.title),
   })),
 ].sort((a, b) => b.updated.localeCompare(a.updated)));

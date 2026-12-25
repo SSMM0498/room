@@ -204,7 +204,7 @@ const { data: themes } = await useFetch<Theme[]>('/api/themes', { default: () =>
 const preview = computed<CourseCard>(() => ({
   id: course.value?.id ?? '', slug: course.value?.slug ?? '', status: course.value?.status ?? 'draft',
   title: form.title.trim() || t('community.publish.untitled'), description: form.description,
-  kind: form.kind, type: course.value?.type ?? 'single', access: form.access, board: 'uno',
+  kind: form.kind, type: course.value?.type ?? 'single', workshop: course.value?.workshop ?? 'arduino', access: form.access, board: 'uno',
   level: form.level === 'none' ? null : form.level as Level, language: form.language === 'none' ? null : form.language as Language,
   themes: form.themes.flatMap(id => themes.value.find(theme => theme.id === id) ?? []),
   duration: course.value?.duration ?? 0, color: form.color, featured: false,

@@ -8,3 +8,8 @@ export function montagePath(montage: { id: string; workshop: Workshop }): string
 export function workshopIcon(workshop: Workshop): string {
   return workshop === 'design' ? 'i-ri-box-3-line' : 'i-ri-cpu-line';
 }
+
+/** The page of the workshop that plays a course: `/arduino` or `/design`. */
+export function workshopPath(workshop: Workshop | undefined): string {
+  return workshop === 'design' ? '/design' : '/arduino';
+}

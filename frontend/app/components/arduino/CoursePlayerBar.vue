@@ -338,7 +338,7 @@
           icon="i-heroicons-hand-raised"
           data-testid="course-take-control"
           :title="canTakeControl
-            ? (fr ? 'Recevoir une copie du montage et du programme à cet instant' : 'Get a copy of the circuit and the program at this instant')
+            ? (takeControlTitle ?? (fr ? 'Recevoir une copie du montage et du programme à cet instant' : 'Get a copy of the circuit and the program at this instant'))
             : (fr ? 'Un compte est nécessaire pour reprendre la main' : 'An account is needed to take control')"
           @click="emit('take-control')"
         >
@@ -383,7 +383,7 @@ const props = defineProps<{
   rate: number;
   simBehind: boolean;
   chapters: CourseChapter[];
-  attempts: StoredAttempt[];
+  attempts: Array<Pick<StoredAttempt, 'id' | 't' | 'savedAt'>>;
   canEditChapters: boolean;
   /** Its chapters can be recorded again one by one. */
   canRetake: boolean;
@@ -403,6 +403,8 @@ const props = defineProps<{
   previewUntil: number | null;
   /** A course of the school has comments; a recording kept in this browser has none. */
   hasComments: boolean;
+  /** What taking control gives, when it is not a circuit and a program. */
+  takeControlTitle?: string;
 }>();
 
 const emit = defineEmits<{

@@ -55,5 +55,5 @@ onMounted(() => { void loadBookmarks(); });
 
 const share = (c: Started) => (c.duration ? Math.min(100, Math.round((c.progress.furthest / c.duration) * 100)) : 0);
 const resumeUrl = (c: Started) =>
-  localePath({ path: '/arduino', query: { course: c.id, ...(c.progress.position > 0 ? { t: c.progress.position } : {}) } });
+  localePath({ path: workshopPath(c.workshop), query: { course: c.id, ...(c.progress.position > 0 ? { t: c.progress.position } : {}) } });
 </script>

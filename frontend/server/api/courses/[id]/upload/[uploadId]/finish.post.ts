@@ -27,8 +27,10 @@ export default defineEventHandler(async (event) => {
         }
         throw error;
       }
-      const { duration, chapters, checkpoints, parts } = summary;
+      const { duration, chapters, checkpoints, parts, workshop } = summary;
       const review = await reviewEdit(pb, 'courses', user, course, { duration, chapters, checkpoints, parts });
+      // The recording says which workshop plays the course.
+      form.append('workshop', workshop);
       form.append('duration', String(duration));
       form.append('chapters', JSON.stringify(chapters));
       form.append('checkpoints', JSON.stringify(checkpoints));

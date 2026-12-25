@@ -137,10 +137,22 @@ import {
 } from '~/lib/arduino/course/checkpoints';
 import { getCatalogItem } from '~/lib/arduino/parts';
 
+/** What the panel reads of a checkpoint, in either workshop. */
+interface ShownCheckpoint {
+  id: string;
+  title: string;
+  instruction: string;
+  checks: unknown[];
+  quiz?: CourseCheckpoint['quiz'];
+  hints: string[];
+}
+
 const props = defineProps<{
-  checkpoint: CourseCheckpoint;
+  checkpoint: ShownCheckpoint;
   state: 'open' | 'passed' | 'skipped';
-  result: CheckpointResult | null;
+  result: { ok: boolean; outcomes: Array<{ ok: boolean; message: string }>; quiz?: CheckpointResult['quiz'] } | null;
+  /** What will be checked, in plain words. Left out, it is read from the checks of an Arduino course. */
+  planned?: string[];
   verifying: boolean;
   hintsShown: number;
   trying: boolean;
@@ -192,7 +204,9 @@ function describe(check: CheckpointCheck): string {
 }
 
 const plannedChecks = computed(() => {
+  if (props.planned) return props.planned;
+  const checks = props.checkpoint.checks as CheckpointCheck[];
   const order = [...MONTAGE_KINDS, ...PROGRAM_KINDS, ...BEHAVIOUR_KINDS];
-  return [...props.checkpoint.checks].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(describe);
+  return [...checks].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(describe);
 });
 </script>

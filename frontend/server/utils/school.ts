@@ -173,6 +173,7 @@ export function toCourseCard(course: RecordModel, stats?: CourseStats): CourseCa
     description: course.description ?? '',
     kind: course.kind,
     type: course.type || 'single',
+    workshop: course.workshop === 'design' ? 'design' : 'arduino',
     access: course.access === 'premium' ? 'premium' : 'free',
     status: course.status,
     level: course.level || null,

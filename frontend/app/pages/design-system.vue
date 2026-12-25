@@ -222,7 +222,7 @@ const author = { id: 'u1', username: 'room', name: 'rOOm courses', face: default
 function make(over: Partial<CourseCard>): CourseCard {
   return {
     id: Math.random().toString(36).slice(2), slug: 'demo', title: 'Course', description: '',
-    kind: 'course', type: 'single', access: 'free', status: 'public', level: 'beginner',
+    kind: 'course', type: 'single', workshop: 'arduino', access: 'free', status: 'public', level: 'beginner',
     language: 'en', board: 'uno', themes: [], duration: 900000, author, color: null,
     featured: false, published_at: '2023-05-20', created: '2023-05-20',
     stats: { learners: 1200, completed: 0, useful: 0, notUseful: 0 }, ...over,

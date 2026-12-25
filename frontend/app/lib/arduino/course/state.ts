@@ -55,9 +55,9 @@ export function normalizeInitialState(initial: CourseState): CourseState {
 
 // ------------------------------------------------------------------ Circuit
 
-interface Identified { id: string }
+export interface Identified { id: string }
 
-function diffList<T extends Identified>(before: T[], after: T[]): { set: T[]; del: string[]; order: string[] | null } {
+export function diffList<T extends Identified>(before: T[], after: T[]): { set: T[]; del: string[]; order: string[] | null } {
   const previous = new Map(before.map(item => [item.id, JSON.stringify(item)]));
   const kept = new Set(after.map(item => item.id));
   const set = after.filter(item => previous.get(item.id) !== JSON.stringify(item));
@@ -74,7 +74,7 @@ function diffList<T extends Identified>(before: T[], after: T[]): { set: T[]; de
   return { set, del, order: sameOrder ? null : wanted };
 }
 
-function patchList<T extends Identified>(list: T[], set?: T[], del?: string[], order?: string[]): T[] {
+export function patchList<T extends Identified>(list: T[], set?: T[], del?: string[], order?: string[]): T[] {
   let next = list;
   if (del?.length) {
     const removed = new Set(del);

@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     title: course.title as string,
     kind: course.kind as 'course' | 'tutorial',
     status: course.status as string,
+    workshop: workshopOf(course),
     recording: course.recording ? `/api/courses/${course.id}/recording` : null,
     audio: audio ? `/api/courses/${course.id}/audio` : null,
     previewUntil,
