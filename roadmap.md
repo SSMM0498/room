@@ -21,7 +21,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Account e-mails written in English and French
 * [x] Schools, multi-language IDE, terminals and Kubernetes workspaces removed
 * [x] Administrator password removed from `backend/cmd/seed`, which now reads it from the environment
-* [ ] **Security:** change that password wherever it is used (PocketBase, object storage): it stays in the public Git history
+* [x] That password, still in the public Git history, replaced on the local PocketBase by a random one
+* [ ] **Security:** replace it too on any server online, and on any other service where it was used
 * [x] Sample data script (`make seed-backend`) rewritten for the school, local only
 * [ ] Set up a real e-mail sending service (SMTP)
 * [ ] Bring the docs up to date: `README.md`, `CLAUDE.md`, `schema.puml` and `backend/schema/collections.json` still describe the old product
