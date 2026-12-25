@@ -3,15 +3,15 @@
        the header and pushes the columns down. Opened by the header button. -->
   <div id="catalog-filters" class="panel" :class="{ open }" :inert="!open">
     <div class="min-h-0 overflow-hidden">
-      <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-default bg-default max-sm:grid max-sm:grid-cols-2">
+      <div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-default bg-default max-sm:grid max-sm:grid-cols-2">
         <DsTabs
           class="max-sm:col-span-2" :model-value="filters.boardShelf || ALL" :items="shelfItems" :content="false"
           @update:model-value="setFilters({ shelf: clean($event) })" />
         <DsSelect
-          v-for="select in selects" :key="select.key" class="w-full sm:flex-1 sm:min-w-28 sm:max-w-38" :aria-label="$t(`catalog.filters.${select.key}`)"
+          v-for="select in selects" :key="select.key" class="w-full sm:w-38" :aria-label="$t(`catalog.filters.${select.key}`)"
           :model-value="filters[select.key] || ALL" :items="select.items" @update:model-value="setFilters({ [select.key]: clean($event) })" />
         <DsSelect
-          class="w-full sm:flex-1 sm:min-w-28 sm:max-w-38" :aria-label="$t('catalog.filters.sort')" :model-value="filters.sort" :items="sortItems"
+          class="w-full sm:w-38" :aria-label="$t('catalog.filters.sort')" :model-value="filters.sort" :items="sortItems"
           @update:model-value="setFilters({ sort: $event === 'recent' ? null : String($event) })" />
         <!-- An icon alone, so that the filters keep to one row on a laptop. -->
         <DsButton

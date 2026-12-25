@@ -123,7 +123,11 @@ const DEG = 180 / Math.PI;
 let renderer: THREE.WebGLRenderer | null = null;
 let observer: ResizeObserver | null = null;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 1, 20_000);
+// The angle of the view. On a screen higher than wide it opens, so that a course
+// recorded on a computer keeps its objects on a phone.
+const FOV = 40;
+const LEAST_ASPECT = 1.25;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 20_000);
 camera.up.set(0, 0, 1);
 camera.position.set(140, -210, 170);
 let orbit: OrbitControls | null = null;
@@ -588,7 +592,7 @@ function fit(ids?: string[]) {
   }
   if (box.isEmpty()) box.set(new THREE.Vector3(-props.plate / 2.6, -props.plate / 2.6, 0), new THREE.Vector3(props.plate / 2.6, props.plate / 2.6, 30));
   const sphere = box.getBoundingSphere(new THREE.Sphere());
-  const distance = Math.max(sphere.radius, 15) / Math.sin((camera.fov / 2) / DEG) * 1.15;
+  const distance = Math.max(sphere.radius, 15) / Math.sin((FOV / 2) / DEG) * 1.15;
   const direction = camera.position.clone().sub(orbit?.target ?? new THREE.Vector3()).normalize();
   orbit?.target.copy(sphere.center);
   camera.position.copy(sphere.center).addScaledVector(direction, distance);
@@ -615,6 +619,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(el.clientWidth, el.clientHeight, false);
   camera.aspect = el.clientWidth / el.clientHeight;
+  camera.fov = 2 * Math.atan(Math.tan((FOV / 2) / DEG) * Math.max(1, LEAST_ASPECT / camera.aspect)) * DEG;
   camera.updateProjectionMatrix();
   render();
 }
