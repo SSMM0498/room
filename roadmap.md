@@ -25,7 +25,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [ ] **Security:** replace it too on any server online, and on any other service where it was used
 * [x] Sample data script (`make seed-backend`) rewritten for the school, local only
 * [x] E-mails sent through a Gmail account (`make smtp`)
-* [ ] Bring the docs up to date: `README.md`, `CLAUDE.md`, `schema.puml` and `backend/schema/collections.json` still describe the old product
+* [x] Docs brought up to date: `README.md`, `CLAUDE.md`, `frontend/README.md`, `schema.puml` and `backend/schema/collections.json` (2026-12-25)
+* [ ] **Security:** fix the points of the review of 2026-12-25, then update the dependencies
 
 ### **Phase 1: Free beta**
 

@@ -6,6 +6,7 @@ tests/*
 tmp.md
 all-content
 README.md
+!/README.md
 
 # Environment files
 .env
@@ -17,7 +18,7 @@ docker/worker/workspace/*/**
 docker/bridge/bridge
 .gitignore
 docker/worker/worker
-CLAUDE.md
+
 docker/bridge/cmd/bridge/bridge
 docker/worker/cmd/worker/worker
 WORKSPACE.md

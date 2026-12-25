@@ -1,55 +1,214 @@
 @startuml
-!theme vibrant
+' Data model of rOOm: the collections made by backend/migrations. A * marks a required field.
+' Every collection is closed to ordinary clients (superuser only): the rules are in frontend/server.
+hide circle
+hide methods
+skinparam linetype ortho
 
-actor User
-participant "Browser (Nuxt Frontend)" as Frontend
-participant "Nuxt Server (Orchestrator)" as NuxtServer
-participant "PocketBase" as PB
-participant "Kubernetes API" as K8s
-participant "Workspace Pod\n(Bridge + Worker)" as Pod
-participant "MinIO S3" as S3
+package "Accounts" {
+  entity users {
+    * email : email
+    verified : bool
+    name : text
+    avatar : file
+    * username : text
+    bio : text
+    role : select
+    suspended : bool
+    language : select
+    face : json
+  }
+  entity followers {
+    * user : users
+    * following : users
+  }
+  entity notifications {
+    * user : users
+    actor : users
+    * type : text
+    title : text
+    detail : text
+    link : text
+    read : bool
+  }
+  entity audit_log {
+    actor : users
+    * action : text
+    target_type : text
+    target_id : text
+    details : json
+  }
+  entity reports {
+    reporter : users
+    * target_type : select
+    * target_id : text
+    * reason : text
+    * status : select
+    resolved_by : users
+  }
+}
 
-skinparam sequenceMessageAlign center
+package "School" {
+  entity themes {
+    * name : text
+    name_fr : text
+    * slug : text
+    description : text
+    order : number
+  }
+  entity courses {
+    * title : text
+    * slug : text
+    description : text
+    * author : users
+    * kind : select
+    access : select
+    * status : select
+    level : select
+    themes : themes[]
+    board : select
+    language : select
+    duration : number
+    prerequisites : text
+    parts : json
+    chapters : json
+    checkpoints : json
+    featured : bool
+    moderation_note : text
+    recording : file
+    audio : file
+    thumbnail : file
+    published_at : date
+    type : select
+    color : select
+  }
+  entity paths {
+    * title : text
+    * slug : text
+    description : text
+    author : users
+    access : select
+    * status : select
+    level : select
+    themes : themes[]
+    courses : courses[]
+    final_project : courses
+    featured : bool
+    order : number
+  }
+  entity comments {
+    * author : users
+    * course : courses
+    replyTo : comments
+    * content : text
+    removed : bool
+  }
+  entity reviews {
+    * user : users
+    * course : courses
+    useful : bool
+  }
+  entity bookmarks {
+    * user : users
+    * course : courses
+  }
+  entity progress {
+    * user : users
+    * course : courses
+    position : number
+    furthest : number
+    passed : json
+    skipped : json
+    completed : bool
+    completed_at : date
+  }
+  entity attempts {
+    * owner : users
+    * course : courses
+    at : number
+    * montage : json
+  }
+}
 
-User -> Frontend : Clicks "Start Workspace"
-Frontend -> NuxtServer : POST /api/workspace/start\n(body: {workspaceId})
-NuxtServer -> PB : Get workspace record\n(ID: workspaceId)
-PB --> NuxtServer : Returns workspace metadata
+package "Community" {
+  entity montages {
+    * title : text
+    description : text
+    * owner : users
+    * circuit : json
+    * status : select
+    themes : themes[]
+    featured : bool
+    moderation_note : text
+    published_at : date
+    copied_from : text
+    original_author : users
+  }
+  entity lives {
+    * author : users
+    * title : text
+    * status : select
+    ended : date
+    peak : number
+  }
+}
 
-group Kubernetes Orchestration
-    NuxtServer -> K8s : Delete old resources\n(Deployment, Service, Ingress)
-    note right of K8s: Ensures a clean start
-    K8s --> NuxtServer : Acknowledge deletion
+package "Shop" {
+  entity products {
+    * slug : text
+    * name : text
+    name_fr : text
+    description : text
+    description_fr : text
+    * category : select
+    part : text
+    color : text
+    price : number
+    stock : number
+    contents : json
+    themes : themes[]
+    * status : select
+    order : number
+  }
+  entity orders {
+    * number : text
+    * user : users
+    * lines : json
+    total : number
+    * currency : text
+    * status : select
+    * delivery : json
+  }
+}
 
-    NuxtServer -> K8s : Create new resources\n(from service-template.yaml)
-    K8s --> NuxtServer : Acknowledge creation
-
-    loop Poll for Readiness (e.g., every 5s)
-        NuxtServer -> K8s : Get Deployment status
-        K8s --> NuxtServer : Returns status (e.g., "0/1 Ready")
-    end
-    K8s --> NuxtServer : Returns status ("1/1 Ready")
-end
-
-NuxtServer -> PB : PATCH record\n(status: 'active')
-PB --> NuxtServer : Acknowledge update
-NuxtServer --> Frontend : 200 OK\n(body: { url: "https://..." })
-
-group Live Session Initialization
-    Frontend -> Pod : WebSocket Connect\n(to Bridge on URL)
-    
-    Pod -> Pod : Bridge connects to Worker\n(internal WebSocket)
-    note right of Pod
-        Bridge triggers one-time
-        hydration process
-    end note
-    
-    Pod -> S3 : Bridge fetches files from MinIO
-    S3 --> Pod : Returns file streams
-    
-    Pod -> Pod : Bridge sends files to Worker
-    
-    Pod --> Frontend : WebSocket connection established
-end
-
+followers }o--|| users : user
+followers }o--|| users : following
+notifications }o--|| users : user
+notifications }o--|| users : actor
+audit_log }o--|| users : actor
+reports }o--|| users : reporter
+reports }o--|| users : resolved_by
+courses }o--|| users : author
+courses }o--o{ themes : themes
+paths }o--|| users : author
+paths }o--o{ themes : themes
+paths }o--o{ courses : courses
+paths }o--|| courses : final_project
+comments }o--|| users : author
+comments }o--|| courses : course
+comments }o--|| comments : replyTo
+reviews }o--|| users : user
+reviews }o--|| courses : course
+bookmarks }o--|| users : user
+bookmarks }o--|| courses : course
+progress }o--|| users : user
+progress }o--|| courses : course
+attempts }o--|| users : owner
+attempts }o--|| courses : course
+montages }o--|| users : owner
+montages }o--o{ themes : themes
+montages }o--|| users : original_author
+lives }o--|| users : author
+products }o--o{ themes : themes
+orders }o--|| users : user
 @enduml
