@@ -43,6 +43,8 @@ export const stopLiveOf = (userId: string) => liveOf(userId)?.end('stopped');
 
 async function announceLive(record: RecordModel, author: string) {
   try {
+    // Beyond a few a day, a live starts without telling the followers.
+    accountRateLimit(`live-news:${author}`, 5, 24 * 3600_000);
     const pb = await adminPb();
     const rows = await pb.collection('followers').getFullList({ filter: pb.filter('following = {:id}', { id: author }), fields: 'user' });
     await notify(pb, rows.map(row => row.user), { type: 'live', actor: author, title: record.title, link: `/arduino?live=${record.id}` });

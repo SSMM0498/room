@@ -24,15 +24,15 @@ describe('cutRecording', () => {
     const recording = {
       kind: 'room-arduino-course',
       duration: 180_000,
-      events: [{ t: 0 }, { t: 59_000 }, { t: 60_001 }, { t: 170_000 }],
+      events: [{ t: 0, a: 'sim:start', p: { program: 'p' } }, { t: 59_000 }, { t: 60_001, a: 'sim:start', p: { program: 'q' } }, { t: 170_000 }],
       snapshots: [{ t: 0 }, { t: 60_000 }, { t: 120_000 }],
       chapters: [{ t: 0, title: 'One' }, { t: 60_000, title: 'Two' }],
       checkpoints: [{ t: 90_000 }],
-      programs: { p: 1 },
+      programs: { p: 1, q: 2 },
     };
     const cut = cutRecording(recording, 60_000);
     expect(cut.duration).toBe(60_000);
-    expect(cut.events).toEqual([{ t: 0 }, { t: 59_000 }]);
+    expect(cut.events.map(event => event.t)).toEqual([0, 59_000]);
     expect(cut.snapshots).toEqual([{ t: 0 }, { t: 60_000 }]);
     expect(cut.chapters).toHaveLength(2);
     expect(cut.checkpoints).toEqual([]);

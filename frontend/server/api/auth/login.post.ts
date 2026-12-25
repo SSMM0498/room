@@ -11,9 +11,23 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Identity and password are required.', data: { code: 'missing_fields' } });
   }
 
+  const admin = await adminPb();
+  // The same account whether it is named by its e-mail or its username.
+  const named = await admin.collection('users')
+    .getFirstListItem(admin.filter('email = {:id} || username = {:id}', { id: identity }), { fields: 'id' })
+    .catch(() => null);
+  const account = named?.id ?? `?${identity.toLowerCase().slice(0, 200)}`;
+  const ip = clientIp(event);
+  const retryAfter = loginGuard.wait(account, ip);
+  if (retryAfter) {
+    throw createError({ statusCode: 429, statusMessage: 'Too many attempts', data: { code: 'rate_limited', retryAfter } });
+  }
+  loginGuard.attempt(account);
+
   const pb = await createPocketBaseInstance(event);
   try {
     const auth = await pb.collection('users').authWithPassword(identity, password);
+    loginGuard.succeeded(account, ip);
     return { user: toSessionUser(auth.record) };
   } catch (error) {
     if (error instanceof ClientResponseError && error.status === 400) {
@@ -21,7 +35,6 @@ export default defineEventHandler(async (event) => {
       // (the auth rule). Telling them apart is a deliberate choice of the spec:
       // a suspended person must learn why, at the cost of confirming that the
       // account exists. The login rate limit above bounds the probing.
-      const admin = await adminPb();
       const match = await admin.collection('users')
         .getFirstListItem(admin.filter('(email = {:id} || username = {:id}) && suspended = true', { id: identity }))
         .catch(() => null);

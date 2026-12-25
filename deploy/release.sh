@@ -24,10 +24,22 @@ docker run -d --name room-arduino-compiler --restart unless-stopped \
 # Database first: its migrations run when it starts.
 systemctl stop room-site 2>/dev/null || true
 systemctl stop room-db 2>/dev/null || true
+# The database has its own user and folder: a flaw of the site does not open its files.
+id room-db >/dev/null 2>&1 || useradd --system --home-dir /var/lib/room-db --shell /usr/sbin/nologin room-db
+install -d -o room-db -g room-db -m 700 /var/lib/room-db
+if [ -d /var/lib/room/pb_data ]; then
+  [ ! -e /var/lib/room-db/pb_data ] || { echo "Two databases: /var/lib/room/pb_data and /var/lib/room-db/pb_data"; exit 1; }
+  mv /var/lib/room/pb_data /var/lib/room-db/pb_data
+fi
+install -d -m 700 /var/lib/room-db/pb_data
+chown -R room-db:room-db /var/lib/room-db
+install -m 644 "$here/deploy/room-db.service" "$here/deploy/room-site.service" /etc/systemd/system/
+systemctl daemon-reload
+
 install -m 755 "$here/room-backend" /opt/room/bin/room-backend
 install -m 644 "$here/deploy/smtp.mjs" "$here/deploy/oauth.mjs" /opt/room/bin/
 set -a; . /etc/room/site.env; set +a
-runuser -u room -- /opt/room/bin/room-backend superuser upsert "$NUXT_POCKETBASE_ADMIN_EMAIL" "$NUXT_POCKETBASE_ADMIN_PASSWORD" --dir /var/lib/room/pb_data >/dev/null
+runuser -u room-db -- /opt/room/bin/room-backend site-account --dir /var/lib/room-db/pb_data >/dev/null
 systemctl enable -q --now room-db
 
 rm -rf /opt/room/site.old
@@ -41,10 +53,5 @@ wait_for http://127.0.0.1:8190/api/health
 wait_for http://172.30.82.2:8200/healthz
 wait_for http://127.0.0.1:8195/api/themes
 
-# A backup of the database and its files every night, the last 7 are kept.
-token=$(curl -fsS http://127.0.0.1:8190/api/collections/_superusers/auth-with-password \
-  --data-urlencode "identity=$NUXT_POCKETBASE_ADMIN_EMAIL" --data-urlencode "password=$NUXT_POCKETBASE_ADMIN_PASSWORD" |
-  /opt/room/node/bin/node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
-curl -fsS -o /dev/null -X PATCH http://127.0.0.1:8190/api/settings -H "Authorization: $token" -H 'Content-Type: application/json' \
-  -d "{\"meta\":{\"appName\":\"rOOm\",\"appURL\":\"$NUXT_APP_URL\"},\"backups\":{\"cron\":\"0 3 * * *\",\"cronMaxKeep\":7}}"
+/opt/room/node/bin/node "$here/deploy/settings.mjs"
 echo "Released."

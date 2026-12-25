@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sends this working copy to the server and to Vercel. See README.md.
-#   deploy.sh setup | server | pages
+#   deploy.sh setup | server | pages | backup
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SERVER=${ROOM_SERVER:-mokkal-vps}
@@ -30,5 +30,19 @@ case ${1:-} in
     sources frontend | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf - | tar -xf - -C "$work"
     # The project's root folder is frontend/, so the folder above is what is sent.
     (cd "$work" && vercel link --yes --project room --scope "$SCOPE" >/dev/null && vercel deploy --prod --yes --scope "$SCOPE") ;;
-  *) echo "deploy.sh setup | server | pages"; exit 1 ;;
+  backup)
+    # Holds accounts and delivery addresses: only written here once encrypted.
+    folder=${ROOM_BACKUPS:-$HOME/room-backups}
+    (umask 077 && mkdir -p "$folder")
+    last=$(ssh "$SERVER" 'ls -t /var/lib/room-db/pb_data/backups/*.zip | head -1')
+    [ -n "$last" ] || { echo "No backup on the server"; exit 1; }
+    file="$folder/$(basename "$last").enc"
+    read -rsp "Passphrase (without it the copy cannot be read): " ROOM_PASSPHRASE; echo
+    [ ${#ROOM_PASSPHRASE} -ge 12 ] || { echo "At least 12 characters. Nothing was copied."; exit 1; }
+    export ROOM_PASSPHRASE
+    (umask 077 && ssh "$SERVER" "cat '$last'" | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:ROOM_PASSPHRASE > "$file.part")
+    mv "$file.part" "$file"
+    echo "Saved: $file"
+    echo "To read it: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in '$file' -out backup.zip" ;;
+  *) echo "deploy.sh setup | server | pages | backup"; exit 1 ;;
 esac

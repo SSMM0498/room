@@ -15,6 +15,11 @@ export default defineEventHandler(async (event): Promise<Order> => {
 
   const pb = await adminPb();
   const order = await inTurn(async () => {
+    const waiting = await pb.collection('orders').getFullList({ filter: pb.filter('user = {:u} && status = "received"', { u: user.id }), fields: 'lines' });
+    const pieces = [wanted, ...waiting.map(one => one.lines as { count: number }[])].flat().reduce((sum, line) => sum + (line.count || 0), 0);
+    if (waiting.length >= MAX_WAITING_ORDERS || pieces > MAX_WAITING_PIECES) {
+      throw createError({ statusCode: 429, statusMessage: 'Too much is waiting for confirmation', data: { code: 'waiting' } });
+    }
     const products = await publicProducts(pb);
     const lines: OrderLine[] = [];
     const short: string[] = [];

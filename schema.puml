@@ -79,6 +79,7 @@ package "School" {
     audio : file
     recording_size : number
     audio_size : number
+    voice_unheard : bool
     thumbnail : file
     published_at : date
     type : select

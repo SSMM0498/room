@@ -81,7 +81,7 @@ const isOnline = (record: RecordModel) => record.status === 'public' || record.s
  */
 async function reviewed(pb: PocketBase, collection: 'courses' | 'montages', user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
   const input = collection === 'courses' ? tutorialInput : montageInput;
-  const result = await preSortChange(input(before, user.created), input({ ...before, ...changes }, user.created));
+  const result = unheardVoice(before, await preSortChange(input(before, user.created), input({ ...before, ...changes }, user.created)));
   if (result.verdict === 'publish') return {};
   if (result.verdict === 'refuse') {
     throw createError({ statusCode: 422, statusMessage: 'This change cannot be published', data: { code: 'refused', reasons: result.reasons } });
@@ -93,6 +93,18 @@ async function reviewed(pb: PocketBase, collection: 'courses' | 'montages', user
 /** The same, for a change of the content itself. Administrators change what they want. */
 export async function reviewEdit(pb: PocketBase, collection: 'courses' | 'montages', user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
   return isAdmin(user) || !isOnline(before) ? {} : await reviewed(pb, collection, user, before, changes);
+}
+
+/**
+ * What to write with a new voice. The pre-sort cannot listen: once a tutorial has been
+ * published, a voice its author replaces is marked, wherever the tutorial is, and the
+ * mark keeps it from going online until an administrator puts it there.
+ */
+export async function holdVoice(pb: PocketBase, user: RecordModel, course: RecordModel): Promise<Record<string, string>> {
+  if (isAdmin(user) || !(course.published_at || isOnline(course) || course.status === 'review')) return {};
+  if (!isOnline(course)) return { voice_unheard: 'true' };
+  await notifyAdmins(pb, { type: 'review', actor: user.id, title: course.title, link: '/admin?tab=queue' });
+  return { voice_unheard: 'true', status: 'review', moderation_note: 'voice-changed' };
 }
 
 /**
@@ -124,6 +136,7 @@ export async function changeStatus(
 
   const data: Record<string, unknown> = { status: to };
   if ((to === 'public' || to === 'unlisted') && !record.published_at) data.published_at = new Date().toISOString();
+  if (admin && collection === 'courses' && (to === 'public' || to === 'unlisted')) data.voice_unheard = false;
   if (admin && typeof note === 'string') data.moderation_note = note.slice(0, 2000);
   // Taken offline, it may have become anything: it is looked at again before it returns.
   if (!admin && (to === 'public' || to === 'unlisted')) Object.assign(data, await reviewed(pb, collection, user, record, {}));

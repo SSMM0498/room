@@ -7,6 +7,34 @@ import tailwindcss from '@tailwindcss/vite';
  */
 const API_ORIGIN = (process.env.ROOM_API_ORIGIN || '').replace(/\/+$/, '');
 
+/**
+ * What a page may load. The scripts written in the pages themselves (Nuxt, the colour
+ * mode) need 'unsafe-inline'; jsdelivr serves the Monaco editor.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+  "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob: data:",
+  `connect-src 'self' data: blob: https://api.iconify.design https://cdn.jsdelivr.net ${API_ORIGIN && `${API_ORIGIN} ${API_ORIGIN.replace(/^http/, 'ws')}`}`.trim(),
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+  'Strict-Transport-Security': 'max-age=31536000',
+};
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
@@ -24,6 +52,8 @@ export default defineNuxtConfig({
     // For the pages rendered on Vercel; the browsers' requests take the route below.
     ...(API_ORIGIN ? { '/api/**': { proxy: `${API_ORIGIN}/api/**` } } : {}),
   },
+  // The development server needs more than these allow.
+  $production: { routeRules: { '/**': { headers: SECURITY_HEADERS } } },
   // Not used, and some versions let any page open in the browser send them commands.
   devtools: { enabled: false },
 

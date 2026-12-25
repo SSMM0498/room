@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
           fields: 'id',
         });
         if (count.totalItems >= 100) throw createError({ statusCode: 429, statusMessage: 'Too many attempts on this course' });
+        const all = await pb.collection('attempts').getList(1, 1, { filter: pb.filter('owner = {:owner}', { owner: user.id }), fields: 'id' });
+        if (all.totalItems >= 500) throw createError({ statusCode: 429, statusMessage: 'Too many attempts on this account' });
         return pb.collection('attempts').create({ owner: user.id, course: course.id, at, montage: body.montage });
       })();
   return toAttemptView(record);

@@ -9,6 +9,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
   assertReadable(source, user, 'montage');
+  await assertMontageQuota(pb, user.id);
 
   const copy = await pb.collection('montages').create({
     title: `${source.title} (copy)`.slice(0, 120),

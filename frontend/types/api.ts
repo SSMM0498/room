@@ -9,7 +9,7 @@ export interface AuthResponse {
 
 /** Body of the errors the account routes raise (`error.data.data`). */
 export interface AccountErrorData {
-  code?: 'validation' | 'invalid_credentials' | 'suspended' | 'invalid_token' | 'rate_limited' | 'username_mismatch' | 'missing_fields' | 'failed';
+  code?: 'validation' | 'invalid_credentials' | 'suspended' | 'invalid_token' | 'rate_limited' | 'reauth_required' | 'username_mismatch' | 'missing_fields' | 'failed';
   /** PocketBase validation codes by field, e.g. { username: 'validation_not_unique' }. */
   fields?: Record<string, string>;
   /** Seconds before another attempt is accepted (rate limits). */

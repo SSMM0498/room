@@ -47,6 +47,7 @@
       "none": "Aucun thème pour l'instant."
     },
     "reasons": {
+      "voice-changed": "La voix a été remplacée.",
       "empty-recording": "L'enregistrement est vide.",
       "recording-too-short": "L'enregistrement dure moins de 20 secondes.",
       "blocked-words": "Le texte contient des mots interdits.",

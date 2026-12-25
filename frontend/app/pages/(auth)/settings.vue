@@ -154,6 +154,10 @@ v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-pas
             :error="deleteErrors.password">
             <DsInput v-model="deleteState.password" type="password" autocomplete="current-password" class="w-full" />
           </DsField>
+          <template v-if="reauth">
+            <DsAlert color="warning" icon="i-lucide-circle-alert" :description="$t('settings.delete.reauth')" />
+            <landing-oauth-buttons :redirect="localePath('/settings')" />
+          </template>
         </div>
       </template>
       <template #footer>
@@ -184,6 +188,7 @@ definePageMeta({
 });
 
 const { t, locale, setLocale } = useI18n();
+const localePath = useLocalePath();
 const user = useAuthUser();
 const { updateProfile, changePassword, requestEmailChange, deleteAccount, resendVerification } = useAuth();
 const { fieldErrors, message } = useAccountErrors();
@@ -332,11 +337,14 @@ async function handleLanguage(value: unknown) {
 // --- Delete --------------------------------------------------------------------
 const isDeleteModalOpen = ref(false);
 const pendingDelete = ref(false);
+/** The account has no password we know of: its owner goes through the provider again. */
+const reauth = ref(false);
 const deleteState = reactive({ username: '', password: '' });
 const deleteErrors = reactive({ username: '', password: '' });
 
 async function handleDeleteAccount() {
   deleteErrors.username = deleteErrors.password = '';
+  reauth.value = false;
   pendingDelete.value = true;
   try {
     await deleteAccount({ username: deleteState.username, password: deleteState.password });
@@ -346,6 +354,7 @@ async function handleDeleteAccount() {
     const code = accountErrorData(error).code;
     if (code === 'username_mismatch') deleteErrors.username = t('settings.delete.mismatch');
     else if (code === 'invalid_credentials') deleteErrors.password = t('settings.delete.wrong');
+    else if (code === 'reauth_required') reauth.value = true;
     else failed(error);
   } finally {
     pendingDelete.value = false;

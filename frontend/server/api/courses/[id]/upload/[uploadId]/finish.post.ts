@@ -5,7 +5,8 @@ const mimeOf = (type: string) => (type.split(';')[0] || 'audio/webm').trim();
  * Attaches the assembled file to the course. A recording is parsed first: its
  * duration, chapters, checkpoints and parts are copied onto the course so that
  * catalog pages never need to open the (large) file. On a tutorial that is
- * online, a new recording goes through the pre-sort again.
+ * online, a new recording goes through the pre-sort again, and a new voice is
+ * always looked at by an administrator.
  */
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!;
@@ -39,6 +40,7 @@ export default defineEventHandler(async (event) => {
       const extension = blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'm4a' : 'webm';
       form.append('audio_size', String(meta.size));
       form.append('audio', blob, `audio.${extension}`);
+      for (const [key, value] of Object.entries(await holdVoice(pb, user, course))) form.append(key, value);
     }
 
     await pb.collection('courses').update(course.id, form);

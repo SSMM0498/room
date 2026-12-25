@@ -13,7 +13,7 @@ command -v docker >/dev/null || {
 id room >/dev/null 2>&1 || useradd --system --home-dir /var/lib/room --shell /usr/sbin/nologin room
 install -d -m 755 /opt/room /opt/room/bin
 install -d -m 700 /etc/room
-install -d -o room -g room -m 700 /var/lib/room /var/lib/room/site /var/lib/room/pb_data
+install -d -o room -g room -m 700 /var/lib/room /var/lib/room/site
 
 # Its own copy of Node.js, apart from the one of the other sites.
 [ -d /opt/room/node ] || cp -r "$(dirname "$(dirname "$(readlink -f "$(command -v node || echo /usr/local/bin/node)")")")" /opt/room/node
@@ -46,7 +46,8 @@ systemctl daemon-reload
 # certbot completes this file with HTTPS, so it is written once only.
 site=/etc/nginx/sites-available/room
 if [ ! -f $site ]; then
-  sed -e "s|@HOST@|$HOST|" -e "s|@PROXY_SECRET@|$(cat /etc/room/proxy-secret)|" "$here/nginx.conf" > $site
+  # The secret goes through a script read from the input, not through the list of processes.
+  printf 's|@HOST@|%s|\ns|@PROXY_SECRET@|%s|\n' "$HOST" "$(cat /etc/room/proxy-secret)" | sed -f - "$here/nginx.conf" > $site
   ln -s $site /etc/nginx/sites-enabled/room
   nginx -t || { rm /etc/nginx/sites-enabled/room $site; exit 1; }
   systemctl reload nginx

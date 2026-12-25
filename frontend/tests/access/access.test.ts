@@ -183,6 +183,11 @@ async function signIn(who: Exclude<Who, 'visitor'>) {
 }
 
 const TEXT = 'SECRET-OF-THE-COURSE';
+/** One second of sound per cluster, a block in each: enough for the server to cut it. */
+const voice = () => new File([new Uint8Array([
+  0x1A, 0x45, 0xDF, 0xA3, 0x87, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6D, 0x18, 0x53, 0x80, 0x67, 0xFF,
+  ...Array.from({ length: 20 }, (_, s) => [0x1F, 0x43, 0xB6, 0x75, 0xFF, 0xE7, 0x82, (s * 1000) >> 8, (s * 1000) & 255, 0xA3, 0x88, 0x81, 0, 0, 0x80, 0xAA, s, s, 0xBB]).flat(),
+])], 'audio.webm', { type: 'audio/webm' });
 const recording = () => new File([JSON.stringify({
   kind: 'room-arduino-course', format: 2, duration: 20_000, locale: 'fr',
   initial: { montage: circuit, ui: {}, compile: null, sim: null },
@@ -223,7 +228,7 @@ beforeAll(async () => {
   await pb.collection('users').update(users.suspended.id, { suspended: true });
 
   for (const status of ['public', 'unlisted', 'draft', 'review', 'archived', 'removed']) ids[status] = await course(status);
-  ids.premium = await course('premium', { status: 'public', kind: 'course', access: 'premium', author: users.admin.id });
+  ids.premium = await course('premium', { status: 'public', kind: 'course', access: 'premium', author: users.admin.id, audio: voice() });
   ids.foreign = await course('foreign', { status: 'public', author: users.other.id });
   ids.other = users.other.id;
   ids.montage = (await pb.collection('montages').create({ title: 'Montage', owner: users.author.id, circuit, status: 'public' })).id;
@@ -341,6 +346,30 @@ describe('contents that are not public', () => {
     }
     expect((await call('admin', 'get', 'courses/:premium/recording')).text).toContain(TEXT);
     expect((await call('visitor', 'get', 'courses/:public/recording')).text).toContain(TEXT);
+  });
+});
+
+describe('the voice of a premium course', () => {
+  const bytesOf = async (who: Who) => {
+    const response = await fetch(`${SITE}/api/courses/${ids.premium}/audio`, { headers: { range: 'bytes=0-', ...(cookies[who] ? { cookie: cookies[who] } : {}) } });
+    return Buffer.from(await response.arrayBuffer());
+  };
+
+  it('stops at the end of the first chapter', async () => {
+    const whole = Buffer.from(await voice().arrayBuffer());
+    expect((await bytesOf('admin')).equals(whole)).toBe(true);
+    for (const who of ['visitor', 'learner'] as const) {
+      const sent = await bytesOf(who);
+      expect(sent.length).toBeGreaterThan(100);
+      expect(whole.subarray(0, sent.length).equals(sent)).toBe(true);
+      expect(sent.includes(Buffer.from([0xAA, 9, 9, 0xBB]))).toBe(true);
+      expect(sent.includes(Buffer.from([0xAA, 10, 10, 0xBB]))).toBe(false);
+    }
+  });
+
+  it('never tells a shared cache to keep the whole course', async () => {
+    const response = await fetch(`${SITE}/api/courses/${ids.premium}/recording`, { headers: { cookie: cookies.admin! } });
+    expect(response.headers.get('cache-control')).toContain('private');
   });
 });
 
@@ -463,6 +492,30 @@ describe('a content that is online', () => {
   });
 });
 
+describe('a voice replaced after publication', () => {
+  const send = async (id: string) => {
+    const bytes = new Uint8Array(await voice().arrayBuffer());
+    const { uploadId } = JSON.parse((await call('author', 'post', `courses/${id}/upload/start`, { file: 'audio', size: bytes.length, type: 'audio/webm' })).text);
+    await fetch(`${SITE}/api/courses/${id}/upload/${uploadId}?offset=0`, { method: 'PUT', headers: { cookie: cookies.author!, 'content-type': 'application/octet-stream' }, body: bytes });
+    expect((await call('author', 'post', `courses/${id}/upload/${uploadId}/finish`)).status).toBe(200);
+    return await pb.collection('courses').getOne(id);
+  };
+
+  it('waits for an administrator, online or not', async () => {
+    const online = await course('heard', { status: 'public', published_at: '2026-01-01 00:00:00.000Z' });
+    expect(await send(online)).toMatchObject({ status: 'review', voice_unheard: true, moderation_note: 'voice-changed' });
+    expect((await call('admin', 'post', `courses/${online}/status`, { status: 'public' })).status).toBe(200);
+    expect(await pb.collection('courses').getOne(online)).toMatchObject({ status: 'public', voice_unheard: false });
+
+    const offline = await course('offline', { status: 'draft', published_at: '2026-01-01 00:00:00.000Z' });
+    expect(await send(offline)).toMatchObject({ status: 'draft', voice_unheard: true });
+    await call('author', 'post', `courses/${offline}/submit`, { visibility: 'public' });
+    expect((await pb.collection('courses').getOne(offline)).moderation_note).toContain('voice-changed');
+
+    expect(await send(await course('never', { status: 'draft' }))).toMatchObject({ status: 'draft', voice_unheard: false });
+  });
+});
+
 describe('the files of a course', () => {
   const start = (id: string, file: string, size: number) => call('author', 'post', `courses/${id}/upload/start`, { file, size });
   const put = (id: string, upload: string, offset: number, bytes: Uint8Array<ArrayBuffer>) => fetch(`${SITE}/api/courses/${id}/upload/${upload}?offset=${offset}`, {
@@ -497,6 +550,77 @@ describe('the files of a course', () => {
     const three = await course('big-three', { status: 'draft' });
     expect((await Promise.all([start(two, 'audio', 200 * MB), start(three, 'audio', 200 * MB)])).map(answer => answer.status).sort()).toEqual([200, 413]);
     expect((await start(one, 'audio', 200 * MB)).status).toBe(200);
+  });
+});
+
+describe('a session', () => {
+  it('ends for everyone who holds its cookie when it is signed out', async () => {
+    await account('leaver');
+    const signedIn = await fetch(`${SITE}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'leaver', password: 'password-of-leaver' }) });
+    const cookie = signedIn.headers.getSetCookie().map(one => one.split(';')[0]).join('; ');
+    const me = () => fetch(`${SITE}/api/auth/me`, { headers: { cookie } }).then(answer => answer.status);
+    expect(await me()).toBe(200);
+    await fetch(`${SITE}/api/auth/logout`, { method: 'POST', headers: { cookie } });
+    expect(await me()).toBe(401);
+  });
+
+  it('cannot be guessed by trying passwords from many addresses', async () => {
+    await account('target');
+    const attempt = (ip: number, identity: string, password: string) => fetch(`${SITE}/api/auth/login`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.1.1.${ip}` }, body: JSON.stringify({ identity, password }),
+    }).then(answer => answer.status);
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, i) => attempt(i, i % 2 ? 'target' : 'target@test.dev', 'wrong')));
+    expect(answers.filter(status => status === 400)).toHaveLength(10);
+    expect(await attempt(99, 'target', 'password-of-target')).toBe(429);
+  });
+});
+
+describe('the end of an account', () => {
+  const cookieOf = async (name: string) => (await fetch(`${SITE}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.2.2.2' }, body: JSON.stringify({ identity: name, password: `password-of-${name}` }),
+  })).headers.getSetCookie().map(one => one.split(';')[0]).join('; ');
+  const remove = (cookie: string, body: object) => fetch(`${SITE}/api/auth/delete-account`, { method: 'DELETE', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  it('asks an account linked to a provider to go through it again', async () => {
+    const user = await account('linked');
+    await pb.collection('_externalAuths').create({ collectionRef: user.collectionId, recordRef: user.id, provider: 'google', providerId: '1' });
+    const cookie = await cookieOf('linked');
+    const refused = await remove(cookie, { username: 'linked', password: '' });
+    expect([refused.status, (await refused.json()).data.code]).toEqual([403, 'reauth_required']);
+    expect((await remove(`${cookie}; __room_fresh=${Buffer.from(JSON.stringify({ fresh: user.id, exp: 9e15 })).toString('base64url')}.x`, { username: 'linked', password: '' })).status).toBe(403);
+    expect((await remove(cookie, { username: 'linked', password: 'password-of-linked' })).status).toBe(200);
+  });
+
+  it('keeps its orders, and puts back the stock of those that wait', async () => {
+    const user = await account('buyer');
+    const product = await pb.collection('products').create({ name: 'Moteur', slug: 'moteur', category: 'component', price: 100, stock: 100, status: 'public' });
+    const cookie = await cookieOf('buyer');
+    const order = (count: number) => fetch(`${SITE}/api/shop/orders`, {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ lines: [{ slug: 'moteur', count }], total: count * 100, delivery: { name: 'B', address: 'Rue', city: 'Ville', country: 'Pays' } }),
+    });
+    const stock = async () => (await pb.collection('products').getOne(product.id)).stock;
+    expect((await order(40)).status).toBe(200);
+    // An account cannot hold the whole stock with orders nobody confirmed.
+    expect((await order(40)).status).toBe(429);
+    expect((await order(5)).status).toBe(200);
+    expect((await order(1)).status).toBe(429);
+    expect(await stock()).toBe(55);
+    const [first] = await pb.collection('orders').getFullList({ filter: `user = "${user.id}"`, sort: 'created' });
+    await pb.collection('orders').update(first!.id, { status: 'confirmed' });
+
+    expect((await remove(cookie, { username: 'buyer', password: 'password-of-buyer' })).status).toBe(200);
+    expect(await stock()).toBe(60);
+    expect(await pb.collection('orders').getOne(first!.id)).toMatchObject({ user: '', status: 'confirmed' });
+    expect((await call('admin', 'get', 'admin/orders')).status).toBe(200);
+  });
+});
+
+describe('the pages', () => {
+  it('cannot be shown inside another site', async () => {
+    const { headers } = await fetch(`${SITE}/catalog`);
+    expect(headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(headers.get('x-content-type-options')).toBe('nosniff');
   });
 });
 

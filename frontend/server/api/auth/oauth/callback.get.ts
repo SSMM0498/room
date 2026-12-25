@@ -86,6 +86,7 @@ export default defineEventHandler(async (event) => {
   // Hand the session to the browser through the normal cookie.
   const pb = await createPocketBaseInstance(event);
   pb.authStore.save(auth.token, record);
+  rememberFreshSignIn(event, record.id);
 
   const target = safeRedirect(saved.redirect, '/');
   const prefixed = language === 'fr' && !target.startsWith('/fr') ? `/fr${target === '/' ? '' : target}` : target;

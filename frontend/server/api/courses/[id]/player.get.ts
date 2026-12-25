@@ -7,6 +7,8 @@ export default defineEventHandler(async (event) => {
   const user = await getUser(event);
   const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
   const progressRow = user ? await findProgress(pb, user.id, course.id) : null;
+  const previewUntil = previewUntilFor(course, user);
+  const audio = course.audio && (previewUntil === null || await previewVoice(pb, course, previewUntil));
   return {
     id: course.id,
     slug: course.slug as string,
@@ -14,8 +16,8 @@ export default defineEventHandler(async (event) => {
     kind: course.kind as 'course' | 'tutorial',
     status: course.status as string,
     recording: course.recording ? `/api/courses/${course.id}/recording` : null,
-    audio: course.audio ? `/api/courses/${course.id}/audio` : null,
-    previewUntil: previewUntilFor(course, user),
+    audio: audio ? `/api/courses/${course.id}/audio` : null,
+    previewUntil,
     canEdit: hasFullAccess(course, user),
     signedIn: !!user,
     progress: progressRow ? toCourseProgress(toProgressState(progressRow)) : null,

@@ -6,6 +6,9 @@ import type { KitLine, OrderLine, OrderStatus, Product } from '../types/shop';
 export const SHOP_CURRENCY = 'EUR';
 /** The most pieces of one product in an order. */
 export const MAX_PER_LINE = 50;
+/** An order takes the stock before anything is paid: an account may only hold so much until an administrator confirms. */
+export const MAX_WAITING_ORDERS = 2;
+export const MAX_WAITING_PIECES = 60;
 
 /** 3900 → "39,00 €" */
 export const formatPrice = (cents: number, locale: string, currency = SHOP_CURRENCY): string =>

@@ -8,6 +8,7 @@ export default defineEventHandler(async (event) => {
   if (problem) throw createError({ statusCode: 422, statusMessage: 'Invalid montage', data: { code: problem } });
 
   const pb = await adminPb();
+  await assertMontageQuota(pb, user.id);
   const created = await pb.collection('montages').create({
     title,
     description: typeof body.description === 'string' ? body.description.slice(0, 5000) : '',

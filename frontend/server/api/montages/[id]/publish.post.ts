@@ -1,5 +1,6 @@
 import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
+import { ARDUINO_COMPILE_QUOTA, ARDUINO_MAX_CODE_BYTES } from '~~/shared/utils/arduino';
 
 /**
  * Publishes a montage to the Community. It must contain something besides the
@@ -30,15 +31,21 @@ async function publish(pb: PocketBase, user: RecordModel, id: string, body: { de
 
   // Same path as /api/arduino/compile: the cache first, then the service.
   const code: string = circuit?.code?.text ?? '';
+  if (Buffer.byteLength(code, 'utf8') > ARDUINO_MAX_CODE_BYTES) throw createError({ statusCode: 413, statusMessage: 'The sketch is larger than 100 KB' });
   let compiled;
   try {
     const key = compileCacheKey('uno', await compilerToolchain(), code);
     compiled = await readCompileCache(key);
     if (!compiled) {
+      const quota = consumeCompileQuota(`user:${user.id}`, ARDUINO_COMPILE_QUOTA.account);
+      if (!quota.allowed) {
+        throw createError({ statusCode: 429, statusMessage: 'Too many compilations', data: { retryAfterSeconds: quota.retryAfterSeconds } });
+      }
       compiled = await callCompilerService('uno', code);
       await writeCompileCache(key, compiled);
     }
   } catch (error) {
+    if (isError(error)) throw error;
     console.error('[montage] compilation service unreachable:', error);
     throw createError({ statusCode: 503, statusMessage: 'Compilation service unavailable' });
   }

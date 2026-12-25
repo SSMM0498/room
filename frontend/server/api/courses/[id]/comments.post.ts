@@ -21,6 +21,7 @@ export default defineEventHandler(async (event): Promise<CommentView> => {
     answered = parent.author;
   }
 
+  accountRateLimit(`comment:${user.id}`, 15, 10 * 60_000);
   const created = await pb.collection('comments').create({
     author: user.id,
     course: course.id,

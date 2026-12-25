@@ -16,6 +16,11 @@ export default defineEventHandler(async (event) => {
   const language = (LANGUAGES as string[]).includes(body.language) ? body.language : '';
 
   const pb = await adminPb();
+  if (!isAdmin(user)) {
+    accountRateLimit(`course:${user.id}`, 30, 3600_000);
+    const mine = await pb.collection('courses').getList(1, 1, { filter: pb.filter('author = {:u}', { u: user.id }), fields: 'id' });
+    if (mine.totalItems >= 200) throw createError({ statusCode: 429, statusMessage: 'At most 200 tutorials per account' });
+  }
   const course = await pb.collection('courses').create({
     title,
     slug: await uniqueSlug(pb, 'courses', title),

@@ -1,15 +1,36 @@
+import { Readable } from 'node:stream';
+
 /**
  * The voice of a course, streamed with Range support so that the <audio>
  * element can seek without downloading the whole file.
  *
- * Phase 1 does not cut the voice of a premium preview (only the recording is
- * cut): a cut would need re-encoding. The player stops at `previewUntil` anyway.
+ * Someone who may not read a premium course in full gets the voice of its first
+ * chapter only, always whole: a player accepts an answer that ignores its Range.
  */
 export default defineEventHandler(async (event) => {
   const pb = await adminPb();
   const user = await getUser(event);
   const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
   if (!course.audio) throw createError({ statusCode: 404, statusMessage: 'No audio' });
+
+  const until = previewUntilFor(course, user);
+  if (until !== null) {
+    const cut = await previewVoice(pb, course, until);
+    if (!cut) throw createError({ statusCode: 404, statusMessage: 'No audio' });
+    setResponseHeader(event, 'Content-Type', course.audio.endsWith('.ogg') ? 'audio/ogg' : 'audio/webm');
+    setResponseHeader(event, 'Content-Length', cut.ranges.reduce((sum, [start, end]) => sum + end - start, 0));
+    setResponseHeader(event, 'Cache-Control', 'private, no-store');
+    const url = pb.files.getURL(course, course.audio);
+    return sendStream(event, Readable.from((async function* () {
+      for (const [start, end] of cut.ranges) {
+        const part = await fetch(url, { headers: { Range: `bytes=${start}-${end - 1}` } });
+        // Anything but the part asked for would be the whole voice.
+        if (part.status !== 206) throw new Error('The voice could not be read in part');
+        const reader = part.body!.getReader();
+        for (let piece = await reader.read(); !piece.done; piece = await reader.read()) yield piece.value;
+      }
+    })()));
+  }
 
   const range = getRequestHeader(event, 'range');
   const response = await fetch(pb.files.getURL(course, course.audio), range ? { headers: { Range: range } } : undefined);

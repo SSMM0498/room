@@ -44,9 +44,44 @@ func main() {
 		},
 	})
 
+	// The account the site signs in with. Its password is read from the environment:
+	// on the command line, every user of the machine could see it.
+	app.RootCmd.AddCommand(&cobra.Command{
+		Use:   "site-account",
+		Short: "Create or update the superuser given by NUXT_POCKETBASE_ADMIN_EMAIL and _PASSWORD",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			email, password := os.Getenv("NUXT_POCKETBASE_ADMIN_EMAIL"), os.Getenv("NUXT_POCKETBASE_ADMIN_PASSWORD")
+			if email == "" || password == "" {
+				return errors.New("NUXT_POCKETBASE_ADMIN_EMAIL and NUXT_POCKETBASE_ADMIN_PASSWORD are required")
+			}
+			return saveSiteAccount(app, email, password)
+		},
+	})
+
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func saveSiteAccount(app core.App, email, password string) error {
+	if err := app.Bootstrap(); err != nil {
+		return err
+	}
+	if err := app.RunAllMigrations(); err != nil {
+		return err
+	}
+	account, err := app.FindAuthRecordByEmail(core.CollectionNameSuperusers, email)
+	if err != nil {
+		superusers, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+		if err != nil {
+			return err
+		}
+		account = core.NewRecord(superusers)
+		account.SetEmail(email)
+	}
+	account.SetPassword(password)
+	return app.Save(account)
 }
 
 // registerMails writes the account e-mails in the language of the account,

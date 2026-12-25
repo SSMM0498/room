@@ -168,8 +168,9 @@
     },
     "delete": {
       "title": "Supprimer le compte",
-      "text": "C'est définitif. Votre profil, vos montages, essais, progression, commentaires et tutoriels publiés sont supprimés avec le compte.",
+      "text": "C'est définitif. Votre profil, vos montages, essais, progression, commentaires et tutoriels publiés sont supprimés avec le compte. Les commandes de la boutique sont conservées pour la comptabilité ; celles qui ne sont pas encore confirmées sont annulées.",
       "button": "Supprimer mon compte",
+      "reauth": "Par sécurité, reconnectez-vous d'abord avec Google ou GitHub, puis supprimez votre compte dans les 10 minutes.",
       "modal_title": "Supprimer votre compte ?",
       "modal_text": "Pour confirmer, saisissez votre nom d'utilisateur {username} et votre mot de passe.",
       "username": "Nom d'utilisateur",

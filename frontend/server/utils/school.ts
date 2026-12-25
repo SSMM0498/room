@@ -31,7 +31,7 @@ export async function getUser(event: H3Event): Promise<RecordModel | null> {
 /**
  * The account a session token belongs to, or null. The database checks the token's
  * signature: whatever else the cookie says (the id, the expiry date) can be
- * written by anyone.
+ * written by anyone. A session that was signed out is refused (revoked.ts).
  */
 export async function accountOfToken(token: string): Promise<RecordModel | null> {
   if (!token) return null;
@@ -39,6 +39,7 @@ export async function accountOfToken(token: string): Promise<RecordModel | null>
     const session = new PocketBase(useRuntimeConfig().POCKETBASE_URL);
     session.authStore.save(token);
     const { record } = await session.collection('users').authRefresh();
+    if (await isRevoked(token)) return null;
     const user = await (await adminPb()).collection('users').getOne(record.id);
     return user.suspended ? null : user;
   } catch {
@@ -265,6 +266,16 @@ export async function assertPublicationQuota(pb: PocketBase, userId: string) {
   ]);
   if (tutorials.totalItems + montages.totalItems >= COMMUNITY_DAILY_LIMIT) {
     throw createError({ statusCode: 429, statusMessage: `At most ${COMMUNITY_DAILY_LIMIT} publications per day` });
+  }
+}
+
+const MAX_MONTAGES = 300;
+/** A montage weighs up to 2 MB: they are counted, and may not be made in a loop. */
+export async function assertMontageQuota(pb: PocketBase, userId: string) {
+  accountRateLimit(`montage:${userId}`, 60, 3600_000);
+  const mine = await pb.collection('montages').getList(1, 1, { filter: pb.filter('owner = {:u}', { u: userId }), fields: 'id' });
+  if (mine.totalItems >= MAX_MONTAGES) {
+    throw createError({ statusCode: 429, statusMessage: `At most ${MAX_MONTAGES} montages per account`, data: { code: 'too-many' } });
   }
 }
 

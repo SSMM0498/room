@@ -23,7 +23,7 @@ async function submit(event: H3Event, user: RecordModel, id: string, visibility:
   if (!course.recording) throw createError({ statusCode: 422, statusMessage: 'A tutorial needs a recording' });
   await assertPublicationQuota(pb, user.id);
 
-  const result = await runPreSort(tutorialInput(course, user.created));
+  const result = unheardVoice(course, await runPreSort(tutorialInput(course, user.created)));
 
   if (result.verdict === 'publish') {
     await pb.collection('courses').update(course.id, {

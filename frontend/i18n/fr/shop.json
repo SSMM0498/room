@@ -53,6 +53,7 @@
       "done": "Commande {number} reçue.",
       "stock": "Certains produits n'ont plus assez de stock. Vérifiez les quantités.",
       "price": "Des prix ont changé. Vérifiez le nouveau total, puis renvoyez.",
+      "waiting": "Vos commandes en attente réservent déjà beaucoup de stock. Attendez leur confirmation, ou commandez moins de pièces.",
       "failed": "La commande n'a pas pu être envoyée. Réessayez plus tard."
     },
     "orders": {

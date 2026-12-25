@@ -168,8 +168,9 @@
     },
     "delete": {
       "title": "Delete the account",
-      "text": "This is permanent. Your profile, montages, attempts, progress, comments and published tutorials are deleted with the account.",
+      "text": "This is permanent. Your profile, montages, attempts, progress, comments and published tutorials are deleted with the account. Orders from the shop are kept for accounting; those not confirmed yet are cancelled.",
       "button": "Delete my account",
+      "reauth": "For your safety, first sign in again with Google or GitHub, then delete your account within 10 minutes.",
       "modal_title": "Delete your account?",
       "modal_text": "To confirm, type your username {username} and your password.",
       "username": "Username",

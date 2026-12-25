@@ -12,6 +12,7 @@ const MAX_OPEN_REPORTS = 20;
 /** Anyone with an account may report a course, a montage, a comment or a person. */
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
+  accountRateLimit(`report:${user.id}`, 30, 3600_000);
   const pb = await adminPb();
   const body = await readBody<{ target_type?: string; target_id?: string; reason?: string }>(event);
 

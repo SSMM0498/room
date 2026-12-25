@@ -96,7 +96,7 @@ async function order() {
   } catch (error) {
     const code = (error as { data?: { data?: { code?: string } } }).data?.data?.code;
     if (code === 'stock' || code === 'price') await refresh();
-    problem.value = t(code === 'stock' ? 'shop.checkout.stock' : code === 'price' ? 'shop.checkout.price' : 'shop.checkout.failed');
+    problem.value = t(code === 'stock' ? 'shop.checkout.stock' : code === 'price' ? 'shop.checkout.price' : code === 'waiting' ? 'shop.checkout.waiting' : 'shop.checkout.failed');
   } finally {
     busy.value = false;
   }

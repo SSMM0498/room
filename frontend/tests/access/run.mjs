@@ -71,13 +71,15 @@ try {
   const pocketbase = join(work, 'pocketbase');
   await Promise.all([
     run('go', ['build', '-o', pocketbase, '.'], { cwd: backend }),
-    run('node', ['--input-type=module', '-e', buildSite], { cwd: frontend }),
+    run('node', ['--input-type=module', '-e', buildSite], { cwd: frontend, env: { ...process.env, NODE_ENV: 'production' } }),
   ]);
 
   const [dbPort, sitePort] = [await freePort(), await freePort()];
   const admin = { email: 'root@test.dev', password: randomBytes(24).toString('hex') };
   const data = join(work, 'data');
-  await run(pocketbase, ['superuser', 'upsert', admin.email, admin.password, '--dir', data], { cwd: work });
+  await run(pocketbase, ['site-account', '--dir', data], {
+    cwd: work, env: { ...process.env, NUXT_POCKETBASE_ADMIN_EMAIL: admin.email, NUXT_POCKETBASE_ADMIN_PASSWORD: admin.password },
+  });
   const db = `http://127.0.0.1:${dbPort}`;
   const site = `http://127.0.0.1:${sitePort}`;
   const dbLog = start('db', pocketbase, ['serve', '--dir', data, `--http=127.0.0.1:${dbPort}`], { cwd: work });

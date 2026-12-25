@@ -65,19 +65,29 @@ interface CuttableRecording {
   snapshots?: Timed[];
   chapters?: Timed[];
   checkpoints?: Timed[];
+  programs?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
 /**
  * Drops from a recording everything after `until`, so that the part a visitor
  * may not watch never leaves the server. The snapshot at t = 0 stays, so the
- * player always has a state to start from.
+ * player always has a state to start from. Of the compiled programs, only those
+ * that what is left names are kept.
  */
 export function cutRecording<T extends CuttableRecording>(recording: T, until: number): T {
   const keep = <E extends Timed>(list: E[] | undefined) => list?.filter(e => e.t <= until);
   const cut: CuttableRecording = { ...recording, duration: Math.min(recording.duration, until) };
   for (const key of ['events', 'snapshots', 'chapters', 'checkpoints'] as const) {
     if (recording[key]) cut[key] = keep(recording[key]);
+  }
+  if (recording.programs) {
+    const named = new Set<unknown>();
+    JSON.stringify([recording.initial, cut.events, cut.snapshots], (key, value) => {
+      if (key === 'program') named.add(value);
+      return value;
+    });
+    cut.programs = Object.fromEntries(Object.entries(recording.programs).filter(([id]) => named.has(id)));
   }
   return cut as T;
 }

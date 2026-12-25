@@ -100,6 +100,23 @@ interface CachedCompilation {
 }
 
 let lastPurgeAt = 0;
+/** The cache is on the disk of the server, and visitors fill it: about 500 MB at the very most. */
+const MAX_ENTRIES = 4000;
+const MAX_ENTRY_BYTES = 128 * 1024;
+let entries: Promise<Set<string>> | null = null;
+
+/** Makes room for one more entry: the oldest go first (those of before the last restart in no particular order). */
+async function makeRoom(key: string): Promise<void> {
+  const storage = useStorage('data');
+  const known = await (entries ??= storage.getKeys(CACHE_PREFIX).then(keys => new Set(keys)));
+  known.delete(key);
+  known.add(key);
+  for (const oldest of known) {
+    if (known.size <= MAX_ENTRIES) break;
+    known.delete(oldest);
+    await storage.removeItem(oldest);
+  }
+}
 
 /** Fingerprint of a compilation: the board, the toolchain version and the sketch. */
 export function compileCacheKey(board: string, toolchain: string, code: string): string {
@@ -120,7 +137,9 @@ export async function readCompileCache(key: string): Promise<ArduinoCompileResul
 /** Successes and compilation errors are both kept for 30 days. */
 export async function writeCompileCache(key: string, result: ArduinoCompileResult): Promise<void> {
   if (!result.ok && result.errors.some(error => TRANSIENT_CODES.has(error.code))) return;
+  if (JSON.stringify(result).length > MAX_ENTRY_BYTES) return;
   const storage = useStorage('data');
+  await makeRoom(CACHE_PREFIX + key);
   await storage.setItem<CachedCompilation>(CACHE_PREFIX + key, { at: Date.now(), result });
 
   // Entries nobody asks for again are never read, hence never expire on their

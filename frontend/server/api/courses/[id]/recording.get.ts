@@ -16,9 +16,12 @@ export default defineEventHandler(async (event) => {
   const until = previewUntilFor(course, user);
   setResponseHeader(event, 'Content-Type', 'application/json');
   if (until === null) {
-    setResponseHeader(event, 'Cache-Control', course.status === 'public' ? 'public, max-age=300' : 'private, max-age=300');
+    setResponseHeader(event, 'Cache-Control', course.status === 'public' && course.access !== 'premium' ? 'public, max-age=300' : 'private, max-age=300');
     return sendStream(event, response.body!);
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store');
-  return cutRecording(await response.json(), until);
+  const cut = cutRecording(await response.json(), until);
+  // The voice sent with it is cut too: its layout is the one of what is left.
+  if (cut.voice) cut.voice = (await previewVoice(pb, course, until))?.pieces ?? [];
+  return cut;
 });

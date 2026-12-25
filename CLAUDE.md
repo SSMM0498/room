@@ -45,7 +45,7 @@ Browser ── pages ──────────────► Vercel (Nuxt)
 Locally one Nuxt server does it all. Online the same code is deployed twice: `ROOM_API_ORIGIN`, set on Vercel only, forwards `/api` to the VPS and gives the browsers the address of the lives (`LIVE_ORIGIN`). The site server must stay a **single instance**: the lives, rate limits and tickets are in its memory. Commands and administration: `deploy/README.md`.
 
 ### Backend (PocketBase)
-`backend/main.go` is PocketBase plus two things: the account e-mails in French and English (`registerMails`) and the `promote <email>` command, which names an administrator. The schema is made by the Go migrations of `backend/migrations`, applied when the server starts: **a change of schema is a new migration**. `backend/schema/collections.json` (an export) and `schema.puml` / `exports/schema/schema.png` (the diagram) are for reading only; refresh them after a migration.
+`backend/main.go` is PocketBase plus three things: the account e-mails in French and English (`registerMails`) the `promote <email>` command, which names an administrator, and `site-account`, which saves the superuser of the site from the environment. The schema is made by the Go migrations of `backend/migrations`, applied when the server starts: **a change of schema is a new migration**. `backend/schema/collections.json` (an export) and `schema.puml` / `exports/schema/schema.png` (the diagram) are for reading only; refresh them after a migration.
 
 Every collection has empty API rules, so only the superuser reads and writes it; an account can only read its own `users` record. A suspended account cannot sign in (`authRule`).
 
@@ -63,8 +63,10 @@ Rules worth knowing:
 - `course` is the official catalog (administrators), `tutorial` the Community (any verified account, three publications a day, after the pre-sort).
 - An author's change to the text, the program or the recording of a content that is online, or putting one back online, goes through the pre-sort again (`reviewEdit`, `changeStatus`): it may go back to `review`.
 - The files of a course: 32 MB for the recording, 200 MB for the voice, 1 GB per account (`recording_size`, `audio_size`).
-- A premium course is cut at the end of its first chapter by the server (`cutRecording`) for everyone but its author and administrators; nobody can buy it yet.
-- The shop takes no payment: an order is confirmed by an administrator, who arranges it with the buyer.
+- A voice replaced after a first publication (`voice_unheard`) keeps the tutorial in `review` until an administrator puts it online: the pre-sort cannot listen.
+- A premium course is cut at the end of its first chapter by the server (`cutRecording`; `voice-cut.ts` for the voice, WebM and Ogg only, otherwise no voice is sent) for everyone but its author and administrators; nobody can buy it yet.
+- The shop takes no payment: an order is confirmed by an administrator, who arranges it with the buyer. An account holds at most two unconfirmed orders (60 pieces). Orders outlive the account of their buyer.
+- Signing out revokes the session (`revoked.ts`); wrong passwords are counted per account (`login-guard.ts`); an account linked to Google or GitHub is deleted only after a fresh sign-in with the provider.
 
 Types and constants shared with the pages are in `frontend/shared/`.
 
@@ -88,5 +90,5 @@ The core of the product: a workbench where a circuit is built around an Arduino 
 ## Conventions worth knowing
 - A new route: its line in `ROUTES` of `tests/access/access.test.ts`, a size and a rate limit on what it accepts, and no write before the caller is identified.
 - Anything a browser sends (recordings, montages, live messages) is hostile input, checked field by field on the server (`recording-summary.ts`, `lib/arduino/live/check.ts`).
-- Several packages of `package.json` are left from the old product and no longer imported (`@kubernetes/client-node`, `minio`, `xterm*`, `vuedraggable`, `object-path*`, `theme-vitesse`).
+- Security headers (CSP) are set in `nuxt.config.ts`, on built sites only: a new outside address (script, font, API) must be added there, and tried on a build.
 - The GitHub repository is **public**: no secret, database or personal data in a commit.

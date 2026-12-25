@@ -1,5 +1,6 @@
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
+  accountRateLimit(`follow:${me.id}`, 100, 3600_000);
   const pb = await adminPb();
   const target = await findUserByUsername(pb, getRouterParam(event, 'username')!);
   if (target.id === me.id) throw createError({ statusCode: 400, statusMessage: 'You cannot follow yourself' });

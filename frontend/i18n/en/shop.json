@@ -53,6 +53,7 @@
       "done": "Order {number} received.",
       "stock": "Some products no longer have enough stock. Check the quantities.",
       "price": "Prices have changed. Check the new total, then send again.",
+      "waiting": "Your waiting orders already hold a lot of stock. Wait for them to be confirmed, or order fewer pieces.",
       "failed": "The order could not be sent. Try again later."
     },
     "orders": {

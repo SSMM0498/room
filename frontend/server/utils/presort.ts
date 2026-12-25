@@ -96,6 +96,12 @@ export async function preSortChange(before: PreSortInput, after: PreSortInput): 
   return reasons.length ? { verdict: 'review', reasons } : { verdict: 'publish', reasons: [] };
 }
 
+/** A voice replaced since the last publication is for an administrator to hear, whatever the rest is worth. */
+export function unheardVoice(course: Record<string, any>, result: PreSortResult): PreSortResult {
+  if (!course.voice_unheard || result.verdict === 'refuse') return result;
+  return { verdict: 'review', reasons: [...result.reasons, 'voice-changed'] };
+}
+
 /** What the pre-sort looks at in a tutorial; an empty recording was given no duration at upload. */
 export function tutorialInput(course: Record<string, any>, authorCreated: string): PreSortInput {
   const titles = (list: unknown) => (Array.isArray(list) ? list.map(item => String(item?.title ?? '')) : []);

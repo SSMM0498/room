@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { maxBodyBytes, refuseBody } from '../../server/utils/body-limit';
-import { montageInput, preSortChange, tutorialInput } from '../../server/utils/presort';
+import { montageInput, preSort, preSortChange, tutorialInput, unheardVoice } from '../../server/utils/presort';
 import { oneAtATime } from '../../server/utils/turns';
 
 const OLD = '2020-01-01 00:00:00.000Z';
@@ -31,6 +31,14 @@ describe('a change to a content that is online', () => {
     expect(await change({ duration: 0 })).toBe('refuse');
     expect(await change({ checkpoints: [{ title: 'Allez sur www.example.com' }] })).toBe('review');
   });
+});
+
+it('a voice replaced since the last publication always goes to an administrator', () => {
+  const good = preSort(montage());
+  expect(good.verdict).toBe('publish');
+  expect(unheardVoice({ voice_unheard: true }, good)).toEqual({ verdict: 'review', reasons: ['voice-changed'] });
+  expect(unheardVoice({ voice_unheard: false }, good)).toBe(good);
+  expect(unheardVoice({ voice_unheard: true }, preSort(montage({}, '// casino'))).verdict).toBe('refuse');
 });
 
 describe('the size of a request', () => {

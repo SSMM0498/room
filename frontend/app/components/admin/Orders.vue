@@ -4,7 +4,7 @@
     <p v-if="!orders" class="text-muted">{{ $t('admin.loading') }}</p>
     <p v-else-if="!orders.items.length" class="text-muted">{{ $t('shop.admin.noOrders') }}</p>
     <ShopOrderCard v-for="order in orders?.items" :key="order.id" :order="order">
-      <a :href="`mailto:${order.buyer.email}?subject=${encodeURIComponent(`rOOm ${order.number}`)}`" class="self-center text-sm underline">{{ order.buyer.email }}</a>
+      <a v-if="order.buyer.email" :href="`mailto:${order.buyer.email}?subject=${encodeURIComponent(`rOOm ${order.number}`)}`" class="self-center text-sm underline">{{ order.buyer.email }}</a>
       <DsButton
         v-for="next in nextOrderStatuses(order.status)" :key="next" size="sm" :color="next === 'cancelled' ? 'error' : 'primary'"
         :variant="next === 'cancelled' ? 'outline' : 'solid'" :disabled="busy" @click="move(order.id, next)">
