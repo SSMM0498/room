@@ -276,8 +276,7 @@ function recordSession() {
   montage.parts[0]!.y += 1;
   recorder.captureMontage(montage);
   keep();
-  clock.advance(1000);
-  recorder.tick();
+  wait(15_000);
 
   return { recording: recorder.finish(), truth, final: clone(montage) };
 }
@@ -296,15 +295,15 @@ describe('recording', () => {
     }
   });
 
-  it('keeps the complete state every 10 seconds and at each chapter', () => {
+  it('keeps the complete state every 20 seconds and at each chapter', () => {
     expect(recording.chapters).toEqual([{ t: expect.any(Number), title: 'Le programme' }]);
     const times = recording.snapshots.map(snapshot => snapshot.t);
     expect(times.length).toBeGreaterThanOrEqual(3);
     expect(times).toContain(recording.chapters[0]!.t);
-    // No event is more than 10 seconds after the snapshot playback would start from.
+    // No event is more than 20 seconds after the snapshot playback would start from.
     recording.events.forEach((event, index) => {
       const base = [...recording.snapshots].reverse().find(snapshot => snapshot.i <= index);
-      expect(event.t - (base?.t ?? 0)).toBeLessThanOrEqual(10_500);
+      expect(event.t - (base?.t ?? 0)).toBeLessThanOrEqual(20_500);
     });
   });
 
@@ -635,7 +634,7 @@ describe('what the simulation showed', () => {
     expect(diffView(undefined, viewOf(shot({ serialBaud: 0 })))).toEqual({});
   });
 
-  /** Forty seconds of a simulation that shows something new twenty times a second. */
+  /** Ninety seconds of a simulation that shows something new twenty times a second. */
   function recordShow() {
     const clock = fakeClock();
     const recorder = new CourseRecorder({ montage: baseMontage(), out: 'reste\n', locale: 'fr', now: clock.now });
@@ -684,22 +683,22 @@ describe('what the simulation showed', () => {
     recorder.simStarted(PROGRAM);
     out = '';
     view = null;
-    run(13_000);
+    run(31_000);
     recorder.serialCleared();
     out = '';
-    run(9000);
+    run(19_000);
     // The board is reset: the program and its text start over.
     recorder.simAction({ t: 0, c: step * 50 * CYCLES_PER_MILLI, act: 'sim:reset', p: {} });
     epoch = 1;
     out = '';
-    run(6000);
+    run(17_000);
     // A pause: what the program still printed joins the recording when it resumes.
     recorder.pause();
     recorder.simOutput('pendant la pause\n');
     out += 'pendant la pause\n';
     clock.advance(30_000);
     recorder.start();
-    run(7000);
+    run(17_000);
     // Stopped: the lights go out, the text stays.
     recorder.simStopped();
     view = null;
@@ -710,7 +709,7 @@ describe('what the simulation showed', () => {
     return { recording: recorder.finish(), truth };
   }
 
-  it('gives at any instant what the instructor saw, with or without the 10-second states', () => {
+  it('gives at any instant what the instructor saw, with or without the 20-second states', () => {
     const { recording, truth } = recordShow();
     expect(recording.format).toBe(2);
     expect(isCourseRecording(JSON.parse(JSON.stringify(recording)))).toBe(true);
@@ -735,7 +734,7 @@ describe('what the simulation showed', () => {
     expect(stateAt(read, 1000).state.out).toBe('reste\n');
   });
 
-  it('keeps the serial monitor\'s text out of the 10-second states', () => {
+  it('keeps the serial monitor\'s text out of the 20-second states', () => {
     const { recording } = recordShow();
     for (const snapshot of recording.snapshots) {
       expect(snapshot.state.out).toBeUndefined();

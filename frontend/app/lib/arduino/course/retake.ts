@@ -161,7 +161,7 @@ function runSoFar(recording: CourseRecording, index: number, t: number): RunSoFa
   };
 }
 
-/** The complete states every 10 seconds and at the given instants, made again from the events. */
+/** The complete states every 20 seconds and at the given instants, made again from the events. */
 export function buildSnapshots(initial: CourseState, events: CourseEvent[], instants: number[]): CourseSnapshot[] {
   const marks = [...new Set(instants)].sort((a, b) => a - b);
   const snapshots: CourseSnapshot[] = [];

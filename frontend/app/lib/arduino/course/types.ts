@@ -239,7 +239,7 @@ export interface CourseRecording {
   initial: CourseState;
   /** In the order they happened: `t` never decreases. */
   events: CourseEvent[];
-  /** The complete state every 10 seconds and at each chapter, to jump without replaying everything. */
+  /** The complete state every 20 seconds and at each chapter, to jump without replaying everything. */
   snapshots: CourseSnapshot[];
   chapters: CourseChapter[];
   /** The compiled programs the simulation ran, by id. */

@@ -16,7 +16,7 @@ import type {
 import { COURSE_FORMAT, COURSE_KIND } from './types';
 
 /** The complete state is kept this often, so playback can jump anywhere quickly. */
-export const SNAPSHOT_INTERVAL_MS = 10_000;
+export const SNAPSHOT_INTERVAL_MS = 20_000;
 /** How often the simulation reports where it is, while it runs. */
 const SIM_CLOCK_INTERVAL_MS = 250;
 const POINTER_INTERVAL_MS = 50;

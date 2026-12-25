@@ -134,7 +134,7 @@ Un cours est l'enregistrement de ce que l'instructeur fait dans l'atelier, synch
 | --- | --- | --- |
 | Ce qui est capté | 1 | La voix, les actions sur le montage, la frappe avec sa position et ses suppressions, les blocs, le lancement et l'arrêt de la simulation, les gestes sur les composants, le curseur |
 | Ce qui ne l'est pas | 1 | Les sorties de la simulation. Elles se recalculent à la lecture, à partir du montage, du programme et des gestes |
-| Instantanés | 1 | L'état complet du montage et du programme est mémorisé toutes les 10 secondes et à chaque chapitre |
+| Instantanés | 1 | L'état complet du montage et du programme est mémorisé toutes les 20 secondes et à chaque chapitre |
 | Pause | 1 | Elle suspend ensemble la voix et les actions |
 | Chapitres | 1 | Posés pendant ou après l'enregistrement, chacun avec un titre |
 | Refaire un chapitre | 1 | Un chapitre se réenregistre seul. S'il ne finit pas dans le même état qu'avant, les chapitres suivants sont signalés à refaire |
