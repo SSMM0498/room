@@ -1,6 +1,8 @@
 // Command seed fills a local PocketBase with sample accounts, courses, comments
 // and progress. It can be run again: it updates what it created.
 //
+// `seed products` only adds the sample products of the shop.
+//
 // The administrator comes from the environment (`make seed-backend` reads
 // frontend/.env); it is never written here.
 package main
@@ -72,7 +74,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Sample data ready: %d accounts, %d courses.\n", len(sampleUsers), len(sampleCourses))
 }
 
 func run() error {
@@ -91,6 +92,13 @@ func run() error {
 	pb := &client{base: base, http: &http.Client{Timeout: 30 * time.Second}}
 	if err := pb.login(email, password); err != nil {
 		return err
+	}
+
+	if err := seedProducts(pb); err != nil {
+		return err
+	}
+	if len(os.Args) > 1 && os.Args[1] == "products" {
+		return nil
 	}
 
 	users := map[string]string{}
@@ -163,6 +171,7 @@ func run() error {
 			return err
 		}
 	}
+	fmt.Printf("Sample data ready: %d accounts, %d courses.\n", len(sampleUsers), len(sampleCourses))
 	return nil
 }
 

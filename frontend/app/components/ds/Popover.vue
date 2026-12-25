@@ -11,6 +11,6 @@
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
 
 /** The content gets `close`, for a choice in it that ends the popover. */
-const open = ref(false);
+const open = defineModel<boolean>('open', { default: false });
 const close = () => { open.value = false; };
 </script>

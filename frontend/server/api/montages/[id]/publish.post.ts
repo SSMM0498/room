@@ -64,5 +64,7 @@ export default defineEventHandler(async (event) => {
     Object.assign(data, { status: 'draft', moderation_note: result.reasons.join(', ') });
   }
   await pb.collection('montages').update(montage.id, data);
+  if (data.status === 'public' && !montage.published_at) await announcePublication(pb, 'montages', montage);
+  if (data.status === 'review') await notifyAdmins(pb, { type: 'review', actor: user.id, title: montage.title, link: '/admin?tab=queue' });
   return result;
 });

@@ -47,13 +47,13 @@ export default defineNuxtConfig({
       iso: 'en-US',
       name: 'English(US)',
       // One file per area of the school, merged at load time.
-      files: ['en.json', 'en/account.json', 'en/catalog.json', 'en/community.json', 'en/workshop.json']
+      files: ['en.json', 'en/account.json', 'en/catalog.json', 'en/community.json', 'en/shop.json', 'en/workshop.json']
     },
     {
       code: 'fr',
       iso: 'fr-FR',
       name: 'Français',
-      files: ['fr.json', 'fr/account.json', 'fr/catalog.json', 'fr/community.json', 'fr/workshop.json']
+      files: ['fr.json', 'fr/account.json', 'fr/catalog.json', 'fr/community.json', 'fr/shop.json', 'fr/workshop.json']
     }],
     strategy: 'prefix_except_default',
     defaultLocale: 'en',

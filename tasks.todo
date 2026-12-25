@@ -33,5 +33,13 @@ General tasks are in `roadmap.md`. When this one is finished, replace this file 
 * [x] Task 4.3: Signing in, the logo greets the account, and its cursor then its "OO" become the avatar; signing out sends them back.
 * [x] Task 4.4: The path of the page after the logo (rOOm/catalogue/...), also in the workshop.
 
-#### **5. Left to do**
-* [ ] Task 5.1: Test a real compilation with the compilation service running.
+#### **5. Create, notifications and shop**
+* [x] Task 5.1: "Create" button in the header (circuit, tutorial; official course and product for administrators).
+* [x] Task 5.2: Notifications: bell in the header, ten types (`frontend/shared/types/notifications.ts`), sent by the server routes.
+* [x] Task 5.3: Shop: board of kits and components, product page, cart kept in the browser, order without online payment, "My orders".
+* [x] Task 5.4: Course page: its parts with their price, all added to the cart in one click.
+* [x] Task 5.5: Administration: products (price, stock, content of the kits) and orders.
+
+#### **6. Left to do**
+* [ ] Task 6.1: Test a real compilation with the compilation service running.
+* [ ] Task 6.2: Replace the sample prices and stocks of the shop with the real ones.

@@ -27,10 +27,10 @@ v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : '
       {{ $t('catalog.filters.title') }}<template v-if="activeCount"> ({{ activeCount }})</template>
     </DsButton>
 
-    <!-- On the catalog, the themes present as tags: clicking one scrolls its
+    <!-- On the catalog and the shop, the columns present as tags: clicking one scrolls its
          column into view (mirrors the board's "#section" headings). -->
     <nav
-      v-if="isCatalogIndex && sectionTags.length"
+      v-if="(isCatalogIndex || isShopIndex) && sectionTags.length"
       class="hidden lg:flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar"
     >
       <button
@@ -67,11 +67,22 @@ v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : '
         </template>
       </DsPopover>
 
-      <layout-lang-switch class="hidden md:inline-flex" />
-      <layout-color-switch class="hidden md:inline-flex" />
+      <span class="relative">
+        <DsButton
+          icon="i-ri-shopping-bag-3-line" color="neutral" variant="ghost" data-testid="cart"
+          :to="localePath(cartCount ? '/shop/cart' : '/shop')" :aria-label="cartCount ? $t('shop.cart.button', cartCount) : $t('shop.title')" />
+        <LayoutCount v-if="cartCount" :count="cartCount" />
+      </span>
+      <template v-if="user">
+        <LayoutNotifications :key="user.id" />
+        <LayoutCreate class="mx-1" />
+      </template>
+
+      <layout-lang-switch class="hidden lg:inline-flex" />
+      <layout-color-switch class="hidden lg:inline-flex" />
       <!-- On a small screen, the filters and these two settings share one menu. -->
       <DsMenu align="end" :items="smallScreenItems">
-        <DsButton class="md:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
+        <DsButton class="lg:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
       </DsMenu>
 
       <LayoutAccount v-if="user" :key="user.id" ref="account" :user="user" :items="menuItems" :logo="logo" />
@@ -127,6 +138,8 @@ const searchInput = ref('');
 
 const isHome = computed(() => (route.path.replace(/\/+$/, '') || '/') === localePath('/'));
 const isCatalogIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/catalog'));
+const isShopIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/shop'));
+const { count: cartCount } = useCart();
 const sectionTags = useCatalogTags();
 const filtersOpen = useCatalogFiltersOpen();
 const { activeCount } = useCourseFilters();
@@ -200,6 +213,7 @@ const menuItems = computed<DsMenuItem[][]>(() => {
     { label: t('header.menu.my_montages'), icon: 'i-lucide-cpu', to: localePath('/me/montages') },
     { label: t('header.menu.publish'), icon: 'i-lucide-upload', to: localePath('/publish') },
     { label: t('header.menu.my_contents'), icon: 'i-lucide-folder-open', to: localePath('/me/contents') },
+    { label: t('shop.orders.title'), icon: 'i-lucide-package', to: localePath('/me/orders') },
   ];
   const settings: DsMenuItem[] = [
     { label: t('header.menu.profile'), icon: 'i-lucide-user', to: localePath(`/profile/${user.value.username}`) },

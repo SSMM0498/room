@@ -36,6 +36,13 @@
       "sent": "E-mail sent. Check your inbox.",
       "wait": "Please wait {seconds} s before asking again.",
       "failed": "The e-mail could not be sent. Try again later."
+    },
+    "create": {
+      "button": "Create",
+      "montage": "A circuit",
+      "tutorial": "A tutorial",
+      "course": "An official course",
+      "product": "A product"
     }
   },
   "footer": {

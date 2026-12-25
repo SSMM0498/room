@@ -107,6 +107,17 @@ export async function changeStatus(
       from: record.status, to, note: data.moderation_note ?? null,
     });
   }
+  if (to === 'public' && !record.published_at) await announcePublication(pb, collection, updated);
+  // The author hears what an administrator decided.
+  const online = to === 'public' || to === 'unlisted';
+  const decision = to === 'removed' ? 'removed' : record.status !== 'review' ? null : online ? 'published' : 'refused';
+  if (admin && decision) {
+    const mine = collection === 'courses' ? '/me/contents' : '/me/montages';
+    await notify(pb, record.author ?? record.owner, {
+      type: decision, title: record.title, link: decision === 'published' ? contentLink(collection, updated) : mine,
+      ...(isOwner(record, user) ? { actor: user.id } : {}),
+    });
+  }
   return updated;
 }
 

@@ -73,12 +73,7 @@
           <template #tools>
             <div class="pt-4">
               <p class="text-sm text-muted mb-2">{{ $t('catalog.course.partsHint') }}</p>
-              <ul v-if="course.parts.length" class="flex flex-col divide-y divide-default rounded-2xl border border-default">
-                <li v-for="part in course.parts" :key="part.type" class="flex items-center gap-3 px-4 py-3">
-                  <span class="grow">{{ part.label }}</span>
-                  <span class="text-muted">&times; {{ part.count }}</span>
-                </li>
-              </ul>
+              <ShopCourseParts v-if="course.parts.length" :parts="course.parts" />
               <p v-else class="text-muted py-4">{{ $t('catalog.tabs.empty') }}</p>
             </div>
           </template>

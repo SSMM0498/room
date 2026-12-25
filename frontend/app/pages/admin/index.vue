@@ -8,6 +8,8 @@
     <AdminUsers v-else-if="tab === 'users'" />
     <AdminThemes v-else-if="tab === 'themes'" />
     <AdminCatalog v-else-if="tab === 'catalog'" />
+    <AdminShop v-else-if="tab === 'shop'" />
+    <AdminOrders v-else-if="tab === 'orders'" />
     <AdminAudit v-else-if="tab === 'audit'" />
   </div>
 </template>
@@ -19,7 +21,7 @@ const route = useRoute();
 const router = useRouter();
 useHead({ title: t('admin.title') });
 
-const ids = ['metrics', 'queue', 'reports', 'users', 'themes', 'catalog', 'audit'];
+const ids = ['metrics', 'queue', 'reports', 'users', 'themes', 'catalog', 'shop', 'orders', 'audit'];
 const tabs = computed(() => ids.map(id => ({ label: t(`admin.tabs.${id}`), value: id })));
 // The tab lives in the URL so that a reload or a shared link lands on the same one.
 const tab = computed({

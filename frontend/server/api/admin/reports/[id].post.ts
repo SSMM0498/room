@@ -33,6 +33,14 @@ export default defineEventHandler(async (event) => {
       // The target is already gone: the report can still be closed.
     }
   }
+  if (removed && (report.target_type === 'course' || report.target_type === 'montage')) {
+    const target = await pb.collection(`${report.target_type}s`).getOne(report.target_id).catch(() => null);
+    if (target) {
+      await notify(pb, target.author ?? target.owner, {
+        type: 'removed', title: target.title, link: report.target_type === 'course' ? '/me/contents' : '/me/montages',
+      });
+    }
+  }
   await pb.collection('reports').update(id, { status: body.status, resolved_by: admin.id });
   await audit(pb, admin, `report.${body.status}`, { type: report.target_type, id: report.target_id }, { report: id, removed });
   return { ok: true, removed };

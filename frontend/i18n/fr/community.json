@@ -195,7 +195,9 @@
       "users": "Utilisateurs",
       "themes": "Thèmes",
       "catalog": "Catalogue officiel",
-      "audit": "Journal d'audit"
+      "audit": "Journal d'audit",
+      "shop": "Boutique",
+      "orders": "Commandes"
     },
     "metrics": {
       "signupsTotal": "Comptes",

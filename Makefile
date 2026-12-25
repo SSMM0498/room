@@ -1,5 +1,5 @@
 .PHONY: build build-frontend build-backend build-compiler \
-	       dev dev-frontend dev-backend dev-compiler seed-backend \
+	       dev dev-frontend dev-backend dev-compiler seed-backend seed-products \
 	       test test-frontend test-backend \
 	       deploy deploy-backend deploy-compiler \
 	       clean clean-frontend clean-backend \
@@ -44,6 +44,9 @@ dev-backend:
 seed-backend:
 		set -a && . ./frontend/.env && set +a && cd backend && go run ./cmd/seed
 
+seed-products:
+		set -a && . ./frontend/.env && set +a && cd backend && go run ./cmd/seed products
+
 test: test-frontend test-backend
 
 test-frontend:
@@ -81,6 +84,7 @@ help:
 	   @echo " + build-compiler: Build the compilation service of the Arduino workshop"
 	   @echo " + dev-compiler: Run that service on http://127.0.0.1:8200 (needed by /arduino)"
 	   @echo " + seed-backend: Seed the running PocketBase with sample accounts and courses (local only)"
+	   @echo " + seed-products: Add the sample products of the shop, without touching those already there (local only)"
 	   @echo " + test: Run tests for all components"
 	   @echo " + test-<component>: Run tests for a specific component"
 	   @echo " + deploy: Deploy the backend and the compilation service"

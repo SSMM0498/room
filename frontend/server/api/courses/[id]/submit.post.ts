@@ -32,9 +32,11 @@ export default defineEventHandler(async (event) => {
     await pb.collection('courses').update(course.id, {
       status: visibility, published_at: new Date().toISOString(), moderation_note: '',
     });
+    if (visibility === 'public' && !course.published_at) await announcePublication(pb, 'courses', course);
   } else if (result.verdict === 'review') {
     // The chosen visibility is applied by the administrator who approves it.
     await pb.collection('courses').update(course.id, { status: 'review', moderation_note: result.reasons.join(', ') });
+    await notifyAdmins(pb, { type: 'review', actor: user.id, title: course.title, link: '/admin?tab=queue' });
   } else {
     await pb.collection('courses').update(course.id, { status: 'draft', moderation_note: result.reasons.join(', ') });
   }

@@ -11,7 +11,11 @@ const { t, locale } = useI18n();
 const localePath = useLocalePath();
 useHead({ title: () => t('home.title') });
 
-const { data: sections } = await useFetch<CatalogSections>('/api/catalog/sections', { key: 'home-sections' });
+const [{ data: sections }, { data: products }] = await Promise.all([
+  useFetch<CatalogSections>('/api/catalog/sections', { key: 'home-sections' }),
+  useProducts(),
+]);
+const kits = computed(() => products.value.filter(product => product.category === 'kit').slice(0, 3));
 
 // The featured card at the top-right of the hero.
 const hero = computed<CourseCard | null>(() => sections.value?.featured[0] ?? sections.value?.latest[0] ?? null);
@@ -181,6 +185,18 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
           <CatalogCourseCardDS v-for="course in col.courses" :key="col.key + course.id" :course="course" />
         </section>
       </div>
+
+      <!-- SHOP -->
+      <section v-if="kits.length" class="mt-6 mb-16">
+        <p class="text-primary text-sm font-bold uppercase tracking-wide">{{ $t('shop.home.eyebrow') }}</p>
+        <div class="mt-2 flex items-end justify-between flex-wrap gap-4">
+          <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight max-w-md leading-tight">{{ $t('shop.home.title') }}</h2>
+          <DsButton :to="localePath('/shop')" variant="outline" color="neutral">{{ $t('shop.home.all') }}</DsButton>
+        </div>
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ShopProductCard v-for="product in kits" :key="product.id" :product="product" />
+        </div>
+      </section>
 
       <!-- COMMUNITY -->
       <section class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">

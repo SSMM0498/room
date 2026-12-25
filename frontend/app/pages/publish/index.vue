@@ -187,7 +187,7 @@ const problem = ref('');
 const verdict = ref<PreSortResponse | null>(null);
 const visibility = ref<'public' | 'unlisted'>('public');
 const form = reactive({
-  kind: 'tutorial' as 'tutorial' | 'course',
+  kind: (route.query.kind === 'course' && isAdminUser.value ? 'course' : 'tutorial') as 'tutorial' | 'course',
   title: '',
   description: '',
   level: 'none',

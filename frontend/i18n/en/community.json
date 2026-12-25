@@ -195,7 +195,9 @@
       "users": "Users",
       "themes": "Themes",
       "catalog": "Official catalog",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "shop": "Shop",
+      "orders": "Orders"
     },
     "metrics": {
       "signupsTotal": "Accounts",

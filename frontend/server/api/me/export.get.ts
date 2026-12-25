@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     admin.collection(collection).getFullList({ filter: admin.filter(`${field} = {:id}`, { id: user.id }), batch: 200 })
       .catch(() => [] as RecordModel[]);
 
-  const [montages, attempts, progress, reviews, comments, contents, bookmarks] = await Promise.all([
+  const [montages, attempts, progress, reviews, comments, contents, bookmarks, orders, notifications] = await Promise.all([
     all('montages', 'owner'),
     all('attempts', 'owner'),
     all('progress', 'user'),
@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
     all('comments', 'author'),
     all('courses', 'author'),
     all('bookmarks', 'user'),
+    all('orders', 'user'),
+    all('notifications', 'user'),
   ]);
 
   const clean = (record: RecordModel) => {
@@ -42,6 +44,8 @@ export default defineEventHandler(async (event) => {
     reviews: reviews.map(clean),
     comments: comments.map(clean),
     bookmarks: bookmarks.map(clean),
+    orders: orders.map(clean),
+    notifications: notifications.map(clean),
     // Metadata of the tutorials and courses written by the account.
     tutorials: contents.map((c) => {
       const { moderation_note, ...rest } = clean(c) as Record<string, unknown>;

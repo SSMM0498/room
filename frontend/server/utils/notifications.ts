@@ -1,0 +1,65 @@
+import type PocketBase from 'pocketbase';
+import type { RecordModel } from 'pocketbase';
+import type { NotificationType, NotificationView } from '#shared/types/notifications';
+
+interface Notice {
+  type: NotificationType;
+  /** Who did it; never told about their own action. */
+  actor?: string;
+  title?: string;
+  detail?: string;
+  /** A page of the site, without the language. */
+  link: string;
+}
+
+/**
+ * Tells accounts that something happened. It never fails: the action it follows is
+ * already done, and matters more than its announcement.
+ */
+export async function notify(pb: PocketBase, to: string | string[], notice: Notice) {
+  const targets = [...new Set([to].flat())].filter(id => id && id !== notice.actor);
+  const results = await Promise.allSettled(targets.map(user => pb.collection('notifications').create({
+    user,
+    actor: notice.actor ?? '',
+    type: notice.type,
+    title: (notice.title ?? '').slice(0, 200),
+    detail: (notice.detail ?? '').slice(0, 200),
+    link: notice.link,
+    read: false,
+  })));
+  for (const result of results) {
+    if (result.status === 'rejected') console.error('[notifications]', result.reason instanceof Error ? result.reason.message : result.reason);
+  }
+}
+
+/** The same, to every administrator. */
+export async function notifyAdmins(pb: PocketBase, notice: Notice) {
+  const admins = await pb.collection('users').getFullList({ filter: 'role = "admin" && suspended != true', fields: 'id' }).catch(() => []);
+  await notify(pb, admins.map(admin => admin.id), notice);
+}
+
+export const contentLink = (collection: 'courses' | 'montages', record: RecordModel): string =>
+  collection === 'courses' ? `/catalog/course/${record.slug}` : `/montage/${record.id}`;
+
+/** A course or a montage has just become public: its author's followers hear about it, once. */
+export async function announcePublication(pb: PocketBase, collection: 'courses' | 'montages', record: RecordModel) {
+  const author: string = record.author ?? record.owner;
+  const rows = await pb.collection('followers')
+    .getFullList({ filter: pb.filter('following = {:id}', { id: author }), fields: 'user' })
+    .catch(() => []);
+  await notify(pb, rows.map(row => row.user), { type: 'course', actor: author, title: record.title, link: contentLink(collection, record) });
+}
+
+/** Expects the record expanded with `actor`. */
+export function toNotification(record: RecordModel): NotificationView {
+  return {
+    id: record.id,
+    type: record.type,
+    actor: record.actor ? toPublicUser(record.expand?.actor) : null,
+    title: record.title ?? '',
+    detail: record.detail ?? '',
+    link: record.link ?? '',
+    read: !!record.read,
+    created: record.created,
+  };
+}

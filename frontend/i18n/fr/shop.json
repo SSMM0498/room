@@ -1,0 +1,117 @@
+{
+  "shop": {
+    "title": "Boutique",
+    "kits": "Kits",
+    "other": "Autres composants",
+    "empty": "Rien en vente pour l'instant.",
+    "error": "La boutique n'a pas pu être chargée. Réessayez plus tard.",
+    "add": "Ajouter",
+    "soldOut": "Épuisé",
+    "inStock": "En stock",
+    "lastOnes": "Plus que {count}",
+    "pieces": "aucune pièce | 1 pièce | {count} pièces",
+    "contents": "Dans la boîte",
+    "courses": "Utile pour ces cours",
+    "category": {
+      "kit": "Kit",
+      "component": "Composant"
+    },
+    "home": {
+      "eyebrow": "La boutique",
+      "title": "Les composants des cours, chez vous",
+      "all": "Voir toute la boutique"
+    },
+    "course": {
+      "addAll": "Tout ajouter au panier ({price})",
+      "kits": "Voir les kits"
+    },
+    "cart": {
+      "title": "Panier",
+      "button": "Panier, 1 article | Panier, 1 article | Panier, {count} articles",
+      "empty": "Votre panier est vide.",
+      "browse": "Parcourir la boutique",
+      "total": "Total",
+      "count": "Quantité",
+      "remove": "Retirer",
+      "added": "Ajouté au panier.",
+      "addedShort": "Le stock ne permet pas d'en ajouter plus pour certains produits.",
+      "short": "Épuisé : retirez-le pour commander. | Il n'en reste que 1. | Il n'en reste que {count}."
+    },
+    "checkout": {
+      "payment": "Rien n'est débité maintenant. Nous vous écrivons pour confirmer la commande, les frais de livraison et le paiement.",
+      "signIn": "Se connecter pour commander",
+      "verify": "Vérifiez votre adresse e-mail pour commander : c'est là que nous confirmons la commande.",
+      "name": "Nom complet",
+      "address": "Adresse",
+      "postal": "Code postal",
+      "city": "Ville",
+      "country": "Pays",
+      "phone": "Téléphone",
+      "note": "Message",
+      "required": "Ce champ est obligatoire.",
+      "send": "Envoyer la commande",
+      "done": "Commande {number} reçue.",
+      "stock": "Certains produits n'ont plus assez de stock. Vérifiez les quantités.",
+      "price": "Des prix ont changé. Vérifiez le nouveau total, puis renvoyez.",
+      "failed": "La commande n'a pas pu être envoyée. Réessayez plus tard."
+    },
+    "orders": {
+      "title": "Mes commandes",
+      "subtitle": "Ce que vous avez commandé dans la boutique, et où ça en est.",
+      "empty": "Aucune commande pour l'instant.",
+      "cancel": "Annuler la commande",
+      "cancelFailed": "Cette commande ne peut plus être annulée.",
+      "status": {
+        "received": "Reçue",
+        "confirmed": "Confirmée",
+        "shipped": "Expédiée",
+        "delivered": "Livrée",
+        "cancelled": "Annulée"
+      }
+    },
+    "admin": {
+      "newProduct": "Nouveau produit",
+      "editProduct": "Modifier le produit",
+      "noProducts": "Aucun produit pour l'instant.",
+      "noOrders": "Aucune commande pour l'instant.",
+      "inStock": "épuisé | 1 en stock | {count} en stock",
+      "description": "Description",
+      "descriptionFr": "Description (français)",
+      "price": "Prix ({currency})",
+      "stock": "Stock",
+      "category": "Catégorie",
+      "part": "Composant de l'atelier",
+      "partHint": "Donne son dessin, et le relie aux cours",
+      "noPart": "Aucun",
+      "addContent": "Ajouter un composant",
+      "color": "Couleur",
+      "themes": "Thèmes (colonnes de la boutique)",
+      "wires": "Fils de liaison",
+      "cable": "Câble USB",
+      "move": {
+        "confirmed": "Confirmer",
+        "shipped": "Marquer expédiée",
+        "delivered": "Marquer livrée",
+        "cancelled": "Annuler"
+      }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "button": "Notifications | Notifications, 1 nouvelle | Notifications, {count} nouvelles",
+    "new": "Nouveau",
+    "empty": "Rien pour l'instant. Les réponses à vos commentaires, les nouveautés des auteurs suivis et vos commandes s'afficheront ici.",
+    "type": {
+      "comment": "{who} a commenté {title}",
+      "reply": "{who} vous a répondu sur {title}",
+      "course": "{who} a publié {title}",
+      "follow": "{who} vous suit",
+      "published": "{title} est en ligne",
+      "refused": "{title} vous a été renvoyé : voyez pourquoi",
+      "removed": "{title} a été retiré",
+      "order": "Commande {title} : {status}",
+      "review": "{who} a proposé {title} à la relecture",
+      "new_order": "{who} a passé la commande {title}"
+    }
+  }
+}

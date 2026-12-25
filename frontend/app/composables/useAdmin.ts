@@ -1,3 +1,4 @@
+import type { AdminOrder, AdminProduct, OrderStatus } from '#shared/types/shop';
 import type {
   AdminMetrics, AdminQueueItem, AdminReportRow, AdminUserRow, AuditEntry, CourseCard, Page, PathCard, Theme,
 } from '#shared/types/school';
@@ -39,6 +40,11 @@ export function useAdmin() {
     deletePath: (id: string) => $fetch(`/api/admin/paths/${id}`, { method: 'DELETE' }),
     feature: (type: 'course' | 'montage' | 'path', id: string, featured: boolean) =>
       post('/api/admin/featured', { type, id, featured }),
+    products: () => $fetch<AdminProduct[]>('/api/admin/products'),
+    createProduct: (body: Record<string, unknown>) => post<{ id: string }>('/api/admin/products', body),
+    updateProduct: (id: string, body: Record<string, unknown>) => patch(`/api/admin/products/${id}`, body),
+    orders: (page: number) => $fetch<Page<AdminOrder>>('/api/admin/orders', { query: { page } }),
+    moveOrder: (id: string, status: OrderStatus) => post<AdminOrder>(`/api/admin/orders/${id}`, { status }),
     audit: (page: number) => $fetch<Page<AuditEntry>>('/api/admin/audit', { query: { page } }),
   };
 }

@@ -1,0 +1,117 @@
+{
+  "shop": {
+    "title": "Shop",
+    "kits": "Kits",
+    "other": "Other parts",
+    "empty": "Nothing on sale yet.",
+    "error": "The shop could not be loaded. Try again later.",
+    "add": "Add",
+    "soldOut": "Sold out",
+    "inStock": "In stock",
+    "lastOnes": "Only {count} left",
+    "pieces": "no piece | 1 piece | {count} pieces",
+    "contents": "In the box",
+    "courses": "Useful for these courses",
+    "category": {
+      "kit": "Kit",
+      "component": "Component"
+    },
+    "home": {
+      "eyebrow": "The shop",
+      "title": "The parts of the courses, at your place",
+      "all": "See the whole shop"
+    },
+    "course": {
+      "addAll": "Add all to the cart ({price})",
+      "kits": "See the kits"
+    },
+    "cart": {
+      "title": "Cart",
+      "button": "Cart, 1 item | Cart, 1 item | Cart, {count} items",
+      "empty": "Your cart is empty.",
+      "browse": "Browse the shop",
+      "total": "Total",
+      "count": "Quantity",
+      "remove": "Remove",
+      "added": "Added to the cart.",
+      "addedShort": "The stock does not allow more of some products.",
+      "short": "Sold out: remove it to order. | Only 1 left. | Only {count} left."
+    },
+    "checkout": {
+      "payment": "Nothing is charged now. We write to you to confirm the order, the delivery cost and the payment.",
+      "signIn": "Sign in to order",
+      "verify": "Verify your e-mail address to order: that is where we confirm it.",
+      "name": "Full name",
+      "address": "Address",
+      "postal": "Postal code",
+      "city": "City",
+      "country": "Country",
+      "phone": "Phone",
+      "note": "Message",
+      "required": "This field is required.",
+      "send": "Send the order",
+      "done": "Order {number} received.",
+      "stock": "Some products no longer have enough stock. Check the quantities.",
+      "price": "Prices have changed. Check the new total, then send again.",
+      "failed": "The order could not be sent. Try again later."
+    },
+    "orders": {
+      "title": "My orders",
+      "subtitle": "What you ordered in the shop, and where it is.",
+      "empty": "No order yet.",
+      "cancel": "Cancel the order",
+      "cancelFailed": "This order can no longer be cancelled.",
+      "status": {
+        "received": "Received",
+        "confirmed": "Confirmed",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled"
+      }
+    },
+    "admin": {
+      "newProduct": "New product",
+      "editProduct": "Edit the product",
+      "noProducts": "No product yet.",
+      "noOrders": "No order yet.",
+      "inStock": "sold out | 1 in stock | {count} in stock",
+      "description": "Description",
+      "descriptionFr": "Description (French)",
+      "price": "Price ({currency})",
+      "stock": "Stock",
+      "category": "Category",
+      "part": "Part of the workshop",
+      "partHint": "Gives its picture, and links it to the courses",
+      "noPart": "None",
+      "addContent": "Add a component",
+      "color": "Colour",
+      "themes": "Themes (columns of the shop)",
+      "wires": "Jumper wires",
+      "cable": "USB cable",
+      "move": {
+        "confirmed": "Confirm",
+        "shipped": "Mark as shipped",
+        "delivered": "Mark as delivered",
+        "cancelled": "Cancel"
+      }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "button": "Notifications | Notifications, 1 new | Notifications, {count} new",
+    "new": "New",
+    "empty": "Nothing yet. Replies to your comments, news of the authors you follow and your orders will show here.",
+    "type": {
+      "comment": "{who} commented on {title}",
+      "reply": "{who} replied to you on {title}",
+      "course": "{who} published {title}",
+      "follow": "{who} follows you",
+      "published": "{title} is online",
+      "refused": "{title} was sent back to you: see why",
+      "removed": "{title} was taken down",
+      "order": "Order {title}: {status}",
+      "review": "{who} submitted {title} for review",
+      "new_order": "{who} placed the order {title}"
+    }
+  }
+}

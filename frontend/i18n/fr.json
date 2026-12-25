@@ -36,6 +36,13 @@
       "sent": "E-mail envoyé. Consultez votre boîte de réception.",
       "wait": "Patientez {seconds} s avant de redemander.",
       "failed": "L'e-mail n'a pas pu être envoyé. Réessayez plus tard."
+    },
+    "create": {
+      "button": "Créer",
+      "montage": "Un montage",
+      "tutorial": "Un tutoriel",
+      "course": "Un cours officiel",
+      "product": "Un produit"
     }
   },
   "footer": {

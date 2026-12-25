@@ -80,9 +80,11 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [ ] First advanced path, with a final project
 * [ ] Certificates, with a public page and a PDF
 * [ ] Subtitles, generated then corrected by the author
+* [x] Notifications on the site (comments, followed authors, moderation, orders)
 * [ ] E-mail notifications and feed of followed authors
 * [ ] Remaining parts (motion sensor, LED ring), multimeter, serial plotter
-* [ ] Affiliate links to buy the parts of a course
+* [x] Shop: kits and components, cart, orders, parts of a course added in one click
+* [ ] Shop: online payment, delivery costs, invoices and terms of sale
 
 ### **Phase 3: Classes**
 
