@@ -1,0 +1,368 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import PocketBase, { type RecordModel } from 'pocketbase';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+// Who may call each route of the server. Started by `yarn test:access`
+// (run.mjs), which gives a site and an empty database made for these tests.
+//
+// Every route of server/api has its line in ROUTES: a new route without one
+// makes the first test fail.
+
+const SITE = process.env.ACCESS_SITE ?? '';
+const pb = new PocketBase(process.env.ACCESS_DB);
+pb.autoCancellation(false);
+
+/**
+ * Who a route is for:
+ * - `anyone`: visitors too;
+ * - `account`: any signed-in account;
+ * - `verified`: an account whose e-mail address is verified;
+ * - `author`: the person the content belongs to, and administrators;
+ * - `owner`: that person only, not even an administrator;
+ * - `admin`: administrators.
+ */
+type Level = 'anyone' | 'account' | 'verified' | 'author' | 'owner' | 'admin';
+type Who = 'visitor' | 'suspended' | 'unverified' | 'learner' | 'author' | 'admin';
+const EVERYONE: Who[] = ['visitor', 'suspended', 'unverified', 'learner', 'author', 'admin'];
+const ALLOWED: Record<Level, Who[]> = {
+  anyone: EVERYONE,
+  account: ['unverified', 'learner', 'author', 'admin'],
+  verified: ['learner', 'author', 'admin'],
+  author: ['author', 'admin'],
+  owner: ['author'],
+  admin: ['admin'],
+};
+
+const circuit = { format: 1, board: 'uno', parts: [{ id: 'uno', type: 'arduino-uno', x: 0, y: 0, rot: 0, props: {} }], wires: [], code: { text: '' } };
+
+/** [file of server/api, who may call it, body sent]. `:name` in the address is an id of `ids`, below. */
+const ROUTES: Array<[route: string, level: Level, address: string, body?: unknown]> = [
+  ['admin/audit.get', 'admin', 'admin/audit'],
+  ['admin/courses.get', 'admin', 'admin/courses'],
+  ['admin/featured.post', 'admin', 'admin/featured', { collection: 'courses', id: ':public', featured: true }],
+  ['admin/metrics.get', 'admin', 'admin/metrics'],
+  ['admin/orders/[id].post', 'admin', 'admin/orders/:order', { status: 'confirmed' }],
+  ['admin/orders/index.get', 'admin', 'admin/orders'],
+  ['admin/paths/[id].delete', 'admin', 'admin/paths/:path'],
+  ['admin/paths/[id].patch', 'admin', 'admin/paths/:path', { title: 'Autre' }],
+  ['admin/paths/index.get', 'admin', 'admin/paths'],
+  ['admin/paths/index.post', 'admin', 'admin/paths', { title: 'Parcours' }],
+  ['admin/products/[id].patch', 'admin', 'admin/products/:product', { price: 1 }],
+  ['admin/products/index.get', 'admin', 'admin/products'],
+  ['admin/products/index.post', 'admin', 'admin/products', { name: 'Produit' }],
+  ['admin/queue.get', 'admin', 'admin/queue'],
+  ['admin/reports/[id].post', 'admin', 'admin/reports/:report', { status: 'dismissed' }],
+  ['admin/themes/[id].delete', 'admin', 'admin/themes/:theme'],
+  ['admin/themes/[id].patch', 'admin', 'admin/themes/:theme', { name: 'Autre' }],
+  ['admin/themes/index.get', 'admin', 'admin/themes'],
+  ['admin/themes/index.post', 'admin', 'admin/themes', { name: 'Thème' }],
+  ['admin/users/[id]/role.post', 'admin', 'admin/users/:other/role', { role: 'admin' }],
+  ['admin/users/[id]/suspend.post', 'admin', 'admin/users/:other/suspend', { suspended: true }],
+  ['admin/users/index.get', 'admin', 'admin/users'],
+  ['arduino/compile.post', 'anyone', 'arduino/compile', { board: 'uno', code: 'void setup(){} void loop(){}' }],
+  ['attempts/[id].delete', 'owner', 'attempts/:attempt'],
+  ['auth/change-password.post', 'account', 'auth/change-password', {}],
+  ['auth/confirm-email-change.post', 'anyone', 'auth/confirm-email-change', {}],
+  ['auth/confirm-password-reset.post', 'anyone', 'auth/confirm-password-reset', {}],
+  ['auth/confirm-verification.post', 'anyone', 'auth/confirm-verification', {}],
+  ['auth/delete-account.delete', 'account', 'auth/delete-account', {}],
+  ['auth/login.post', 'anyone', 'auth/login', {}],
+  ['auth/logout.post', 'anyone', 'auth/logout'],
+  ['auth/me.get', 'account', 'auth/me'],
+  ['auth/methods.get', 'anyone', 'auth/methods'],
+  ['auth/oauth/[provider].get', 'anyone', 'auth/oauth/none'],
+  ['auth/oauth/callback.get', 'anyone', 'auth/oauth/callback'],
+  ['auth/profile.patch', 'account', 'auth/profile', { bio: 'Bonjour' }],
+  ['auth/register.post', 'anyone', 'auth/register', {}],
+  ['auth/request-email-change.post', 'account', 'auth/request-email-change', {}],
+  ['auth/request-password-reset.post', 'anyone', 'auth/request-password-reset', {}],
+  ['auth/request-verification.post', 'account', 'auth/request-verification', {}],
+  ['catalog/home.get', 'anyone', 'catalog/home'],
+  ['catalog/sections.get', 'anyone', 'catalog/sections'],
+  ['comments/[id].delete', 'author', 'comments/:comment'],
+  ['comments/[id].patch', 'owner', 'comments/:comment', { content: 'Autre' }],
+  ['courses/[id].delete', 'author', 'courses/:draft'],
+  ['courses/[id].patch', 'author', 'courses/:draft', { description: 'Autre' }],
+  ['courses/[id]/attempts/index.get', 'account', 'courses/:public/attempts'],
+  ['courses/[id]/attempts/index.post', 'account', 'courses/:public/attempts', { at: 5, montage: circuit }],
+  ['courses/[id]/audio.get', 'anyone', 'courses/:public/audio'],
+  ['courses/[id]/bookmark.put', 'account', 'courses/:public/bookmark', { saved: true }],
+  ['courses/[id]/comments.get', 'anyone', 'courses/:public/comments'],
+  ['courses/[id]/comments.post', 'verified', 'courses/:public/comments', { content: 'Bonjour' }],
+  ['courses/[id]/edit.get', 'author', 'courses/:draft/edit'],
+  ['courses/[id]/player.get', 'anyone', 'courses/:public/player'],
+  ['courses/[id]/recording.get', 'anyone', 'courses/:public/recording'],
+  ['courses/[id]/review.put', 'account', 'courses/:foreign/review', { useful: true }],
+  ['courses/[id]/status.post', 'author', 'courses/:draft/status', { status: 'archived' }],
+  ['courses/[id]/submit.post', 'owner', 'courses/:draft/submit', { visibility: 'public' }],
+  ['courses/[id]/upload/[uploadId].get', 'author', 'courses/:draft/upload/none'],
+  ['courses/[id]/upload/[uploadId].put', 'author', 'courses/:draft/upload/none?offset=0', {}],
+  ['courses/[id]/upload/[uploadId]/finish.post', 'author', 'courses/:draft/upload/none/finish', {}],
+  ['courses/[id]/upload/start.post', 'author', 'courses/:draft/upload/start', { kind: 'recording', size: 10, name: 'x.json', type: 'application/json' }],
+  ['courses/index.get', 'anyone', 'courses'],
+  ['courses/index.post', 'verified', 'courses', { kind: 'tutorial', title: 'Tutoriel' }],
+  ['courses/slug/[slug].get', 'anyone', 'courses/slug/public'],
+  ['files/[collection]/[recordId]/[filename].get', 'anyone', 'files/courses/:public/none.png'],
+  ['health.get', 'anyone', 'health'],
+  ['me/bookmarks.get', 'account', 'me/bookmarks'],
+  ['me/contents.get', 'account', 'me/contents'],
+  ['me/courses.get', 'account', 'me/courses'],
+  ['me/export.get', 'account', 'me/export'],
+  ['montages/[id].delete', 'owner', 'montages/:montage'],
+  ['montages/[id].get', 'anyone', 'montages/:montage'],
+  ['montages/[id].patch', 'owner', 'montages/:montage', { description: 'Autre' }],
+  ['montages/[id]/copy.post', 'account', 'montages/:montage/copy', {}],
+  ['montages/[id]/publish.post', 'owner', 'montages/:montage/publish', {}],
+  ['montages/[id]/status.post', 'author', 'montages/:montage/status', { status: 'archived' }],
+  ['montages/index.get', 'account', 'montages?scope=mine'],
+  ['montages/index.post', 'account', 'montages', { title: 'Montage', circuit }],
+  ['notifications/index.get', 'account', 'notifications'],
+  ['notifications/read.post', 'account', 'notifications/read', {}],
+  ['paths/[slug].get', 'anyone', 'paths/public'],
+  ['paths/index.get', 'anyone', 'paths'],
+  ['progress/[courseId].get', 'anyone', 'progress/:public'],
+  ['progress/[courseId].put', 'account', 'progress/:public', { position: 5 }],
+  ['progress/[courseId]/checkpoint.post', 'account', 'progress/:public/checkpoint', { id: 'x', result: 'passed' }],
+  ['reports.post', 'account', 'reports', { target_type: 'course', target_id: ':public', reason: 'Test' }],
+  ['shop/orders/[id]/cancel.post', 'owner', 'shop/orders/:order/cancel', {}],
+  ['shop/orders/index.get', 'account', 'shop/orders'],
+  ['shop/orders/index.post', 'verified', 'shop/orders', {}],
+  ['shop/products/[slug].get', 'anyone', 'shop/products/produit'],
+  ['shop/products/index.get', 'anyone', 'shop/products'],
+  ['themes.get', 'anyone', 'themes'],
+  ['users/[username].get', 'anyone', 'users/author'],
+  ['users/[username]/follow.delete', 'account', 'users/author/follow'],
+  ['users/[username]/follow.post', 'account', 'users/author/follow', {}],
+];
+
+const cookies: Partial<Record<Who, string>> = {};
+const users = {} as Record<Exclude<Who, 'visitor'> | 'other', RecordModel>;
+const ids: Record<string, string> = {};
+
+const fill = (text: string) => text.replace(/:([a-z]+)/g, (all, name: string) => ids[name] ?? all);
+
+async function call(who: Who, method: string, address: string, body?: unknown) {
+  const response = await fetch(`${SITE}/api/${fill(address)}`, {
+    method: method.toUpperCase(),
+    redirect: 'manual',
+    headers: {
+      ...(cookies[who] ? { cookie: cookies[who] } : {}),
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+    },
+    body: body !== undefined ? fill(JSON.stringify(body)) : undefined,
+  });
+  return { status: response.status, text: await response.text() };
+}
+const json = async (who: Who, address: string) => JSON.parse((await call(who, 'get', address)).text);
+
+async function account(name: string, extra: Record<string, unknown> = {}) {
+  const password = `password-of-${name}`;
+  return await pb.collection('users').create({
+    email: `${name}@test.dev`, username: name, name, password, passwordConfirm: password, verified: true, role: 'learner', ...extra,
+  });
+}
+
+async function signIn(who: Exclude<Who, 'visitor'>) {
+  const response = await fetch(`${SITE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ identity: `${who}@test.dev`, password: `password-of-${who}` }),
+  });
+  expect(response.status, `${who} signs in`).toBe(200);
+  cookies[who] = response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+}
+
+const TEXT = 'SECRET-OF-THE-COURSE';
+const recording = () => new File([JSON.stringify({
+  kind: 'room-arduino-course', format: 2, duration: 20_000, locale: 'fr',
+  initial: { montage: circuit, ui: {}, compile: null, sim: null },
+  events: [{ t: 1000, a: 'ui:tab', p: { tab: 'serial' } }, { t: 15_000, a: 'sim:out', p: { s: TEXT } }],
+  snapshots: [], chapters: [{ t: 0, title: 'Un' }, { t: 10_000, title: 'Deux' }], programs: {},
+})], 'course.json', { type: 'application/json' });
+
+async function course(slug: string, extra: Record<string, unknown> = {}) {
+  return (await pb.collection('courses').create({
+    title: slug, slug, author: users.author.id, kind: 'tutorial', access: 'free', status: slug, duration: 20_000,
+    chapters: [{ title: 'Un', at: 0 }, { title: 'Deux', at: 10_000 }], recording: recording(), ...extra,
+  })).id;
+}
+
+/** Everything in the database, to see that a refused call changed nothing. */
+async function database(): Promise<Record<string, RecordModel[]>> {
+  const names = (await pb.collections.getFullList()).filter(c => !c.system).map(c => c.name);
+  return Object.fromEntries(await Promise.all(names.map(async name => [name, await pb.collection(name).getFullList()] as const)));
+}
+
+beforeAll(async () => {
+  if (!SITE) throw new Error('Run these tests with `yarn test:access`');
+  await pb.collection('_superusers').authWithPassword(process.env.ACCESS_EMAIL!, process.env.ACCESS_PASSWORD!);
+
+  users.author = await account('author');
+  users.learner = await account('learner');
+  users.unverified = await account('unverified', { verified: false });
+  users.suspended = await account('suspended');
+  users.admin = await account('admin', { role: 'admin' });
+  users.other = await account('other');
+  for (const who of ['author', 'learner', 'unverified', 'suspended', 'admin'] as const) await signIn(who);
+  // Suspended after signing in: the session cookie is still valid.
+  await pb.collection('users').update(users.suspended.id, { suspended: true });
+
+  for (const status of ['public', 'unlisted', 'draft', 'review', 'archived', 'removed']) ids[status] = await course(status);
+  ids.premium = await course('premium', { status: 'public', kind: 'course', access: 'premium', author: users.admin.id });
+  ids.foreign = await course('foreign', { status: 'public', author: users.other.id });
+  ids.other = users.other.id;
+  ids.montage = (await pb.collection('montages').create({ title: 'Montage', owner: users.author.id, circuit, status: 'public' })).id;
+  ids.attempt = (await pb.collection('attempts').create({ owner: users.author.id, course: ids.public, at: 1, montage: circuit })).id;
+  ids.comment = (await pb.collection('comments').create({ author: users.author.id, course: ids.public, content: 'Bonjour' })).id;
+  ids.report = (await pb.collection('reports').create({ reporter: users.other.id, target_type: 'course', target_id: ids.public, reason: 'Test', status: 'open' })).id;
+  ids.theme = (await pb.collection('themes').getList(1, 1)).items[0]!.id;
+  ids.path = (await pb.collection('paths').create({ title: 'Public', slug: 'public', status: 'public', courses: [ids.public, ids.draft] })).id;
+  ids.hidden = (await pb.collection('montages').create({ title: 'Brouillon', owner: users.author.id, circuit, status: 'draft' })).id;
+  await pb.collection('paths').create({ title: 'Brouillon', slug: 'draft', status: 'draft' });
+  ids.product = (await pb.collection('products').create({ name: 'Produit', slug: 'produit', category: 'component', price: 100, stock: 3, status: 'public' })).id;
+  await pb.collection('products').create({ name: 'Caché', slug: 'cache', category: 'component', price: 100, stock: 3, status: 'draft' });
+  ids.order = (await pb.collection('orders').create({
+    number: 'R-1', user: users.author.id, currency: 'EUR', total: 100, status: 'received',
+    lines: [{ product: ids.product, name: 'Produit', price: 100, quantity: 1 }], delivery: { name: 'Adresse privée' },
+  })).id;
+  await pb.collection('notifications').create({ user: users.author.id, type: 'comment', title: 'Notification privée' });
+});
+
+describe('every route', () => {
+  it('has its line in the list', () => {
+    const files = readdirSync(fileURLToPath(new URL('../../server/api', import.meta.url)), { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.ts')).map(file => file.slice(0, -3)).sort();
+    expect(ROUTES.map(([route]) => route).sort()).toEqual(files);
+  });
+
+  it('refuses those it is not for, and changes nothing', async () => {
+    const before = await database();
+    const wrong: string[] = [];
+    for (const [route, level, address, body] of ROUTES) {
+      for (const who of EVERYONE.filter(one => !ALLOWED[level].includes(one))) {
+        const { status } = await call(who, route.split('.').pop()!, address, body);
+        const signedIn = who !== 'visitor' && who !== 'suspended';
+        // Someone else's content may answer "not found", so as not to reveal it.
+        const right = signedIn ? status === 403 || (status === 404 && (level === 'author' || level === 'owner')) : status === 401;
+        if (!right) wrong.push(`${route} as ${who}: ${status}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(await database()).toEqual(before);
+  });
+
+  it('answers those it is for', async () => {
+    const wrong: string[] = [];
+    const calls = ROUTES.flatMap(([route, level, address, body]) =>
+      ALLOWED[level].map(who => ({ route, method: route.split('.').pop()!, who, address, body })));
+    // What deletes comes last, and is tried by one person only: the next one would find nothing.
+    const deletes = calls.filter(one => one.method === 'delete' && one.address.includes(':'))
+      .filter((one, index, all) => all.findIndex(other => other.route === one.route) === index);
+    for (const { route, method, who, address, body } of [
+      ...calls.filter(one => !(one.method === 'delete' && one.address.includes(':')) && one.route !== 'auth/logout.post'),
+      ...deletes,
+    ]) {
+      // Files that were not made for these tests: "not found" is the right answer.
+      const missing = route.startsWith('files/') || route.includes('audio') || route.includes('[uploadId]') || route.includes('oauth');
+      const { status, text } = await call(who, method, address, body);
+      if (status === 401 || status === 403 || (status === 404 && !missing) || (status >= 500 && !route.startsWith('arduino/'))) {
+        wrong.push(`${route} as ${who}: ${status} ${text.slice(0, 160)}`);
+      }
+      // What a call changes must not decide the next one.
+      if (route === 'admin/users/[id]/role.post') await pb.collection('users').update(users.other.id, { role: 'learner' });
+      if (/(status|submit|publish)\.post$/.test(route)) {
+        await pb.collection('courses').update(ids.draft!, { status: 'draft' });
+        await pb.collection('montages').update(ids.montage!, { status: 'public' });
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('contents that are not public', () => {
+  const reads = (id: string) => [`courses/${id}/recording`, `courses/${id}/player`, `courses/${id}/comments`];
+
+  it('shows drafts, reviews and archives to their author and administrators only', async () => {
+    // The draft was deleted by the test before: the author has another one.
+    ids.draft = await course('second-draft', { status: 'draft' });
+    for (const status of ['draft', 'review', 'archived']) {
+      for (const address of reads(`:${status}`)) {
+        for (const who of ['visitor', 'suspended', 'learner'] as const) expect((await call(who, 'get', address)).status, `${address} ${who}`).toBe(404);
+        for (const who of ['author', 'admin'] as const) expect((await call(who, 'get', address)).status, `${address} ${who}`).toBe(200);
+      }
+      expect((await call('learner', 'put', `progress/:${status}`, { position: 1 })).status).toBe(404);
+      expect((await call('learner', 'put', `courses/:${status}/bookmark`, { saved: true })).status).toBe(404);
+      expect((await call('learner', 'post', `courses/:${status}/comments`, { content: 'x' })).status).toBe(404);
+      expect((await call('learner', 'post', `courses/:${status}/attempts`, { at: 1, montage: circuit })).status).toBe(404);
+    }
+  });
+
+  it('shows a removed course to administrators only', async () => {
+    for (const address of reads(':removed')) {
+      expect((await call('author', 'get', address)).status).toBe(404);
+      expect((await call('admin', 'get', address)).status).toBe(200);
+    }
+    expect((await call('author', 'post', 'courses/:removed/status', { status: 'public' })).status).toBe(403);
+  });
+
+  it('lists neither drafts nor hidden products', async () => {
+    for (const address of ['courses', 'catalog/home', 'catalog/sections', 'paths/public', 'users/author', 'shop/products', 'montages?scope=community']) {
+      const { status, text } = await call('learner', 'get', address);
+      if (address === 'paths/public' && status === 404) continue; // deleted by an administrator above
+      expect(status, address).toBe(200);
+      for (const id of ['draft', 'review', 'archived', 'removed', 'unlisted', 'hidden']) expect(text.includes(ids[id]!), `${address} shows ${id}`).toBe(false);
+      expect(text).not.toContain('cache');
+    }
+    expect((await call('learner', 'get', 'shop/products/cache')).status).toBe(404);
+    expect((await call('learner', 'get', 'paths/draft')).status).toBe(404);
+  });
+
+  it('cuts the recording of a premium course after its first chapter', async () => {
+    for (const who of ['visitor', 'learner'] as const) {
+      expect((await call(who, 'get', 'courses/:premium/recording')).text).not.toContain(TEXT);
+      expect((await json(who, 'courses/:premium/player')).previewUntil).toBe(10_000);
+    }
+    expect((await call('admin', 'get', 'courses/:premium/recording')).text).toContain(TEXT);
+    expect((await call('visitor', 'get', 'courses/:public/recording')).text).toContain(TEXT);
+  });
+});
+
+describe('what an account cannot give itself', () => {
+  it('ignores the fields only an administrator sets', async () => {
+    await call('learner', 'patch', 'auth/profile', { role: 'admin', verified: false, suspended: false, email: 'x@test.dev', bio: 'ok' });
+    const me = await pb.collection('users').getOne(users.learner.id);
+    expect([me.role, me.verified, me.email, me.bio]).toEqual(['learner', true, 'learner@test.dev', 'ok']);
+
+    await call('author', 'patch', 'courses/:draft', { access: 'premium', featured: true, status: 'public', author: users.other.id, kind: 'course' });
+    const mine = await pb.collection('courses').getOne(ids.draft!);
+    expect([mine.access, mine.featured, mine.status, mine.author, mine.kind]).toEqual(['free', false, 'draft', users.author.id, 'tutorial']);
+  });
+
+  it('refuses an official course, the review queue and one\'s own role', async () => {
+    expect((await call('learner', 'post', 'courses', { kind: 'course', title: 'Officiel' })).status).toBe(403);
+    expect((await call('author', 'post', 'courses/:draft/status', { status: 'removed' })).status).toBe(403);
+    expect((await call('admin', 'post', `admin/users/${users.admin.id}/role`, { role: 'learner' })).status).toBe(403);
+  });
+});
+
+describe('personal data', () => {
+  it('shows each account its own only', async () => {
+    for (const address of ['me/export', 'notifications', 'shop/orders', 'me/contents', 'courses/:public/attempts']) {
+      const { status, text } = await call('learner', 'get', address);
+      expect(status, address).toBe(200);
+      for (const secret of [ids.order!, 'Adresse privée', 'Notification privée', 'author@test.dev']) {
+        expect(text.includes(secret), `${address} shows ${secret}`).toBe(false);
+      }
+    }
+    expect((await call('author', 'get', 'shop/orders')).text).toContain('Adresse privée');
+  });
+
+  it('never gives an e-mail address, a password or a key to others', async () => {
+    for (const address of ['users/author', 'courses', 'courses/slug/public', 'courses/:public/comments', 'courses/:public/player', 'montages/:montage', 'catalog/sections']) {
+      const { text } = await call('learner', 'get', address);
+      expect(text, address).not.toMatch(/@test\.dev|tokenKey|"password/);
+    }
+    expect((await call('author', 'get', 'me/export')).text).not.toMatch(/tokenKey|"password/);
+  });
+});

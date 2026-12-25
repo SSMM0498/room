@@ -12,6 +12,7 @@
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
+    "test:access": "node tests/access/run.mjs",
     "lint": "eslint .",
     "format": "eslint . --fix"
   },

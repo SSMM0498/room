@@ -52,6 +52,10 @@ test: test-frontend test-backend
 test-frontend:
 		cd frontend && yarn test
 
+# Who may call each route: on a throwaway copy of the site, about 30 seconds.
+test-access:
+		cd frontend && yarn test:access
+
 test-backend:
 		cd backend && go vet ./... && go test ./...
 
