@@ -2,6 +2,7 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 import type { CourseStats } from './school';
 import type { ChapterSummary, CheckpointSummary, CommentView, PartLine } from '#shared/types/school';
+import { LANGUAGES, LEVELS } from '#shared/types/school';
 
 /**
  * Helpers of the catalog routes. The functions of the first part are pure
@@ -10,6 +11,9 @@ import type { ChapterSummary, CheckpointSummary, CommentView, PartLine } from '#
 
 export const COURSE_EXPAND = 'author,themes';
 export const PATH_EXPAND = 'themes';
+export const MONTAGE_EXPAND = 'owner,original_author,themes';
+/** The public montages: featured first, then recent. */
+export const MONTAGE_SORT = '-featured,-published_at';
 
 export const DURATION_BANDS = {
   short: { max: 5 * 60_000 },
@@ -90,9 +94,35 @@ export function durationFilter(band: string): string | null {
 
 // --- Database ------------------------------------------------------------------------
 
-/** Filter fragment of a text search: the words of the course, or the name of one of its themes. */
+/** Filter fragment of a text search: the words of the content, or the name of one of its themes.
+ *  Courses, paths and montages share these fields. */
 export const courseSearchFilter = (pb: PocketBase, search: string): string =>
   pb.filter('(title ~ {:q} || description ~ {:q} || themes.name ?~ {:q} || themes.name_fr ?~ {:q})', { q: search });
+
+/** Filter of the public courses from the query of a catalog route. */
+export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string {
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const where: string[] = ['status = "public"'];
+  const add = (expr: string, params: Record<string, unknown>) => where.push(pb.filter(expr, params));
+
+  const shelf = str(q.shelf);
+  if (shelf === 'official') where.push('kind = "course"');
+  else if (shelf === 'community') where.push('kind = "tutorial"');
+
+  const search = str(q.q).slice(0, 100);
+  if (search) where.push(courseSearchFilter(pb, search));
+  if ((LEVELS as string[]).includes(str(q.level))) add('level = {:v}', { v: str(q.level) });
+  if ((LANGUAGES as string[]).includes(str(q.language))) add('language = {:v}', { v: str(q.language) });
+  if (str(q.board) === 'uno') add('board = {:v}', { v: 'uno' });
+  if (str(q.theme)) add('themes.slug ?= {:v}', { v: str(q.theme) });
+  // A course saved without an access value is a free one.
+  if (str(q.access) === 'premium') where.push('access = "premium"');
+  else if (str(q.access) === 'free') where.push('access != "premium"');
+  const band = durationFilter(str(q.duration));
+  if (band) where.push(`(${band})`);
+
+  return where.join(' && ');
+}
 
 export async function findCourseBySlug(pb: PocketBase, slug: string): Promise<RecordModel> {
   try {

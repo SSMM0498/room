@@ -4,7 +4,7 @@
       <Icon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
     </NuxtLink>
     <h1 class="text-3xl font-semibold">{{ title }}</h1>
-    <CatalogCourseList :fixed-theme="slug" />
+    <CatalogCourseList :theme="slug" />
   </div>
 </template>
 

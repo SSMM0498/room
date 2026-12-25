@@ -58,7 +58,8 @@
         </span>
       </div>
 
-      <div v-if="!expanded && (course.level || course.themes.length)" class="flex flex-wrap gap-2 mt-4">
+      <div v-if="!expanded" class="flex flex-wrap gap-2 mt-4">
+        <CatalogKindTag :kind="course.kind" />
         <DsTag v-if="course.level" variant="outline" class="text-ink">
           {{ $t(`catalog.level.${course.level}`) }}
         </DsTag>

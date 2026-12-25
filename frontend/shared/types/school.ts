@@ -165,6 +165,9 @@ export interface MontageCard {
   updated: string;
 }
 
+/** Page size of the public montages. */
+export const MONTAGES_PER_PAGE = 24;
+
 export interface MontageDetail extends MontageCard {
   /** The montage document of the workshop (ArduinoMontage). */
   circuit: unknown;

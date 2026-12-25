@@ -74,6 +74,7 @@
           <template #about>
             <div class="flex flex-col gap-5 pt-4">
               <div class="flex flex-wrap gap-2">
+                <CatalogKindTag :kind="course.kind" />
                 <DsTag color="neutral" icon="i-ri-cpu-line">{{ $t('catalog.board.uno') }}</DsTag>
                 <DsTag v-if="course.language" color="neutral" icon="i-ri-translate-2">{{ $t(`catalog.language.${course.language}`) }}</DsTag>
                 <NuxtLink v-for="theme in course.themes" :key="theme.id" :to="localePath(`/catalog/theme/${theme.slug}`)">

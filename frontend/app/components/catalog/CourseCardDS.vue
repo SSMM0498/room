@@ -25,6 +25,7 @@
       </div>
 
       <div class="flex flex-wrap gap-2">
+        <CatalogKindTag :kind="course.kind" />
         <DsTag v-if="course.level" variant="outline" class="text-ink">
           {{ $t(`catalog.level.${course.level}`) }}
         </DsTag>

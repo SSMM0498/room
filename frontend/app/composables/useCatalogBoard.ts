@@ -31,3 +31,6 @@ export const useCatalogBoard = () => {
 
 /** The themes on the board, set by the catalog page and shown as tags by the header. */
 export const useCatalogTags = () => useState<{ id: string; name: string }[]>('catalog-tags', () => []);
+
+/** Whether the filters are out, under the header: its button opens them, the catalog page shows them. */
+export const useCatalogFiltersOpen = () => useState('catalog-filters-open', () => false);

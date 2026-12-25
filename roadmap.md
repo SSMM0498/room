@@ -51,8 +51,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Catalog in columns by theme, theme pages with filters, search
 * [x] Course page: chapters, prerequisites, parts, access, progress
 * [x] Comments, reviews, follow an author, saved courses, reports, author profile, My courses
-* [ ] Give access to the paths, the filters and the community montages from the catalog (the pages or lists exist, but nothing leads to them)
-* [ ] Label rOOm courses and Community tutorials clearly on the catalog board
+* [x] Paths, community montages and filters on the catalog board
+* [x] rOOm courses and Community tutorials labelled on every course card
 
 #### **4. Community and administration**
 * [x] Publishing in steps, pre-sort, three publications a day, dashboard of one's contents

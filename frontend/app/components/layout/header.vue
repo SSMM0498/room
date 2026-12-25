@@ -16,11 +16,11 @@ v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="hidden
       </template>
     </DsInput>
 
-    <!-- The workshop needs a wide screen: its link only shows where it opens. -->
-    <nav class="hidden md:flex items-center gap-1 shrink-0" :aria-label="$t('header.main')">
-      <NuxtLink :to="localePath('/catalog')" class="main-link" active-class="is-active">{{ $t('header.catalog') }}</NuxtLink>
-      <NuxtLink :to="localePath('/arduino')" class="main-link hidden lg:block" active-class="is-active">{{ $t('header.workshop') }}</NuxtLink>
-    </nav>
+    <DsButton
+      v-if="isCatalogIndex" class="hidden md:inline-flex shrink-0" size="sm" :variant="filtersOpen ? 'solid' : 'soft'" color="neutral"
+      icon="i-ri-equalizer-line" aria-controls="catalog-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+      {{ $t('catalog.filters.title') }}<template v-if="activeCount"> ({{ activeCount }})</template>
+    </DsButton>
 
     <!-- On the catalog, the themes present as tags: clicking one scrolls its
          column into view (mirrors the board's "#section" headings). -->
@@ -64,7 +64,7 @@ v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="hidden
 
       <layout-lang-switch class="hidden md:inline-flex" />
       <layout-color-switch class="hidden md:inline-flex" />
-      <!-- On a small screen, the links and these two settings share one menu. -->
+      <!-- On a small screen, the filters and these two settings share one menu. -->
       <DsMenu align="end" :items="smallScreenItems">
         <DsButton class="md:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
       </DsMenu>
@@ -77,7 +77,7 @@ v-if="user" align="end" :items="menuItems">
       </DsMenu>
       <template v-else>
         <DsButton variant="outline" color="neutral" :to="localePath('/login')" class="max-md:h-9 max-md:px-3">{{ $t('header.sign_in') }}</DsButton>
-        <DsButton variant="solid" color="primary" :to="localePath('/register')" class="hidden sm:inline-flex">
+        <DsButton variant="solid" color="primary" :to="localePath('/register')" class="hidden sm:max-md:inline-flex lg:inline-flex">
           {{ $t('header.sign_up') }}
         </DsButton>
       </template>
@@ -121,6 +121,8 @@ const searchInput = ref('');
 
 const isCatalogIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/catalog'));
 const sectionTags = useCatalogTags();
+const filtersOpen = useCatalogFiltersOpen();
+const { activeCount } = useCourseFilters();
 
 // The field follows the search on screen, also with a shared link or the back button.
 const activeSearch = computed(() => (isCatalogIndex.value && typeof route.query.q === 'string' ? route.query.q : ''));
@@ -162,7 +164,9 @@ function goToSection(id: string) {
 function submitSearch() {
   searchOpen.value = false;
   const q = searchInput.value.trim();
-  navigateTo({ path: localePath('/catalog'), query: q ? { q } : {} });
+  // On the catalog, the filters stay.
+  const { q: _, ...kept } = isCatalogIndex.value ? route.query : {};
+  navigateTo({ path: localePath('/catalog'), query: { ...kept, ...(q ? { q } : {}) } });
 }
 
 function clearSearch() {
@@ -171,7 +175,7 @@ function clearSearch() {
 }
 
 const smallScreenItems = computed<DsMenuItem[][]>(() => [
-  [{ label: t('header.catalog'), icon: 'i-ri-layout-column-line', to: localePath('/catalog') }],
+  ...(isCatalogIndex.value ? [[{ label: t('catalog.filters.title'), icon: 'i-ri-equalizer-line', onSelect: () => { filtersOpen.value = !filtersOpen.value; } }]] : []),
   locales.value.map(l => ({
     label: l.name ?? l.code,
     icon: l.code === locale.value ? 'i-ri-check-line' : 'i-ri-global-line',
@@ -235,13 +239,4 @@ header {
   @apply h-[60px];
 }
 
-.main-link {
-  @apply rounded-full px-3 py-1.5 text-sm font-semibold transition-colors;
-}
-.main-link:hover {
-  background-color: var(--ds-bg-elevated);
-}
-.main-link.is-active {
-  color: var(--ds-primary-ink);
-}
 </style>

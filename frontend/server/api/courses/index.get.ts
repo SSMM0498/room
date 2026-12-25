@@ -1,5 +1,4 @@
 import type { CourseCard, Page } from '#shared/types/school';
-import { LANGUAGES, LEVELS } from '#shared/types/school';
 
 /** The public catalog: official courses and Community tutorials. */
 export default defineEventHandler(async (event): Promise<Page<CourseCard>> => {
@@ -7,26 +6,7 @@ export default defineEventHandler(async (event): Promise<Page<CourseCard>> => {
   const pb = await adminPb();
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-  const where: string[] = ['status = "public"'];
-  const add = (expr: string, params: Record<string, unknown>) => where.push(pb.filter(expr, params));
-
-  const shelf = str(q.shelf);
-  if (shelf === 'official') where.push('kind = "course"');
-  else if (shelf === 'community') where.push('kind = "tutorial"');
-
-  const search = str(q.q).slice(0, 100);
-  if (search) where.push(courseSearchFilter(pb, search));
-  if ((LEVELS as string[]).includes(str(q.level))) add('level = {:v}', { v: str(q.level) });
-  if ((LANGUAGES as string[]).includes(str(q.language))) add('language = {:v}', { v: str(q.language) });
-  if (str(q.board) === 'uno') add('board = {:v}', { v: 'uno' });
-  if (str(q.theme)) add('themes.slug ?= {:v}', { v: str(q.theme) });
-  // A course saved without an access value is a free one.
-  if (str(q.access) === 'premium') where.push('access = "premium"');
-  else if (str(q.access) === 'free') where.push('access != "premium"');
-  const band = durationFilter(str(q.duration));
-  if (band) where.push(`(${band})`);
-
-  const filter = where.join(' && ');
+  const filter = courseFilter(pb, q);
   const page = intQuery(q.page, 1, 1, 10_000);
   const perPage = intQuery(q.perPage, 12, 1, 48);
   const sort = str(q.sort) || 'recent';

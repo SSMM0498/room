@@ -2,18 +2,12 @@
   <div class="flex flex-col gap-6 w-full">
     <DsTabs :model-value="filters.shelf" :items="shelfItems" variant="link" :content="false" @update:model-value="setShelf" />
     <p class="text-sm text-muted -mt-4">{{ $t(`catalog.shelves.${filters.shelf}Hint`) }}</p>
-
-    <section v-if="filters.shelf === 'official' && !fixedTheme && paths?.length && !hasFilters" class="flex flex-col gap-3">
-      <h2 class="text-xl font-medium">{{ $t('catalog.paths.title') }}</h2>
-      <div class="flex gap-4 overflow-x-auto pb-2">
-        <CatalogPathCard v-for="path in paths" :key="path.id" :path="path" />
-      </div>
-    </section>
+    <DsTabs v-if="filters.shelf === 'community'" :model-value="filters.content" :items="contentItems" :content="false" @update:model-value="setContent" />
 
     <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-3">
       <DsInput
 v-model="searchText" icon="i-heroicons-magnifying-glass-20-solid" class="max-sm:col-span-2 sm:min-w-64 grow sm:max-w-md"
-        :placeholder="$t('catalog.search')" @keydown.enter="applySearch" @blur="applySearch">
+        :placeholder="showMontages ? $t('catalog.montages.search') : $t('catalog.search')" @keydown.enter="applySearch" @blur="applySearch">
         <template v-if="searchText" #trailing>
           <DsButton
 color="neutral" variant="link" size="xs" icon="i-heroicons-x-mark-20-solid"
@@ -21,55 +15,63 @@ color="neutral" variant="link" size="xs" icon="i-heroicons-x-mark-20-solid"
         </template>
       </DsInput>
       <DsSelect
-:model-value="filters.level || ALL" :items="levelItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.level')"
+v-if="!showMontages" :model-value="filters.level || ALL" :items="levelItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.level')"
         @update:model-value="setFilters({ level: clean($event) })" />
       <DsSelect
-v-if="!fixedTheme" :model-value="filters.theme || ALL" :items="themeItems" class="w-full sm:w-48"
-        :aria-label="$t('catalog.filters.theme')" @update:model-value="setFilters({ theme: clean($event) })" />
-      <DsSelect
-:model-value="filters.board || ALL" :items="boardItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.board')"
+v-if="!showMontages" :model-value="filters.board || ALL" :items="boardItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.board')"
         @update:model-value="setFilters({ board: clean($event) })" />
       <DsSelect
-:model-value="filters.duration || ALL" :items="durationItems" class="w-full sm:w-44" :aria-label="$t('catalog.filters.duration')"
+v-if="!showMontages" :model-value="filters.duration || ALL" :items="durationItems" class="w-full sm:w-44" :aria-label="$t('catalog.filters.duration')"
         @update:model-value="setFilters({ duration: clean($event) })" />
       <DsSelect
-:model-value="filters.language || ALL" :items="languageItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.language')"
+v-if="!showMontages" :model-value="filters.language || ALL" :items="languageItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.language')"
         @update:model-value="setFilters({ language: clean($event) })" />
       <DsSelect
-:model-value="filters.access || ALL" :items="accessItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.access')"
+v-if="!showMontages" :model-value="filters.access || ALL" :items="accessItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.access')"
         @update:model-value="setFilters({ access: clean($event) })" />
       <DsSelect
-:model-value="filters.sort" :items="sortItems" class="w-full sm:w-44 sm:ml-auto" :aria-label="$t('catalog.filters.sort')"
+v-if="!showMontages" :model-value="filters.sort" :items="sortItems" class="w-full sm:w-44 sm:ml-auto" :aria-label="$t('catalog.filters.sort')"
         @update:model-value="setFilters({ sort: $event === 'recent' ? null : String($event) })" />
       <DsButton v-if="hasFilters" variant="ghost" color="neutral" icon="i-heroicons-arrow-path-20-solid" @click="resetFilters()">
         {{ $t('catalog.filters.reset') }}
       </DsButton>
     </div>
 
-    <div v-if="pending && !page" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+    <div v-if="pending && !current" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
       <DsSkeleton v-for="n in 6" :key="n" class="h-72" />
     </div>
     <p v-else-if="error" class="text-error">{{ $t('catalog.error') }}</p>
-    <template v-else-if="page">
-      <p v-if="!page.items.length" class="text-muted py-8">{{ $t('catalog.empty') }}</p>
-      <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]" :class="{ 'opacity-60': pending }">
-        <CatalogCourseCard v-for="course in page.items" :key="course.id" :course="course" />
+    <template v-else-if="current">
+      <div v-if="!current.items.length" class="flex flex-col items-start gap-4 py-8">
+        <p class="text-muted">{{ showMontages ? $t('catalog.montages.empty') : $t('catalog.empty') }}</p>
+        <!-- The search may match on the other shelf only. -->
+        <DsButton v-if="hasFilters" variant="soft" color="neutral" icon="i-ri-arrow-left-right-line" @click="setShelf(otherShelf)">
+          {{ $t('catalog.shelves.lookIn', { shelf: $t(`catalog.shelves.${otherShelf}`) }) }}
+        </DsButton>
+      </div>
+      <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]" :class="{ 'opacity-60': pending }">
+        <template v-if="showMontages">
+          <CatalogMontageCard v-for="montage in montages?.items" :key="montage.id" :montage="montage" />
+        </template>
+        <template v-else>
+          <CatalogCourseCardDS v-for="course in courses?.items" :key="course.id" :course="course" />
+        </template>
       </div>
       <DsPagination
-v-if="page.totalPages > 1" class="self-center" :page="page.page" :items-per-page="page.perPage"
-        :total="page.totalItems" @update:page="setFilters({ page: $event })" />
+v-if="current.totalPages > 1" class="self-center" :page="current.page" :items-per-page="current.perPage"
+        :total="current.totalItems" @update:page="setFilters({ page: $event })" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { CourseCard, Page, PathCard, Theme } from '#shared/types/school';
+import type { CourseCard, MontageCard, Page } from '#shared/types/school';
 import { LANGUAGES, LEVELS } from '#shared/types/school';
 
-/** `fixedTheme` pre-filters the list (the theme pages): the theme filter is then hidden. */
-const props = defineProps<{ fixedTheme?: string }>();
+/** The courses and montages of one theme (its slug), with their filters. */
+const props = defineProps<{ theme: string }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { filters, setFilters, resetFilters, hasFilters } = useCourseFilters();
 
 // USelect cannot hold an empty value for "any": a sentinel stands for it.
@@ -82,7 +84,20 @@ const applySearch = () => {
   if (searchText.value.trim() !== filters.value.q) void setFilters({ q: searchText.value.trim() });
 };
 
-const setShelf = (shelf: string | number) => setFilters({ shelf: shelf === 'official' ? null : String(shelf) });
+const setShelf = (shelf: string | number) => setFilters({ shelf: shelf === 'official' ? null : String(shelf), content: null });
+
+/** The montages have neither level nor duration: their filters leave with the tutorials. */
+const showMontages = computed(() => filters.value.content === 'montages');
+const setContent = (content: string | number) => setFilters({
+  content: content === 'montages' ? 'montages' : null,
+  level: null, board: null, duration: null, language: null, access: null, sort: null,
+});
+const contentItems = computed(() => [
+  { value: 'courses', label: t('catalog.profile.tutorials') },
+  { value: 'montages', label: t('catalog.montages.tab') },
+]);
+
+const otherShelf = computed(() => (filters.value.shelf === 'official' ? 'community' : 'official'));
 
 const shelfItems = computed(() => [
   { value: 'official', label: t('catalog.shelves.official'), icon: 'i-ri-graduation-cap-line' },
@@ -97,19 +112,11 @@ const languageItems = computed(() => [any(t('catalog.filters.anyLanguage')), ...
 const accessItems = computed(() => [any(t('catalog.filters.anyAccess')), ...['free', 'premium'].map(a => ({ value: a, label: t(`catalog.access.${a}`) }))]);
 const sortItems = computed(() => ['recent', 'popular', 'useful'].map(s => ({ value: s, label: t(`catalog.sort.${s}`) })));
 
-const { data: themes } = await useFetch<Theme[]>('/api/themes', { key: 'catalog-themes' });
-const themeItems = computed(() => [
-  any(t('catalog.filters.anyTheme')),
-  ...(themes.value ?? []).map(theme => ({ value: theme.slug, label: themeName(theme, locale.value) })),
-]);
-
-const { data: paths } = await useFetch<PathCard[]>('/api/paths', { key: 'catalog-paths' });
-
 const query = computed(() => ({
   shelf: filters.value.shelf,
   q: filters.value.q || undefined,
   level: filters.value.level || undefined,
-  theme: props.fixedTheme || filters.value.theme || undefined,
+  theme: props.theme,
   board: filters.value.board || undefined,
   language: filters.value.language || undefined,
   access: filters.value.access || undefined,
@@ -118,5 +125,13 @@ const query = computed(() => ({
   page: filters.value.page,
   perPage: 12,
 }));
-const { data: page, pending, error } = await useFetch<Page<CourseCard>>('/api/courses', { query, key: 'catalog-courses', watch: [query] });
+const { data, pending, error } = await useAsyncData('catalog-list', async () => {
+  if (!showMontages.value) return { courses: await $fetch<Page<CourseCard>>('/api/courses', { query: query.value }) };
+  const { q, theme, page } = query.value;
+  return { montages: await useMontages().community({ q, theme, page }) };
+}, { watch: [query, showMontages] });
+const courses = computed<Page<CourseCard> | undefined>(() => data.value?.courses);
+const montages = computed<Page<MontageCard> | undefined>(() => data.value?.montages);
+/** The page on screen. Nothing until the first answer after a switch of list. */
+const current = computed(() => (showMontages.value ? montages.value : courses.value));
 </script>

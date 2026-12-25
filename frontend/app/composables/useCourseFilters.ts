@@ -1,4 +1,4 @@
-type FilterKey = 'q' | 'level' | 'theme' | 'board' | 'language' | 'access' | 'duration' | 'sort' | 'page' | 'shelf';
+type FilterKey = 'q' | 'level' | 'theme' | 'board' | 'language' | 'access' | 'duration' | 'sort' | 'page' | 'shelf' | 'content';
 
 /**
  * The filters of the catalog live in the URL query, so that a filtered list can
@@ -15,6 +15,10 @@ export const useCourseFilters = () => {
 
   const filters = computed(() => ({
     shelf: read('shelf') === 'community' ? 'community' as const : 'official' as const,
+    /** The board mixes both shelves until one is chosen. */
+    boardShelf: ['official', 'community'].includes(read('shelf')) ? read('shelf') : '',
+    // Inside the Community shelf: its tutorials, or its montages.
+    content: read('shelf') === 'community' && read('content') === 'montages' ? 'montages' as const : 'courses' as const,
     q: read('q'),
     level: read('level'),
     theme: read('theme'),
@@ -41,9 +45,14 @@ export const useCourseFilters = () => {
   };
 
   const resetFilters = () => {
-    const shelf = read('shelf');
-    return router.replace({ query: shelf ? { shelf } : {} });
+    const kept = (['shelf', 'content'] as const).filter(key => read(key)).map(key => [key, read(key)]);
+    return router.replace({ query: Object.fromEntries(kept) });
   };
+
+  /** The filters set on the board, the search apart: it has its own field. */
+  const BOARD_KEYS = ['shelf', 'level', 'theme', 'language', 'access', 'duration', 'sort'] as const;
+  const activeCount = computed(() => BOARD_KEYS.filter(key => read(key)).length);
+  const resetBoard = () => setFilters(Object.fromEntries(BOARD_KEYS.map(key => [key, null])));
 
   /** The search text: reading is the query, writing replaces it. */
   const search = computed({
@@ -53,5 +62,5 @@ export const useCourseFilters = () => {
 
   const hasFilters = computed(() => ['q', 'level', 'theme', 'board', 'language', 'access', 'duration'].some(k => read(k as FilterKey)));
 
-  return { filters, setFilters, resetFilters, search, hasFilters };
+  return { filters, setFilters, resetFilters, resetBoard, activeCount, search, hasFilters };
 };

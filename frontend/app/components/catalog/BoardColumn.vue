@@ -10,6 +10,9 @@
       </DsButton>
     </div>
 
+    <!-- The columns of paths and montages bring their own cards. -->
+    <slot />
+
     <CatalogBoardCard
       v-for="course in courses"
       v-show="!expanded || course.id === openCourseId"
@@ -18,21 +21,21 @@
       :column-id="id"
     />
 
-    <p v-if="!courses.length" class="text-sm text-muted">{{ $t('catalog.empty') }}</p>
+    <p v-if="!courses.length && !$slots.default" class="text-sm text-muted">{{ $t('catalog.empty') }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { CourseCard } from '#shared/types/school';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   title: string;
-  courses: CourseCard[];
+  courses?: CourseCard[];
   /** DOM id, so the header tags can scroll this column into view. */
   id?: string;
   /** Optional "see all" link (e.g. the theme page). */
   to?: string;
-}>();
+}>(), { courses: () => [], id: undefined, to: undefined });
 
 const { openColumnId, openCourseId } = useCatalogBoard();
 const expanded = computed(() => !!props.id && openColumnId.value === props.id);
@@ -48,7 +51,7 @@ const dimmed = computed(() => !!openColumnId.value && openColumnId.value !== pro
   flex: none;
   position: relative;
   width: clamp(300px, 27.5vw, 440px);
-  height: calc(100vh - 85px);
+  height: 100%;
   transition: width 0.4s ease;
   @apply flex flex-col items-stretch gap-5 px-4 pt-2 pb-10 border-r border-gray-200 dark:border-gray-800 overflow-y-auto overflow-x-hidden;
 }

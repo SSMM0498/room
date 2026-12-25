@@ -183,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
           <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 leading-tight">{{ $t('home.community.title') }}</h2>
           <p class="text-muted mt-3 max-w-md">{{ $t('home.community.subtitle') }}</p>
           <div class="flex flex-wrap gap-3 mt-6">
-            <DsButton :to="localePath('/catalog')" size="lg">{{ $t('home.community.browse') }}</DsButton>
+            <DsButton :to="localePath({ path: '/catalog', query: { shelf: 'community' } })" size="lg">{{ $t('home.community.browse') }}</DsButton>
             <DsButton :to="localePath('/publish')" variant="outline" color="neutral" size="lg">{{ $t('home.community.publish') }}</DsButton>
           </div>
         </div>

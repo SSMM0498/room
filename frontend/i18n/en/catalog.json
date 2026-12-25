@@ -21,7 +21,8 @@
       "official": "rOOm courses",
       "community": "Community",
       "officialHint": "Courses made by the rOOm team, with exercises and checkpoints.",
-      "communityHint": "Tutorials shared by members of the school."
+      "communityHint": "Tutorials and circuits shared by members of the school.",
+      "lookIn": "Look in: {shelf}"
     },
     "ds": {
       "heading": "Recommended courses",
@@ -49,7 +50,8 @@
       "anyLanguage": "Any language",
       "anyAccess": "Free and premium",
       "reset": "Reset filters",
-      "clearSearch": "Clear the search"
+      "clearSearch": "Clear the search",
+      "anyShelf": "All"
     },
     "level": {
       "beginner": "Beginner",
@@ -184,6 +186,14 @@
       "completed": "Completed",
       "noneStarted": "You have no course in progress.",
       "browse": "Browse the catalog"
+    },
+    "montages": {
+      "title": "Montages",
+      "tab": "Montages",
+      "label": "Community montage",
+      "search": "Search a montage...",
+      "empty": "No montage matches your filters.",
+      "more": "Show more ({count})"
     }
   }
 }
