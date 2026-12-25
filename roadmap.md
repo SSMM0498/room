@@ -45,8 +45,9 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Player: free seeking, chapters, speed, full screen, keyboard, resume where the learner stopped
 * [x] Taking control of a copy, attempts saved on the account and shown on the timeline
 * [x] Checkpoints: circuit, program, behaviour, quiz, hints, skip
-* [ ] Record a single chapter again
-* [ ] Watch a course on a tablet or a phone (the workshop page is blocked under 1024 px)
+* [x] Record a single chapter again; the next ones are marked when the new one ends otherwise
+* [x] Watch a course on a tablet or a phone (building and taking control stay on a computer)
+* [ ] Check a course with its voice on a real iPhone and a real Android phone
 
 #### **3. Catalog and progress**
 * [x] Catalog in columns by theme, theme pages with filters, search
@@ -71,7 +72,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [ ] Staging environment, and automatic tests on every change
 * [ ] Daily backups, with a restore test
 * [ ] Tracking of browser and server errors, and audience figures
-* [ ] Automated tests of access rights on the server routes and of the backend (it has none)
+* [x] Automated tests of access rights on the server routes (`make test-access`) and of the backend (`make test-backend`)
 
 ### **Phase 2: Premium**
 

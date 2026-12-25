@@ -1,45 +1,24 @@
-### **Task in progress: journey fixes and new design on every page**
+### **Task in progress: end of phase 1 (free beta)**
 
-Goal: the journey (sign in, create a course, watch, take control, resume, jump, comment) has no known bug, and every page follows the design of the catalog.
+Goal: what phase 1 still lacks in the code is built and tested.
 General tasks are in `roadmap.md`. When this one is finished, replace this file with the details of the next one.
 
-#### **1. Bugs of the journey**
-* [x] Task 1.1: Keep the language of the page after signing in and when opening a course.
-* [x] Task 1.2: One attempt per instant in the player's list.
-* [x] Task 1.3: The list of attempts closes once one is chosen.
-* [x] Task 1.4: Publishing texts say what really happens (recording sent, course not online yet).
-* [x] Task 1.5: Read and write comments from the player.
+#### **1. Record a chapter again**
+* [x] Task 1.1: Replace the events of one chapter and join it to the next one (`course/retake.ts`).
+* [x] Task 1.2: Voice made of several recordings in one file (`course/voice.ts`).
+* [x] Task 1.3: Microphone button in the list of chapters, "ready" screen, replace or keep the old one.
+* [x] Task 1.4: Next chapters marked "to redo"; the author can keep them as they are.
+* [ ] Task 1.5: Remove the replaced voice from the file (today it is no longer heard, but still in it).
 
-#### **2. Design of the pages**
-* [x] Task 2.1: Course creation: steps, card preview, image picker.
-* [x] Task 2.2: Course, path and montage pages with the header of the open card (`catalog/Banner.vue`).
-* [x] Task 2.3: My courses, my montages, my contents, profile, settings, administration, about, contact and legal pages.
-* [x] Task 2.4: Workshop: blue of the design system instead of violet.
-* [x] Task 2.5: Open card of the catalog: full height, even padding, no Assignment tab.
-* [x] Task 2.6: Open card: button to watch the course, no border and no shadow.
-* [x] Task 2.7: Course, path and montage pages: pastel banner over the whole width instead of a card.
-* [x] Task 2.8: Closed course cards: tags always on two rows.
+#### **2. Courses on a tablet and a phone**
+* [x] Task 2.1: Circuit above, program or monitor below, following the pointer of the instructor.
+* [x] Task 2.2: Player bar for fingers; checkpoints: questions answered, exercises skipped.
+* [ ] Task 2.3: Check on a real iPhone and a real Android phone, with the voice.
 
-#### **3. Remarks after a first real course**
-* [x] Task 3.1: The replayed pointer is also shown over the components, the program and the bottom panel, and while a component is dragged.
-* [x] Task 3.2: Card colour chosen among ten (`color` field of `courses`) instead of a thumbnail.
-* [x] Task 3.3: A finished recording is sent to a course at once: that of the publishing page, a chosen one, or a new draft.
-* [x] Task 3.4: Large "ask" field on the home; a question is reduced to its key words until the AI assistant exists.
-* [x] Task 3.5: Chapters, checkpoints and attempts centred on the player's bar.
+#### **3. Access rights**
+* [x] Task 3.1: Tests of every server route, by role (`make test-access`).
+* [x] Task 3.2: Tests of direct access to the database (`make test-backend`).
 
-#### **4. Logo, avatar and path**
-* [x] Task 4.1: The logo types "rOOm_" when the site opens, then every 2 min 30.
-* [x] Task 4.2: The avatar is a face made of the letters of the logo (colour, eyes, mouth), composed in the settings; pictures are no longer sent.
-* [x] Task 4.3: Signing in, the logo greets the account, and its cursor then its "OO" become the avatar; signing out sends them back.
-* [x] Task 4.4: The path of the page after the logo (rOOm/catalogue/...), also in the workshop.
-
-#### **5. Create, notifications and shop**
-* [x] Task 5.1: "Create" button in the header (circuit, tutorial; official course and product for administrators).
-* [x] Task 5.2: Notifications: bell in the header, ten types (`frontend/shared/types/notifications.ts`), sent by the server routes.
-* [x] Task 5.3: Shop: board of kits and components, product page, cart kept in the browser, order without online payment, "My orders".
-* [x] Task 5.4: Course page: its parts with their price, all added to the cart in one click.
-* [x] Task 5.5: Administration: products (price, stock, content of the kits) and orders.
-
-#### **6. Left to do**
-* [ ] Task 6.1: Test a real compilation with the compilation service running.
-* [ ] Task 6.2: Replace the sample prices and stocks of the shop with the real ones.
+#### **4. Left from the previous task**
+* [ ] Task 4.1: Test a real compilation with the compilation service running.
+* [ ] Task 4.2: Replace the sample prices and stocks of the shop with the real ones.
