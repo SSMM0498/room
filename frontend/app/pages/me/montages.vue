@@ -1,6 +1,7 @@
 <template>
   <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
     <DsHeading :title="$t('community.montages.title')" :subtitle="$t('community.montages.subtitle')">
+      <DsButton icon="i-ri-box-3-line" variant="soft" :to="localePath('/design')">{{ $t('community.montages.newModel') }}</DsButton>
       <DsButton icon="i-ri-add-line" :to="localePath('/arduino')">{{ $t('community.montages.new') }}</DsButton>
     </DsHeading>
 
@@ -19,7 +20,7 @@
             </form>
             <h2 v-else class="text-2xl font-extrabold leading-tight text-ink break-words min-w-0">{{ montage.title }}</h2>
             <span v-if="renaming !== montage.id" class="grid place-items-center size-12 rounded-full bg-white shrink-0">
-              <Icon name="i-ri-cpu-line" class="size-6" :style="{ color: styleOf(montage).ink }" />
+              <Icon :name="workshopIcon(montage.workshop)" class="size-6" :style="{ color: styleOf(montage).ink }" />
             </span>
           </div>
           <p v-if="montage.originalAuthor" class="text-sm text-ink/75">
@@ -29,10 +30,10 @@
         </div>
         <div class="flex items-center gap-2 p-5">
           <div class="grow min-w-0">
-            <p class="font-extrabold truncate">{{ $t('community.montages.parts', montage.partCount) }}</p>
+            <p class="font-extrabold truncate">{{ $t(montage.workshop === 'design' ? 'community.montages.objects' : 'community.montages.parts', montage.partCount) }}</p>
             <p class="text-sm text-muted">{{ new Date(montage.updated).toLocaleDateString(locale) }}</p>
           </div>
-          <DsButton color="neutral" :aria-label="$t('community.montages.open')" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montages.openShort') }}</DsButton>
+          <DsButton color="neutral" :aria-label="$t('community.montages.open')" :to="localePath(montagePath(montage))">{{ $t('community.montages.openShort') }}</DsButton>
           <DsMenu :items="menuOf(montage)" align="end">
             <DsButton variant="soft" color="neutral" icon="i-ri-more-2-fill" :aria-label="$t('community.more')" />
           </DsMenu>

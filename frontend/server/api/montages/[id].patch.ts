@@ -22,12 +22,13 @@ async function edit(pb: PocketBase, user: RecordModel, id: string, body: Record<
   }
   if (typeof body.description === 'string') data.description = body.description.slice(0, 5000);
   if (body.circuit !== undefined) {
-    const problem = validateMontageDocument(body.circuit);
-    if (problem) throw createError({ statusCode: 422, statusMessage: 'Invalid montage', data: { code: problem } });
-    data.circuit = body.circuit;
+    const checked = validateWorkshopDocument(workshopOf(montage), body.circuit);
+    if ('problem' in checked) throw createError({ statusCode: 422, statusMessage: 'Invalid montage', data: { code: checked.problem } });
+    data.circuit = checked.document;
   }
   if (body.themes !== undefined) data.themes = await checkedThemes(pb, body.themes);
-  const code = (circuit: any) => circuit?.code?.text;
+  // What the pre-sort reads of the document: the program, or the names given in a 3D model.
+  const code = (circuit: any) => workshopOf(montage) === 'design' ? designTexts(circuit).join('\n') : circuit?.code?.text;
   if ((data.title ?? montage.title) !== montage.title || (data.description ?? montage.description) !== montage.description
     || (data.circuit && code(data.circuit) !== code(montage.circuit))) {
     Object.assign(data, await reviewEdit(pb, 'montages', user, montage, data));

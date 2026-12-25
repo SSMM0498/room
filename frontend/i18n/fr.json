@@ -42,6 +42,7 @@
     "create": {
       "button": "Créer",
       "montage": "Un montage",
+      "model": "Un modèle 3D",
       "tutorial": "Un tutoriel",
       "course": "Un cours officiel",
       "product": "Un produit"

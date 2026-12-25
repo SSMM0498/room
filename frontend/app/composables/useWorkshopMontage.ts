@@ -1,6 +1,6 @@
 import type { Ref } from 'vue';
 import type { ArduinoMontage } from '~/types/arduino';
-import type { MontageCard, MontageDetail } from '#shared/types/school';
+import type { MontageCard, MontageDetail, Workshop } from '#shared/types/school';
 
 /**
  * The workshop's link to "My montages" on the account (spec, "Montages
@@ -11,8 +11,10 @@ import type { MontageCard, MontageDetail } from '#shared/types/school';
  *   the user's own is then saved automatically on each change; someone else's
  *   is opened as it is, and saving it makes a copy that names its author.
  * - `saveAs(title)` creates a montage in "My montages" from the current one.
+ *
+ * The 3D workshop uses it too: its models are montages whose `workshop` is `design`.
  */
-export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => boolean) {
+export function useWorkshopMontage<T extends object = ArduinoMontage>(montage: Ref<T>, paused: () => boolean, workshop: Workshop = 'arduino') {
   const user = useAuthUser();
   const { t } = useI18n();
   const toast = useToast();
@@ -32,7 +34,7 @@ export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => b
       return;
     }
     try {
-      mine.value = await $fetch<MontageCard[]>('/api/montages', { query: { scope: 'mine' } });
+      mine.value = await $fetch<MontageCard[]>('/api/montages', { query: { scope: 'mine', workshop } });
     } catch {
       mine.value = [];
     }
@@ -41,8 +43,10 @@ export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => b
   async function open(id: string): Promise<boolean> {
     try {
       const detail = await $fetch<MontageDetail>(`/api/montages/${encodeURIComponent(id)}`);
+      // A montage of the other workshop is not one to open here.
+      if (detail.workshop !== workshop) return false;
       skipNextSave = true;
-      montage.value = JSON.parse(JSON.stringify(detail.circuit)) as ArduinoMontage;
+      montage.value = JSON.parse(JSON.stringify(detail.circuit)) as T;
       if (detail.canEdit) {
         current.value = detail;
         foreign.value = null;
@@ -63,7 +67,7 @@ export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => b
       // Someone else's montage becomes a copy that cites the original author.
       const created = foreign.value
         ? await $fetch<MontageDetail>(`/api/montages/${encodeURIComponent(foreign.value.id)}/copy`, { method: 'POST' })
-        : await $fetch<MontageDetail>('/api/montages', { method: 'POST', body: { title, circuit: montage.value } });
+        : await $fetch<MontageDetail>('/api/montages', { method: 'POST', body: { title, circuit: montage.value, workshop } });
       const saved = foreign.value
         ? await $fetch<MontageDetail>(`/api/montages/${encodeURIComponent(created.id)}`, {
             method: 'PATCH',
@@ -84,10 +88,10 @@ export function useWorkshopMontage(montage: Ref<ArduinoMontage>, paused: () => b
   }
 
   /** Copies a montage (an attempt) straight into "My montages", without opening it. */
-  async function keepCopy(title: string, circuit: ArduinoMontage): Promise<boolean> {
+  async function keepCopy(title: string, circuit: T): Promise<boolean> {
     if (!user.value) return false;
     try {
-      await $fetch<MontageDetail>('/api/montages', { method: 'POST', body: { title, circuit } });
+      await $fetch<MontageDetail>('/api/montages', { method: 'POST', body: { title, circuit, workshop } });
       await refresh();
       return true;
     } catch {

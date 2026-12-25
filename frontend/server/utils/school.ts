@@ -212,7 +212,10 @@ export function toPathCard(path: RecordModel): PathCard {
 
 /** Expects the record expanded with `owner,original_author,themes`. */
 export function toMontageCard(montage: RecordModel): MontageCard {
-  const parts = (montage.circuit as { parts?: unknown[] } | null)?.parts;
+  const workshop = workshopOf(montage);
+  const document = montage.circuit as { parts?: unknown[]; items?: Array<{ parent?: string }> } | null;
+  // Of a 3D model, the objects one can pick: what is inside a group is not counted.
+  const parts = workshop === 'design' ? document?.items?.filter?.(item => !item?.parent) : document?.parts;
   return {
     id: montage.id,
     title: montage.title,
@@ -224,6 +227,7 @@ export function toMontageCard(montage: RecordModel): MontageCard {
     themes: (montage.expand?.themes ?? []).map(toTheme),
     featured: !!montage.featured,
     partCount: Array.isArray(parts) ? parts.length : 0,
+    workshop,
     published_at: montage.published_at || null,
     created: montage.created,
     updated: montage.updated,

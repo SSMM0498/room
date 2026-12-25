@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
-import type { ChapterSummary, CheckpointSummary, PartLine } from '#shared/types/school';
+import type { ChapterSummary, CheckpointSummary, PartLine, Workshop } from '#shared/types/school';
+import { checkModel } from '../../app/lib/design/model';
+import { TEMPLATE_REFS } from '../../app/lib/design/templates';
 
 /**
  * What the school keeps of a recording or a montage, extracted without
@@ -88,4 +90,49 @@ export function validateMontageDocument(circuit: unknown): string | null {
   if (!isObject(circuit.code) || typeof circuit.code.text !== 'string') return 'bad-code';
   if (Buffer.byteLength(JSON.stringify(circuit), 'utf8') >= MAX_MONTAGE_BYTES) return 'too-large';
   return null;
+}
+
+/** The workshop of a montage, a course or a live: the records made before the 3D workshop have none. */
+export function workshopOf(record: object | null | undefined): Workshop {
+  return (record as { workshop?: unknown } | null | undefined)?.workshop === 'design' ? 'design' : 'arduino';
+}
+
+/** The workshop a request names. Anything else than the 3D one is the Arduino one. */
+export function workshopNamed(value: unknown): Workshop {
+  return value === 'design' ? 'design' : 'arduino';
+}
+
+/**
+ * Checks a 3D model before it is stored, field by field. Returns the model with
+ * only what the workshop knows, or the reason it is refused.
+ */
+export function validateDesignDocument(document: unknown): { document: unknown } | { problem: string } {
+  const checked = checkModel(document, TEMPLATE_REFS);
+  if ('problem' in checked) return checked;
+  if (Buffer.byteLength(JSON.stringify(checked.model), 'utf8') >= MAX_MONTAGE_BYTES) return { problem: 'too-large' };
+  return { document: checked.model };
+}
+
+/** Checks the document of a montage of either workshop. What is stored is `document`. */
+export function validateWorkshopDocument(workshop: Workshop, document: unknown): { document: unknown } | { problem: string } {
+  if (workshop === 'design') return validateDesignDocument(document);
+  const problem = validateMontageDocument(document);
+  return problem ? { problem } : { document };
+}
+
+/** What a 3D model is made of, by kind of object: holes and templates are not something it "uses". */
+export function designLines(model: unknown): PartLine[] {
+  const items = isObject(model) && Array.isArray(model.items) ? model.items : [];
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    if (!isObject(item) || typeof item.kind !== 'string' || item.parent || item.hole || item.kind === 'template') continue;
+    counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  }
+  return [...counts].map(([type, count]) => ({ type, label: type, count }));
+}
+
+/** The names given to the objects of a 3D model: the only free text in it. */
+export function designTexts(model: unknown): string[] {
+  const items = isObject(model) && Array.isArray(model.items) ? model.items : [];
+  return items.map(item => (isObject(item) && typeof item.name === 'string' ? item.name : '')).filter(Boolean);
 }

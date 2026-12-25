@@ -2,7 +2,7 @@
   <CatalogLinkCard
     :to="localePath(`/montage/${montage.id}`)" :title="montage.title" :description="montage.description" :themes="montage.themes"
     :author="montage.owner.name || montage.owner.username"
-    icon="i-ri-cpu-line" :footer="$t('catalog.profile.parts', montage.partCount)"
+    :icon="workshopIcon(montage.workshop)" :footer="$t(montage.workshop === 'design' ? 'catalog.profile.objects' : 'catalog.profile.parts', montage.partCount)"
   >
     <template #label>
       <DsTag class="bg-white text-ink" icon="i-ri-group-line">{{ $t('catalog.montages.label') }}</DsTag>

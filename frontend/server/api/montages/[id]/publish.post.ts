@@ -3,9 +3,10 @@ import type { RecordModel } from 'pocketbase';
 import { ARDUINO_COMPILE_QUOTA, ARDUINO_MAX_CODE_BYTES } from '~~/shared/utils/arduino';
 
 /**
- * Publishes a montage to the Community. It must contain something besides the
- * board and its program must compile; the pre-sort then publishes it, holds it
- * for review, or sends it back.
+ * Publishes a montage to the Community. A circuit must contain something
+ * besides the board and its program must compile; a 3D model must have
+ * something to print. The pre-sort then publishes it, holds it for review, or
+ * sends it back.
  */
 export default defineEventHandler(async (event) => {
   const user = await requireVerified(event);
@@ -25,12 +26,32 @@ async function publish(pb: PocketBase, user: RecordModel, id: string, body: { de
   if (!montage.published_at) await assertPublicationQuota(pb, user.id);
 
   const circuit = montage.circuit as { code?: { text?: string } };
-  if (partLines(circuit).length === 0) {
-    throw createError({ statusCode: 422, statusMessage: 'The montage has no part besides the board', data: { code: 'no-parts' } });
+  const design = workshopOf(montage) === 'design';
+  if ((design ? designLines(circuit) : partLines(circuit)).length === 0) {
+    throw createError({ statusCode: 422, statusMessage: design ? 'The model has nothing to print' : 'The montage has no part besides the board', data: { code: 'no-parts' } });
   }
+  if (!design) await assertCompiles(user, circuit?.code?.text ?? '');
 
-  // Same path as /api/arduino/compile: the cache first, then the service.
-  const code: string = circuit?.code?.text ?? '';
+  const description = typeof body.description === 'string' ? body.description.slice(0, 5000) : montage.description ?? '';
+  const themes = body.themes !== undefined ? await checkedThemes(pb, body.themes) : montage.themes ?? [];
+  const result = await runPreSort(montageInput({ ...montage, description }, user.created));
+
+  const data: Record<string, unknown> = { description, themes };
+  if (result.verdict === 'publish') {
+    Object.assign(data, { status: visibility, published_at: montage.published_at || new Date().toISOString(), moderation_note: '' });
+  } else if (result.verdict === 'review') {
+    Object.assign(data, { status: 'review', moderation_note: result.reasons.join(', ') });
+  } else {
+    Object.assign(data, { status: 'draft', moderation_note: result.reasons.join(', ') });
+  }
+  await pb.collection('montages').update(montage.id, data);
+  if (data.status === 'public' && !montage.published_at) await announcePublication(pb, 'montages', montage);
+  if (data.status === 'review') await notifyAdmins(pb, { type: 'review', actor: user.id, title: montage.title, link: '/admin?tab=queue' });
+  return result;
+}
+
+/** The program of a circuit must compile. Same path as /api/arduino/compile: the cache first, then the service. */
+async function assertCompiles(user: RecordModel, code: string) {
   if (Buffer.byteLength(code, 'utf8') > ARDUINO_MAX_CODE_BYTES) throw createError({ statusCode: 413, statusMessage: 'The sketch is larger than 100 KB' });
   let compiled;
   try {
@@ -56,21 +77,4 @@ async function publish(pb: PocketBase, user: RecordModel, id: string, body: { de
       data: { code: 'compile-errors', errors: compiled.errors },
     });
   }
-
-  const description = typeof body.description === 'string' ? body.description.slice(0, 5000) : montage.description ?? '';
-  const themes = body.themes !== undefined ? await checkedThemes(pb, body.themes) : montage.themes ?? [];
-  const result = await runPreSort(montageInput({ ...montage, description }, user.created));
-
-  const data: Record<string, unknown> = { description, themes };
-  if (result.verdict === 'publish') {
-    Object.assign(data, { status: visibility, published_at: montage.published_at || new Date().toISOString(), moderation_note: '' });
-  } else if (result.verdict === 'review') {
-    Object.assign(data, { status: 'review', moderation_note: result.reasons.join(', ') });
-  } else {
-    Object.assign(data, { status: 'draft', moderation_note: result.reasons.join(', ') });
-  }
-  await pb.collection('montages').update(montage.id, data);
-  if (data.status === 'public' && !montage.published_at) await announcePublication(pb, 'montages', montage);
-  if (data.status === 'review') await notifyAdmins(pb, { type: 'review', actor: user.id, title: montage.title, link: '/admin?tab=queue' });
-  return result;
 }

@@ -14,6 +14,8 @@ export type Access = 'free' | 'premium';
 export type CourseKind = 'course' | 'tutorial';
 /** The format of a course: recorded in the workshop, or the replay of a live. */
 export type CourseType = 'single' | 'live';
+/** Where a montage is built and a course is given: the Arduino workshop, or the 3D one. */
+export type Workshop = 'arduino' | 'design';
 export type ContentStatus = 'draft' | 'review' | 'public' | 'unlisted' | 'archived' | 'removed';
 export type PathStatus = 'draft' | 'public' | 'archived';
 export type ReportTarget = 'course' | 'montage' | 'comment' | 'user' | 'live';
@@ -174,7 +176,9 @@ export interface MontageCard {
   copiedFrom: string | null;
   themes: Theme[];
   featured: boolean;
+  /** Components of a circuit, or objects of a 3D model. */
   partCount: number;
+  workshop: Workshop;
   published_at: string | null;
   created: string;
   updated: string;
@@ -184,7 +188,7 @@ export interface MontageCard {
 export const MONTAGES_PER_PAGE = 24;
 
 export interface MontageDetail extends MontageCard {
-  /** The montage document of the workshop (ArduinoMontage). */
+  /** The document of its workshop: an ArduinoMontage, or a DesignModel. */
   circuit: unknown;
   canEdit: boolean;
   moderation_note?: string;

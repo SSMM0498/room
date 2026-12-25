@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
     description: source.description ?? '',
     owner: user.id,
     circuit: source.circuit,
+    workshop: workshopOf(source),
     status: 'draft',
     themes: source.themes ?? [],
     copied_from: source.id,

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- records and untrusted JSON */
 import type { ContentStatus, CourseKind, PreSortVerdict } from '#shared/types/school';
-import { partLines } from './recording-summary';
+import { designLines, designTexts, partLines, workshopOf } from './recording-summary';
 
 /**
  * The pre-sort of Community submissions, and the rules for moving a content
@@ -119,14 +119,15 @@ export function tutorialInput(course: Record<string, any>, authorCreated: string
 }
 
 export function montageInput(montage: Record<string, any>, authorCreated: string): PreSortInput {
+  const design = workshopOf(montage) === 'design';
   return {
     title: montage.title,
     description: montage.description ?? '',
     duration: 0,
     chapterCount: 0,
-    partCount: partLines(montage.circuit).length,
+    partCount: (design ? designLines(montage.circuit) : partLines(montage.circuit)).length,
     eventCount: 0,
-    texts: [montage.circuit?.code?.text ?? ''],
+    texts: design ? designTexts(montage.circuit) : [montage.circuit?.code?.text ?? ''],
     authorAgeMs: accountAgeMs(authorCreated),
     subject: 'montage',
   };

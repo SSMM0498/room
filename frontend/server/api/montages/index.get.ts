@@ -4,15 +4,19 @@ import { MONTAGES_PER_PAGE } from '#shared/types/school';
 /**
  * `?scope=mine`: my montages, as a list. `?scope=community`: the public ones,
  * featured first then recent, filtered by `q` (words) and `theme` (id or slug).
+ * `workshop` keeps those of one workshop (`arduino` or `design`).
  */
 export default defineEventHandler(async (event): Promise<MontageCard[] | Page<MontageCard>> => {
   const query = getQuery(event);
   const pb = await adminPb();
 
+  // The montages made before the 3D workshop have no workshop: they are Arduino ones.
+  const ofWorkshop = query.workshop === 'design' ? 'workshop = "design"' : query.workshop === 'arduino' ? 'workshop != "design"' : '';
+
   if (query.scope === 'mine') {
     const user = await requireUser(event);
     const items = await pb.collection('montages').getFullList({
-      filter: pb.filter('owner = {:u} && status != "removed"', { u: user.id }),
+      filter: pb.filter(`owner = {:u} && status != "removed"${ofWorkshop && ` && ${ofWorkshop}`}`, { u: user.id }),
       sort: '-updated',
       expand: MONTAGE_EXPAND,
     });
@@ -20,6 +24,7 @@ export default defineEventHandler(async (event): Promise<MontageCard[] | Page<Mo
   }
 
   const filters = ['status = "public"'];
+  if (ofWorkshop) filters.push(ofWorkshop);
   const params: Record<string, string> = {};
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) filters.push(courseSearchFilter(pb, q));

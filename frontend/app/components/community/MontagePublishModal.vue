@@ -1,5 +1,5 @@
 <template>
-  <DsModal v-model:open="open" :title="$t('community.montages.publishTitle')" :description="$t('community.montages.publishText')">
+  <DsModal v-model:open="open" :title="$t('community.montages.publishTitle')" :description="$t(montage?.workshop === 'design' ? 'community.montages.publishModelText' : 'community.montages.publishText')">
     <template #body>
       <div v-if="result" class="flex flex-col gap-3">
         <CommunityPublishVerdict :result="result" />
@@ -84,7 +84,7 @@ async function send() {
       problem.value = t('community.montages.compileErrors');
       compileErrors.value = data.errors ?? [];
     } else if (data?.code === 'no-parts') {
-      problem.value = t('community.montages.noParts');
+      problem.value = t(props.montage?.workshop === 'design' ? 'community.montages.noSolid' : 'community.montages.noParts');
     } else {
       problem.value = getApiErrorMessage(error, t('community.error'));
     }

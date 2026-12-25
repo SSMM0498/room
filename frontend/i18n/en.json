@@ -42,6 +42,7 @@
     "create": {
       "button": "Create",
       "montage": "A circuit",
+      "model": "A 3D model",
       "tutorial": "A tutorial",
       "course": "An official course",
       "product": "A product"
