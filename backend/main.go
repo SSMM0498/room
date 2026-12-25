@@ -3,12 +3,16 @@ package main
 import (
 	"errors"
 	"log"
+	"net/mail"
 	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/pocketbase/pocketbase/tools/mailer"
 	"github.com/spf13/cobra"
 
 	_ "room-backend/migrations"
@@ -22,6 +26,7 @@ func main() {
 
 	registerMails(app)
 	registerCodes(app)
+	watchBackups(app)
 
 	// The first administrator is designated here; the others in the app.
 	app.RootCmd.AddCommand(&cobra.Command{
@@ -100,6 +105,39 @@ func registerMails(app *pocketbase.PocketBase) {
 	app.OnMailerRecordEmailChangeSend("users").BindFunc(func(e *core.MailerRecordEvent) error {
 		writeMail(app, e, "confirm-email")
 		return e.Next()
+	})
+}
+
+// watchBackups writes to the administrators when no backup has reached Google Drive for
+// two days. deploy/drive.mjs dates the file at each success; without it, nothing is set up.
+func watchBackups(app core.App) {
+	app.Cron().MustAdd("roomBackups", "0 8 * * *", func() {
+		sent, err := os.Stat(filepath.Join(filepath.Dir(app.DataDir()), "backup-sent"))
+		if err != nil || time.Since(sent.ModTime()) < 48*time.Hour {
+			return
+		}
+		admins, err := app.FindRecordsByFilter("users", "role = 'admin' && suspended != true", "", 0, 0)
+		if err != nil {
+			app.Logger().Error("Backups: administrators not found", "error", err)
+			return
+		}
+		day := sent.ModTime().Format("2006-01-02")
+		for _, admin := range admins {
+			subject, text := "Backups have stopped", "The last backup sent to Google Drive dates from "+day+". On the server: journalctl -u room-backup"
+			if admin.GetString("language") == "fr" {
+				subject, text = "Les sauvegardes sont arrêtées", "La dernière sauvegarde envoyée sur Google Drive date du "+day+". Sur le serveur : journalctl -u room-backup"
+			}
+			err := app.NewMailClient().Send(&mailer.Message{
+				From:    mail.Address{Name: app.Settings().Meta.SenderName, Address: app.Settings().Meta.SenderAddress},
+				To:      []mail.Address{{Address: admin.Email()}},
+				Subject: subject + " · rOOm",
+				HTML:    "<p>" + text + "</p>",
+				Text:    text,
+			})
+			if err != nil {
+				app.Logger().Error("Backups: warning not sent", "error", err)
+			}
+		}
 	})
 }
 

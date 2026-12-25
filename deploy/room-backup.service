@@ -1,0 +1,22 @@
+[Unit]
+Description=rOOm: sends the nightly backup, encrypted, to Google Drive
+After=network-online.target room-db.service
+Wants=network-online.target
+# Written by `make backup-drive`; nothing to do before.
+ConditionPathExists=/etc/room/drive.json
+ConditionPathExists=/etc/room/backup-key.asc
+
+[Service]
+Type=oneshot
+User=room-db
+LoadCredential=drive.json:/etc/room/drive.json
+LoadCredential=key.asc:/etc/room/backup-key.asc
+ExecStart=/opt/room/node/bin/node /opt/room/bin/drive.mjs send
+TimeoutStartSec=1h
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/room-db
+UMask=0077

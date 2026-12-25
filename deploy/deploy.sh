@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sends this working copy to the server and to Vercel. See README.md.
-#   deploy.sh setup | server | pages | backup
+#   deploy.sh setup | server | pages | backup | drive
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SERVER=${ROOM_SERVER:-mokkal-vps}
@@ -44,5 +44,20 @@ case ${1:-} in
     mv "$file.part" "$file"
     echo "Saved: $file"
     echo "To read it: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in '$file' -out backup.zip" ;;
-  *) echo "deploy.sh setup | server | pages | backup"; exit 1 ;;
+  drive)
+    # Gives the server access to a Google Drive, where it sends each nightly backup.
+    command -v gpg >/dev/null || { echo "gpg is missing"; exit 1; }
+    read -rp "Google client ID: " ROOM_GOOGLE_ID
+    read -rsp "Google client secret: " ROOM_GOOGLE_SECRET; echo
+    ROOM_PASSPHRASE=
+    if ssh "$SERVER" '[ ! -s /etc/room/backup-key.asc ]'; then
+      echo "Choose the passphrase that will open the backups. Nobody can find it for you: write it down."
+      read -rsp "Passphrase (16 characters or more): " ROOM_PASSPHRASE; echo
+      [ ${#ROOM_PASSPHRASE} -ge 16 ] || { echo "Too short. Nothing was done."; exit 1; }
+      read -rsp "Once more: " again; echo
+      [ "$again" = "$ROOM_PASSPHRASE" ] || { echo "They differ. Nothing was done."; exit 1; }
+    fi
+    export ROOM_GOOGLE_ID ROOM_GOOGLE_SECRET ROOM_PASSPHRASE
+    node deploy/drive.mjs connect "$SERVER" ;;
+  *) echo "deploy.sh setup | server | pages | backup | drive"; exit 1 ;;
 esac
