@@ -70,7 +70,15 @@
           </template>
 
           <template #tools>
-            <div class="pt-4">
+            <!-- A 3D course is made of shapes: nothing to buy. -->
+            <div v-if="course.workshop === 'design'" class="pt-4">
+              <p class="text-sm text-muted mb-2">{{ $t('catalog.course.shapesHint') }}</p>
+              <ul v-if="course.parts.length" class="flex flex-wrap gap-2">
+                <li v-for="part in course.parts" :key="part.type"><DsTag color="neutral">{{ part.count }} × {{ $t(`community.shapes.${part.type}`) }}</DsTag></li>
+              </ul>
+              <p v-else class="text-muted py-4">{{ $t('catalog.tabs.empty') }}</p>
+            </div>
+            <div v-else class="pt-4">
               <p class="text-sm text-muted mb-2">{{ $t('catalog.course.partsHint') }}</p>
               <ShopCourseParts v-if="course.parts.length" :parts="course.parts" />
               <p v-else class="text-muted py-4">{{ $t('catalog.tabs.empty') }}</p>

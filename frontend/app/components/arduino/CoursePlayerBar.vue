@@ -13,8 +13,8 @@
         <Icon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
         <span class="truncate">
           {{ fr
-            ? `Vous avez la main : modifiez et simulez librement. Le cours est en pause à ${format(tryAt)}.`
-            : `You have control: edit and simulate freely. The course is paused at ${format(tryAt)}.` }}
+            ? `Vous avez la main : ${simulates ? 'modifiez et simulez librement' : 'modifiez le modèle librement'}. Le cours est en pause à ${format(tryAt)}.`
+            : `You have control: ${simulates ? 'edit and simulate freely' : 'change the model freely'}. The course is paused at ${format(tryAt)}.` }}
         </span>
       </span>
       <span class="flex items-center gap-1.5 shrink-0">
@@ -135,7 +135,7 @@
           <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
             <span class="max-sm:hidden">{{ fr ? 'Chapitres' : 'Chapters' }}</span> ({{ chapters.length }})
           </DsButton>
-          <template #content>
+          <template #content="{ close }">
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
               <p v-if="chapters.length === 0" class="text-gray-400 text-center py-2">
                 {{ fr ? 'Ce cours n’a pas de chapitre.' : 'This course has no chapter.' }}
@@ -182,7 +182,7 @@
                   :disabled="trying"
                   :title="fr ? 'Réenregistrer ce chapitre' : 'Record this chapter again'"
                   :data-testid="`course-chapter-retake-${index}`"
-                  @click="emit('retake-chapter', index)"
+                  @click="emit('retake-chapter', index); close()"
                 />
                 <DsButton
                   v-if="canEditChapters"
@@ -215,7 +215,7 @@
                 block
                 :disabled="trying"
                 data-testid="course-add-checkpoint"
-                @click="emit('add-checkpoint')"
+                @click="emit('add-checkpoint'); close()"
               >
                 {{ fr ? `Point de contrôle à ${format(shownTime)}` : `Checkpoint at ${format(shownTime)}` }}
               </DsButton>
@@ -234,7 +234,7 @@
                     color="neutral"
                     icon="i-heroicons-pencil-square"
                     :title="fr ? 'Modifier' : 'Edit'"
-                    @click="emit('edit-checkpoint', checkpoint.id)"
+                    @click="emit('edit-checkpoint', checkpoint.id); close()"
                   />
                 </div>
               </div>
@@ -375,7 +375,7 @@ import { chapterIndexAt, PLAYBACK_RATES, type PlayerStatus } from '~/lib/arduino
 import type { StoredAttempt } from '~/lib/arduino/course/store';
 import type { CourseChapter } from '~/lib/arduino/course/types';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   title: string;
   time: number;
   duration: number;
@@ -405,7 +405,9 @@ const props = defineProps<{
   hasComments: boolean;
   /** What taking control gives, when it is not a circuit and a program. */
   takeControlTitle?: string;
-}>();
+  /** The workshop runs a simulation (the Arduino one). */
+  simulates?: boolean;
+}>(), { simulates: true, takeControlTitle: undefined });
 
 const emit = defineEmits<{
   'toggle': [];

@@ -100,6 +100,8 @@
       "recordingText": "Record your session in the workshop, with your voice. When you keep it, it is sent to this draft: all that is left is to review it.",
       "checkpointsText": "Checkpoints are the moments where the learner checks their circuit or code against yours. Add them while recording, or afterwards in the workshop.",
       "openWorkshop": "Open the workshop",
+      "openArduino": "Open the Arduino workshop",
+      "openDesign": "Open the 3D workshop",
       "refresh": "Refresh",
       "next": "Continue",
       "recordingState": "Recording",

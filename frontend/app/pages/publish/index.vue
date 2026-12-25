@@ -95,7 +95,7 @@
             </div>
             <div v-if="course?.parts.length" class="col-span-full rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.parts') }}</dt>
-              <dd class="mt-0.5 text-base font-bold">{{ course.parts.map(p => `${p.count} × ${p.label}`).join(', ') }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course.parts.map(p => `${p.count} × ${course!.workshop === 'design' ? $t(`community.shapes.${p.type}`) : p.label}`).join(', ') }}</dd>
             </div>
           </dl>
           <ol v-if="course?.chapters.length" class="mt-4 text-sm list-decimal pl-5 space-y-1">
@@ -103,7 +103,18 @@
           </ol>
         </div>
         <div class="flex flex-wrap gap-2 justify-between">
-          <DsButton :to="localePath(`/arduino?record=${course?.id}`)" icon="i-ri-cpu-line">{{ $t('community.publish.openWorkshop') }}</DsButton>
+          <!-- Until there is a recording, the course may be made in either workshop. -->
+          <div class="flex flex-wrap gap-2">
+            <DsButton v-if="!course?.hasRecording || course.workshop === 'arduino'" :to="localePath(`/arduino?record=${course?.id}`)" icon="i-ri-cpu-line">
+              {{ $t(course?.hasRecording ? 'community.publish.openWorkshop' : 'community.publish.openArduino') }}
+            </DsButton>
+            <DsButton
+              v-if="!course?.hasRecording || course.workshop === 'design'" :to="localePath(`/design?record=${course?.id}`)" icon="i-ri-box-3-line"
+              :variant="course?.hasRecording ? 'solid' : 'soft'" data-testid="publish-open-design"
+            >
+              {{ $t(course?.hasRecording ? 'community.publish.openWorkshop' : 'community.publish.openDesign') }}
+            </DsButton>
+          </div>
           <div class="flex gap-2">
             <DsButton variant="outline" color="neutral" icon="i-ri-refresh-line" :loading="busy" @click="reload">{{ $t('community.publish.refresh') }}</DsButton>
             <DsButton variant="outline" color="neutral" @click="goTo(nextStep)">{{ $t('community.publish.next') }}</DsButton>

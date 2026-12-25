@@ -132,6 +132,7 @@
       "prerequisites": "Prerequisites",
       "parts": "Components needed",
       "partsHint": "The shopping list of this course.",
+      "shapesHint": "The solids of the part, at the end of the course. You download it as STL or 3MF from the workshop.",
       "edit": "Edit this course",
       "moderationNote": "Moderation note:"
     },

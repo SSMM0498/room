@@ -21,6 +21,17 @@
     >
       {{ label.text }}
     </div>
+    <!-- The instructor's pointer while a course is replayed, where it touches the scene. -->
+    <svg
+      v-if="cursorPlace"
+      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none"
+      :style="{ transform: `translate(${cursorPlace.x}px, ${cursorPlace.y}px)` }"
+      data-testid="design-ghost-pointer" aria-hidden="true"
+    >
+      <circle r="14" fill="rgba(43, 127, 255, 0.18)" />
+      <arduino-ghost-click v-if="cursor?.click" :click="cursor.click" />
+      <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+    </svg>
     <slot />
   </div>
 </template>
@@ -71,9 +82,11 @@ const props = withDefaults(defineProps<{
   /** The two ends of the ruler. */
   measure?: { a: Vec3; b?: Vec3 } | null;
   markers?: DesignMarker[];
+  /** Someone else's pointer in the scene (a course being replayed); `click` changes at each press. */
+  cursor?: { at: Vec3; click: number } | null;
   /** Side of the printer's plate drawn on the workplane. */
   plate?: number;
-}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], plate: 220 });
+}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], cursor: null, plate: 220 });
 
 const emit = defineEmits<{
   select: [ids: string[]];
@@ -88,6 +101,7 @@ const emit = defineEmits<{
 
 const host = ref<HTMLDivElement>();
 const canvas = ref<HTMLCanvasElement>();
+const cursorPlace = ref<{ x: number; y: number } | null>(null);
 const labels = ref<Array<{ id: string; x: number; y: number; text: string; tone: 'size' | 'measure' | 'name' }>>([]);
 
 const SELECTED = 0x2563eb;
@@ -323,6 +337,8 @@ function placeLabels() {
   }
   for (const marker of props.markers) put(`m-${marker.id}`, marker.at, marker.text, 'name');
   labels.value = next;
+  const seen = props.cursor ? new THREE.Vector3(...props.cursor.at).project(camera) : null;
+  cursorPlace.value = seen && Math.abs(seen.z) <= 1 ? { x: ((seen.x + 1) / 2) * el.clientWidth, y: ((1 - seen.y) / 2) * el.clientHeight } : null;
 }
 
 // ------------------------------------------------------------------ Pointing
@@ -384,10 +400,9 @@ function onPointerDown(event: PointerEvent) {
 
 function onPointerMove(event: PointerEvent) {
   if (!press) {
-    if (event.buttons === 0) {
-      const at = objectAt(event.clientX, event.clientY)?.point ?? onPlane(event.clientX, event.clientY);
-      emit('pointer', at ? toVec(at) : null);
-    }
+    // Also while a handle is pulled, or a shape brought from the list: a course shows where the mouse goes.
+    const at = objectAt(event.clientX, event.clientY)?.point ?? onPlane(event.clientX, event.clientY);
+    emit('pointer', at ? toVec(at) : null);
     return;
   }
   if (!press.moved && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4) return;
@@ -664,6 +679,7 @@ watch(() => props.draft, () => {
 }, { deep: true });
 watch(() => props.measure, drawRuler, { deep: true });
 watch(() => props.markers, render, { deep: true });
+watch(() => props.cursor?.at, placeLabels);
 watch(() => [props.dark, props.plate], () => {
   drawGround();
   sync();

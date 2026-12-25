@@ -1,7 +1,7 @@
 <template>
-  <div class="h-dvh w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
-    <!-- Building in 3D needs a mouse and room. -->
-    <div class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
+  <div ref="root" class="relative h-dvh w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100" @pointermove="onPagePointer" @pointerdown.capture="onPagePress">
+    <!-- Building in 3D needs a mouse and room. A course can still be watched on a small screen. -->
+    <div v-if="!inCourse" class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
       <Icon name="i-heroicons-computer-desktop" class="size-12 text-primary mb-3" />
       <h1 class="text-lg font-bold mb-2">{{ fr ? 'Atelier conçu pour ordinateur' : 'Desktop Browser Required' }}</h1>
       <p class="text-sm text-gray-600 dark:text-gray-400 max-w-md mb-4">
@@ -15,29 +15,98 @@
     <header class="h-11 shrink-0 flex items-center justify-between gap-2 px-3 whitespace-nowrap border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
       <div class="flex items-center gap-3">
         <div class="font-bold text-lg tracking-tight">
-          <LayoutLogo :to="localePath('/')" :trail="trail" />
+          <LayoutLogo :to="course.mode === 'recording' ? undefined : localePath('/')" :trail="trail" />
         </div>
 
-        <DsMenu :items="modelsMenu">
+        <!-- A recording in progress: its clock and its controls -->
+        <div v-if="course.mode === 'recording'" class="flex items-center gap-1.5 pl-2 border-l border-gray-200 dark:border-gray-700" data-testid="design-recording-bar">
+          <span class="size-2.5 rounded-full" :class="course.recPaused ? 'bg-gray-400' : 'bg-red-500 animate-pulse'" />
+          <span class="font-mono text-xs tabular-nums" data-testid="design-rec-time">{{ clock(course.recTime) }}</span>
+          <Icon v-if="course.recHasVoice" name="i-heroicons-microphone" class="size-3.5 text-gray-500" />
+          <span v-if="course.retake" class="max-w-40 truncate text-xs text-gray-500">{{ course.retake.title }}</span>
+          <DsButton
+            v-if="course.recPaused" size="xs" icon="i-heroicons-play" data-testid="design-rec-resume" @click="course.resumeRecording()"
+          >
+            {{ course.retakeReady ? (fr ? 'Démarrer la prise' : 'Start the take') : (fr ? 'Reprendre' : 'Resume') }}
+          </DsButton>
+          <DsButton v-else size="xs" variant="soft" color="neutral" icon="i-heroicons-pause" data-testid="design-rec-pause" @click="course.pauseRecording()">
+            Pause
+          </DsButton>
+          <DsButton
+            v-if="!course.retake" size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" :disabled="course.recPaused"
+            data-testid="design-rec-chapter" @click="course.addRecordingChapter()"
+          >
+            {{ fr ? 'Chapitre' : 'Chapter' }} <span v-if="course.recChapters.length" class="opacity-60">({{ course.recChapters.length }})</span>
+          </DsButton>
+          <DsButton v-if="course.retakeReady" size="xs" variant="ghost" color="neutral" @click="course.cancelRetake()">{{ fr ? 'Annuler' : 'Cancel' }}</DsButton>
+          <DsButton v-else size="xs" color="error" icon="i-heroicons-stop" data-testid="design-rec-stop" @click="course.finishRecording()">
+            {{ fr ? 'Terminer' : 'Finish' }}
+          </DsButton>
+        </div>
+
+        <DsPopover v-if="course.mode === 'edit' && !smallScreen" v-model:open="showCourses">
+          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-academic-cap" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-courses">
+            {{ fr ? 'Cours' : 'Courses' }}
+            <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
+          </DsButton>
+          <template #content>
+            <div class="w-80 p-3 space-y-3 text-xs">
+              <div>
+                <p class="font-semibold mb-1">{{ fr ? 'Enregistrer un cours' : 'Record a course' }}</p>
+                <p class="text-gray-500 mb-2">
+                  {{ fr
+                    ? 'Tout ce que vous faites dans l’atelier est enregistré, avec votre voix. Le cours se rejoue ensuite, et l’apprenant peut prendre la main.'
+                    : 'Everything you do in the workshop is recorded, with your voice. The course is then replayed, and the learner can take control.' }}
+                </p>
+                <div class="flex gap-1.5">
+                  <DsButton size="xs" color="error" icon="i-heroicons-microphone" data-testid="design-record-voice" @click="record(true)">{{ fr ? 'Avec la voix' : 'With the voice' }}</DsButton>
+                  <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-video-camera" data-testid="design-record-silent" @click="record(false)">{{ fr ? 'Sans la voix' : 'Without the voice' }}</DsButton>
+                </div>
+              </div>
+              <div v-if="course.courses.length" class="space-y-1 border-t border-gray-200 dark:border-gray-700 pt-2">
+                <p class="font-semibold">{{ fr ? 'Dans ce navigateur' : 'In this browser' }}</p>
+                <div v-for="saved in course.courses" :key="saved.id" class="flex items-center gap-1" :data-testid="`design-course-${saved.id}`">
+                  <button type="button" class="flex-1 min-w-0 text-left px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" @click="openSavedCourse(saved.id)">
+                    <span class="block truncate font-medium">{{ saved.title }}</span>
+                    <span class="block text-[10px] text-gray-500">
+                      {{ clock(saved.recording.duration) }} · {{ new Date(saved.createdAt).toLocaleDateString(fr ? 'fr-FR' : 'en-US') }}
+                      <template v-if="saved.remote"> · {{ fr ? 'envoyé' : 'sent' }}</template>
+                    </span>
+                  </button>
+                  <DsButton
+                    size="xs" variant="ghost" color="neutral" icon="i-heroicons-cloud-arrow-up" :loading="publishing === saved.id" :disabled="publishing !== null"
+                    :title="fr ? 'Publier : l’envoyer sur rOOm' : 'Publish: send it to rOOm'" data-testid="design-course-publish" @click="publish(saved.id)"
+                  />
+                  <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer' : 'Delete'" @click="removeSavedCourse(saved.id, saved.title)" />
+                </div>
+                <div v-if="course.uploadProgress !== null" class="h-1 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                  <div class="h-full bg-primary transition-all" :style="{ width: `${Math.round(course.uploadProgress * 100)}%` }" />
+                </div>
+              </div>
+            </div>
+          </template>
+        </DsPopover>
+
+        <DsMenu v-if="course.mode === 'edit'" :items="modelsMenu">
           <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-models">
             {{ fr ? 'Modèles' : 'Models' }}
             <span v-if="account.mine.length > 0" class="opacity-60">({{ account.mine.length }})</span>
           </DsButton>
         </DsMenu>
 
-        <div class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+        <div v-if="!watching" class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
           <DsButton
             size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-left" :disabled="editor.undoStack.length === 0"
-            :title="fr ? 'Annuler (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'" data-testid="design-undo" @click="editor.undo()"
+            :title="fr ? 'Annuler (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'" data-testid="design-undo" @click="did('undo', editor.undo)"
           />
           <DsButton
             size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-right" :disabled="editor.redoStack.length === 0"
-            :title="fr ? 'Rétablir (Ctrl/Cmd+Maj+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'" data-testid="design-redo" @click="editor.redo()"
+            :title="fr ? 'Rétablir (Ctrl/Cmd+Maj+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'" data-testid="design-redo" @click="did('redo', editor.redo)"
           />
         </div>
       </div>
 
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-1" :class="{ 'pointer-events-none opacity-60': watching, 'max-lg:hidden': true }" data-pointer="tools">
         <DsButton
           v-for="entry in TOOLS" :key="entry.tool" size="xs" :icon="entry.icon"
           :variant="tool === entry.tool ? 'solid' : 'ghost'" :color="tool === entry.tool ? 'primary' : 'neutral'"
@@ -59,7 +128,7 @@
         <span v-else-if="account.foreign" class="max-w-48 truncate text-xs text-gray-500">
           {{ fr ? 'Modèle de' : 'Model by' }} {{ account.foreign.owner.username }}
         </span>
-        <DsMenu :items="exportMenu" align="end">
+        <DsMenu v-if="course.mode !== 'recording'" :items="exportMenu" align="end">
           <DsButton size="xs" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-export">
             {{ fr ? 'Exporter' : 'Export' }}
           </DsButton>
@@ -69,7 +138,7 @@
 
     <div class="flex-1 min-h-0 flex">
       <!-- Shapes -->
-      <aside class="w-48 shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+      <aside class="w-48 shrink-0 max-lg:hidden flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800">
           <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ fr ? 'Formes' : 'Shapes' }}</p>
           <div class="flex items-center gap-1">
@@ -87,7 +156,7 @@
             v-for="shape in SHAPES" :key="shape.kind" type="button"
             class="flex flex-col items-center gap-1 px-1 py-2.5 rounded-lg border text-xs font-medium touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-primary hover:bg-primary/5"
             :class="asHole ? 'border-dashed text-gray-500' : ''"
-            :data-testid="`design-shape-${shape.kind}`" data-pointer="shapes"
+            :data-testid="`design-shape-${shape.kind}`" :data-pointer="`shape-${shape.kind}`"
             @pointerdown="startPlacing($event, shape.kind)"
           >
             <Icon :name="shape.icon" class="size-6" :class="asHole ? 'text-gray-400' : 'text-primary'" />
@@ -102,7 +171,7 @@
             <button
               v-for="template in TEMPLATES" :key="template.ref" type="button"
               class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-xs text-left touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-emerald-500 hover:bg-emerald-500/5"
-              :data-testid="`design-template-${template.ref}`" data-pointer="shapes"
+              :data-testid="`design-template-${template.ref}`" :data-pointer="`template-${template.ref}`"
               @pointerdown="startPlacing($event, 'template', template.ref)"
             >
               <Icon name="i-ri-cpu-line" class="size-4 shrink-0 text-emerald-600" />
@@ -128,8 +197,10 @@
           v-if="kernel"
           ref="viewport"
           :model="editor.model" :kernel="kernel" :selection="editor.selection" :tool="tool" :snap="snap" :angle-snap="snap >= 1 ? 15 : 5"
-          :dark="dark" :draft="draft" :measure="tool === 'measure' ? ruler : null"
+          :dark="dark" :draft="draft" :measure="tool === 'measure' ? ruler : null" :readonly="course.frozen()"
+          :cursor="watching && course.ghostPointer && 'p' in course.ghostPointer ? { at: course.ghostPointer.p, click: course.ghostClick } : null"
           @select="editor.select($event)" @change="editor.applyChanges" @measure="onMeasure"
+          @camera="course.onCamera" @pointer="course.onPointer($event ? { p: $event } : null)" @press="course.onPress({ p: $event })"
         />
         <div v-else class="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
           <template v-if="kernelError">
@@ -152,11 +223,11 @@
             </DsButton>
           </div>
 
-          <div v-if="editor.selection.length > 0" class="flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-sm pointer-events-auto" data-testid="design-actions">
-            <DsButton v-if="canGroup" size="xs" variant="soft" icon="i-ri-stack-line" :title="fr ? 'Grouper : les trous creusent les solides (Ctrl/Cmd+G)' : 'Group: holes dig into solids (Ctrl/Cmd+G)'" data-testid="design-group" @click="editor.group()">
+          <div v-if="editor.selection.length > 0 && !watching" class="flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-sm pointer-events-auto" data-testid="design-actions">
+            <DsButton v-if="canGroup" size="xs" variant="soft" icon="i-ri-stack-line" :title="fr ? 'Grouper : les trous creusent les solides (Ctrl/Cmd+G)' : 'Group: holes dig into solids (Ctrl/Cmd+G)'" data-testid="design-group" @click="did('group', editor.group)">
               {{ fr ? 'Grouper' : 'Group' }}
             </DsButton>
-            <DsButton v-if="canUngroup" size="xs" variant="soft" color="neutral" icon="i-ri-stack-fill" :title="fr ? 'Dégrouper (Ctrl/Cmd+Maj+G)' : 'Ungroup (Ctrl/Cmd+Shift+G)'" data-testid="design-ungroup" @click="editor.ungroup()">
+            <DsButton v-if="canUngroup" size="xs" variant="soft" color="neutral" icon="i-ri-stack-fill" :title="fr ? 'Dégrouper (Ctrl/Cmd+Maj+G)' : 'Ungroup (Ctrl/Cmd+Shift+G)'" data-testid="design-ungroup" @click="did('ungroup', editor.ungroup)">
               {{ fr ? 'Dégrouper' : 'Ungroup' }}
             </DsButton>
             <DsPopover v-if="editor.selection.length > 1">
@@ -167,7 +238,7 @@
                     <span class="w-3 font-mono font-bold">{{ 'XYZ'[axis] }}</span>
                     <DsButton
                       v-for="(mode, index) in ALIGN_MODES" :key="mode" size="xs" variant="soft" color="neutral" class="w-20 justify-center"
-                      :data-testid="`design-align-${'xyz'[axis]}-${mode}`" @click="editor.align(axis as 0 | 1 | 2, mode)"
+                      :data-testid="`design-align-${'xyz'[axis]}-${mode}`" @click="did('align', () => editor.align(axis as 0 | 1 | 2, mode))"
                     >
                       {{ fr ? row.fr[index] : row.en[index] }}
                     </DsButton>
@@ -175,9 +246,62 @@
                 </div>
               </template>
             </DsPopover>
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-download-line" :title="fr ? 'Poser sur le plan (D)' : 'Drop on the plane (D)'" data-testid="design-drop" @click="editor.drop()" />
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="fr ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" data-testid="design-duplicate" @click="editor.duplicate()" />
-            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="editor.remove()" />
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-download-line" :title="fr ? 'Poser sur le plan (D)' : 'Drop on the plane (D)'" data-testid="design-drop" @click="did('drop', editor.drop)" />
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="fr ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" data-testid="design-duplicate" @click="did('duplicate', editor.duplicate)" />
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="did('delete', editor.remove)" />
+          </div>
+        </div>
+
+        <!-- What the instructor just did, when the change alone does not tell. -->
+        <div
+          v-if="watching && course.ghostIntent" class="absolute top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-none rounded-lg bg-inverted text-inverted px-3 py-2 text-sm font-semibold shadow-pop whitespace-nowrap"
+          data-testid="design-intent"
+        >
+          {{ intentLabel(course.ghostIntent) }}
+        </div>
+
+        <!-- The recording is paused: the workshop waits. -->
+        <div v-if="course.mode === 'recording' && course.recPaused" class="absolute inset-0 z-30 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
+          <div class="rounded-xl bg-white dark:bg-gray-900 shadow-xl px-5 py-4 text-center text-sm space-y-2 max-w-sm">
+            <p class="font-semibold">
+              {{ course.retakeReady
+                ? (fr ? `Prêt à refaire « ${course.retake?.title} »` : `Ready to redo “${course.retake?.title}”`)
+                : (fr ? 'Enregistrement en pause' : 'Recording paused') }}
+            </p>
+            <p class="text-xs text-gray-500">
+              {{ course.retakeReady
+                ? (fr ? 'L’atelier est dans l’état du début du chapitre. La voix et les gestes démarrent ensemble.' : 'The workshop is as the chapter starts. The voice and the gestures start together.')
+                : (fr ? 'Rien n’est capté, ni la voix ni les gestes.' : 'Nothing is captured, neither the voice nor the gestures.') }}
+            </p>
+            <DsButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">{{ course.retakeReady ? (fr ? 'Démarrer la prise' : 'Start the take') : (fr ? 'Reprendre' : 'Resume') }}</DsButton>
+          </div>
+        </div>
+
+        <arduino-checkpoint-panel
+          v-if="course.activeCheckpoint && inCourse"
+          :checkpoint="course.activeCheckpoint"
+          :state="activeCheckpointState"
+          :result="course.checkpointResult"
+          :planned="plannedChecks"
+          :verifying="course.verifying"
+          :hints-shown="course.hintsShown"
+          :trying="course.mode === 'try'"
+          :can-take-control="course.canTakeControl"
+          :watch-only="smallScreen"
+          :locale="uiLocale"
+          @verify="course.verifyActiveCheckpoint"
+          @hint="course.showNextHint()"
+          @skip="course.skipActiveCheckpoint()"
+          @continue="course.continueAfterCheckpoint()"
+          @take-control="course.takeControl()"
+        />
+
+        <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none" data-testid="course-preview-end">
+          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-primary/50 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
+            <p class="font-semibold text-sm">{{ fr ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
+            <p class="text-gray-500">
+              {{ fr ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.' : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
+            </p>
           </div>
         </div>
 
@@ -187,8 +311,19 @@
       </main>
 
       <!-- Dimensions and objects -->
-      <aside class="w-64 shrink-0 flex flex-col border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="editor.addOpenings(uiLocale, $event)" />
+      <aside
+        v-if="showComments && course.publishedId"
+        class="absolute inset-y-0 right-0 z-50 w-full sm:w-[460px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
+      >
+        <DsButton
+          class="absolute top-4 right-4 size-9" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid"
+          :aria-label="fr ? 'Fermer les commentaires' : 'Close the comments'" @click="showComments = false"
+        />
+        <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
+      </aside>
+
+      <aside data-pointer="panel" :inert="watching" class="w-64 shrink-0 max-lg:hidden flex flex-col border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+        <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="did('opening', () => editor.addOpenings(uiLocale, $event))" />
         <p class="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
           {{ fr ? 'Objets' : 'Objects' }} <span class="opacity-60">({{ objects.length }})</span>
         </p>
@@ -212,7 +347,53 @@
       </aside>
     </div>
 
-    <footer class="h-6 shrink-0 flex items-center gap-4 px-3 text-[11px] text-gray-500 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+    <arduino-course-player-bar
+      v-if="inCourse"
+      :title="course.courseTitle"
+      :time="course.time"
+      :duration="course.duration"
+      :status="course.status"
+      :rate="course.rate"
+      :sim-behind="false"
+      :simulates="false"
+      :chapters="course.chapters"
+      :attempts="course.attempts"
+      :can-edit-chapters="course.canEditChapters && !smallScreen"
+      :can-retake="course.canEditChapters && !smallScreen"
+      :watch-only="smallScreen"
+      :can-take-control="course.canTakeControl"
+      :preparing="false"
+      :prepare-progress="0"
+      :trying="course.mode === 'try'"
+      :try-at="course.tryAt"
+      :checkpoints="course.checkpointMarkers"
+      :preview-until="course.previewUntil"
+      :has-comments="course.publishedId !== null"
+      :take-control-title="fr ? 'Recevoir une copie du modèle à cet instant' : 'Get a copy of the model at this instant'"
+      :locale="uiLocale"
+      @comments="showComments = !showComments"
+      @toggle="course.togglePlay()"
+      @seek="course.seek"
+      @skip="course.skip"
+      @rate="course.setRate"
+      @take-control="course.takeControl()"
+      @return="course.returnToCourse()"
+      @open-attempt="course.openAttempt"
+      @remove-attempt="course.removeAttempt"
+      @keep-attempt="keepAttempt"
+      @keep-current="keepAttempt(null)"
+      @add-chapter="course.addChapterHere()"
+      @rename-chapter="course.renameChapter"
+      @remove-chapter="course.removeChapter"
+      @retake-chapter="retakeAsked = $event"
+      @keep-chapter="course.keepChapter"
+      @add-checkpoint="course.addCheckpointHere()"
+      @edit-checkpoint="course.editCheckpoint"
+      @fullscreen="course.toggleFullscreen()"
+      @close="closeCourse"
+    />
+
+    <footer v-else class="h-6 shrink-0 flex items-center gap-4 px-3 text-[11px] text-gray-500 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
       <span>{{ fr ? 'Unité : mm' : 'Unit: mm' }}</span>
       <span>{{ fr ? 'Plateau' : 'Plate' }} 220 × 220 mm</span>
       <span v-if="ruler?.b" data-testid="design-distance">{{ fr ? 'Distance' : 'Distance' }} : {{ distance }} mm</span>
@@ -229,6 +410,74 @@
         </form>
       </template>
     </DsModal>
+    <!-- The instructor's pointer when it is on the lists and panels around the view -->
+    <arduino-ghost-pointer
+      v-if="watching" :pointer="course.ghostPointer && 'on' in course.ghostPointer ? course.ghostPointer : null" :click="course.ghostClick" :container="root ?? null"
+    />
+
+    <design-checkpoint-editor
+      v-if="course.editingCheckpoint"
+      :key="course.editingCheckpoint.id"
+      :checkpoint="course.editingCheckpoint"
+      :measured="course.measuredAt(course.editingCheckpoint.t)"
+      :locale="uiLocale"
+      @save="course.saveCheckpoint"
+      @remove="course.removeCheckpoint"
+      @cancel="course.editingCheckpoint = null"
+    />
+
+    <!-- A finished recording: its title, then it is kept in this browser -->
+    <DsModal :open="course.pending !== null && !course.pending.retake" :dismissible="false" :title="fr ? 'Garder cet enregistrement' : 'Keep this recording'">
+      <template #body>
+        <form class="space-y-3 text-sm" @submit.prevent="keepRecording">
+          <p class="text-xs text-gray-500">
+            {{ clock(course.pending?.recording.duration ?? 0) }} ·
+            {{ fr ? 'Il est gardé dans ce navigateur. Vous le relisez, ajoutez des points de contrôle, puis le publiez.' : 'It is kept in this browser. You review it, add checkpoints, then publish it.' }}
+          </p>
+          <DsField :label="fr ? 'Titre du cours' : 'Title of the course'">
+            <DsInput v-model="pendingTitle" class="w-full" maxlength="80" autofocus data-testid="design-pending-title" />
+          </DsField>
+          <div class="flex justify-end gap-2">
+            <DsButton type="button" variant="ghost" color="error" @click="discardRecording">{{ fr ? 'Jeter' : 'Discard' }}</DsButton>
+            <DsButton type="submit" icon="i-heroicons-check" data-testid="design-pending-save">{{ fr ? 'Garder' : 'Keep' }}</DsButton>
+          </div>
+        </form>
+      </template>
+    </DsModal>
+
+    <!-- A chapter recorded again: the old take is replaced for good -->
+    <DsModal :open="!!course.pending?.retake" :dismissible="false" :title="fr ? `Remplacer « ${course.pending?.retake?.title} » ?` : `Replace “${course.pending?.retake?.title}”?`">
+      <template #body>
+        <div class="space-y-3 text-sm">
+          <p class="text-xs text-gray-500">
+            {{ fr
+              ? `La nouvelle prise dure ${clock(course.pending?.recording.duration ?? 0)}, l’ancienne ${clock(course.pending?.retake?.length ?? 0)}. L’ancienne ne pourra pas être retrouvée.`
+              : `The new take lasts ${clock(course.pending?.recording.duration ?? 0)}, the old one ${clock(course.pending?.retake?.length ?? 0)}. The old one cannot be recovered.` }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <DsButton variant="ghost" color="neutral" @click="course.discardPending()">{{ fr ? 'Garder l’ancienne' : 'Keep the old one' }}</DsButton>
+            <DsButton icon="i-heroicons-check" data-testid="design-retake-save" @click="course.saveRetake()">{{ fr ? 'Remplacer' : 'Replace' }}</DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
+
+    <!-- Recording a chapter again: with or without the voice -->
+    <DsModal :open="retakeAsked !== null" :title="fr ? 'Refaire ce chapitre' : 'Record this chapter again'" @update:open="retakeAsked = null">
+      <template #body>
+        <div class="space-y-3 text-sm">
+          <p class="text-xs text-gray-500">
+            {{ fr
+              ? 'L’atelier reprend l’état du début du chapitre. La nouvelle prise remplace l’ancienne ; les chapitres suivants restent.'
+              : 'The workshop takes the state the chapter starts in. The new take replaces the old one; the next chapters stay.' }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <DsButton variant="soft" color="neutral" icon="i-heroicons-video-camera" @click="startRetake(false)">{{ fr ? 'Sans la voix' : 'Without the voice' }}</DsButton>
+            <DsButton color="error" icon="i-heroicons-microphone" @click="startRetake(true)">{{ fr ? 'Avec la voix' : 'With the voice' }}</DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
   </div>
 </template>
 
@@ -239,6 +488,8 @@ import { checkModel, rowOfTemplates, SHAPES, shapeOf, topLevel } from '~/lib/des
 import { TEMPLATE_REFS, TEMPLATES, templateOf } from '~/lib/design/templates';
 import { to3mf, toStl } from '~/lib/design/export';
 import type { DesignDraft, DesignTool } from '~/components/design/DesignViewport.vue';
+import type { DesignCheck } from '~/lib/design/course/checkpoints';
+import type { DesignIntent } from '~/lib/design/course/types';
 import DesignViewport from '~/components/design/DesignViewport.vue';
 
 /** The 3D workshop: a part to print is built from shapes that add up or dig into one another. */
@@ -262,7 +513,10 @@ const STORAGE_KEY = 'room_design_v1';
 const { kernel, failed: kernelError, ready: kernelReady } = useDesignKernel();
 const viewport = ref<InstanceType<typeof DesignViewport>>();
 
-const editor = useDesignEditor(kernel, () => false, (reason) => {
+const root = ref<HTMLElement>();
+const smallScreen = ref(false);
+
+const editor = useDesignEditor(kernel, () => course.frozen(), (reason) => {
   toast.add({
     title: reason === 'too-deep'
       ? (fr.value ? 'Trop de groupes les uns dans les autres' : 'Too many groups inside one another')
@@ -278,15 +532,203 @@ const trail = computed(() => [{ label: fr.value ? 'atelier 3D' : '3D workshop' }
 
 // ------------------------------------------------------------------ Tools
 
+const tool = ref<DesignTool>('move');
+const ruler = ref<{ a: Vec3; b?: Vec3 } | null>(null);
+const draft = ref<DesignDraft | null>(null);
+
+// ------------------------------------------------------------------ Courses
+
+const course = useDesignCourse({
+  model,
+  selection: toRef(editor, 'selection'),
+  open: next => editor.open(next),
+  tool,
+  ruler,
+  draft,
+  camera: () => viewport.value?.cameraNow() ?? null,
+  setCamera: view => viewport.value?.setCamera(view),
+  fit: () => viewport.value?.fit(),
+  kernel: () => kernel.value,
+  locale: uiLocale,
+  notify: (title, description, color) => toast.add({ title, description, color }),
+  watchOnly: () => smallScreen.value,
+});
+
+/** A course is on screen, watched or taken over. */
+const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
+/** The workshop shows the course: nothing is the viewer's to change. */
+const watching = computed(() => course.mode === 'watch');
+const showCourses = ref(false);
+const showComments = ref(false);
+const retakeAsked = ref<number | null>(null);
+const pendingTitle = ref('');
+const publishing = ref<string | null>(null);
+const authorApi = useAuthorContents();
+
+const clock = (ms: number) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/** Does something, and names it for the recording. */
+function did(intent: DesignIntent, action: () => void) {
+  action();
+  course.onIntent(intent);
+}
+
+const INTENTS: Record<DesignIntent, [string, string]> = {
+  add: ['Ajouter', 'Add'],
+  delete: ['Supprimer', 'Delete'],
+  duplicate: ['Dupliquer', 'Duplicate'],
+  group: ['Grouper', 'Group'],
+  ungroup: ['Dégrouper', 'Ungroup'],
+  align: ['Aligner', 'Align'],
+  drop: ['Poser sur le plan', 'Drop on the plane'],
+  undo: ['Annuler', 'Undo'],
+  redo: ['Rétablir', 'Redo'],
+  hole: ['Transformer en trou', 'Turn into a hole'],
+  solid: ['Transformer en solide', 'Turn into a solid'],
+  opening: ['Ajouter une ouverture', 'Add an opening'],
+  export: ['Exporter pour l’impression', 'Export to print'],
+};
+const intentLabel = (intent: DesignIntent) => INTENTS[intent][fr.value ? 0 : 1];
+
+async function record(withVoice: boolean) {
+  showCourses.value = false;
+  await course.startRecording(withVoice);
+}
+
+watch(() => course.pending, (pending) => {
+  if (!pending || pending.retake) return;
+  const day = new Date().toLocaleDateString(fr.value ? 'fr-FR' : 'en-US');
+  pendingTitle.value = fr.value ? `Cours 3D du ${day}` : `3D course of ${day}`;
+});
+
+async function keepRecording() {
+  await course.savePending(pendingTitle.value);
+}
+
+function discardRecording() {
+  if (window.confirm(fr.value ? 'Jeter cet enregistrement ? Il ne pourra pas être retrouvé.' : 'Discard this recording? It cannot be recovered.')) course.discardPending();
+}
+
+async function openSavedCourse(id: string) {
+  showCourses.value = false;
+  await course.openLocalCourse(id);
+}
+
+async function removeSavedCourse(id: string, title: string) {
+  if (window.confirm(fr.value ? `Supprimer « ${title} » de ce navigateur ?` : `Delete “${title}” from this browser?`)) await course.removeCourse(id);
+}
+
+function closeCourse() {
+  course.closeCourse();
+  showComments.value = false;
+  const { course: _course, t: _t, ...rest } = route.query;
+  void router.replace({ query: rest });
+}
+
+async function startRetake(withVoice: boolean) {
+  const index = retakeAsked.value;
+  retakeAsked.value = null;
+  if (index !== null) await course.recordChapterAgain(index, withVoice);
+}
+
+/**
+ * Sends a recording of this browser to rOOm: to the draft named by `?record=`,
+ * to the course it was already sent to, or to a new draft of tutorial.
+ */
+async function publish(id: string) {
+  const saved = course.courses.find(one => one.id === id);
+  if (!saved || publishing.value) return;
+  publishing.value = id;
+  try {
+    const wanted = typeof route.query.record === 'string' ? route.query.record : '';
+    const mine = (await authorApi.contents()).courses.filter(one => one.status !== 'removed');
+    const courseId = mine.find(one => one.id === wanted)?.id
+      ?? mine.find(one => one.id === saved.remote?.courseId)?.id
+      ?? (await authorApi.create({ kind: 'tutorial', title: saved.title, type: 'single' })).id;
+    if (!await course.publishCourse(id, courseId)) throw new Error('not sent');
+    const to = localePath({ path: '/publish', query: { id: courseId } });
+    toast.add({
+      title: fr.value ? 'Enregistrement relié au cours' : 'Recording linked to the course',
+      description: fr.value ? 'Relisez-le, puis terminez la publication.' : 'Review it, then finish publishing.',
+      color: 'success',
+      actions: [{ label: fr.value ? 'Terminer la publication' : 'Finish publishing', onClick: () => { void navigateTo(to); } }],
+    });
+  } catch (error) {
+    console.error('[Design Course] Could not publish', error);
+    toast.add({
+      title: fr.value ? 'Envoi impossible' : 'Could not send',
+      description: fr.value
+        ? 'Il faut un compte dont l’adresse est vérifiée. L’enregistrement reste dans ce navigateur.'
+        : 'It takes an account with a verified address. The recording stays in this browser.',
+      color: 'error',
+    });
+  } finally {
+    publishing.value = null;
+  }
+}
+
+/** Copies an attempt (or the model in hand) into My montages, where it lives on without the course. */
+async function keepAttempt(id: string | null) {
+  const attempt = id ? course.attempts.find(one => one.id === id) : null;
+  const data = attempt?.model ?? model.value;
+  const name = `${fr.value ? 'Essai' : 'Attempt'} · ${course.courseTitle || (fr.value ? 'cours' : 'course')} · ${clock(attempt?.t ?? course.tryAt)}`.slice(0, 60);
+  const ok = account.signedIn && await account.keepCopy(name, JSON.parse(JSON.stringify(data)) as DesignModel);
+  toast.add(ok
+    ? { title: fr.value ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
+    : { title: fr.value ? 'Copie impossible' : 'Could not copy', description: account.signedIn ? undefined : (fr.value ? 'Connectez-vous pour garder une copie.' : 'Sign in to keep a copy.'), color: 'error' });
+}
+
+const activeCheckpointState = computed(() => course.checkpointMarkers.find(cp => cp.id === course.activeCheckpoint?.id)?.state ?? 'open');
+
+function describeCheck(check: DesignCheck): string {
+  const f = fr.value;
+  switch (check.kind) {
+    case 'shape': {
+      const shape = check.shape === 'group' ? null : shapeOf(check.shape);
+      const name = shape ? (f ? shape.nameFr : shape.nameEn) : (f ? 'Groupe' : 'Group');
+      return `${f ? 'Forme' : 'Shape'} : ${check.min > 1 ? `${check.min} × ` : ''}${name}${check.hole ? (f ? ' (trou)' : ' (hole)') : ''}`;
+    }
+    case 'hole': return f ? `Pièce creusée (${check.min} trou${check.min > 1 ? 's' : ''})` : `Part dug (${check.min} hole${check.min > 1 ? 's' : ''})`;
+    case 'size': return `${f ? 'Dimensions' : 'Dimensions'} : ${check.size.map(side => side ?? '…').join(' × ')} mm ± ${check.tolerance}`;
+    case 'volume': return `Volume : ${Math.round(check.min / 100) / 10} – ${Math.round(check.max / 100) / 10} cm³`;
+    case 'fits': {
+      const template = templateOf(check.ref);
+      return `${f ? 'Rentre' : 'Fits'} : ${(f ? template?.nameFr : template?.nameEn) ?? check.ref}`;
+    }
+  }
+}
+const plannedChecks = computed(() => (course.activeCheckpoint?.checks ?? []).map(describeCheck));
+
+/** The pointer over a named part of the page (the lists, the panel): a course shows it there. */
+function onPagePointer(event: PointerEvent) {
+  if (course.mode !== 'recording') return;
+  const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-pointer]');
+  if (!target) return;
+  const box = target.getBoundingClientRect();
+  course.onPointer({ on: target.dataset.pointer!, x: Math.round(event.clientX - box.left), y: Math.round(event.clientY - box.top) });
+}
+
+function onPagePress(event: PointerEvent) {
+  if (course.mode !== 'recording') return;
+  const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-pointer]');
+  if (!target) return;
+  const box = target.getBoundingClientRect();
+  course.onPress({ on: target.dataset.pointer!, x: Math.round(event.clientX - box.left), y: Math.round(event.clientY - box.top) });
+}
+
+function onResize() {
+  smallScreen.value = window.innerWidth < 1024;
+}
+
 const TOOLS: Array<{ tool: DesignTool; icon: string; fr: string; en: string; key: string }> = [
   { tool: 'move', icon: 'i-ri-drag-move-2-line', fr: 'Déplacer', en: 'Move', key: 'M' },
   { tool: 'rotate', icon: 'i-ri-refresh-line', fr: 'Tourner', en: 'Turn', key: 'R' },
   { tool: 'size', icon: 'i-ri-expand-diagonal-line', fr: 'Taille', en: 'Size', key: 'S' },
   { tool: 'measure', icon: 'i-ri-ruler-line', fr: 'Règle', en: 'Ruler', key: 'L' },
 ];
-const tool = ref<DesignTool>('move');
-const ruler = ref<{ a: Vec3; b?: Vec3 } | null>(null);
-
 function setTool(next: DesignTool) {
   tool.value = next;
   ruler.value = null;
@@ -354,11 +796,10 @@ function pickFromList(event: MouseEvent, id: string) {
 // ------------------------------------------------------------------ Bringing a shape
 
 const asHole = ref(false);
-const draft = ref<DesignDraft | null>(null);
 let placing: { kind: DesignShapeKind | 'template'; ref?: string; x: number; y: number; moved: boolean } | null = null;
 
 function startPlacing(event: PointerEvent, kind: DesignShapeKind | 'template', ref?: string) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || course.frozen()) return;
   placing = { kind, ref, x: event.clientX, y: event.clientY, moved: false };
   window.addEventListener('pointermove', onPlacingMove);
   window.addEventListener('pointerup', onPlacingEnd, { once: true });
@@ -384,6 +825,7 @@ function onPlacingEnd(event: PointerEvent) {
   if (!at) return;
   if (was.kind === 'template') editor.addPart(was.ref ?? '', at, was.moved);
   else editor.add(was.kind, at, asHole.value, was.moved);
+  course.onIntent('add');
 }
 
 // ------------------------------------------------------------------ Files
@@ -429,7 +871,7 @@ const exportMenu = computed<DsMenuItem[][]>(() => [[
 
 // ------------------------------------------------------------------ My montages
 
-const account = reactive(useWorkshopMontage<DesignModel>(model, () => false, 'design'));
+const account = reactive(useWorkshopMontage<DesignModel>(model, () => course.mode !== 'edit' || course.retake !== null, 'design'));
 const showSave = ref(false);
 const saveName = ref('');
 
@@ -541,6 +983,8 @@ let keepTimer: ReturnType<typeof setTimeout> | null = null;
 watch(model, () => {
   if (keepTimer) clearTimeout(keepTimer);
   keepTimer = setTimeout(() => {
+    // The model of a course, or of an attempt, is not the visitor's own work in progress.
+    if (course.mode !== 'edit' || course.retake) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(model.value));
     } catch {
@@ -564,25 +1008,35 @@ function restore() {
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+  if (watching.value) {
+    // A course is shown: the keyboard drives the player.
+    if (event.key === ' ') course.togglePlay();
+    else if (event.key === 'ArrowLeft') course.skip(-1);
+    else if (event.key === 'ArrowRight') course.skip(1);
+    else return;
+    event.preventDefault();
+    return;
+  }
+  if (course.frozen()) return;
   const mod = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
   const done = () => event.preventDefault();
   if (mod && key === 'z') {
-    if (event.shiftKey) editor.redo();
-    else editor.undo();
+    if (event.shiftKey) did('redo', editor.redo);
+    else did('undo', editor.undo);
     return done();
   }
   if (mod && key === 'y') {
-    editor.redo();
+    did('redo', editor.redo);
     return done();
   }
   if (mod && key === 'd') {
-    editor.duplicate();
+    did('duplicate', editor.duplicate);
     return done();
   }
   if (mod && key === 'g') {
-    if (event.shiftKey) editor.ungroup();
-    else editor.group();
+    if (event.shiftKey) did('ungroup', editor.ungroup);
+    else did('group', editor.group);
     return done();
   }
   if (mod && key === 'a') {
@@ -594,7 +1048,7 @@ function onKeydown(event: KeyboardEvent) {
   switch (event.key) {
     case 'Delete':
     case 'Backspace':
-      editor.remove();
+      did('delete', editor.remove);
       return done();
     case 'Escape':
       if (ruler.value) ruler.value = null;
@@ -612,24 +1066,36 @@ function onKeydown(event: KeyboardEvent) {
     case 'r': setTool('rotate'); return done();
     case 's': setTool('size'); return done();
     case 'l': setTool('measure'); return done();
-    case 'd': editor.drop(); return done();
+    case 'd': did('drop', editor.drop); return done();
     case 'f': viewport.value?.fit(editor.selection); return done();
   }
 }
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown);
+  window.addEventListener('resize', onResize);
+  onResize();
   if (!(await kernelReady)) return;
   void account.refresh();
+  restore();
+  // A course of the school to play, at an instant when the link gives one.
+  const linked = typeof route.query.course === 'string' ? route.query.course : '';
+  if (linked) {
+    await nextTick();
+    const startAt = Number(route.query.t);
+    await course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined);
+    return;
+  }
+  if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
   const wanted = typeof route.query.model === 'string' ? route.query.model : '';
   if (wanted && await openFromAccount(wanted)) return;
-  restore();
   await startFromCircuit();
   nextTick(() => viewport.value?.fit());
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('resize', onResize);
   window.removeEventListener('pointermove', onPlacingMove);
   if (keepTimer) clearTimeout(keepTimer);
 });

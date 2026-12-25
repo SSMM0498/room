@@ -132,6 +132,7 @@
       "prerequisites": "Prérequis",
       "parts": "Composants nécessaires",
       "partsHint": "La liste de courses de ce cours.",
+      "shapesHint": "Les solides de la pièce, à la fin du cours. Vous la téléchargez en STL ou 3MF depuis l'atelier.",
       "edit": "Modifier ce cours",
       "moderationNote": "Note de modération :"
     },

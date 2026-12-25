@@ -100,6 +100,8 @@
       "recordingText": "Enregistrez votre séance dans l'atelier, avec votre voix. Quand vous la gardez, elle est envoyée à ce brouillon : il ne reste qu'à la relire.",
       "checkpointsText": "Les points de contrôle sont les moments où l'apprenant compare son circuit ou son code au vôtre. Ajoutez-les pendant l'enregistrement, ou après, dans l'atelier.",
       "openWorkshop": "Ouvrir l'atelier",
+      "openArduino": "Ouvrir l'atelier Arduino",
+      "openDesign": "Ouvrir l'atelier 3D",
       "refresh": "Actualiser",
       "next": "Continuer",
       "recordingState": "Enregistrement",
