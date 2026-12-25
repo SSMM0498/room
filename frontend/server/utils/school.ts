@@ -1,4 +1,4 @@
-import type PocketBase from 'pocketbase';
+import PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 import type { H3Event } from 'h3';
 import type {
@@ -23,18 +23,27 @@ import { COMMUNITY_DAILY_LIMIT, COURSE_COLORS } from '#shared/types/school';
 export async function getUser(event: H3Event): Promise<RecordModel | null> {
   if (event.context.schoolUser !== undefined) return event.context.schoolUser;
   const pb = await createPocketBaseInstance(event);
-  const id = pb.authStore.record?.id;
-  let user: RecordModel | null = null;
-  if (id && pb.authStore.isValid && !event.context.authFailed) {
-    try {
-      const found = await (await adminPb()).collection('users').getOne(id);
-      user = found.suspended ? null : found;
-    } catch {
-      user = null;
-    }
-  }
+  const user = event.context.authFailed ? null : await accountOfToken(pb.authStore.token);
   event.context.schoolUser = user;
   return user;
+}
+
+/**
+ * The account a session token belongs to, or null. The database checks the token's
+ * signature: whatever else the cookie says (the id, the expiry date) can be
+ * written by anyone.
+ */
+export async function accountOfToken(token: string): Promise<RecordModel | null> {
+  if (!token) return null;
+  try {
+    const session = new PocketBase(useRuntimeConfig().POCKETBASE_URL);
+    session.authStore.save(token);
+    const { record } = await session.collection('users').authRefresh();
+    const user = await (await adminPb()).collection('users').getOne(record.id);
+    return user.suspended ? null : user;
+  } catch {
+    return null;
+  }
 }
 
 export async function requireUser(event: H3Event): Promise<RecordModel> {
