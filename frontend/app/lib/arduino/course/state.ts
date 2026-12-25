@@ -115,6 +115,32 @@ export function applyCircuitPatch(montage: ArduinoMontage, patch: CircuitPatch):
   if (patch.ws || patch.wd || patch.wo) montage.wires = patchList(montage.wires, patch.ws, patch.wd, patch.wo);
 }
 
+/**
+ * Where two montages differ, as paths (`parts[2].x`, `notes`); empty when they
+ * are the same. It looks at every field, known or not: this is how a field added
+ * to the montage and forgotten by the recorder gets noticed.
+ */
+export function montageGaps(real: ArduinoMontage, copy: ArduinoMontage): string[] {
+  const gaps: string[] = [];
+  const compare = (a: unknown, b: unknown, path: string) => {
+    if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+      const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+      for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        compare(x[key], y[key], Array.isArray(a) ? `${path}[${key}]` : path ? `${path}.${key}` : key);
+      }
+    } else if ((a ?? null) !== (b ?? null)) {
+      gaps.push(path);
+    }
+  };
+  // The blocks left over from a program that went back to text are not part of it any more.
+  const comparable = (montage: ArduinoMontage) => {
+    const mode = montage.code.mode ?? 'text';
+    return { ...montage, code: { ...montage.code, mode, blocks: mode === 'blocks' ? montage.code.blocks : null } };
+  };
+  compare(comparable(real), comparable(copy), '');
+  return gaps;
+}
+
 // --------------------------------------------------------------------- Code
 
 /** The smallest single edit that turns `before` into `after`, or null when they are equal. */
@@ -274,6 +300,10 @@ export function applyEvent(state: CourseState, event: CourseEvent): void {
       break;
     case 'ui:pointer':
       state.ui.pointer = event.p ? { ...event.p } : null;
+      break;
+    case 'ui:draft':
+      if (event.p) state.ui.draft = clone(event.p);
+      else delete state.ui.draft;
       break;
     case 'compile':
       state.compile = clone(event.p);

@@ -9,6 +9,7 @@
     aria-hidden="true"
   >
     <circle r="14" fill="rgba(43, 127, 255, 0.18)" />
+    <arduino-ghost-click v-if="click" :click="click" />
     <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
   </svg>
 </template>
@@ -17,7 +18,7 @@
 import type { CoursePointer } from '~/lib/arduino/course/types';
 
 /** `container` holds the elements named by `data-pointer`, and this pointer. */
-const props = defineProps<{ pointer: CoursePointer | null; container: HTMLElement | null }>();
+const props = defineProps<{ pointer: CoursePointer | null; click: number; container: HTMLElement | null }>();
 
 const place = ref<{ x: number; y: number } | null>(null);
 let shownOn = '';

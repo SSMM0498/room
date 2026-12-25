@@ -1,12 +1,14 @@
 import type {
   ArduinoMontage,
   ArduinoPart,
+  ArduinoPartType,
   ArduinoWire,
   CompileErrorItem,
   ComponentRuntimeVisual,
   ProblemItem,
 } from '~/types/arduino';
 import type { CourseCheckpoint } from './checkpoints';
+import type { CourseIntent } from './intents';
 
 /**
  * A replayable course: what an instructor did in the workshop, with the voice.
@@ -49,6 +51,16 @@ export interface ViewRect {
  */
 export interface CoursePointer { x: number; y: number; on?: string }
 
+/**
+ * What the instructor is placing and has not placed yet: a wire being drawn
+ * (its points, in workbench coordinates) or a component dragged from the list
+ * (its position on the grid). It is only shown: the montage gets the wire or the
+ * component once it is placed.
+ */
+export type CourseDraft =
+  | { kind: 'wire'; color: string; pts: [number, number][] }
+  | { kind: 'part'; type: ArduinoPartType; x: number; y: number };
+
 export interface CourseUiState {
   tab: 'problems' | 'serial';
   /** Selected components and wires. */
@@ -57,6 +69,8 @@ export interface CourseUiState {
   view: ViewRect | null;
   /** The instructor's pointer, or null when it is on nothing a course shows. */
   pointer: CoursePointer | null;
+  /** What is being placed. Absent when nothing is, and in older recordings. */
+  draft?: CourseDraft;
   /** Selection in the program: anchor and head, as offsets in the text. */
   sel: [number, number] | null;
   /** First visible line of the program. */
@@ -146,6 +160,11 @@ export type CourseEvent =
   | { t: number; a: 'ui:select'; p: { parts: string[]; wires: string[] } }
   | { t: number; a: 'ui:view'; p: ViewRect }
   | { t: number; a: 'ui:pointer'; p: CoursePointer | null }
+  | { t: number; a: 'ui:draft'; p: CourseDraft | null }
+  /** A press of the mouse button, where the pointer is. Shown when it happens, and kept nowhere. */
+  | { t: number; a: 'ui:click' }
+  /** The name of what the instructor just did, when its result does not tell. Shown, and kept nowhere. */
+  | { t: number; a: 'ui:intent'; p: { k: CourseIntent } }
   | { t: number; a: 'ui:serial-clear' }
   /** Null empties the list of problems, as when a chapter recorded again meets the next one. */
   | { t: number; a: 'compile'; p: CourseCompileState | null }

@@ -74,6 +74,8 @@ const emit = defineEmits<{
   'run-shortcut': [];
   /** The selection changed: anchor and head, as offsets in the text. */
   'selection': [anchor: number, head: number];
+  /** The last change of the text was undone, or done again. */
+  'history': [action: 'undo' | 'redo'];
   /** The first visible line changed. */
   'top-line': [line: number];
 }>();
@@ -244,6 +246,10 @@ let replayCaret: monaco.editor.IEditorDecorationsCollection | null = null;
 let lastTopLine = 0;
 
 function watchEditorForCourses(ed: monaco.editor.IStandaloneCodeEditor) {
+  ed.onDidChangeModelContent((event) => {
+    if (event.isUndoing) emit('history', 'undo');
+    else if (event.isRedoing) emit('history', 'redo');
+  });
   ed.onDidChangeCursorSelection((event) => {
     const model = ed.getModel();
     if (!model || props.readOnly) return;

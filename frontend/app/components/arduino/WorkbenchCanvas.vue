@@ -117,7 +117,7 @@
       @pointerleave="emit('pointer-world', null)"
       @contextmenu.prevent="handleCanvasRightClick"
       @dragover.prevent="handleDragOverFromPalette"
-      @dragleave="paletteGhost = null"
+      @dragleave="handleDragLeave"
       @drop.prevent="handleDropFromPalette"
     >
       <defs>
@@ -167,9 +167,9 @@
         </g>
 
         <!-- Palette Drag Ghost Preview -->
-        <g v-if="paletteGhostPart" opacity="0.7" pointer-events="none">
+        <g v-if="paletteGhostPart || replayedPart" opacity="0.7" pointer-events="none">
           <arduino-part-svg
-            :part="paletteGhostPart"
+            :part="(paletteGhostPart ?? replayedPart)!"
             :selected="false"
             :is-running="false"
             :led-l="false"
@@ -342,6 +342,19 @@
           stroke-linejoin="round"
           pointer-events="none"
         />
+        <!-- The wire the instructor is drawing while a course is replayed -->
+        <path
+          v-if="ghostDraft?.kind === 'wire'"
+          :d="pathThrough(ghostDraft.pts)"
+          fill="none"
+          :stroke="ghostDraft.color"
+          stroke-width="3"
+          stroke-dasharray="6 4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          pointer-events="none"
+          data-testid="course-ghost-wire"
+        />
         <circle
           v-if="pendingPinSnap"
           :cx="pendingPinSnap.x * GRID_PX"
@@ -401,6 +414,7 @@
           class="arduino-ghost-pointer"
         >
           <circle r="14" fill="rgba(43, 127, 255, 0.18)" />
+          <arduino-ghost-click v-if="ghostClick" :click="ghostClick" />
           <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
         </g>
       </g>
@@ -778,6 +792,7 @@ import {
   GRID_PX,
   WIRE_PALETTE,
 } from '~/lib/arduino/parts';
+import type { CourseDraft } from '~/lib/arduino/course/types';
 import {
   buildCircuitTopology,
   getPartPinPlacementPreview,
@@ -803,6 +818,10 @@ const props = defineProps<{
   locale: 'fr' | 'en';
   /** Replay of a course: where the instructor's pointer is on the workbench, in its coordinates. */
   ghostPointer?: { x: number; y: number } | null;
+  /** Replay of a course: changes at each click of the instructor's, 0 for none. */
+  ghostClick?: number;
+  /** Replay of a course: what the instructor is placing. */
+  ghostDraft?: CourseDraft | null;
   /** Replay of a course: the push buttons shown held down. */
   pressedParts?: Set<string> | null;
   /** The circuit alone, without the tools around it: a course watched on a small screen. */
@@ -814,6 +833,10 @@ const emit = defineEmits<{
   'view-change': [view: { cx: number; cy: number; w: number; h: number }];
   /** The pointer moved over the workbench (workbench coordinates), or left it (null). */
   'pointer-world': [point: { x: number; y: number } | null];
+  /** A button of the mouse was pressed over the workbench. */
+  'pointer-press': [point: { x: number; y: number }];
+  /** A wire being drawn or a component being dragged in changed; null when there is none. */
+  'draft-change': [draft: CourseDraft | null];
   'select-selection': [partIds: string[], wireIds: string[]];
   'add-part': [type: Exclude<ArduinoPartType, 'arduino-uno'>, x: number, y: number];
   'move-parts': [deltas: Array<{ id: string; x: number; y: number }>, commit: boolean];
@@ -1122,18 +1145,20 @@ const selectedSingleWire = computed(() => {
   return props.wires.find(w => w.id === id) ?? null;
 });
 
-const paletteGhostPart = computed<ArduinoPart | null>(() => {
-  if (!paletteGhost.value) return null;
-  const cat = getCatalogItem(paletteGhost.value.type);
+const paletteGhostPart = computed(() => (paletteGhost.value ? ghostPart(paletteGhost.value) : null));
+const replayedPart = computed(() => (props.ghostDraft?.kind === 'part' ? ghostPart(props.ghostDraft) : null));
+
+function ghostPart(ghost: { type: ArduinoPartType; x: number; y: number }): ArduinoPart {
+  const cat = getCatalogItem(ghost.type);
   return {
     id: '__ghost__',
-    type: paletteGhost.value.type,
-    x: paletteGhost.value.x,
-    y: paletteGhost.value.y,
+    type: ghost.type,
+    x: ghost.x,
+    y: ghost.y,
     rot: 0,
     props: cat ? { ...cat.defaultProps } : {},
   };
-});
+}
 
 const placementPreviews = computed(() => {
   if (paletteGhostPart.value) {
@@ -1649,6 +1674,7 @@ function pointerDist(): number {
 /** Capture-phase: tracks every pointer (even those starting on a part) for pinch-zoom. */
 function onPointerDownCapture(ev: PointerEvent) {
   activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (activePointers.size === 1) emit('pointer-press', clientToWorld(ev.clientX, ev.clientY));
   if (activePointers.size === 2) {
     // Second finger: abandon any single-pointer interaction and begin pinch
     draggingPart.value = null;
@@ -2114,6 +2140,11 @@ function handleDragOverFromPalette(ev: DragEvent) {
   paletteGhost.value = { type: props.draggingPaletteType, x: g.x, y: g.y };
 }
 
+/** The drag also "leaves" at each element it passes over inside the workbench: only the way out counts. */
+function handleDragLeave(ev: DragEvent) {
+  if (!svgRef.value?.contains(ev.relatedTarget as Node | null)) paletteGhost.value = null;
+}
+
 function handleDropFromPalette(ev: DragEvent) {
   paletteGhost.value = null;
   if (props.isRunning) return;
@@ -2142,7 +2173,10 @@ function wirePoints(wire: ArduinoWire): [number, number][] {
 }
 
 function wireDisplayPath(wire: ArduinoWire): string {
-  const pts = wirePoints(wire);
+  return pathThrough(wirePoints(wire));
+}
+
+function pathThrough(pts: [number, number][]): string {
   return pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ');
 }
 
@@ -2197,10 +2231,10 @@ function findClosestSegmentIndex(wire: ArduinoWire, wx: number, wy: number): num
   return bestIdx;
 }
 
-const pendingWirePath = computed(() => {
-  if (!pendingWire.value) return '';
+const pendingWirePoints = computed<[number, number][]>(() => {
+  if (!pendingWire.value) return [];
   const from = getPinWorldPosition(props.parts, pendingWire.value.from);
-  if (!from) return '';
+  if (!from) return [];
   const tailGrid = worldToGrid(mouseWorld.value.x, mouseWorld.value.y);
   let tailPx: [number, number] = [mouseWorld.value.x, mouseWorld.value.y];
   if (shiftHeld.value) {
@@ -2208,13 +2242,25 @@ const pendingWirePath = computed(() => {
     const snapped = snapOrthogonal(last, [tailGrid.x, tailGrid.y]);
     tailPx = [snapped[0] * GRID_PX, snapped[1] * GRID_PX];
   }
-  const pts: [number, number][] = [
+  return [
     [from.x * GRID_PX, from.y * GRID_PX],
     ...pendingWire.value.bends.map(([bx, by]) => [bx * GRID_PX, by * GRID_PX] as [number, number]),
     tailPx,
   ];
-  return pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ');
 });
+const pendingWirePath = computed(() => pathThrough(pendingWirePoints.value));
+
+/** What is being placed, for the recording of a course. */
+const draft = computed<CourseDraft | null>(() => {
+  const wireDraft = (color: string, pts: [number, number][]): CourseDraft =>
+    ({ kind: 'wire', color, pts: pts.map(([x, y]) => [Math.round(x), Math.round(y)]) });
+  if (pendingWire.value && pendingWirePoints.value.length > 0) return wireDraft(pendingWire.value.color, pendingWirePoints.value);
+  const moved = draggingEndpoint.value && props.wires.find(wire => wire.id === draggingEndpoint.value!.wireId);
+  if (moved) return wireDraft(moved.color, wirePoints(moved));
+  if (paletteGhost.value) return { kind: 'part', ...paletteGhost.value };
+  return null;
+});
+watch(draft, next => emit('draft-change', next));
 
 function handleKeyDown(ev: KeyboardEvent) {
   if (ev.key === 'Shift') shiftHeld.value = true;

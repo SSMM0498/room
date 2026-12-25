@@ -11,7 +11,8 @@ import type {
 import { translateCompileError } from '~/lib/arduino/errors';
 import type { ArduinoRuntime } from '~/lib/arduino/runtime';
 import { CoursePlayer, type PlayerHost, type PlayerStatus, SKIP_MS } from '~/lib/arduino/course/player';
-import { base64ToBytes, CourseRecorder } from '~/lib/arduino/course/recorder';
+import type { CourseIntent } from '~/lib/arduino/course/intents';
+import { base64ToBytes, CourseRecorder, SNAPSHOT_INTERVAL_MS } from '~/lib/arduino/course/recorder';
 import { appendOutput, applyCircuitPatch, clone, isCourseRecording, normalizeInitialState, stateAt } from '~/lib/arduino/course/state';
 import {
   attemptId,
@@ -42,6 +43,7 @@ import type { CourseProgress } from '#shared/types/school';
 import type {
   CourseChapter,
   CourseCompileState,
+  CourseDraft,
   CourseEvent,
   CourseRecording,
   CourseState,
@@ -157,6 +159,10 @@ function pickAudioType(): string | undefined {
     .find(type => MediaRecorder.isTypeSupported(type));
 }
 
+/** How long a click and the name of an action stay on screen. */
+const CLICK_SHOWN_MS = 500;
+const INTENT_SHOWN_MS = 1800;
+
 export function useArduinoCourse(w: CourseWorkshop) {
   const mode = ref<CourseMode>('edit');
   const authUser = useAuthUser();
@@ -201,6 +207,26 @@ export function useArduinoCourse(w: CourseWorkshop) {
   /** Records what changed in the montage since the last call. Called before any other event, to keep the order. */
   function capture() {
     if (capturing()) recorder!.captureMontage(w.montage.value);
+  }
+
+  /** What is being placed on the workbench, recording or not: a recording may start or resume in the middle. */
+  let draft: CourseDraft | null = null;
+  let lastGapCheck = 0;
+  let knownGaps = '';
+
+  /**
+   * In development only: warns when the montage holds something the recorder did
+   * not see, for instance a new field `captureMontage` does not compare yet.
+   */
+  function checkForGaps() {
+    if (!import.meta.dev || !capturing()) return;
+    lastGapCheck = recorder!.time;
+    const gaps = recorder!.montageGaps(w.montage.value).join(', ');
+    if (gaps === knownGaps) return;
+    knownGaps = gaps;
+    if (!gaps) return;
+    console.error('[Arduino Course] The recording misses part of the montage:', gaps);
+    w.notify('Recorder: part of the montage is not recorded', gaps, 'error');
   }
 
   async function startRecording(withVoice: boolean) {
@@ -250,6 +276,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
       media.start(1000);
     }
     recorder.start();
+    recorder.setDraft(draft);
+    lastGapCheck = 0;
+    knownGaps = '';
 
     recHasVoice.value = stream !== null;
     recPaused.value = false;
@@ -261,6 +290,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       if (!recorder) return;
       recTime.value = recorder.time;
       recorder.tick();
+      if (recorder.time - lastGapCheck >= SNAPSHOT_INTERVAL_MS) checkForGaps();
     }, 200);
   }
 
@@ -373,6 +403,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (mode.value !== 'recording' || !recorder || !recPaused.value) return;
     if (media?.state === 'paused') media.resume();
     recorder.start();
+    recorder.setDraft(draft);
     if (simPausedByRecording) w.getRuntime().resume();
     simPausedByRecording = false;
     recPaused.value = false;
@@ -406,6 +437,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function finishRecording(cancelled = false) {
     if (mode.value !== 'recording' || !recorder) return;
     if (recPaused.value) resumeRecording();
+    checkForGaps();
     capture();
     w.stopSimulation();
     const recording = recorder.finish();
@@ -476,6 +508,24 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   function onPointer(point: CoursePointer | null) {
     if (capturing()) recorder!.setPointer(point);
+  }
+
+  function onClick(point: CoursePointer) {
+    if (!capturing()) return;
+    capture();
+    recorder!.click(point);
+  }
+
+  function onDraft(next: CourseDraft | null) {
+    draft = next;
+    if (!capturing()) return;
+    capture();
+    recorder!.setDraft(next);
+  }
+
+  /** To call where the action is done: the name comes with the change, at the same instant. */
+  function onIntent(intent: CourseIntent) {
+    if (capturing()) recorder!.intent(intent);
   }
 
   function onViewChange(view: ViewRect) {
@@ -549,6 +599,36 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const chapters = ref<CourseChapter[]>([]);
   const attempts = shallowRef<StoredAttempt[]>([]);
   const ghostPointer = ref<CoursePointer | null>(null);
+  /** What the instructor is placing, not placed yet. */
+  const ghostDraft = shallowRef<CourseDraft | null>(null);
+  /** Changes at each click of the instructor's; 0 when none is to be shown. */
+  const ghostClick = ref(0);
+  /** The action to name on screen, for a moment. */
+  const ghostIntent = ref<string | null>(null);
+  let clicks = 0;
+  let clickTimer: ReturnType<typeof setTimeout> | null = null;
+  let intentTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showClick() {
+    ghostClick.value = ++clicks;
+    if (clickTimer) clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => { ghostClick.value = 0; }, CLICK_SHOWN_MS);
+  }
+
+  function showIntent(intent: string) {
+    ghostIntent.value = intent;
+    if (intentTimer) clearTimeout(intentTimer);
+    intentTimer = setTimeout(() => { ghostIntent.value = null; }, INTENT_SHOWN_MS);
+  }
+
+  /** Takes the instructor's gestures off the screen, or puts those of a state. */
+  function showGestures(ui: CourseState['ui'] | null) {
+    ghostPointer.value = ui?.pointer ?? null;
+    ghostDraft.value = ui?.draft ?? null;
+    ghostClick.value = 0;
+    ghostIntent.value = null;
+  }
+
   const pressedParts = ref<Set<string>>(new Set());
   const canEditChapters = ref(false);
   /** A chapter can be recorded again: the course is the author's and holds what its simulation showed. */
@@ -690,7 +770,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       w.selectedWireIds.value = new Set(state.ui.wires);
       w.bottomTab.value = state.ui.tab;
       showCompile(state.compile);
-      ghostPointer.value = state.ui.pointer;
+      showGestures(state.ui);
       pressedParts.value = new Set(state.sim?.pressed ?? []);
       if (tracked.value) w.setSerial(state.out ?? '');
       const ui = clone(state.ui);
@@ -741,6 +821,15 @@ export function useArduinoCourse(w: CourseWorkshop) {
           break;
         case 'ui:pointer':
           ghostPointer.value = event.p;
+          break;
+        case 'ui:draft':
+          ghostDraft.value = event.p;
+          break;
+        case 'ui:click':
+          showClick();
+          break;
+        case 'ui:intent':
+          showIntent(event.p.k);
           break;
         case 'ui:serial-clear':
           w.clearSerial();
@@ -963,7 +1052,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     tracked.value = course.recording.format >= 2;
     simSkipped = tracked.value && w.watchOnly();
     preparing.value = false;
-    ghostPointer.value = null;
+    showGestures(null);
     pressedParts.value = new Set();
     simPosition = null;
     pendingStarts = 0;
@@ -1069,7 +1158,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     publishedId.value = null;
     localId.value = null;
     simPosition = null;
-    ghostPointer.value = null;
+    showGestures(null);
     pressedParts.value = new Set();
     attempts.value = [];
     chapters.value = [];
@@ -1262,7 +1351,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     tryAt.value = Math.round(at);
     if (montage) w.montage.value = clone(montage);
     attemptBase = JSON.stringify(montage ?? w.montage.value);
-    ghostPointer.value = null;
+    showGestures(null);
     pressedParts.value = new Set();
     w.editor()?.showSelection(null, null);
     w.selectedPartIds.value = new Set();
@@ -1647,6 +1736,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
     savePending,
     discardPending,
     onPointer,
+    onClick,
+    onDraft,
+    onIntent,
     onViewChange,
     onCodeSelection,
     onCodeTopLine,
@@ -1674,6 +1766,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
     canRetake,
     hasVoice,
     ghostPointer,
+    ghostDraft,
+    ghostClick,
+    ghostIntent,
     pressedParts,
     togglePlay,
     seek,

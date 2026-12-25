@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionLogEntry, ArduinoMontage, SimulationSnapshot } from '~/types/arduino';
 import { CoursePlayer, type PlayerHost } from '~/lib/arduino/course/player';
+import { describeIntent } from '~/lib/arduino/course/intents';
 import { base64ToBytes, bytesToBase64, CourseRecorder } from '~/lib/arduino/course/recorder';
 import {
   applyCircuitPatch,
@@ -12,6 +13,7 @@ import {
   diffView,
   indexSimRuns,
   isCourseRecording,
+  montageGaps,
   simTargetAt,
   stateAt,
   viewOf,
@@ -79,6 +81,110 @@ describe('what changed between two montages', () => {
     for (const [before, after] of cases) {
       expect(applyCodeEdit(before, diffText(before, after)!)).toBe(after);
     }
+  });
+});
+
+describe('gestures', () => {
+  function session() {
+    const clock = fakeClock();
+    const montage = baseMontage();
+    const recorder = new CourseRecorder({ montage, locale: 'fr', now: clock.now });
+    recorder.start();
+    return { clock, montage, recorder };
+  }
+  const wire = (x: number) => ({ kind: 'wire' as const, color: '#f00', pts: [[0, 0], [x, 10]] as [number, number][] });
+
+  it('puts the pointer exactly where the click is', () => {
+    const { clock, recorder } = session();
+    recorder.setPointer({ x: 10, y: 10 });
+    clock.advance(10); // too soon for the pointer alone
+    recorder.click({ x: 14.4, y: 11 });
+    clock.advance(500);
+    recorder.click({ x: 14.4, y: 11 });
+    const { events } = recorder.finish();
+    expect(events.map(event => event.a)).toEqual(['ui:pointer', 'ui:pointer', 'ui:click', 'ui:click']);
+    expect(events[1]).toMatchObject({ t: 10, p: { x: 14, y: 11 } });
+  });
+
+  it('shows a wire while it is drawn, at any instant, and no longer once it is placed', () => {
+    const { clock, montage, recorder } = session();
+    for (let i = 0; i < 100; i++) {
+      recorder.setDraft(wire(i));
+      clock.advance(10);
+    }
+    recorder.tick();
+    const drawnAt = recorder.time;
+    clock.advance(11_000);
+    recorder.tick(); // a complete state is taken with the wire still in hand
+    clock.advance(100);
+    montage.wires.push({ id: 'w99', from: 'uno:13', to: 'bb1:a3', color: '#f00', bends: [] });
+    recorder.captureMontage(montage);
+    recorder.setDraft(null);
+    recorder.setDraft(null);
+    const recording = recorder.finish();
+    const drafts = recording.events.filter(event => event.a === 'ui:draft');
+    expect(drafts.length).toBeLessThanOrEqual(22);
+    expect(drafts.filter(event => event.p === null)).toHaveLength(1);
+    expect(stateAt(recording, drawnAt).state.ui.draft).toEqual(wire(99));
+    expect(stateAt(recording, drawnAt + 11_050).state.ui.draft).toEqual(wire(99));
+    const end = stateAt(recording, recording.duration).state;
+    expect(end.ui.draft).toBeUndefined();
+    expect(end.montage).toEqual(montage);
+  });
+
+  it('never changes the montage', () => {
+    const { montage, recorder } = session();
+    recorder.click({ x: 1, y: 1 });
+    recorder.intent('undo');
+    recorder.setDraft(wire(5));
+    const recording = recorder.finish();
+    expect(recording.events.filter(event => event.a === 'ui:intent')).toEqual([{ t: 0, a: 'ui:intent', p: { k: 'undo' } }]);
+    expect(stateAt(recording, 0).state.montage).toEqual(montage);
+  });
+
+  it('names an action with the keys of the viewer\'s own computer', () => {
+    expect(describeIntent('redo', 'fr', false)).toEqual({ label: 'Rétablir', keys: ['Ctrl', 'Maj', 'Z'] });
+    expect(describeIntent('redo', 'en', true)).toEqual({ label: 'Redo', keys: ['⌘', '⇧', 'Z'] });
+    expect(describeIntent('example', 'en', true)!.keys).toEqual([]);
+    expect(describeIntent('something-newer', 'fr', true)).toBeNull();
+    expect(describeIntent('toString', 'fr', true)).toBeNull();
+  });
+});
+
+describe('the check that nothing of the montage is missed', () => {
+  it('says nothing when the recording follows the montage', () => {
+    const montage = baseMontage();
+    const recorder = new CourseRecorder({ montage, locale: 'fr', now: () => 0 });
+    recorder.start();
+    montage.parts[2]!.x += 1;
+    montage.wires.pop();
+    montage.code.text += '// end';
+    recorder.captureMontage(montage);
+    expect(recorder.montageGaps(montage)).toEqual([]);
+    montage.code.mode = 'blocks';
+    recorder.captureMontage(montage); // blocks not given yet
+    expect(recorder.montageGaps(montage)).toEqual([]);
+    montage.code.blocks = { blocks: { languageVersion: 0 } };
+    recorder.captureMontage(montage);
+    montage.code.mode = 'text'; // the blocks stay in the montage, unused
+    recorder.captureMontage(montage);
+    expect(recorder.montageGaps(montage)).toEqual([]);
+  });
+
+  it('names a field the recorder does not know', () => {
+    const montage = baseMontage() as ArduinoMontage & { notes?: string[] };
+    const recorder = new CourseRecorder({ montage, locale: 'fr', now: () => 0 });
+    recorder.start();
+    montage.notes = ['Attention à la polarité'];
+    recorder.captureMontage(montage);
+    expect(recorder.montageGaps(montage)).toEqual(['notes']);
+  });
+
+  it('names a change that was not reported', () => {
+    const montage = baseMontage();
+    const copy = clone(montage);
+    montage.parts[1]!.x += 1;
+    expect(montageGaps(montage, copy)).toEqual(['parts[1].x']);
   });
 });
 

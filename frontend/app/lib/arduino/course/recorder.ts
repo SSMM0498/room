@@ -1,7 +1,9 @@
 import type { ActionLogEntry, ArduinoMontage, CompileErrorItem, SimulationSnapshot } from '~/types/arduino';
-import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, initialCourseState, viewOf } from './state';
+import type { CourseIntent } from './intents';
+import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, initialCourseState, montageGaps, viewOf } from './state';
 import type {
   CourseChapter,
+  CourseDraft,
   CourseEvent,
   CoursePointer,
   CourseProgram,
@@ -18,6 +20,7 @@ export const SNAPSHOT_INTERVAL_MS = 10_000;
 /** How often the simulation reports where it is, while it runs. */
 const SIM_CLOCK_INTERVAL_MS = 250;
 const POINTER_INTERVAL_MS = 50;
+const DRAFT_INTERVAL_MS = 50;
 const VIEW_INTERVAL_MS = 100;
 /** What the simulation shows is recorded at most this often: thirty times a second. */
 export const SIM_VIEW_INTERVAL_MS = 33;
@@ -43,6 +46,12 @@ type NewEvent = DistributiveOmit<CourseEvent, 't'>;
  * It does not listen to anything by itself: the page tells it what happened
  * (`captureMontage`, `setTab`, `simStarted`, …). Its clock stops while the
  * recording is paused, so the voice and the actions stay together.
+ *
+ * Two ways of recording, on purpose. The montage and the program are compared
+ * with the last ones seen, whatever changed them: nothing can be missed, and the
+ * replay is exact. Gestures (pointer, clicks, what is being placed, the name of
+ * an action) are reported one by one: they show how it was done and never change
+ * the montage, so a missing one harms nothing.
  */
 export class CourseRecorder {
   private readonly now: () => number;
@@ -64,6 +73,8 @@ export class CourseRecorder {
   private lastPointerT = -Infinity;
   private lastViewT = -Infinity;
   private pendingView: ViewRect | null = null;
+  private lastDraftT = -Infinity;
+  private pendingDraft: CourseDraft | null = null;
   private lastSimClockT = -Infinity;
   private lastSimViewT = -Infinity;
   /** Index of the first event after the serial monitor was last emptied. */
@@ -138,6 +149,7 @@ export class CourseRecorder {
   tick(): void {
     if (!this.running) return;
     this.flushView();
+    this.flushDraft();
     if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
 
@@ -156,6 +168,11 @@ export class CourseRecorder {
     if ((before.mode ?? 'text') !== mode || (mode === 'blocks' && JSON.stringify(before.blocks ?? null) !== JSON.stringify(montage.code.blocks ?? null))) {
       this.emit({ a: 'blocks', p: { mode, blocks: mode === 'blocks' ? JSON.parse(JSON.stringify(montage.code.blocks ?? null)) : null } });
     }
+  }
+
+  /** Where the montage differs from what the recording holds; empty when nothing was missed. */
+  montageGaps(montage: ArduinoMontage): string[] {
+    return montageGaps(montage, this.state.montage);
   }
 
   setCodeSelection(anchor: number, head: number): void {
@@ -202,6 +219,36 @@ export class CourseRecorder {
     if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) return;
     this.lastPointerT = t;
     this.emit({ a: 'ui:pointer', p: { x: Math.round(point.x), y: Math.round(point.y), ...(point.on ? { on: point.on } : {}) } });
+  }
+
+  /** The mouse button was pressed at this point. */
+  click(point: CoursePointer): void {
+    if (!this.running) return;
+    const x = Math.round(point.x);
+    const y = Math.round(point.y);
+    const before = this.state.ui.pointer;
+    // The pointer is recorded 20 times a second: put it exactly where the click is.
+    if (!before || before.on !== point.on || before.x !== x || before.y !== y) {
+      this.lastPointerT = -Infinity;
+      this.setPointer(point);
+    }
+    this.emit({ a: 'ui:click' });
+  }
+
+  /** What is being placed, or null once it is placed or given up. Recorded at most 20 times a second. */
+  setDraft(draft: CourseDraft | null): void {
+    if (!this.running) return;
+    this.pendingDraft = draft;
+    if (draft === null) {
+      if (this.state.ui.draft) this.emit({ a: 'ui:draft', p: null });
+    } else if (this.time - this.lastDraftT >= DRAFT_INTERVAL_MS) {
+      this.flushDraft();
+    }
+  }
+
+  /** Names what the instructor is doing. The change itself is recorded by `captureMontage`. */
+  intent(k: CourseIntent): void {
+    this.emit({ a: 'ui:intent', p: { k } });
   }
 
   serialCleared(): void {
@@ -330,6 +377,15 @@ export class CourseRecorder {
     if (current && current.cx === view.cx && current.cy === view.cy && current.w === view.w && current.h === view.h) return;
     this.lastViewT = this.time;
     this.emit({ a: 'ui:view', p: view });
+  }
+
+  private flushDraft(): void {
+    const draft = this.pendingDraft;
+    if (!draft) return;
+    this.pendingDraft = null;
+    if (JSON.stringify(draft) === JSON.stringify(this.state.ui.draft)) return;
+    this.lastDraftT = this.time;
+    this.emit({ a: 'ui:draft', p: clone(draft) });
   }
 
   private takeSnapshot(): void {

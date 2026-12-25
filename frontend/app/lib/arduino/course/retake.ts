@@ -133,6 +133,7 @@ function join(from: CourseState, to: CourseState, t: number, run: RunSoFar | nul
   if (to.ui.sel && ordered(state.ui.sel) !== ordered(to.ui.sel)) emit({ a: 'code:sel', p: { a: to.ui.sel[0], h: to.ui.sel[1] } });
   if (state.ui.top !== to.ui.top) emit({ a: 'code:top', p: { line: to.ui.top } });
   if (ordered(state.ui.pointer) !== ordered(to.ui.pointer)) emit({ a: 'ui:pointer', p: clone(to.ui.pointer) });
+  if (ordered(state.ui.draft ?? null) !== ordered(to.ui.draft ?? null)) emit({ a: 'ui:draft', p: clone(to.ui.draft ?? null) });
   return events;
 }
 

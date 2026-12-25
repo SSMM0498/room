@@ -234,10 +234,12 @@
       ref="workspaceRef"
       class="flex-1 flex max-lg:portrait:flex-col min-h-0 overflow-hidden relative"
       @pointermove.passive="reportPointer"
+      @pointerdown.capture.passive="reportPress"
       @dragover.passive="reportPointer"
       @pointerleave="course.onPointer(null)"
     >
-      <arduino-ghost-pointer v-if="course.mode === 'watch'" :pointer="course.ghostPointer" :container="workspaceRef" />
+      <arduino-ghost-pointer v-if="course.mode === 'watch'" :pointer="course.ghostPointer" :click="course.ghostClick" :container="workspaceRef" />
+      <arduino-intent-badge v-if="course.mode === 'watch'" :intent="course.ghostIntent" :locale="uiLocale" />
       <!-- A course is replayed: the workshop shows it and cannot be changed. A click is play / pause. -->
       <div
         v-if="course.mode === 'watch'"
@@ -360,10 +362,14 @@
           :problems="allProblems"
           :locale="uiLocale"
           :ghost-pointer="course.mode === 'watch' && !course.ghostPointer?.on ? course.ghostPointer : null"
+          :ghost-click="course.ghostClick"
+          :ghost-draft="course.mode === 'watch' ? course.ghostDraft : null"
           :pressed-parts="course.mode === 'watch' ? course.pressedParts : null"
           :bare="smallScreen"
           @view-change="course.onViewChange"
           @pointer-world="course.onPointer"
+          @pointer-press="course.onClick"
+          @draft-change="course.onDraft"
           @select-selection="onSelectSelection"
           @add-part="addPart"
           @move-parts="moveParts"
@@ -517,6 +523,7 @@
             @run-shortcut="handleLaunchOrRestart"
             @selection="course.onCodeSelection"
             @top-line="course.onCodeTopLine"
+            @history="course.onIntent"
           />
         </div>
         <div data-pointer="bottom" class="flex-[40] min-h-0" :class="{ 'max-lg:hidden': smallPane !== 'bottom' }">
@@ -1170,11 +1177,19 @@ const trail = computed(() => {
 });
 /** The pointer outside the workbench, for the recording: on which element, and where in it. */
 function reportPointer(ev: PointerEvent | DragEvent) {
-  if (course.mode !== 'recording') return;
+  const point = pointIn(ev);
+  if (point) course.onPointer(point);
+}
+function reportPress(ev: PointerEvent) {
+  const point = pointIn(ev);
+  if (point) course.onClick(point);
+}
+function pointIn(ev: PointerEvent | DragEvent) {
+  if (course.mode !== 'recording') return null;
   const target = (ev.target as Element | null)?.closest<HTMLElement>('[data-pointer]');
-  if (!target) return;
+  if (!target) return null;
   const box = target.getBoundingClientRect();
-  course.onPointer({ x: ev.clientX - box.left, y: ev.clientY - box.top, on: target.dataset.pointer });
+  return { x: ev.clientX - box.left, y: ev.clientY - box.top, on: target.dataset.pointer };
 }
 /** Opening the comments pauses the course: one does not write and watch at once. */
 function toggleComments() {
@@ -1456,6 +1471,7 @@ function undoCircuit() {
   selectedPartIds.value = new Set();
   selectedWireIds.value = new Set();
   recordAction('circuit:undo', {});
+  course.onIntent('undo');
 }
 
 function redoCircuit() {
@@ -1468,6 +1484,7 @@ function redoCircuit() {
   montage.value.parts = next.parts;
   montage.value.wires = next.wires;
   recordAction('circuit:redo', {});
+  course.onIntent('redo');
 }
 
 function allocatePartId(type: ArduinoPartType): string {
@@ -1768,6 +1785,7 @@ function rotateSelected(dir: 1 | -1 = 1) {
   if (undoStack.value.length > 120) undoStack.value.shift();
   redoStack.value = [];
   recordAction('part:rotate', { ids: Array.from(selectedPartIds.value) });
+  course.onIntent(dir === -1 ? 'rotate-ccw' : 'rotate');
 }
 
 function deleteSelected() {
@@ -1794,11 +1812,13 @@ function deleteSelected() {
   selectedPartIds.value = new Set();
   selectedWireIds.value = new Set();
   recordAction('selection:delete', { parts: deletableParts, wires: deletableWires });
+  course.onIntent('delete');
 }
 
-function copySelected() {
+/** False when there was nothing to copy. */
+function copySelected(): boolean {
   const list = montage.value.parts.filter(p => selectedPartIds.value.has(p.id) && p.type !== 'arduino-uno');
-  if (list.length === 0) return;
+  if (list.length === 0) return false;
   const copiedIds = new Set(list.map(p => p.id));
   const internalWires = montage.value.wires.filter((w) => {
     const pFrom = w.from.split(':')[0]!;
@@ -1809,9 +1829,10 @@ function copySelected() {
     parts: JSON.parse(JSON.stringify(list)) as ArduinoPart[],
     wires: JSON.parse(JSON.stringify(internalWires)) as ArduinoWire[],
   };
+  return true;
 }
 
-function pasteClipboard() {
+function pasteClipboard(intent: 'paste' | 'duplicate' = 'paste') {
   if (isRunning.value || clipboardData.value.parts.length === 0) return;
   if (montage.value.parts.length + clipboardData.value.parts.length > MAX_PARTS) return;
   pushUndoSnapshot();
@@ -1852,11 +1873,12 @@ function pasteClipboard() {
   selectedPartIds.value = new Set(newPartIds);
   selectedWireIds.value = new Set(newWireIds);
   recordAction('selection:paste', { parts: newPartIds, wires: newWireIds });
+  course.onIntent(intent);
 }
 
 function duplicateSelected() {
   copySelected();
-  pasteClipboard();
+  pasteClipboard('duplicate');
 }
 
 function resetWorkbench() {
@@ -1870,6 +1892,7 @@ function resetWorkbench() {
   selectedPartIds.value = new Set();
   selectedWireIds.value = new Set();
   recordAction('workbench:reset', {});
+  course.onIntent('reset');
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
 
@@ -1956,6 +1979,7 @@ function loadSavedMontage(id: string) {
   selectedWireIds.value = new Set();
   accountMontage.detach();
   recordAction('montage:load-saved', { id: s.id, name: s.name });
+  course.onIntent('open');
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
 
@@ -2072,6 +2096,7 @@ function loadExample(exampleId: string) {
   selectedWireIds.value = new Set();
   accountMontage.detach();
   recordAction('example:load', { id: exampleId });
+  course.onIntent('example');
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
 
@@ -2410,7 +2435,7 @@ function onGlobalKeyDown(ev: KeyboardEvent) {
   }
   if (mod && ev.key.toLowerCase() === 'c') {
     ev.preventDefault();
-    copySelected();
+    if (copySelected()) course.onIntent('copy');
     return;
   }
   if (mod && ev.key.toLowerCase() === 'v') {
