@@ -1,0 +1,21 @@
+[Unit]
+Description=rOOm site server: /api and the lives (single instance only)
+After=network.target room-db.service
+Wants=room-db.service
+
+[Service]
+User=room
+EnvironmentFile=/etc/room/site.env
+ExecStart=/opt/room/node/bin/node /opt/room/site/server/index.mjs
+WorkingDirectory=/var/lib/room/site
+Restart=always
+RestartSec=3
+MemoryMax=1500M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/room
+
+[Install]
+WantedBy=multi-user.target

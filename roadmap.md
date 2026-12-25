@@ -69,9 +69,9 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [ ] Legal: terms of use, licence of contributions, content rules, minimum age, commercial use of arduino-cli
 
 #### **6. Going live**
-* [ ] Deployment of the frontend and the backend (`make deploy` points to a `kubernetes/` folder that no longer exists)
+* [x] Deployment: pages on Vercel, API, database and compiler on a VPS (`make deploy`, [`deploy/README.md`](./deploy/README.md))
 * [ ] Staging environment, and automatic tests on every change
-* [ ] Daily backups, with a restore test
+* [ ] Daily backups, with a restore test (every night on the server's own disk; to do: a copy elsewhere, the restore test)
 * [ ] Tracking of browser and server errors, and audience figures
 * [x] Automated tests of access rights on the server routes (`make test-access`) and of the backend (`make test-backend`)
 

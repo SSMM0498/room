@@ -51,8 +51,8 @@ async function announceLive(record: RecordModel, author: string) {
   }
 }
 
-/** The account behind a WebSocket, from the cookies it was opened with. */
-export async function userOfCookies(header: string | null): Promise<RecordModel | null> {
+/** The session token held by the cookies of a request; it proves nothing until `accountOfToken` has checked it. */
+export function tokenOfCookies(header: string | null): string | null {
   const config = useRuntimeConfig();
   const name = `${config.COOKIE_NAME}=`;
   const raw = header?.split(/;\s*/).find(part => part.startsWith(name))?.slice(name.length);
@@ -63,5 +63,11 @@ export async function userOfCookies(header: string | null): Promise<RecordModel 
   } catch {
     return null;
   }
-  return await accountOfToken(session.authStore.token);
+  return session.authStore.token || null;
+}
+
+/** The account behind a WebSocket, from the cookies it was opened with. */
+export async function userOfCookies(header: string | null): Promise<RecordModel | null> {
+  const token = tokenOfCookies(header);
+  return token ? await accountOfToken(token) : null;
 }

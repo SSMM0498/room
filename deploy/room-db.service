@@ -1,0 +1,20 @@
+[Unit]
+Description=rOOm database (PocketBase), reachable from this machine only
+After=network.target
+
+[Service]
+User=room
+EnvironmentFile=/etc/room/db.env
+ExecStart=/opt/room/bin/room-backend serve --http=127.0.0.1:8190 --dir=/var/lib/room/pb_data
+WorkingDirectory=/var/lib/room
+Restart=always
+RestartSec=3
+LimitNOFILE=4096
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/room
+
+[Install]
+WantedBy=multi-user.target

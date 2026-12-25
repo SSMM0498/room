@@ -13,7 +13,8 @@ export default defineWebSocketHandler({
     const url = new URL(peer.request?.url ?? '', 'http://localhost');
     const id = url.pathname.split('/').at(-2) ?? '';
     const taken = (async (): Promise<Seat | null> => {
-      const user = await userOfCookies(peer.request?.headers.get('cookie') ?? null);
+      const ticket = url.searchParams.get('ticket');
+      const user = ticket ? await userOfTicket(id, ticket) : await userOfCookies(peer.request?.headers.get('cookie') ?? null);
       const room = getLive(id);
       if (!room) {
         peer.send(JSON.stringify({ m: 'end', reason: 'finished' }));

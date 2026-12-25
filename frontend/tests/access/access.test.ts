@@ -108,6 +108,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['health.get', 'anyone', 'health'],
   ['live/[id].get', 'anyone', 'live/:live'],
   ['live/[id]/end.post', 'author', 'live/:live/end', {}],
+  ['live/[id]/ticket.post', 'anyone', 'live/:live/ticket', {}],
   ['live/index.get', 'anyone', 'live'],
   ['live/index.post', 'verified', 'live', { title: 'Live' }],
   ['me/bookmarks.get', 'account', 'me/bookmarks'],
@@ -401,6 +402,20 @@ describe('a live', () => {
     expect(await hello('suspended')).toMatchObject({ m: 'hello', you: null });
     expect(await hello('learner', '?host=1')).toMatchObject({ you: users.learner.id, host: false });
     expect(await hello('author', '?host=1')).toMatchObject({ you: users.author.id, host: true });
+  });
+
+  it('accepts a ticket instead of the cookie, once and for this live only', async () => {
+    await startLive();
+    const ticketOf = async (who: Who) => JSON.parse((await call(who, 'post', `live/${ids.live}/ticket`, {})).text).ticket as string | null;
+    expect(await ticketOf('visitor')).toBeNull();
+    expect(await ticketOf('suspended')).toBeNull();
+    expect(await hello(null, `?host=1&ticket=${await ticketOf('learner')}`)).toMatchObject({ you: users.learner.id, host: false });
+    const ticket = await ticketOf('author');
+    expect(await hello(null, `?host=1&ticket=${ticket}`)).toMatchObject({ you: users.author.id, host: true });
+    expect(await hello(null, `?host=1&ticket=${ticket}`)).toMatchObject({ you: null, host: false });
+    const old = await ticketOf('author');
+    await startLive();
+    expect(await hello(null, `?host=1&ticket=${old}`)).toMatchObject({ you: null, host: false });
   });
 
   it('does not believe a cookie made by hand', async () => {

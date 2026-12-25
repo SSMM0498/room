@@ -1,0 +1,34 @@
+#!/bin/bash
+# Sends this working copy to the server and to Vercel. See README.md.
+#   deploy.sh setup | server | pages
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SERVER=${ROOM_SERVER:-mokkal-vps}
+HOST=${ROOM_HOST:-room.toppbi.com}
+SCOPE=${ROOM_VERCEL_SCOPE:-ssmm0498s-projects}
+APP_URL=${ROOM_APP_URL:-https://room-beta-six.vercel.app}
+
+# Never a file ignored by Git (.env, databases, builds).
+sources() { git ls-files -co --exclude-standard -z -- "$1" | while IFS= read -rd '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done; }
+
+case ${1:-} in
+  setup)
+    ssh "$SERVER" 'install -d -m 700 /opt/room-setup'
+    scp -q deploy/* "$SERVER:/opt/room-setup/"
+    ssh "$SERVER" "bash /opt/room-setup/setup.sh '$HOST' '$APP_URL' && rm -r /opt/room-setup" ;;
+  server)
+    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    (cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$work/room-backend" .)
+    { sources frontend; sources deploy; } | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf "$work/src.tar"
+    COPYFILE_DISABLE=1 tar --no-xattrs -rf "$work/src.tar" -C "$work" room-backend
+    COPYFILE_DISABLE=1 tar --no-xattrs -rf "$work/src.tar" -C docker/arduino-compiler -s '|^\.|compiler|' .
+    gzip "$work/src.tar"
+    ssh "$SERVER" 'rm -rf /opt/room/src && install -d -m 755 /opt/room/src && tar -xz --no-same-owner -C /opt/room/src' < "$work/src.tar.gz"
+    ssh "$SERVER" 'bash /opt/room/src/deploy/release.sh' ;;
+  pages)
+    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    sources frontend | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf - | tar -xf - -C "$work"
+    # The project's root folder is frontend/, so the folder above is what is sent.
+    (cd "$work" && vercel link --yes --project room --scope "$SCOPE" >/dev/null && vercel deploy --prod --yes --scope "$SCOPE") ;;
+  *) echo "deploy.sh setup | server | pages"; exit 1 ;;
+esac

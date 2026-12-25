@@ -111,11 +111,30 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   let retries = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let closing = false;
+  /** Grows with each attempt to connect, so that an abandoned one stops. */
+  let attempt = 0;
+  /** Where the lives are, when it is not the host of the pages. */
+  const liveOrigin = String(useRuntimeConfig().public.LIVE_ORIGIN || '');
 
-  function connect() {
+  function retry() {
+    if (closing || !role.value) return;
+    if (retries >= RETRIES) return over('lost');
+    retryTimer = setTimeout(connect, Math.min(8000, 500 * 2 ** retries++));
+  }
+
+  async function connect() {
     const id = liveId.value;
     if (!id) return;
-    const url = new URL(`/api/live/${encodeURIComponent(id)}/socket${role.value === 'host' ? '?host=1' : ''}`, window.location.href);
+    const mine = ++attempt;
+    const url = new URL(`/api/live/${encodeURIComponent(id)}/socket`, liveOrigin || window.location.href);
+    if (role.value === 'host') url.searchParams.set('host', '1');
+    if (liveOrigin) {
+      // The session cookie is not sent to that host: a ticket stands for it.
+      const answer = await $fetch<{ ticket: string | null }>(`/api/live/${encodeURIComponent(id)}/ticket`, { method: 'POST' }).catch(() => null);
+      if (mine !== attempt) return;
+      if (!answer) return retry();
+      if (answer.ticket) url.searchParams.set('ticket', answer.ticket);
+    }
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const opened = new WebSocket(url);
     socket = opened;
@@ -129,9 +148,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       if (socket !== opened) return;
       socket = null;
       connected.value = false;
-      if (closing || !role.value) return;
-      if (retries >= RETRIES) return over('lost');
-      retryTimer = setTimeout(connect, Math.min(8000, 500 * 2 ** retries++));
+      retry();
     };
   }
 
@@ -141,6 +158,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
 
   function disconnect() {
     closing = true;
+    attempt++;
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = null;
     socket?.close();

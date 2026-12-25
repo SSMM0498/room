@@ -1,6 +1,12 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from '@tailwindcss/vite';
 
+/**
+ * Set on Vercel only, which serves the pages: the server that answers /api and
+ * hosts the lives (deploy/README.md). Empty, this site does everything itself.
+ */
+const API_ORIGIN = (process.env.ROOM_API_ORIGIN || '').replace(/\/+$/, '');
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
@@ -14,7 +20,9 @@ export default defineNuxtConfig({
     '/fr/about': { ssr: true },
     '/fr/contact': { ssr: true },
     '/fr/terms': { ssr: true },
-    '/fr/privacy': { ssr: true }
+    '/fr/privacy': { ssr: true },
+    // For the pages rendered on Vercel; the browsers' requests take the route below.
+    ...(API_ORIGIN ? { '/api/**': { proxy: `${API_ORIGIN}/api/**` } } : {}),
   },
   devtools: { enabled: true },
 
@@ -88,7 +96,22 @@ export default defineNuxtConfig({
     }
   },
   // The WebSocket of the lives (server/api/live/[id]/socket.ts).
-  nitro: { experimental: { websocket: true } },
+  nitro: {
+    experimental: { websocket: true },
+    ...(API_ORIGIN ? {
+      vercel: {
+        config: {
+          version: 3,
+          routes: [{
+            src: '^/api/(.*)$',
+            dest: `${API_ORIGIN}/api/$1`,
+            // Proves to the server that the visitor's address was given by Vercel.
+            transforms: [{ type: 'request.headers', op: 'set', target: { key: 'x-room-proxy' }, args: '$ROOM_PROXY_SECRET', env: ['ROOM_PROXY_SECRET'] }],
+          }],
+        },
+      },
+    } : {}),
+  },
   devServer: {
     host: '0.0.0.0',
     port: Number(process.env.NUXT_PORT) || 5555,
@@ -113,6 +136,7 @@ export default defineNuxtConfig({
     public: {
       APP_NAME: process.env.APP_NAME || "room",
       ENV: process.env.ENV || 'DEV',
+      LIVE_ORIGIN: API_ORIGIN,
     },
   }
 })

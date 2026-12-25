@@ -1,7 +1,7 @@
 .PHONY: build build-frontend build-backend build-compiler \
 	       dev dev-frontend dev-backend dev-compiler seed-backend seed-products \
 	       test test-frontend test-backend \
-	       deploy deploy-backend deploy-compiler \
+	       deploy deploy-server deploy-pages deploy-setup smtp promote \
 	       clean clean-frontend clean-backend \
 	       help
 
@@ -59,15 +59,28 @@ test-access:
 test-backend:
 		cd backend && go vet ./... && go test ./...
 
-deploy: deploy-backend deploy-compiler
+# The pages are on Vercel, everything else on a VPS: see deploy/README.md.
+deploy:
+		$(MAKE) deploy-server
+		$(MAKE) deploy-pages
 
-deploy-backend:
-		kubectl apply -f kubernetes/deployments/backend.yaml
-		kubectl apply -f kubernetes/services/backend.yaml
+deploy-server:
+		deploy/deploy.sh server
 
-deploy-compiler:
-		docker push mrsedok/arduino-compiler:latest
-		kubectl apply -f docker/arduino-compiler/k8s.yaml
+deploy-pages:
+		deploy/deploy.sh pages
+
+deploy-setup:
+		deploy/deploy.sh setup
+
+# Gives the administrator role to an account. The database is stopped meanwhile:
+# a second process on its files can detach the write-ahead log of the first.
+promote:
+		ssh $(or $(ROOM_SERVER),mokkal-vps) 'systemctl stop room-site room-db; runuser -u room -- /opt/room/bin/room-backend promote $(MAIL) --dir /var/lib/room/pb_data; systemctl start room-db room-site'
+
+# The Gmail account that sends the e-mails: asks for its app password.
+smtp:
+		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/room/site.env; /opt/room/node/bin/node /opt/room/bin/smtp.mjs $(or $(MAIL),$(error MAIL=<gmail address> is missing))'
 
 clean: clean-frontend
 
@@ -91,6 +104,6 @@ help:
 	   @echo " + seed-products: Add the sample products of the shop, without touching those already there (local only)"
 	   @echo " + test: Run tests for all components"
 	   @echo " + test-<component>: Run tests for a specific component"
-	   @echo " + deploy: Deploy the backend and the compilation service"
+	   @echo " + deploy: Deploy the server (VPS) and the pages (Vercel), see deploy/README.md"
 	   @echo " + clean: Clean up build artifacts"
 	   @echo " + help: Display this help message"
