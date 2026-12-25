@@ -66,7 +66,7 @@ Rules worth knowing:
 - A voice replaced after a first publication (`voice_unheard`) keeps the tutorial in `review` until an administrator puts it online: the pre-sort cannot listen.
 - A premium course is cut at the end of its first chapter by the server (`cutRecording`; `voice-cut.ts` for the voice, WebM and Ogg only, otherwise no voice is sent) for everyone but its author and administrators; nobody can buy it yet.
 - The shop takes no payment: an order is confirmed by an administrator, who arranges it with the buyer. An account holds at most two unconfirmed orders (60 pieces). Orders outlive the account of their buyer.
-- Signing out revokes the session (`revoked.ts`); wrong passwords are counted per account (`login-guard.ts`); an account linked to Google or GitHub is deleted only after a fresh sign-in with the provider.
+- Signing out revokes the session (`revoked.ts`); wrong passwords are counted per account (`login-guard.ts`); an administrator also types a code sent by e-mail (`login-code.ts`, printed in the backend's terminal in development), except through Google or GitHub; an account linked to Google or GitHub is deleted only after a fresh sign-in with the provider.
 
 Types and constants shared with the pages are in `frontend/shared/`.
 

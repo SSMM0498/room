@@ -18,7 +18,21 @@ v-if="routeError" class="mt-6" color="error" icon="i-lucide-circle-alert"
           :description="routeError" />
 
         <div class="mt-8">
-          <DsForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+          <DsForm v-if="challenge" ref="codeForm" :schema="codeSchema" :state="codeState" class="space-y-6" @submit="onCode">
+            <DsAlert color="primary" icon="i-lucide-mail-check" :description="$t('auth.login.code_text')" />
+            <DsField :label="$t('auth.login.code')" required name="code">
+              <DsInput
+v-model="codeState.code" class="w-full" autocomplete="one-time-code" inputmode="numeric" size="xl" autofocus />
+            </DsField>
+            <DsButton type="submit" color="primary" block size="lg" :loading="pending">
+              {{ $t('auth.login.submit') }}
+            </DsButton>
+            <DsButton type="button" color="neutral" variant="ghost" block @click="challenge = ''">
+              {{ $t('auth.login.code_restart') }}
+            </DsButton>
+          </DsForm>
+
+          <DsForm v-else ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
             <DsField :label="$t('auth.login.identity')" required name="identity">
               <DsInput
 v-model="state.identity" class="w-full" autocomplete="username" size="xl"
@@ -42,7 +56,7 @@ v-model="state.password" class="w-full" autocomplete="current-password" type="pa
             </DsButton>
           </DsForm>
 
-          <landing-oauth-buttons :redirect="redirect" />
+          <landing-oauth-buttons v-if="!challenge" :redirect="redirect" />
 
           <p class="mt-6 text-center text-sm text-muted">
             {{ $t('auth.login.no_account') }}
@@ -58,9 +72,10 @@ v-model="state.password" class="w-full" autocomplete="current-password" type="pa
 
 <script setup lang="ts">
 import { z } from 'zod';
+import type { SessionUser } from '#shared/types/school';
 import type { DsFormSubmitEvent } from '~/utils/ds';
 
-const { login, followAccountLanguage } = useAuth();
+const { login, confirmLogin, followAccountLanguage } = useAuth();
 const { message } = useAccountErrors();
 const localePath = useLocalePath();
 const route = useRoute();
@@ -104,16 +119,45 @@ const routeError = computed(() => {
   return t(`auth.errors.${known.includes(reason) ? reason : 'generic'}`);
 });
 
+async function arrive(user: SessionUser | null) {
+  if (redirect.value) {
+    await navigateTo(redirect.value);
+  } else {
+    await followAccountLanguage(user);
+    await navigateTo(localePath('/catalog'));
+  }
+}
+
+// An administrator's second step: the code received by e-mail.
+const challenge = ref('');
+const codeForm = ref();
+const codeSchema = z.object({ code: z.string().trim().min(1, t('auth.field_errors.required')) });
+const codeState = reactive({ code: '' });
+
+async function onCode() {
+  codeForm.value?.clear();
+  pending.value = true;
+  try {
+    await arrive(await confirmLogin(challenge.value, codeState.code));
+  } catch (error) {
+    useToast().add({ title: message(error), color: 'error' });
+    if (accountErrorData(error).code === 'code_expired') challenge.value = '';
+    else codeForm.value?.setErrors([{ name: 'code', message: ' ' }]);
+  } finally {
+    pending.value = false;
+  }
+}
+
 async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   form.value.clear();
   pending.value = true;
   try {
-    const user = await login(event.data);
-    if (redirect.value) {
-      await navigateTo(redirect.value);
+    const answer = await login(event.data);
+    if (answer.challenge) {
+      codeState.code = '';
+      challenge.value = answer.challenge;
     } else {
-      await followAccountLanguage(user);
-      await navigateTo(localePath('/catalog'));
+      await arrive(answer.user);
     }
   } catch (error) {
     useToast().add({ title: message(error), color: 'error' });

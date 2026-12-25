@@ -1,6 +1,9 @@
 import { ClientResponseError } from 'pocketbase';
 
-/** Signs in with an e-mail or a username. */
+/**
+ * Signs in with an e-mail or a username. An administrator gets no session yet, but a
+ * `challenge` to send back with the code received by e-mail (login-code.post.ts).
+ */
 export default defineEventHandler(async (event) => {
   accountRateLimit(`login:${clientIp(event)}`, 30, 10 * 60 * 1000);
 
@@ -24,9 +27,17 @@ export default defineEventHandler(async (event) => {
   }
   loginGuard.attempt(account);
 
-  const pb = await createPocketBaseInstance(event);
   try {
-    const auth = await pb.collection('users').authWithPassword(identity, password);
+    // Checked on a client of its own: the browser gets the session only at the end.
+    const session = plainPb();
+    const auth = await session.collection('users').authWithPassword(identity, password);
+    if (isAdmin(auth.record)) {
+      accountRateLimit(`admin-code:${account}`, 5, 15 * 60 * 1000);
+      const { otpId } = await session.collection('users').requestOTP(auth.record.email);
+      return { user: null, challenge: loginCodes.open({ user: auth.record.id, otpId }) };
+    }
+    const pb = await createPocketBaseInstance(event);
+    pb.authStore.save(auth.token, auth.record);
     loginGuard.succeeded(account, ip);
     return { user: toSessionUser(auth.record) };
   } catch (error) {

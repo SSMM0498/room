@@ -10,6 +10,9 @@
     "password_placeholder": "At least 8 characters",
     "confirm_password": "Confirm the password",
     "login": {
+      "code": "Code received by e-mail",
+      "code_text": "Your account is an administrator: we have just sent you an 8-digit code by e-mail. It is valid for 10 minutes.",
+      "code_restart": "Start again",
       "title": "Sign in",
       "subtitle": "Welcome back.",
       "identity": "E-mail or username",
@@ -87,6 +90,8 @@
       "invalid": "This value is not valid."
     },
     "errors": {
+      "invalid_code": "This code is not the right one.",
+      "code_expired": "This code is no longer valid. Sign in again to receive another one.",
       "invalid_credentials": "The identifier or the password is wrong.",
       "suspended": "This account has been suspended. Contact us if you think this is a mistake.",
       "rate_limited": "Too many attempts. Try again in a few minutes.",

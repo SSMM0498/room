@@ -1,5 +1,5 @@
 import type { SessionUser } from '#shared/types/school';
-import type { AccountErrorData, AuthResponse } from '~~/types/api';
+import type { AccountErrorData, AuthResponse, LoginResponse } from '~~/types/api';
 
 /** The error payload of a failed account call, whatever shape it arrived in. */
 export const accountErrorData = (error: unknown): AccountErrorData =>
@@ -15,9 +15,22 @@ export const useAuth = () => {
     authUser.value = user;
   };
 
-  /** Signs in with an e-mail or a username; the UI follows the language saved on the account. */
+  /**
+   * Signs in with an e-mail or a username; the UI follows the language saved on the account.
+   * With a `challenge` in the answer, nobody is signed in yet: see `confirmLogin`.
+   */
   const login = async (credentials: { identity: string; password: string }) => {
-    const response = await $fetch<AuthResponse>('/api/auth/login', { method: 'POST', body: credentials });
+    const response = await $fetch<LoginResponse>('/api/auth/login', { method: 'POST', body: credentials });
+    if (response.user) {
+      announceArrival();
+      setUser(response.user);
+    }
+    return response;
+  };
+
+  /** Second step for an administrator: the code received by e-mail. */
+  const confirmLogin = async (challenge: string, code: string) => {
+    const response = await $fetch<AuthResponse>('/api/auth/login-code', { method: 'POST', body: { challenge, code } });
     announceArrival();
     setUser(response.user);
     return response.user;
@@ -96,6 +109,7 @@ export const useAuth = () => {
     setUser,
     checkAuth,
     login,
+    confirmLogin,
     register,
     logout,
     updateProfile,

@@ -10,6 +10,9 @@
     "password_placeholder": "Au moins 8 caractères",
     "confirm_password": "Confirmez le mot de passe",
     "login": {
+      "code": "Code reçu par e-mail",
+      "code_text": "Votre compte est administrateur : nous venons de vous envoyer un code à 8 chiffres par e-mail. Il est valable 10 minutes.",
+      "code_restart": "Recommencer",
       "title": "Se connecter",
       "subtitle": "Content de vous revoir.",
       "identity": "E-mail ou nom d'utilisateur",
@@ -87,6 +90,8 @@
       "invalid": "Cette valeur n'est pas valide."
     },
     "errors": {
+      "invalid_code": "Ce code n'est pas le bon.",
+      "code_expired": "Ce code n'est plus valable. Reconnectez-vous pour en recevoir un autre.",
       "invalid_credentials": "L'identifiant ou le mot de passe est incorrect.",
       "suspended": "Ce compte a été suspendu. Contactez-nous si vous pensez à une erreur.",
       "rate_limited": "Trop de tentatives. Réessayez dans quelques minutes.",

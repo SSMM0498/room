@@ -2686,8 +2686,8 @@
             "rule": ""
         },
         "otp": {
-            "enabled": false,
-            "duration": 180,
+            "enabled": true,
+            "duration": 600,
             "length": 8,
             "emailTemplate": {
                 "subject": "OTP for {APP_NAME}",

@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 /** Makes an account an administrator or a learner. Nobody changes their own role. */
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event);
@@ -13,7 +15,9 @@ export default defineEventHandler(async (event) => {
   } catch {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
-  const updated = await pb.collection('users').update(id, { role: body.role });
+  // A new administrator signs in again, this time with a code: the sessions open until now end.
+  const promoted = body.role === 'admin' && user.role !== 'admin';
+  const updated = await pb.collection('users').update(id, { role: body.role, ...(promoted ? { tokenKey: randomBytes(25).toString('hex') } : {}) });
   await audit(pb, admin, 'user.role', { type: 'user', id }, { from: user.role || 'learner', to: body.role });
   return { ...toSessionUser(updated), suspended: !!updated.suspended };
 });

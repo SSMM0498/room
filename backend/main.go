@@ -21,6 +21,7 @@ func main() {
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: "migrations"})
 
 	registerMails(app)
+	registerCodes(app)
 
 	// The first administrator is designated here; the others in the app.
 	app.RootCmd.AddCommand(&cobra.Command{
@@ -36,6 +37,7 @@ func main() {
 				return errors.New("no account with this e-mail")
 			}
 			user.Set("role", "admin")
+			user.RefreshTokenKey() // signs in again, this time with a code
 			if err := app.Save(user); err != nil {
 				return err
 			}
@@ -99,6 +101,45 @@ func registerMails(app *pocketbase.PocketBase) {
 		writeMail(app, e, "confirm-email")
 		return e.Next()
 	})
+}
+
+// registerCodes sends the code an administrator types after the password.
+func registerCodes(app *pocketbase.PocketBase) {
+	app.OnMailerRecordOTPSend("users").BindFunc(func(e *core.MailerRecordEvent) error {
+		code, _ := e.Meta["password"].(string)
+		text := codeTexts["en"]
+		if e.Record.GetString("language") == "fr" {
+			text = codeTexts["fr"]
+		}
+		e.Message.Subject = text.subject + " · rOOm"
+		e.Message.HTML = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;line-height:1.5">` +
+			`<p>` + text.intro + `</p>` +
+			`<p style="font-size:28px;letter-spacing:4px"><strong>` + code + `</strong></p>` +
+			`<p style="color:#6b7280;font-size:13px">` + text.outro + `</p>` +
+			`</div>`
+		e.Message.Text = text.intro + "\n\n" + code + "\n\n" + text.outro
+		if app.IsDev() {
+			// On the computer of a developer, no e-mail leaves.
+			log.Printf("Sign-in code of %s: %s", e.Record.GetString("username"), code)
+		}
+		return e.Next()
+	})
+	// PocketBase replaces the password of an account whose address the code verifies.
+	// Here the password was just given: the address is verified first, and it stays.
+	app.OnRecordAuthWithOTPRequest("users").BindFunc(func(e *core.RecordAuthWithOTPRequestEvent) error {
+		if !e.Record.Verified() && e.OTP.SentTo() == e.Record.Email() {
+			e.Record.SetVerified(true)
+			if err := e.App.Save(e.Record); err != nil {
+				return err
+			}
+		}
+		return e.Next()
+	})
+}
+
+var codeTexts = map[string]mailText{
+	"en": {subject: "Your sign-in code", intro: "Type this code to finish signing in to rOOm. It is valid for 10 minutes.", outro: "If you are not signing in, someone knows your password: change it now."},
+	"fr": {subject: "Votre code de connexion", intro: "Saisissez ce code pour terminer votre connexion à rOOm. Il est valable 10 minutes.", outro: "Si vous n'êtes pas en train de vous connecter, quelqu'un connaît votre mot de passe : changez-le tout de suite."},
 }
 
 type mailText struct{ subject, intro, action, outro string }

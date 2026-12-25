@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocketClient from 'ws';
 import PocketBase, { type RecordModel } from 'pocketbase';
@@ -68,6 +69,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['auth/confirm-password-reset.post', 'anyone', 'auth/confirm-password-reset', {}],
   ['auth/confirm-verification.post', 'anyone', 'auth/confirm-verification', {}],
   ['auth/delete-account.delete', 'account', 'auth/delete-account', {}],
+  ['auth/login-code.post', 'anyone', 'auth/login-code', {}],
   ['auth/login.post', 'anyone', 'auth/login', {}],
   ['auth/logout.post', 'anyone', 'auth/logout'],
   ['auth/me.get', 'account', 'auth/me'],
@@ -172,14 +174,52 @@ async function account(name: string, extra: Record<string, unknown> = {}) {
   });
 }
 
-async function signIn(who: Exclude<Who, 'visitor'>) {
-  const response = await fetch(`${SITE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ identity: `${who}@test.dev`, password: `password-of-${who}` }),
+/** The e-mails the site sends arrive here. */
+const mails: string[] = [];
+async function receiveMails() {
+  const server = createServer((socket) => {
+    let mail: string | null = null;
+    socket.write('220 test\r\n');
+    socket.on('error', () => undefined);
+    socket.on('data', (data) => {
+      if (mail !== null) {
+        mail += data;
+        if (!mail.endsWith('\r\n.\r\n')) return;
+        mails.push(mail);
+        mail = null;
+        socket.write('250 ok\r\n');
+        return;
+      }
+      const command = data.toString().slice(0, 4).toUpperCase();
+      if (command === 'DATA') mail = '';
+      socket.write(command === 'DATA' ? '354 go\r\n' : command === 'QUIT' ? '221 bye\r\n' : '250 ok\r\n');
+    });
   });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  server.unref();
+  await pb.settings.update({ meta: { senderName: 'rOOm', senderAddress: 'room@test.dev' }, smtp: { enabled: true, host: '127.0.0.1', port: (server.address() as AddressInfo).port, tls: false } });
+}
+/** The code of the next e-mail after the `after` first ones. */
+async function codeSent(after: number): Promise<string> {
+  for (let i = 0; i < 100 && mails.length <= after; i++) await new Promise(done => setTimeout(done, 50));
+  return /^(\d{8})\r?$/m.exec(mails[after] ?? '')?.[1] ?? 'none';
+}
+
+const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+const post = (address: string, body: object) => fetch(`${SITE}/api/${address}`, {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+});
+
+async function signIn(who: Exclude<Who, 'visitor'>) {
+  const sent = mails.length;
+  let response = await post('auth/login', { identity: `${who}@test.dev`, password: `password-of-${who}` });
   expect(response.status, `${who} signs in`).toBe(200);
-  cookies[who] = response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+  if (who === 'admin') {
+    expect(cookiesOf(response)).not.toContain('__room_session');
+    response = await post('auth/login-code', { challenge: (await response.json()).challenge, code: await codeSent(sent) });
+    expect(response.status, 'the code is accepted').toBe(200);
+  }
+  cookies[who] = cookiesOf(response);
 }
 
 const TEXT = 'SECRET-OF-THE-COURSE';
@@ -217,6 +257,7 @@ beforeAll(async () => {
   if (!SITE) throw new Error('Run these tests with `yarn test:access`');
   await pb.collection('_superusers').authWithPassword(process.env.ACCESS_EMAIL!, process.env.ACCESS_PASSWORD!);
 
+  await receiveMails();
   users.author = await account('author');
   users.learner = await account('learner');
   users.unverified = await account('unverified', { verified: false });
@@ -572,6 +613,49 @@ describe('a session', () => {
     const answers = await Promise.all(Array.from({ length: 12 }, (_, i) => attempt(i, i % 2 ? 'target' : 'target@test.dev', 'wrong')));
     expect(answers.filter(status => status === 400)).toHaveLength(10);
     expect(await attempt(99, 'target', 'password-of-target')).toBe(429);
+  });
+});
+
+describe('the sign-in of an administrator', () => {
+  const login = async (name: string) => {
+    const sent = mails.length;
+    const response = await post('auth/login', { identity: name, password: `password-of-${name}` });
+    return { response, answer: await response.json(), sent };
+  };
+
+  it('needs the code sent by e-mail, once, and keeps the password', async () => {
+    await account('chief', { role: 'admin', verified: false });
+    const { response, answer, sent } = await login('chief');
+    expect(answer.user).toBeNull();
+    expect(cookiesOf(response)).not.toContain('__room_session');
+    const code = await codeSent(sent);
+    expect((await post('auth/login-code', { challenge: answer.challenge, code: code === '00000000' ? '1' : '00000000' })).status).toBe(400);
+    expect((await post('auth/login-code', { challenge: 'other', code })).status).toBe(400);
+    const accepted = await post('auth/login-code', { challenge: answer.challenge, code });
+    expect(accepted.status).toBe(200);
+    expect((await fetch(`${SITE}/api/admin/users`, { headers: { cookie: cookiesOf(accepted) } })).status).toBe(200);
+    expect((await post('auth/login-code', { challenge: answer.challenge, code })).status).toBe(400);
+    expect((await login('chief')).response.status).toBe(200);
+  });
+
+  it('starts again after five wrong codes', async () => {
+    await account('second', { role: 'admin' });
+    const { answer, sent } = await login('second');
+    const code = await codeSent(sent);
+    for (let i = 0; i < 5; i++) expect((await post('auth/login-code', { challenge: answer.challenge, code: 'x' })).status).not.toBe(200);
+    const late = await post('auth/login-code', { challenge: answer.challenge, code });
+    expect([late.status, (await late.json()).data.code]).toEqual([400, 'code_expired']);
+  });
+
+  it('is asked of someone who becomes one', async () => {
+    const user = await account('promoted');
+    const { response, answer } = await login('promoted');
+    expect(answer.user.role).toBe('learner');
+    const me = () => fetch(`${SITE}/api/auth/me`, { headers: { cookie: cookiesOf(response) } }).then(one => one.status);
+    expect(await me()).toBe(200);
+    expect((await call('admin', 'post', `admin/users/${user.id}/role`, { role: 'admin' })).status).toBe(200);
+    expect(await me()).toBe(401);
+    expect((await login('promoted')).answer.user).toBeNull();
   });
 });
 
