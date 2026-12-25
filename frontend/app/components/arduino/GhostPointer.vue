@@ -1,0 +1,47 @@
+<template>
+  <!-- The instructor's pointer while a course is replayed, when it is not on the
+       workbench (which draws its own): over the list of components, the program… -->
+  <svg
+    v-if="place"
+    class="absolute left-0 top-0 z-40 size-8 overflow-visible pointer-events-none"
+    :style="{ transform: `translate(${place.x}px, ${place.y}px)` }"
+    data-testid="course-ghost-pointer"
+    aria-hidden="true"
+  >
+    <circle r="14" fill="rgba(43, 127, 255, 0.18)" />
+    <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+  </svg>
+</template>
+
+<script setup lang="ts">
+import type { CoursePointer } from '~/lib/arduino/course/types';
+
+/** `container` holds the elements named by `data-pointer`, and this pointer. */
+const props = defineProps<{ pointer: CoursePointer | null; container: HTMLElement | null }>();
+
+const place = ref<{ x: number; y: number } | null>(null);
+let shownOn = '';
+
+function update() {
+  const { pointer, container } = props;
+  const target = pointer?.on ? container?.querySelector<HTMLElement>(`[data-pointer="${CSS.escape(pointer.on)}"]`) : null;
+  if (!pointer?.on || !container || !target) {
+    place.value = null;
+    shownOn = '';
+    return;
+  }
+  // A component further down the list than what this screen shows.
+  if (shownOn !== pointer.on) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  shownOn = pointer.on;
+  const box = target.getBoundingClientRect();
+  const origin = container.getBoundingClientRect();
+  place.value = {
+    x: box.left - origin.left + Math.min(Math.max(pointer.x, 0), box.width),
+    y: box.top - origin.top + Math.min(Math.max(pointer.y, 0), box.height),
+  };
+}
+
+watch(() => [props.pointer, props.container], update, { flush: 'post', immediate: true });
+onMounted(() => window.addEventListener('resize', update));
+onBeforeUnmount(() => window.removeEventListener('resize', update));
+</script>

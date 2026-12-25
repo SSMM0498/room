@@ -1,9 +1,7 @@
 <template>
-  <div class="w-full max-w-7xl mx-auto p-6 flex flex-col gap-4">
-    <NuxtLink :to="localePath('/catalog')" class="text-sm text-muted hover:underline flex items-center gap-1">
-      <Icon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
-    </NuxtLink>
-    <h1 class="text-3xl font-semibold">{{ title }}</h1>
+  <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-16 flex flex-col gap-4">
+    <CatalogBackLink />
+    <DsHeading :title="title" />
     <CatalogCourseList :theme="slug" />
   </div>
 </template>
@@ -12,7 +10,6 @@
 import type { Theme } from '#shared/types/school';
 
 const { locale } = useI18n();
-const localePath = useLocalePath();
 const slug = computed(() => useRoute().params.slug as string);
 
 const { data: themes } = await useFetch<Theme[]>('/api/themes', { key: 'catalog-themes' });
@@ -21,4 +18,5 @@ if (!theme.value) throw createError({ statusCode: 404, statusMessage: 'Not found
 
 const title = computed(() => (theme.value ? themeName(theme.value, locale.value) : ''));
 useHead({ title });
+useTrailTitle(title);
 </script>

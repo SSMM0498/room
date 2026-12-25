@@ -45,6 +45,7 @@ import type {
   CourseState,
   SimView,
   ViewRect,
+  CoursePointer,
 } from '~/lib/arduino/course/types';
 
 /**
@@ -309,10 +310,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
     pending.value = { recording, audio };
   }
 
-  /** Keeps the finished recording in this browser and opens it, for the author to review. */
-  async function savePending(title: string, chapterTitles: string[]) {
+  /** Keeps the finished recording in this browser and opens it, for the author to review. Returns its id, or null when it could not be kept. */
+  async function savePending(title: string, chapterTitles: string[]): Promise<string | null> {
     const waiting = pending.value;
-    if (!waiting) return;
+    if (!waiting) return null;
     waiting.recording.chapters.forEach((chapter, index) => {
       const wanted = chapterTitles[index]?.trim();
       if (wanted) chapter.title = wanted.slice(0, 80);
@@ -333,11 +334,12 @@ export function useArduinoCourse(w: CourseWorkshop) {
         fr() ? 'Le navigateur a refusé de le stocker. Il reste ouvert : réessayez.' : 'The browser refused to store it. It is still open: retry.',
         'error',
       );
-      return;
+      return null;
     }
     pending.value = null;
     await refreshCourses();
     await openLocalCourse(course.id);
+    return course.id;
   }
 
   function discardPending() {
@@ -356,7 +358,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (capturing()) recorder!.setTab(tab);
   });
 
-  function onPointer(point: { x: number; y: number } | null) {
+  function onPointer(point: CoursePointer | null) {
     if (capturing()) recorder!.setPointer(point);
   }
 
@@ -429,7 +431,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const simBehind = ref(false);
   const chapters = ref<CourseChapter[]>([]);
   const attempts = shallowRef<StoredAttempt[]>([]);
-  const ghostPointer = ref<{ x: number; y: number } | null>(null);
+  const ghostPointer = ref<CoursePointer | null>(null);
   const pressedParts = ref<Set<string>>(new Set());
   const canEditChapters = ref(false);
   const hasVoice = ref(false);
@@ -448,6 +450,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const prepareProgress = ref(0);
 
   const isPublished = ref(false);
+  /** Id of the open course on the server: its comments are read and written with it. */
+  const publishedId = ref<string | null>(null);
+  /** Id of the open course among those of this browser. */
+  const localId = ref<string | null>(null);
   /** A visitor watches; an account is needed to take control of a published course. */
   const canTakeControl = computed(() => !isPublished.value || !!authUser.value);
 
@@ -833,6 +839,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
     chapters.value = course.recording.chapters.map(chapter => ({ ...chapter }));
     canEditChapters.value = course.local !== null && !course.published;
     isPublished.value = course.published;
+    publishedId.value = course.remote?.id ?? null;
+    localId.value = course.local?.id ?? null;
     hasVoice.value = course.audio !== null;
     tracked.value = course.recording.format >= 2;
     preparing.value = false;
@@ -942,6 +950,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioUrl = null;
     opened = null;
+    publishedId.value = null;
+    localId.value = null;
     simPosition = null;
     ghostPointer.value = null;
     pressedParts.value = new Set();
@@ -1061,6 +1071,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
   let attemptTimer: ReturnType<typeof setTimeout> | null = null;
   /** The montage as it was handed over: an attempt is kept only once it differs. */
   let attemptBase = '';
+  /** The saves on the account, one after the other. */
+  let attemptSaves: Promise<void> = Promise.resolve();
 
   /** Hands the workshop to the viewer, on a copy of the course's state at this instant. */
   function takeControl() {
@@ -1150,15 +1162,17 @@ export function useArduinoCourse(w: CourseWorkshop) {
       savedAt: Date.now(),
       montage: JSON.parse(montage) as ArduinoMontage,
     };
-    attempts.value = [...attempts.value.filter(other => other.id !== attempt.id), attempt].sort((a, b) => a.t - b.t);
+    // One attempt per instant. Its id is not enough to find it: the server replaces it by its own.
+    attempts.value = [...attempts.value.filter(other => other.t !== attempt.t), attempt].sort((a, b) => a.t - b.t);
     const course = remote();
     if (course && onAccount()) {
       // On the account: rattached to the course, the account and the instant (spec, "Essais").
-      void $fetch<{ id: string }>(`/api/courses/${encodeURIComponent(course.id)}/attempts`, {
+      // One at a time: two saves of the same instant sent together would create two attempts.
+      attemptSaves = attemptSaves.then(() => $fetch<{ id: string }>(`/api/courses/${encodeURIComponent(course.id)}/attempts`, {
         method: 'POST',
         body: { at: attempt.t, montage: attempt.montage },
-      }).then((saved) => {
-        attempts.value = attempts.value.map(other => (other.id === attempt.id ? { ...other, id: saved.id } : other));
+      })).then((saved) => {
+        attempts.value = attempts.value.map(other => (other.courseKey === key && other.t === attempt.t ? { ...other, id: saved.id } : other));
       }).catch(error => console.error('[Arduino Course] Could not save the attempt', error));
       return;
     }
@@ -1508,6 +1522,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
     onSimBoardReset,
     // Playback
     courseTitle,
+    publishedId,
+    localId,
     time,
     duration,
     status,

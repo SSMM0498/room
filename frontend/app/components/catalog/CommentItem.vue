@@ -1,6 +1,6 @@
 <template>
   <article class="flex gap-3">
-    <DsAvatar :src="comment.author.avatar ?? undefined" :alt="comment.author.username" size="sm" />
+    <DsAvatar :face="comment.author.face" :alt="comment.author.username" size="sm" />
     <div class="flex flex-col gap-1 grow min-w-0">
       <div class="flex items-center gap-2 text-sm">
         <NuxtLink v-if="!comment.removed" :to="localePath(`/profile/${comment.author.username}`)" class="font-medium hover:underline">

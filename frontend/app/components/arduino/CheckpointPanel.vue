@@ -67,7 +67,7 @@
 
       <!-- Hints, one at a time -->
       <div v-if="checkpoint.hints.length > 0" class="space-y-1">
-        <p v-for="(hint, i) in checkpoint.hints.slice(0, hintsShown)" :key="i" class="px-2 py-1.5 rounded bg-violet-50 dark:bg-violet-950/40">
+        <p v-for="(hint, i) in checkpoint.hints.slice(0, hintsShown)" :key="i" class="px-2 py-1.5 rounded bg-primary/10 ">
           <span class="font-semibold">{{ fr ? `Indice ${i + 1}` : `Hint ${i + 1}` }} ·</span> {{ hint }}
         </p>
         <DsButton

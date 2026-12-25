@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit } from '../../server/utils/catalog';
+import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit, searchTerms } from '../../server/utils/catalog';
 
 const chapters = [{ title: 'One', at: 0 }, { title: 'Two', at: 60_000 }, { title: 'Three', at: 120_000 }];
 
@@ -61,5 +61,22 @@ describe('durationFilter', () => {
     expect(durationFilter('medium')).toContain('900000');
     expect(durationFilter('long')).toContain('900000');
     expect(durationFilter('forever')).toBeNull();
+  });
+});
+
+describe('searchTerms', () => {
+  it('keeps a title or a few keywords as they are', () => {
+    expect(searchTerms('Blink an LED')).toEqual(['Blink an LED']);
+    expect(searchTerms('robot car')).toEqual(['robot car']);
+  });
+
+  it('keeps the words that matter in a question', () => {
+    expect(searchTerms('Comment faire clignoter une LED ?')).toEqual(['clignoter', 'led']);
+    expect(searchTerms("Je veux utiliser des capteurs de température")).toEqual(['capteur', 'température']);
+    expect(searchTerms('How do I play a melody on a buzzer?')).toEqual(['play', 'melody', 'buzzer']);
+  });
+
+  it('falls back on the text when nothing else is left', () => {
+    expect(searchTerms('comment faire')).toEqual(['comment faire']);
   });
 });

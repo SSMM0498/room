@@ -27,7 +27,7 @@
       </span>
     </div>
 
-    <!-- Timeline: chapters above the bar, attempts below it. -->
+    <!-- Timeline: chapters, checkpoints and attempts are all centred on the bar. -->
     <div
       ref="trackRef"
       class="relative h-5 flex items-center cursor-pointer group"
@@ -44,11 +44,11 @@
       @keydown.right.prevent.stop="emit('skip', 1)"
     >
       <div class="absolute inset-x-0 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700" />
-      <div class="absolute left-0 h-1.5 rounded-full bg-violet-600" :style="{ width: `${percent(shownTime)}%` }" />
+      <div class="absolute left-0 h-1.5 rounded-full bg-primary" :style="{ width: `${percent(shownTime)}%` }" />
       <span
         v-for="(chapter, index) in chapters"
         :key="`c${index}`"
-        class="absolute top-0.5 w-0.5 h-4 bg-gray-500 dark:bg-gray-300 pointer-events-none"
+        class="absolute top-1/2 -translate-1/2 w-0.5 h-4 bg-gray-500 dark:bg-gray-300 pointer-events-none"
         :style="{ left: `${percent(chapter.t)}%` }"
         :title="chapter.title"
       />
@@ -62,7 +62,7 @@
       <button
         v-for="checkpoint in checkpoints"
         :key="checkpoint.id"
-        class="absolute -top-1 size-3 -ml-1.5 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
+        class="absolute top-1/2 -translate-1/2 size-3 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
         :class="checkpoint.state === 'passed' ? 'bg-green-500' : checkpoint.state === 'skipped' ? 'bg-gray-400' : 'bg-sky-500'"
         :style="{ left: `${percent(checkpoint.t)}%` }"
         :title="`${fr ? 'Point de contrôle' : 'Checkpoint'} · ${checkpoint.title}`"
@@ -73,14 +73,14 @@
       <button
         v-for="attempt in attempts"
         :key="attempt.id"
-        class="absolute -bottom-0.5 size-2.5 -ml-1 rounded-full bg-amber-500 ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
+        class="absolute top-1/2 -translate-1/2 size-3 rounded-full bg-amber-500 ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
         :style="{ left: `${percent(attempt.t)}%` }"
         :title="fr ? `Votre essai à ${format(attempt.t)}` : `Your attempt at ${format(attempt.t)}`"
         @pointerdown.stop
         @click.stop="emit('open-attempt', attempt.id)"
       />
       <div
-        class="absolute size-3 -ml-1.5 rounded-full bg-violet-600 ring-2 ring-white dark:ring-gray-900 opacity-0 group-hover:opacity-100 transition-opacity"
+        class="absolute top-1/2 -translate-1/2 size-3 rounded-full bg-primary ring-2 ring-white dark:ring-gray-900 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
         :class="{ 'opacity-100': scrubbing }"
         :style="{ left: `${percent(shownTime)}%` }"
       />
@@ -144,16 +144,16 @@
                 v-for="(chapter, index) in chapters"
                 :key="index"
                 class="flex items-center gap-1.5 px-1.5 py-1 rounded"
-                :class="index === currentChapterIndex ? 'bg-violet-50 dark:bg-violet-950/40' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
+                :class="index === currentChapterIndex ? 'bg-primary/10 ' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
               >
-                <button class="font-mono text-violet-600 dark:text-violet-400 shrink-0" @click="emit('seek', chapter.t)">
+                <button class="font-mono text-primary shrink-0" @click="emit('seek', chapter.t)">
                   {{ format(chapter.t) }}
                 </button>
                 <input
                   v-if="canEditChapters"
                   :value="chapter.title"
                   maxlength="80"
-                  class="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-violet-500 outline-none"
+                  class="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-primary outline-none"
                   :aria-label="fr ? 'Titre du chapitre' : 'Chapter title'"
                   @change="emit('rename-chapter', index, ($event.target as HTMLInputElement).value)"
                 >
@@ -223,14 +223,14 @@
           <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-beaker" trailing-icon="i-heroicons-chevron-up-20-solid">
             {{ fr ? 'Essais' : 'Attempts' }} ({{ attempts.length }})
           </DsButton>
-          <template #content>
+          <template #content="{ close }">
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
               <div
                 v-for="attempt in attempts"
                 :key="attempt.id"
                 class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800"
               >
-                <button class="flex-1 min-w-0 text-left" @click="emit('open-attempt', attempt.id)">
+                <button class="flex-1 min-w-0 text-left" @click="emit('open-attempt', attempt.id); close()">
                   <span class="font-mono text-amber-600 dark:text-amber-400">{{ format(attempt.t) }}</span>
                   <span class="text-gray-500 ml-1.5">{{ new Date(attempt.savedAt).toLocaleString(fr ? 'fr-FR' : 'en-US') }}</span>
                 </button>
@@ -254,6 +254,19 @@
             </div>
           </template>
         </DsPopover>
+
+        <!-- Comments of a published course -->
+        <DsButton
+          v-if="hasComments"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          icon="i-ri-chat-3-line"
+          data-testid="course-comments"
+          @click="emit('comments')"
+        >
+          {{ fr ? 'Commentaires' : 'Comments' }}
+        </DsButton>
 
         <!-- Speed -->
         <DsMenu :items="rateItems">
@@ -358,6 +371,8 @@ const props = defineProps<{
   checkpoints: Array<{ id: string; t: number; title: string; state: 'open' | 'passed' | 'skipped' }>;
   /** End of the free part of a premium course, or null. */
   previewUntil: number | null;
+  /** A course of the school has comments; a recording kept in this browser has none. */
+  hasComments: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -378,6 +393,7 @@ const emit = defineEmits<{
   'remove-chapter': [index: number];
   'add-checkpoint': [];
   'edit-checkpoint': [id: string];
+  'comments': [];
   'fullscreen': [];
   'close': [];
 }>();

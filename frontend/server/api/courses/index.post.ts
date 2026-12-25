@@ -30,6 +30,7 @@ export default defineEventHandler(async (event) => {
     language,
     board: 'uno',
     themes: await checkedThemes(pb, body.themes),
+    color: toCourseColor(body.color) ?? '',
     duration: 0,
   });
   if (kind === 'course') await audit(pb, user, 'course.create', { type: 'course', id: course.id }, { title });

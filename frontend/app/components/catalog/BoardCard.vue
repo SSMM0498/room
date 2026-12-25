@@ -3,21 +3,22 @@
        the course theme (date pill, author, title, theme glyph, tags) over a white
        footer with the duration and an action. Clicking it opens the card in place:
        the column widens and the same header is reused (the pill switches to the
-       duration and the header starts the course) above the full course page. -->
+       duration, the tags to the watch button) above the full course page, with
+       neither border nor shadow. -->
   <article
-    class="board-card group relative w-full shrink-0 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover transition overflow-hidden"
-    :class="{ premium: course.access === 'premium', 'is-open': expanded, cursus: course.type === 'cursus', 'is-live': course.type === 'live' }"
+    class="board-card group relative w-full transition"
+    :class="{ 'shrink-0 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover overflow-hidden': !expanded, premium: course.access === 'premium', 'is-open': expanded, cursus: course.type === 'cursus', 'is-live': course.type === 'live' }"
   >
     <!-- Pastel header, shared by both variants. Compact: opens. Open: plays. -->
     <div
       class="banner"
       :style="{ backgroundColor: ts.bg }"
-      role="button"
-      tabindex="0"
-      :aria-label="expanded ? $t('catalog.course.watch') : course.title"
+      :role="expanded ? undefined : 'button'"
+      :tabindex="expanded ? undefined : 0"
+      :aria-label="expanded ? undefined : course.title"
       @click="onBanner"
-      @keydown.enter="onBanner"
-      @keydown.space.prevent="onBanner"
+      @keydown.enter.self="onBanner"
+      @keydown.space.self.prevent="onBanner"
     >
       <div class="flex items-center justify-between">
         <DsTag v-if="pillLabel" class="bg-white text-ink" :icon="expanded ? 'i-ri-time-line' : undefined">{{ pillLabel }}</DsTag>
@@ -34,8 +35,6 @@
             class="size-9"
             :aria-label="$t('catalog.close')"
             @click.stop="close"
-            @keydown.enter.stop
-            @keydown.space.stop
           />
         </div>
       </div>
@@ -43,7 +42,7 @@
       <div class="flex items-start justify-between gap-3 mt-4">
         <div class="min-w-0">
           <p class="flex items-center gap-2 text-sm font-semibold" :style="{ color: ts.ink }">
-            <DsAvatar :src="course.author.avatar ?? undefined" :alt="course.author.username" size="3xs" />
+            <DsAvatar :face="course.author.face" :alt="course.author.username" size="3xs" />
             {{ authorName }}
           </p>
           <component
@@ -58,18 +57,8 @@
         </span>
       </div>
 
-      <div v-if="!expanded" class="flex flex-wrap gap-2 mt-4">
-        <CatalogKindTag :kind="course.kind" />
-        <DsTag v-if="course.level" variant="outline" class="text-ink">
-          {{ $t(`catalog.level.${course.level}`) }}
-        </DsTag>
-        <DsTag v-for="theme in course.themes" :key="theme.id" variant="outline" class="text-ink">
-          {{ themeName(theme, locale) }}
-        </DsTag>
-        <DsTag variant="outline" class="text-ink">
-          {{ course.access === 'premium' ? $t('catalog.access.premium') : $t('catalog.access.free') }}
-        </DsTag>
-      </div>
+      <CatalogCardTags v-if="!expanded" :course="course" class="mt-4" />
+      <div v-else class="mt-5 w-fit" @click.stop><CatalogWatchButton :course="detail" /></div>
     </div>
 
     <!-- Compact footer: duration + action that opens the card. -->
@@ -84,8 +73,8 @@
     </div>
 
     <!-- Open: the full course page, without its own duplicate header. -->
-    <div v-else class="detail px-1 pb-2">
-      <CatalogCourseView v-if="detail" :course="detail" embedded hide-header />
+    <div v-else class="detail">
+      <CatalogCourseView v-if="detail" :course="detail" embedded />
       <div v-else class="flex items-center justify-center py-24">
         <Icon name="i-ri-loader-4-line" class="size-8 animate-spin text-muted" />
       </div>
@@ -103,11 +92,9 @@ const props = defineProps<{
 }>();
 
 const { t, locale } = useI18n();
-const localePath = useLocalePath();
 const { openCourseId, openColumnId, open, close } = useCatalogBoard();
 
-const firstTheme = computed(() => props.course.themes[0] ?? null);
-const ts = computed(() => themeStyle(firstTheme.value ?? props.course.title));
+const ts = computed(() => courseStyle(props.course));
 const authorName = computed(() => props.course.author.name || props.course.author.username);
 
 // Scoped to this column: a course may also sit in Featured/Latest, and only the
@@ -146,19 +133,12 @@ const subtitle = computed(() => {
   return t('catalog.meta.students', props.course.stats.learners);
 });
 
-// Where "watch" goes once the detail is loaded (resumes if there is progress).
-const watchTo = computed(() => {
-  const d = detail.value;
-  if (!d?.recording) return null;
-  const p = d.progress;
-  const resumeAt = p && !p.completed && p.position > 0 ? p.position : null;
-  return localePath({ path: '/arduino', query: { course: d.id, ...(resumeAt !== null ? { t: resumeAt } : {}) } });
-});
+const { watchUrl } = useCourseWatch(detail);
 
 // Compact: open the card. Open: start the course from its reused header.
 function onBanner() {
   if (!expanded.value) return open(props.course.id, props.columnId);
-  if (watchTo.value) return navigateTo(watchTo.value);
+  if (watchUrl.value) return navigateTo(watchUrl.value);
 }
 </script>
 
@@ -180,9 +160,9 @@ function onBanner() {
 article.is-open .title { @apply cursor-default no-underline hover:no-underline; }
 
 /* Cursus: a stacked-paper look, hinting at a series. */
-.board-card.cursus { @apply mr-2; }
-.board-card.cursus::before,
-.board-card.cursus::after {
+.board-card.cursus:not(.is-open) { @apply mr-2; }
+.board-card.cursus:not(.is-open)::before,
+.board-card.cursus:not(.is-open)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -191,11 +171,11 @@ article.is-open .title { @apply cursor-default no-underline hover:no-underline; 
   background: inherit;
   box-shadow: var(--shadow-card);
 }
-.board-card.cursus::before { transform: translate(6px, 6px); opacity: 0.6; }
-.board-card.cursus::after { transform: translate(12px, 12px); opacity: 0.35; }
+.board-card.cursus:not(.is-open)::before { transform: translate(6px, 6px); opacity: 0.6; }
+.board-card.cursus:not(.is-open)::after { transform: translate(12px, 12px); opacity: 0.35; }
 
 /* Live: a soft red glow. */
-.board-card.is-live { animation: live-glow 1.8s ease-in-out infinite alternate; }
+.board-card.is-live:not(.is-open) { animation: live-glow 1.8s ease-in-out infinite alternate; }
 @keyframes live-glow {
   from { box-shadow: var(--shadow-card); }
   to { box-shadow: 0 0 16px 2px rgb(239 68 68 / 0.4); }
@@ -209,7 +189,16 @@ article.is-open .title { @apply cursor-default no-underline hover:no-underline; 
   50% { opacity: 0.3; }
 }
 
-.detail { animation: detail-in 0.35s ease both; }
+/* Open: the card takes the height of the column; its header stays, the rest scrolls. */
+article.is-open { @apply flex flex-col flex-1 min-h-0; }
+article.is-open .banner {
+  @apply shrink-0 cursor-default sm:p-6;
+  border-radius: var(--radius-card);
+}
+.detail {
+  @apply flex-1 min-h-0 overflow-y-auto p-5 sm:p-6;
+  animation: detail-in 0.35s ease both;
+}
 @keyframes detail-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }

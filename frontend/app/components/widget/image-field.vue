@@ -2,10 +2,10 @@
     <div class="space-y-2">
         <p class="text-sm font-medium">{{ label }}</p>
         <div
-class="relative flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900"
+class="relative flex items-center justify-center overflow-hidden rounded-lg border border-default bg-elevated"
             :class="previewClass">
             <img v-if="previewUrl" :src="previewUrl" :alt="label" class="h-full w-full object-cover">
-            <Icon v-else :name="placeholderIcon" class="h-8 w-8 text-gray-400" />
+            <Icon v-else :name="placeholderIcon" class="h-8 w-8 text-muted" />
         </div>
         <div class="flex items-center gap-2">
             <DsButton size="xs" color="neutral" variant="outline" icon="i-heroicons-arrow-up-tray" @click="openPicker">
@@ -18,7 +18,7 @@ class="relative flex items-center justify-center overflow-hidden rounded-lg bord
                 Undo
             </DsButton>
         </div>
-        <p v-if="hint" class="text-xs text-gray-500 dark:text-gray-400">{{ hint }}</p>
+        <p v-if="hint" class="text-xs text-muted">{{ hint }}</p>
         <input ref="inputRef" type="file" :accept="accept" class="hidden" @change="handleChange">
     </div>
 </template>

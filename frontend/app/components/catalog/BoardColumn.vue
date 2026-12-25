@@ -2,7 +2,7 @@
   <!-- One column of the catalog board: a sticky "#title" header with an optional
        "see all" link, then its course cards stacked, scrolling on their own.
        When one of its courses is open, the column widens and shows only that one. -->
-  <section :id="id" class="board-col" :class="{ expanded, dimmed }">
+  <section :id="id" class="board-col" :class="{ expanded, dimmed, pinned: pinned && !openColumnId }">
     <div v-if="!expanded" class="col-head">
       <h1 class="col-title" :title="title">{{ title }}</h1>
       <DsButton v-if="to" variant="link" :to="to" size="sm" class="shrink-0">
@@ -35,6 +35,8 @@ const props = withDefaults(defineProps<{
   id?: string;
   /** Optional "see all" link (e.g. the theme page). */
   to?: string;
+  /** Stays on the left while the board scrolls sideways, until a course is open. */
+  pinned?: boolean;
 }>(), { courses: () => [], id: undefined, to: undefined });
 
 const { openColumnId, openCourseId } = useCatalogBoard();
@@ -53,10 +55,26 @@ const dimmed = computed(() => !!openColumnId.value && openColumnId.value !== pro
   width: clamp(300px, 27.5vw, 440px);
   height: 100%;
   transition: width 0.4s ease;
-  @apply flex flex-col items-stretch gap-5 px-4 pt-2 pb-10 border-r border-gray-200 dark:border-gray-800 overflow-y-auto overflow-x-hidden;
+  @apply flex flex-col items-stretch gap-5 px-4 pt-2 pb-10 border-r overflow-y-auto overflow-x-hidden;
+  border-color: var(--ds-border);
 }
 .board-col.expanded {
   width: 80vw;
+  /* One card fills the column and scrolls inside: the same margin all around it. */
+  @apply p-4 border-r-0 overflow-hidden;
+}
+@media (max-width: 640px) {
+  .board-col.expanded { width: 100vw; @apply p-3; }
+}
+
+/* Not on a phone, where it would leave no room for the others. */
+@media (min-width: 768px) {
+  .board-col.pinned {
+    position: sticky;
+    left: 0;
+    z-index: 36;
+    background-color: var(--ds-bg);
+  }
 }
 
 /* The other columns dim behind a light dark overlay while one course is open. */
@@ -71,7 +89,8 @@ const dimmed = computed(() => !!openColumnId.value && openColumnId.value !== pro
 }
 
 .col-head {
-  @apply flex items-center justify-between gap-2 sticky -top-2 z-30 bg-white dark:bg-gray-900 py-3 -mx-4 px-4;
+  @apply flex items-center justify-between gap-2 sticky -top-2 z-30 py-3 -mx-4 px-4;
+  background-color: var(--ds-bg);
 }
 
 .col-title {

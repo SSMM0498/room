@@ -1,42 +1,37 @@
-### **Task in progress: interface redesign on rOOm's own design system**
+### **Task in progress: journey fixes and new design on every page**
 
-Goal: every page uses rOOm's own components, in light and dark mode, on a computer and on a phone.
-General tasks are in `roadmap.md`. When this one is finished, tick it there and replace this file with the details of the next one.
+Goal: the journey (sign in, create a course, watch, take control, resume, jump, comment) has no known bug, and every page follows the design of the catalog.
+General tasks are in `roadmap.md`. When this one is finished, replace this file with the details of the next one.
 
-#### **1. Design system**
-* [x] Task 1.1: Define the colours (light and dark), radii and shadows in `frontend/app/assets/css/main.css`.
-* [x] Task 1.2: Create the 26 components of `frontend/app/components/ds/`.
-* [x] Task 1.3: Show them all on `/design-system`.
-* [x] Task 1.4: Replace Nuxt UI in the whole app and uninstall it.
+#### **1. Bugs of the journey**
+* [x] Task 1.1: Keep the language of the page after signing in and when opening a course.
+* [x] Task 1.2: One attempt per instant in the player's list.
+* [x] Task 1.3: The list of attempts closes once one is chosen.
+* [x] Task 1.4: Publishing texts say what really happens (recording sent, course not online yet).
+* [x] Task 1.5: Read and write comments from the player.
 
-#### **2. Home**
-* [x] Task 2.1: New layout: hero, featured course, sections, community, call to action.
-* [x] Task 2.2: Sections side by side on one row, two cards each, with arrows.
-* [x] Task 2.3: French texts in the "vous" form.
-* [x] Task 2.4: Fix the large card that overflowed on phones.
+#### **2. Design of the pages**
+* [x] Task 2.1: Course creation: steps, card preview, image picker.
+* [x] Task 2.2: Course, path and montage pages with the header of the open card (`catalog/Banner.vue`).
+* [x] Task 2.3: My courses, my montages, my contents, profile, settings, administration, about, contact and legal pages.
+* [x] Task 2.4: Workshop: blue of the design system instead of violet.
+* [x] Task 2.5: Open card of the catalog: full height, even padding, no Assignment tab.
+* [x] Task 2.6: Open card: button to watch the course, no border and no shadow.
+* [x] Task 2.7: Course, path and montage pages: pastel banner over the whole width instead of a card.
+* [x] Task 2.8: Closed course cards: tags always on two rows.
 
-#### **3. Catalog**
-* [x] Task 3.1: Columns that scroll on their own, theme tags in the header.
-* [x] Task 3.2: New course card, which opens in place with the same elements.
-* [x] Task 3.3: Thin neutral scrollbars, in light and dark mode.
-* [x] Task 3.4: Bookmark button: a saved course appears in My courses.
-* [x] Task 3.5: The Follow button of the course page shows whether the author is already followed.
+#### **3. Remarks after a first real course**
+* [x] Task 3.1: The replayed pointer is also shown over the components, the program and the bottom panel, and while a component is dragged.
+* [x] Task 3.2: Card colour chosen among ten (`color` field of `courses`) instead of a thumbnail.
+* [x] Task 3.3: A finished recording is sent to a course at once: that of the publishing page, a chosen one, or a new draft.
+* [x] Task 3.4: Large "ask" field on the home; a question is reduced to its key words until the AI assistant exists.
+* [x] Task 3.5: Chapters, checkpoints and attempts centred on the player's bar.
 
-#### **4. Header and search**
-* [x] Task 4.1: Make the search filter the catalog (title, description, theme name).
-* [x] Task 4.2: "No result" message and button to clear the search.
-* [x] Task 4.3: Search icon on small screens.
-* [x] Task 4.4: One menu on small screens (language, light or dark mode, filters). No catalog or workshop links, by choice.
+#### **4. Logo, avatar and path**
+* [x] Task 4.1: The logo types "rOOm_" when the site opens, then every 2 min 30.
+* [x] Task 4.2: The avatar is a face made of the letters of the logo (colour, eyes, mouth), composed in the settings; pictures are no longer sent.
+* [x] Task 4.3: Signing in, the logo greets the account, and its cursor then its "OO" become the avatar; signing out sends them back.
+* [x] Task 4.4: The path of the page after the logo (rOOm/catalogue/...), also in the workshop.
 
-#### **5. Clean-up**
-* [x] Task 5.1: Delete `shop-board`, `news-board` and `model-board` in `frontend/app/pages/`: test pages that import a module that does not exist.
-* [x] Task 5.2: Delete the mockups of `frontend/public/mockups/`, which would be published with the site.
-* [x] Task 5.3: Delete the components no longer used (old landing sections, `widget/date-picker.vue`).
-
-#### **6. Checks before closing**
-* [x] Task 6.1: Main pages seen in a browser, each in light or dark mode.
-* [x] Task 6.2: Look at the administration pages with an administrator account.
-* [x] Task 6.3: Look at the other pages on a phone (sign-up, filters, footer, avatar and error page fixed).
-* [x] Task 6.4: Run the tests with the compilation service: 160 pass, 6 are skipped.
-* [x] Task 6.5: Run `yarn build`.
-* [x] Task 6.6: Commit on `feat/design-system`.
+#### **5. Left to do**
+* [ ] Task 5.1: Test a real compilation with the compilation service running.

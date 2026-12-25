@@ -5,10 +5,10 @@
     <div class="mx-auto max-w-md w-full flex items-center px-6 py-24 lg:w-1/2">
       <div class="flex-1">
         <div class="flex w-full items-center justify-center flex-col">
-          <h1 class="text-black dark:text-white text-4xl text-center w-full font-semibold mb-2">
+          <h1 class="text-default text-4xl text-center w-full font-semibold mb-2">
             {{ $t('auth.register.title') }}
           </h1>
-          <p class="text-gray-500 dark:text-gray-300 text-base text-center">
+          <p class="text-muted text-base text-center">
             {{ $t('auth.register.subtitle') }}
           </p>
         </div>
@@ -53,7 +53,7 @@ v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type
               {{ $t('auth.register.submit') }}
             </DsButton>
 
-            <i18n-t keypath="auth.register.terms" tag="p" class="text-xs text-gray-500 text-center">
+            <i18n-t keypath="auth.register.terms" tag="p" class="text-xs text-muted text-center">
               <template #terms>
                 <NuxtLink :to="localePath('/terms')" class="underline">{{ $t('auth.register.terms_link') }}</NuxtLink>
               </template>
@@ -65,7 +65,7 @@ v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type
 
           <landing-oauth-buttons :redirect="redirect" />
 
-          <p class="mt-6 text-center text-sm text-gray-500">
+          <p class="mt-6 text-center text-sm text-muted">
             {{ $t('auth.register.have_account') }}
             <NuxtLink :to="loginLink" class="font-semibold text-primary hover:underline">
               {{ $t('header.sign_in') }}

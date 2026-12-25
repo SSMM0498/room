@@ -94,10 +94,25 @@ export function durationFilter(band: string): string | null {
 
 // --- Database ------------------------------------------------------------------------
 
+// Small words of a question, in the two languages of the site.
+const SMALL_WORDS = new Set((
+  'a an and are be build can could create do does for from how i in is it learn like make me my of on or please should show teach that the this to use want what when where which with would you '
+  + 'ai aide apprendre au aux avec ce ces cette comment construire créer dans de des du elle en es est et eux faire faut il je la le les ma me mes moi mon montre ne nous on ou où par pas peut peux plus pour pourquoi puis quand que quel quelle quels quelles qui quoi sa savoir se ses si son sont sur te toi ton tu un une utiliser vais veux voudrais vous'
+).split(' '));
+
+/** What to look for in a text: the text itself, or the words that matter when it reads like a question. */
+export function searchTerms(search: string): string[] {
+  const words = search.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const kept = words.filter(word => word.length > 1 && !SMALL_WORDS.has(word));
+  if (!kept.length || words.length - kept.length < 2) return [search];
+  // "capteurs" also finds "capteur".
+  return [...new Set(kept.map(word => (word.length > 4 ? word.replace(/[sx]$/, '') : word)))].slice(0, 8);
+}
+
 /** Filter fragment of a text search: the words of the content, or the name of one of its themes.
  *  Courses, paths and montages share these fields. */
 export const courseSearchFilter = (pb: PocketBase, search: string): string =>
-  pb.filter('(title ~ {:q} || description ~ {:q} || themes.name ?~ {:q} || themes.name_fr ?~ {:q})', { q: search });
+  `(${searchTerms(search).map(q => pb.filter('title ~ {:q} || description ~ {:q} || themes.name ?~ {:q} || themes.name_fr ?~ {:q}', { q })).join(' || ')})`;
 
 /** Filter of the public courses from the query of a catalog route. */
 export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string {

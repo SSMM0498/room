@@ -40,7 +40,7 @@
       <!-- Tab-specific quick controls -->
       <div v-if="activeTab === 'serial'" class="flex items-center gap-1.5">
         <label class="flex items-center gap-1 text-[11px] text-gray-500 cursor-pointer">
-          <input v-model="autoScroll" type="checkbox" class="accent-violet-600">
+          <input v-model="autoScroll" type="checkbox" class="accent-primary">
           <span>{{ locale === 'fr' ? 'Défilement' : 'Autoscroll' }}</span>
         </label>
         <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-clipboard" @click="copySerial">

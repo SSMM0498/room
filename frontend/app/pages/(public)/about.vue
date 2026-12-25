@@ -1,12 +1,12 @@
 <template>
   <div class="w-full h-full overflow-y-auto pb-12">
     <div class="max-w-3xl mx-auto px-6 py-12">
-      <h1 class="text-4xl font-bold tracking-tighter text-gray-900 dark:text-white">{{ $t('about.title') }}</h1>
-      <p class="mt-4 text-xl text-gray-700 dark:text-gray-300">{{ $t('about.lead') }}</p>
+      <DsHeading :title="$t('about.title')" />
+      <p class="mt-4 text-xl text-muted">{{ $t('about.lead') }}</p>
 
-      <section v-for="(section, index) in sections" :key="index" class="mt-10">
-        <h2 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ rt(section.title) }}</h2>
-        <p class="mt-3 text-gray-700 dark:text-gray-300 leading-relaxed">{{ rt(section.body) }}</p>
+      <section v-for="(section, index) in sections" :key="index" class="mt-5 rounded-card bg-default dark:bg-elevated shadow-card p-6">
+        <h2 class="text-xl font-semibold text-default">{{ rt(section.title) }}</h2>
+        <p class="mt-3 text-default leading-relaxed">{{ rt(section.body) }}</p>
       </section>
 
       <div class="mt-12 flex flex-wrap gap-3">

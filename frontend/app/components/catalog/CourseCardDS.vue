@@ -24,18 +24,7 @@
         </span>
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        <CatalogKindTag :kind="course.kind" />
-        <DsTag v-if="course.level" variant="outline" class="text-ink">
-          {{ $t(`catalog.level.${course.level}`) }}
-        </DsTag>
-        <DsTag v-if="firstTheme" variant="outline" class="text-ink">
-          {{ themeName(firstTheme, locale) }}
-        </DsTag>
-        <DsTag variant="outline" class="text-ink">
-          {{ course.access === 'premium' ? $t('catalog.access.premium') : $t('catalog.access.free') }}
-        </DsTag>
-      </div>
+      <CatalogCardTags :course="course" />
     </div>
 
     <div class="flex items-center justify-between p-5">
@@ -47,6 +36,8 @@
         {{ $t('catalog.course.details') }}
       </DsButton>
     </div>
+    <!-- What a page adds of its own (progress, resume…). -->
+    <div v-if="$slots.default" class="relative z-10 flex flex-col gap-3 px-5 pb-5"><slot /></div>
   </article>
 </template>
 
@@ -57,8 +48,7 @@ const props = defineProps<{ course: CourseCard }>();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 
-const firstTheme = computed(() => props.course.themes[0] ?? null);
-const ts = computed(() => themeStyle(firstTheme.value ?? props.course.title));
+const ts = computed(() => courseStyle(props.course));
 const authorName = computed(() => props.course.author.name || props.course.author.username);
 const detailLink = computed(() => localePath(`/catalog/course/${props.course.slug}`));
 

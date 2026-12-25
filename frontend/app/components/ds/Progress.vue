@@ -1,6 +1,6 @@
 <template>
   <div class="w-full">
-    <div class="h-2 w-full overflow-hidden rounded-pill bg-elevated" role="progressbar" :aria-valuenow="modelValue" :aria-valuemin="0" :aria-valuemax="max">
+    <div class="h-2 w-full overflow-hidden rounded-pill bg-accented" role="progressbar" :aria-valuenow="modelValue" :aria-valuemin="0" :aria-valuemax="max">
       <div class="h-full rounded-pill transition-[width] duration-300" :class="FILL[color]" :style="{ width: `${share}%` }"/>
     </div>
   </div>

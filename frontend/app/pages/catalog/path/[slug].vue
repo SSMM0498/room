@@ -1,39 +1,32 @@
 <template>
-  <div v-if="path" class="w-full max-w-4xl mx-auto p-6 flex flex-col gap-6">
-    <NuxtLink :to="localePath('/catalog')" class="text-sm text-muted hover:underline flex items-center gap-1">
-      <Icon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
-    </NuxtLink>
-
-    <header class="flex flex-col gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <DsTag color="primary" icon="i-ri-route-line">{{ $t('catalog.paths.label') }}</DsTag>
-        <DsTag v-if="path.level" color="neutral">{{ $t(`catalog.level.${path.level}`) }}</DsTag>
-        <DsTag v-if="path.access === 'premium'" color="warning" icon="i-ri-vip-crown-line">
-          {{ $t('catalog.access.premium') }}
-        </DsTag>
-        <DsTag v-for="theme in path.themes" :key="theme.id" color="primary">{{ themeName(theme, locale) }}</DsTag>
-      </div>
-      <h1 class="text-3xl font-semibold">{{ path.title }}</h1>
-      <p v-if="path.description" class="text-muted whitespace-pre-line">{{ path.description }}</p>
-      <div class="flex items-center gap-3">
+  <div v-if="path" class="w-full">
+      <CatalogBanner :title="path.title" :description="path.description" :themes="path.themes" icon="i-ri-route-line">
+        <template #label><DsTag class="bg-white text-ink" icon="i-ri-route-line">{{ $t('catalog.paths.label') }}</DsTag></template>
+        <template #tags>
+          <DsTag v-if="path.level" variant="outline" class="text-ink">{{ $t(`catalog.level.${path.level}`) }}</DsTag>
+          <DsTag v-for="theme in path.themes" :key="theme.id" variant="outline" class="text-ink">{{ themeName(theme, locale) }}</DsTag>
+          <DsTag variant="outline" class="text-ink">{{ $t(`catalog.access.${path.access}`) }}</DsTag>
+        </template>
+      </CatalogBanner>
+    <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-16 flex flex-col gap-6">
+      <div class="flex flex-wrap items-center gap-3">
         <DsProgress :model-value="path.completedCount" :max="total || 1" class="max-w-xs" />
         <span class="text-sm text-muted">{{ $t('catalog.paths.progress', { done: path.completedCount, total }) }}</span>
       </div>
-    </header>
 
     <ol class="flex flex-col gap-3">
       <li v-for="(course, i) in path.courses" :key="course.id">
         <NuxtLink
 :to="localePath(`/catalog/course/${course.slug}`)"
-          class="flex items-center gap-4 rounded-lg border border-default p-4 hover:ring-2 hover:ring-primary transition">
+          class="flex items-center gap-4 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover p-5 transition">
           <span
 class="flex size-9 shrink-0 items-center justify-center rounded-full font-semibold"
-            :class="course.completed ? 'bg-success text-white' : 'bg-elevated'">
+            :class="course.completed ? 'bg-success text-white' : 'bg-elevated dark:bg-accented'">
             <Icon v-if="course.completed" name="i-heroicons-check-20-solid" />
             <template v-else>{{ i + 1 }}</template>
           </span>
           <div class="flex flex-col grow">
-            <span class="font-medium">{{ course.title }}</span>
+            <span class="font-bold">{{ course.title }}</span>
             <span class="text-sm text-muted line-clamp-1">{{ course.description }}</span>
           </div>
           <span v-if="course.duration" class="text-sm text-muted shrink-0">{{ formatDuration(course.duration) }}</span>
@@ -41,20 +34,21 @@ class="flex size-9 shrink-0 items-center justify-center rounded-full font-semibo
       </li>
     </ol>
 
-    <section v-if="path.finalProject" class="flex flex-col gap-2">
-      <h2 class="text-xl font-medium">{{ $t('catalog.paths.finalProject') }}</h2>
+    <section v-if="path.finalProject" class="flex flex-col gap-4">
+      <DsHeading :level="2" :title="$t('catalog.paths.finalProject')" />
       <NuxtLink
 :to="localePath(`/catalog/course/${path.finalProject.slug}`)"
-        class="flex items-center gap-4 rounded-lg border-2 border-primary p-4 hover:ring-2 hover:ring-primary transition">
+        class="flex items-center gap-4 rounded-card bg-default dark:bg-elevated ring-2 ring-primary shadow-card hover:shadow-card-hover p-5 transition">
         <Icon
 :name="path.finalProject.completed ? 'i-heroicons-check-circle-20-solid' : 'i-ri-flag-line'" class="size-7"
           :class="path.finalProject.completed ? 'text-success' : 'text-primary'" />
         <div class="flex flex-col grow">
-          <span class="font-medium">{{ path.finalProject.title }}</span>
+          <span class="font-bold">{{ path.finalProject.title }}</span>
           <span class="text-sm text-muted line-clamp-1">{{ path.finalProject.description }}</span>
         </div>
       </NuxtLink>
     </section>
+    </div>
   </div>
 </template>
 
@@ -70,4 +64,5 @@ if (error.value || !path.value) throw createError({ statusCode: 404, statusMessa
 
 const total = computed(() => (path.value?.courses.length ?? 0) + (path.value?.finalProject ? 1 : 0));
 useHead({ title: () => path.value?.title ?? '' });
+useTrailTitle(() => path.value?.title);
 </script>

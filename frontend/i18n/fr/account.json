@@ -120,8 +120,22 @@
       "save": "Enregistrer le profil",
       "public_hint": "Votre nom d'utilisateur, votre nom, votre photo et votre biographie sont visibles sur votre profil public."
     },
-    "avatar": {
-      "remove": "Retirer la photo"
+    "face": {
+      "title": "Votre avatar",
+      "random": "Au hasard",
+      "color": "Couleur",
+      "eyes": "Yeux",
+      "mouth": "Bouche",
+      "eyes_open": "Ouverts",
+      "eyes_happy": "Souriants",
+      "eyes_wink": "Clin d'œil",
+      "eyes_odd": "Étonnés",
+      "eyes_calm": "Fermés",
+      "eyes_wince": "Plissés",
+      "mouth_flat": "Droite",
+      "mouth_smile": "Sourire",
+      "mouth_round": "Ronde",
+      "mouth_cat": "Chat"
     },
     "email": {
       "title": "Adresse e-mail",

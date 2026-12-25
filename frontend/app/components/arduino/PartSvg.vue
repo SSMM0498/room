@@ -14,7 +14,7 @@
       :height="bounds.h + 12"
       rx="6"
       fill="none"
-      stroke="#8b5cf6"
+      stroke="#2b7fff"
       stroke-width="2"
       stroke-dasharray="4 3"
     />
@@ -692,7 +692,7 @@ function pinFill(pinName: string): string {
   const ref = `${props.part.id}:${pinName}`;
   if (props.faultyPins.has(ref)) return '#ef4444';
   if (props.part.type === 'arduino-uno' && props.pinOverload[pinName]) return '#f59e0b';
-  if (props.highlightedPins.has(ref)) return '#8b5cf6';
+  if (props.highlightedPins.has(ref)) return '#2b7fff';
   if (props.part.type === 'breadboard-400') return '#334155';
   if (props.part.type === 'arduino-uno') return '#1e293b';
   return '#cbd5e1';
@@ -701,7 +701,7 @@ function pinFill(pinName: string): string {
 function pinStroke(pinName: string): string {
   const ref = `${props.part.id}:${pinName}`;
   if (props.faultyPins.has(ref)) return '#ffffff';
-  if (props.highlightedPins.has(ref)) return '#c4b5fd';
+  if (props.highlightedPins.has(ref)) return '#8ec5ff';
   return '#64748b';
 }
 </script>

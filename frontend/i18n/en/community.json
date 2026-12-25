@@ -41,7 +41,7 @@
       "themes": "Themes",
       "themesHint": "Up to five",
       "prerequisites": "Prerequisites",
-      "thumbnail": "Thumbnail"
+      "color": "Card colour"
     },
     "themes": {
       "none": "No theme yet."
@@ -91,7 +91,7 @@
       "create": "Create the draft",
       "saveNext": "Save and continue",
       "montageText": "The starting montage is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
-      "recordingText": "Record your session in the workshop with your voice. When you stop, the workshop sends the recording to this draft.",
+      "recordingText": "Record your session in the workshop, with your voice. When you keep it, it is sent to this draft: all that is left is to review it.",
       "checkpointsText": "Checkpoints are the moments where the learner checks their circuit or code against yours. Add them while recording, or afterwards in the workshop.",
       "openWorkshop": "Open the workshop",
       "refresh": "Refresh",
@@ -110,7 +110,9 @@
       "toDashboard": "My contents",
       "officialText": "This is an official catalog course. Publishing it makes it appear in the catalog.",
       "officialPublish": "Publish in the catalog",
-      "submit": "Submit"
+      "submit": "Submit",
+      "preview": "Card preview",
+      "untitled": "Tutorial title"
     },
     "dashboard": {
       "title": "My contents",
@@ -154,7 +156,8 @@
       "compileErrors": "The program does not compile. Fix these errors in the workshop first.",
       "noParts": "Add at least one part besides the board.",
       "deleteTitle": "Delete this montage?",
-      "deleteText": "\"{title}\" will be deleted for good."
+      "deleteText": "\"{title}\" will be deleted for good.",
+      "openShort": "Open"
     },
     "montagePage": {
       "title": "Montage",
@@ -166,6 +169,19 @@
       "copy": "Copy to my montages",
       "copyNeedsAccount": "Sign in to copy",
       "report": "Report"
+    },
+    "more": "More actions",
+    "colors": {
+      "peach": "Peach",
+      "yellow": "Yellow",
+      "lime": "Lime",
+      "mint": "Mint",
+      "teal": "Teal",
+      "sky": "Sky blue",
+      "violet": "Violet",
+      "pink": "Pink",
+      "rose": "Coral",
+      "slate": "Slate"
     }
   },
   "admin": {

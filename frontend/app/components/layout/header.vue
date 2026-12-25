@@ -1,17 +1,22 @@
 <template>
   <header
     class="fixed left-0 top-0 z-50 w-full flex items-center gap-2 md:gap-4 border-gray-200 dark:border-gray-800 border-b bg-default text-gray-900 dark:text-white px-3">
-    <NuxtLink :to="localePath('/')" class="text-gray-900 dark:text-white text-3xl font-bold font-inter shrink-0">
-      rOOm
-    </NuxtLink>
+    <div class="text-gray-900 dark:text-white text-3xl font-bold font-inter shrink-0">
+      <LayoutLogo ref="logo" :to="localePath('/')" :trail="trail" />
+    </div>
 
-    <!-- Search leaves the page: the catalog reads the text from ?q= -->
+    <!-- Ask for something: for now the catalog looks for it, from ?q=. Later the
+         assistant will answer here. Large on the home, where it is the way in. -->
     <DsInput
-v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="hidden md:block w-48 xl:w-64" pill size="sm"
-      :placeholder="$t('header.search')" :aria-label="$t('header.search')" @keydown.enter="submitSearch">
-      <template v-if="searchInput" #trailing>
+v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : 'sm'" enterkeyhint="search"
+      class="hidden md:block" :class="isHome ? 'flex-1 max-w-2xl mx-auto' : 'w-48 xl:w-64'"
+      :placeholder="$t(isHome ? 'header.ask' : 'header.search')" :aria-label="$t('header.ask')" @keydown.enter="submitSearch">
+      <template v-if="isHome || searchInput" #trailing>
         <DsButton
-          color="neutral" variant="ghost" size="xs" icon="i-ri-close-line" class="size-6"
+          v-if="isHome" size="sm" icon="i-ri-arrow-up-line" :disabled="!searchInput.trim()"
+          :aria-label="$t('header.ask_send')" @click="submitSearch" />
+        <DsButton
+          v-else color="neutral" variant="ghost" size="xs" icon="i-ri-close-line" class="size-6"
           :aria-label="$t('catalog.filters.clearSearch')" @click="clearSearch" />
       </template>
     </DsInput>
@@ -45,7 +50,7 @@ v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="hidden
       <DsButton
         ref="searchButton"
         class="md:hidden" icon="i-heroicons-magnifying-glass-20-solid" color="neutral" :variant="activeSearch ? 'soft' : 'ghost'"
-        :aria-label="$t('header.search')" :aria-expanded="searchOpen" @click="openSearch" />
+        :aria-label="$t('header.ask')" :aria-expanded="searchOpen" @click="openSearch" />
 
       <DsPopover v-if="user && !user.verified">
         <DsButton color="warning" variant="soft" size="sm" icon="i-lucide-mail-warning">
@@ -69,12 +74,7 @@ v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="hidden
         <DsButton class="md:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
       </DsMenu>
 
-      <DsMenu
-v-if="user" align="end" :items="menuItems">
-        <DsButton variant="ghost" color="neutral" size="sm" class="size-10 p-0" :aria-label="$t('header.account_menu')">
-          <DsAvatar :src="user.avatar ?? undefined" :alt="user.username" />
-        </DsButton>
-      </DsMenu>
+      <LayoutAccount v-if="user" :key="user.id" ref="account" :user="user" :items="menuItems" :logo="logo" />
       <template v-else>
         <DsButton variant="outline" color="neutral" :to="localePath('/login')" class="max-md:h-9 max-md:px-3">{{ $t('header.sign_in') }}</DsButton>
         <DsButton variant="solid" color="primary" :to="localePath('/register')" class="hidden sm:max-md:inline-flex lg:inline-flex">
@@ -93,8 +93,8 @@ v-if="user" align="end" :items="menuItems">
         :aria-label="$t('catalog.close')" @click="closeSearch" />
       <!-- lg: under 16px, iPhones zoom the page when the field gets the focus. -->
       <DsInput
-        v-model="searchInput" icon="i-heroicons-magnifying-glass-20-solid" class="flex-1" pill size="lg" enterkeyhint="search"
-        :placeholder="$t('header.search')" :aria-label="$t('header.search')">
+        v-model="searchInput" icon="i-ri-sparkling-2-line" class="flex-1" pill size="lg" enterkeyhint="search"
+        :placeholder="$t('header.search')" :aria-label="$t('header.ask')">
         <template v-if="searchInput" #trailing>
           <DsButton
             color="neutral" variant="ghost" size="sm" icon="i-ri-close-line"
@@ -108,6 +108,8 @@ v-if="user" align="end" :items="menuItems">
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue';
 import type { DsMenuItem } from '~/utils/ds';
+import type LayoutAccount from './account.vue';
+import type LayoutLogo from './logo.vue';
 
 const { t, locale, locales, setLocale } = useI18n();
 const colorMode = useColorMode();
@@ -117,8 +119,13 @@ const user = useAuthUser();
 const { logout, resendVerification } = useAuth();
 const toast = useToast();
 
+const trail = useTrail();
+const logo = useTemplateRef<InstanceType<typeof LayoutLogo>>('logo');
+const account = useTemplateRef<InstanceType<typeof LayoutAccount>>('account');
+
 const searchInput = ref('');
 
+const isHome = computed(() => (route.path.replace(/\/+$/, '') || '/') === localePath('/'));
 const isCatalogIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/catalog'));
 const sectionTags = useCatalogTags();
 const filtersOpen = useCatalogFiltersOpen();
@@ -210,6 +217,7 @@ const menuItems = computed<DsMenuItem[][]>(() => {
 });
 
 async function handleLogout() {
+  void account.value?.leave();
   await logout();
   await navigateTo(localePath('/'));
 }

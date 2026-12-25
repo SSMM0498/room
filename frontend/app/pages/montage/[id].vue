@@ -1,49 +1,48 @@
 <template>
-  <div class="w-full max-w-4xl mx-auto p-6 flex flex-col gap-6">
-    <p v-if="error" class="text-muted">{{ $t('community.montagePage.notFound') }}</p>
+  <div class="w-full">
+    <div v-if="error" class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-16 flex flex-col gap-4">
+      <CatalogBackLink />
+      <DsEmpty icon="i-ri-cpu-line" :text="$t('community.montagePage.notFound')" />
+    </div>
     <template v-else-if="montage">
-      <header class="flex flex-col gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl font-semibold">{{ montage.title }}</h1>
-          <DsTag v-if="montage.status !== 'public'" color="neutral">{{ $t(`community.status.${montage.status}`) }}</DsTag>
-        </div>
-        <p class="text-muted">
-          {{ $t('community.montagePage.by') }}
-          <NuxtLink :to="localePath(`/profile/${montage.owner.username}`)" class="underline">@{{ montage.owner.username }}</NuxtLink>
-          <template v-if="montage.originalAuthor">
-            · {{ $t('community.montages.copiedFrom') }}
-            <NuxtLink :to="localePath(`/profile/${montage.originalAuthor.username}`)" class="underline">@{{ montage.originalAuthor.username }}</NuxtLink>
+      <article>
+        <CatalogBanner :title="montage.title" :description="montage.description" :themes="montage.themes" icon="i-ri-cpu-line">
+          <template #label>
+            <DsTag class="bg-white text-ink" icon="i-ri-group-line">{{ $t('catalog.montages.label') }}</DsTag>
+            <DsTag v-if="montage.status !== 'public'" variant="solid" class="bg-ink">{{ $t(`community.status.${montage.status}`) }}</DsTag>
           </template>
-        </p>
-        <p v-if="montage.description" class="whitespace-pre-line">{{ montage.description }}</p>
-        <div v-if="montage.themes.length" class="flex flex-wrap gap-2">
-          <DsTag v-for="theme in montage.themes" :key="theme.id" variant="outline" color="neutral">
-            {{ locale === 'fr' && theme.name_fr ? theme.name_fr : theme.name }}
-          </DsTag>
-        </div>
-      </header>
+          <template v-if="!montage.canEdit" #actions>
+            <DsButton class="size-9 bg-white text-ink hover:bg-white/80" icon="i-ri-flag-line" :aria-label="$t('community.montagePage.report')" @click="reporting = true" />
+          </template>
+          <template #author>
+            <NuxtLink :to="localePath(`/profile/${montage.owner.username}`)" class="hover:underline">{{ montage.owner.name || montage.owner.username }}</NuxtLink>
+            <span v-if="montage.originalAuthor">
+              · {{ $t('community.montages.copiedFrom') }}
+              <NuxtLink :to="localePath(`/profile/${montage.originalAuthor.username}`)" class="hover:underline">@{{ montage.originalAuthor.username }}</NuxtLink>
+            </span>
+          </template>
+          <template v-if="montage.themes.length" #tags>
+            <DsTag v-for="theme in montage.themes" :key="theme.id" variant="outline" class="text-ink">{{ themeName(theme, locale) }}</DsTag>
+          </template>
+          <DsButton size="lg" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montagePage.open') }}</DsButton>
+          <DsButton v-if="user" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
+            {{ $t('community.montagePage.copy') }}
+          </DsButton>
+          <DsButton v-else size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-file-copy-line" :to="localePath('/login')">
+            {{ $t('community.montagePage.copyNeedsAccount') }}
+          </DsButton>
+        </CatalogBanner>
 
-      <section class="flex flex-col gap-2">
-        <h2 class="text-lg font-medium">{{ $t('community.montagePage.parts') }}</h2>
-        <p v-if="!parts.length" class="text-muted">{{ $t('community.montagePage.noParts') }}</p>
-        <ul v-else class="flex flex-wrap gap-2">
-          <li v-for="part in parts" :key="part.type"><DsTag color="primary">{{ part.count }} × {{ part.label }}</DsTag></li>
-        </ul>
-      </section>
+        <section class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-16 flex flex-col gap-3">
+          <DsAlert v-if="problem" color="error" :title="problem" />
+          <h2 class="text-xl font-semibold">{{ $t('community.montagePage.parts') }}</h2>
+          <p v-if="!parts.length" class="text-muted">{{ $t('community.montagePage.noParts') }}</p>
+          <ul v-else class="flex flex-wrap gap-2">
+            <li v-for="part in parts" :key="part.type"><DsTag color="primary">{{ part.count }} × {{ part.label }}</DsTag></li>
+          </ul>
+        </section>
+      </article>
 
-      <DsAlert v-if="problem" color="error" :title="problem" />
-      <div class="flex flex-wrap gap-2">
-        <DsButton icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montagePage.open') }}</DsButton>
-        <DsButton v-if="user" variant="outline" color="neutral" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
-          {{ $t('community.montagePage.copy') }}
-        </DsButton>
-        <DsButton v-else variant="outline" color="neutral" icon="i-ri-file-copy-line" :to="localePath('/login')">
-          {{ $t('community.montagePage.copyNeedsAccount') }}
-        </DsButton>
-        <DsButton v-if="!montage.canEdit" variant="ghost" color="neutral" icon="i-ri-flag-line" @click="reporting = true">
-          {{ $t('community.montagePage.report') }}
-        </DsButton>
-      </div>
       <CatalogReportModal v-model:open="reporting" target-type="montage" :target-id="montage.id" />
     </template>
   </div>
@@ -61,6 +60,7 @@ const api = useMontages();
 
 const { data: montage, error } = await useAsyncData<MontageDetail>(`montage-${route.params.id}`, () => api.get(String(route.params.id)), { server: false });
 useHead({ title: computed(() => montage.value?.title ?? t('community.montagePage.title')) });
+useTrailTitle(() => montage.value?.title);
 
 // The board and breadboard are the base of every circuit: only the rest is listed.
 const parts = computed<PartLine[]>(() => {

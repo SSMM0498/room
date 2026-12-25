@@ -1,9 +1,6 @@
 <template>
-  <div class="w-full max-w-3xl mx-auto p-6 flex flex-col gap-6">
-    <header>
-      <h1 class="text-2xl font-semibold">{{ $t('community.publish.title') }}</h1>
-      <p class="text-muted">{{ $t('community.publish.subtitle') }}</p>
-    </header>
+  <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <DsHeading :title="$t('community.publish.title')" :subtitle="$t('community.publish.subtitle')" />
 
     <DsAlert v-if="!user?.verified" color="warning" icon="i-ri-mail-line" :title="$t('community.verifyRequired')">
       <template #description>
@@ -12,20 +9,28 @@
       </template>
     </DsAlert>
 
-    <nav class="flex flex-wrap gap-2" :aria-label="$t('community.publish.steps')">
-      <DsButton
-v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' : 'outline'" :color="s.id === step ? 'primary' : 'neutral'"
-        :disabled="i > 0 && !course" :icon="s.done ? 'i-ri-check-line' : undefined" @click="goTo(s.id)">
-        {{ i + 1 }}. {{ $t(`community.publish.step.${s.id}`) }}
-      </DsButton>
+    <!-- The five steps: a tick when done, dark when open. They scroll sideways on a phone. -->
+    <nav class="flex lg:grid lg:grid-cols-5 gap-2 overflow-x-auto no-scrollbar" :aria-label="$t('community.publish.steps')">
+      <button
+        v-for="(s, i) in steps" :key="s.id" type="button" :disabled="i > 0 && !course" :aria-current="s.id === step ? 'step' : undefined"
+        class="flex items-center gap-2.5 shrink-0 rounded-2xl p-3 pr-4 text-left text-sm font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35"
+        :class="s.id === step ? 'bg-inverted text-inverted' : 'bg-elevated enabled:hover:bg-accented'"
+        @click="goTo(s.id)"
+      >
+        <span class="grid place-items-center size-7 shrink-0 rounded-full text-xs" :class="s.done ? 'bg-success text-white' : 'bg-default text-default'">
+          <Icon v-if="s.done" name="i-ri-check-line" class="size-4" /><template v-else>{{ i + 1 }}</template>
+        </span>
+        {{ $t(`community.publish.step.${s.id}`) }}
+      </button>
     </nav>
 
     <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="loading" class="text-muted">{{ $t('community.loading') }}</p>
 
-    <template v-else>
+    <div v-else class="grid gap-6 lg:grid-cols-[1fr_340px] items-start">
+      <DsCard>
       <!-- 1. Information -->
-      <form v-if="step === 'info'" class="flex flex-col gap-4" @submit.prevent="saveInfo">
+      <form v-if="step === 'info'" class="flex flex-col gap-5" @submit.prevent="saveInfo">
         <DsField v-if="isAdminUser && !course" :label="$t('community.publish.kind')">
           <DsRadioGroup v-model="form.kind" :items="kindItems" />
         </DsField>
@@ -52,11 +57,8 @@ v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' 
         <DsField v-if="isAdminUser && form.kind === 'course'" :label="$t('community.publish.access')">
           <DsRadioGroup v-model="form.access" :items="accessItems" />
         </DsField>
-        <DsField v-if="course" :label="$t('community.fields.thumbnail')">
-          <div class="flex items-center gap-3">
-            <img v-if="course.thumbnail" :src="course.thumbnail" alt="" class="h-16 rounded border border-default">
-            <input type="file" accept="image/png,image/jpeg,image/webp" class="text-sm" @change="onThumbnail">
-          </div>
+        <DsField :label="$t('community.fields.color')">
+          <CatalogColorPicker v-model="form.color" :fallback="themeColor" />
         </DsField>
         <div class="flex justify-end">
           <DsButton type="submit" :loading="busy" :disabled="!form.title.trim() || (form.kind === 'tutorial' && !user?.verified)">
@@ -67,38 +69,39 @@ v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' 
 
       <!-- 2 to 4. Starting montage, recording, checkpoints: all happen in the workshop -->
       <section v-else-if="step === 'montage' || step === 'recording' || step === 'checkpoints'" class="flex flex-col gap-4">
-        <p>{{ $t(`community.publish.${step}Text`) }}</p>
-        <DsCard>
-          <dl class="grid gap-2 sm:grid-cols-2 text-sm">
-            <div>
+        <h2 class="text-xl font-semibold">{{ $t(`community.publish.step.${step}`) }}</h2>
+        <p class="text-muted leading-relaxed">{{ $t(`community.publish.${step}Text`) }}</p>
+        <div>
+          <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            <div class="rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.recordingState') }}</dt>
-              <dd class="font-medium">{{ course?.hasRecording ? $t('community.publish.uploaded') : $t('community.publish.notYet') }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course?.hasRecording ? $t('community.publish.uploaded') : $t('community.publish.notYet') }}</dd>
             </div>
-            <div>
+            <div class="rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.audioState') }}</dt>
-              <dd class="font-medium">{{ course?.hasAudio ? $t('community.publish.uploaded') : $t('community.publish.notYet') }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course?.hasAudio ? $t('community.publish.uploaded') : $t('community.publish.notYet') }}</dd>
             </div>
-            <div>
+            <div class="rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.duration') }}</dt>
-              <dd class="font-medium">{{ course?.duration ? formatDuration(course.duration) : '-' }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course?.duration ? formatDuration(course.duration) : '-' }}</dd>
             </div>
-            <div>
+            <div class="rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.chapters') }}</dt>
-              <dd class="font-medium">{{ course?.chapters.length ?? 0 }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course?.chapters.length ?? 0 }}</dd>
             </div>
-            <div>
+            <div class="rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.checkpoints') }}</dt>
-              <dd class="font-medium">{{ course?.checkpoints.length ?? 0 }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course?.checkpoints.length ?? 0 }}</dd>
             </div>
-            <div v-if="course?.parts.length">
+            <div v-if="course?.parts.length" class="col-span-full rounded-2xl bg-elevated px-4 py-3">
               <dt class="text-muted">{{ $t('community.publish.parts') }}</dt>
-              <dd class="font-medium">{{ course.parts.map(p => `${p.count} × ${p.label}`).join(', ') }}</dd>
+              <dd class="mt-0.5 text-base font-bold">{{ course.parts.map(p => `${p.count} × ${p.label}`).join(', ') }}</dd>
             </div>
           </dl>
-          <ol v-if="course?.chapters.length" class="mt-3 text-sm list-decimal pl-5">
+          <ol v-if="course?.chapters.length" class="mt-4 text-sm list-decimal pl-5 space-y-1">
             <li v-for="chapter in course.chapters" :key="`${chapter.at}-${chapter.title}`">{{ chapter.title }} <span class="text-muted">({{ formatDuration(chapter.at) }})</span></li>
           </ol>
-        </DsCard>
+        </div>
         <div class="flex flex-wrap gap-2 justify-between">
           <DsButton :to="localePath(`/arduino?record=${course?.id}`)" icon="i-ri-cpu-line">{{ $t('community.publish.openWorkshop') }}</DsButton>
           <div class="flex gap-2">
@@ -110,6 +113,7 @@ v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' 
 
       <!-- 5. Publication -->
       <section v-else class="flex flex-col gap-4">
+        <h2 class="text-xl font-semibold">{{ $t('community.publish.step.publish') }}</h2>
         <DsAlert v-if="course?.moderation_note && course.status === 'draft'" color="warning" :title="$t('community.publish.returned')">
           <template #description><CommunityModerationNote :note="course.moderation_note" /></template>
         </DsAlert>
@@ -147,13 +151,20 @@ v-else-if="course?.status === 'review'" color="warning" icon="i-ri-time-line" :t
 
         <CommunityPublishVerdict v-if="verdict" :result="verdict" />
       </section>
-    </template>
+      </DsCard>
+
+      <!-- What the learners will see in the catalog, as it is being filled in. -->
+      <aside class="flex flex-col gap-3 lg:sticky lg:top-20">
+        <h2 class="text-sm font-semibold text-muted">{{ $t('community.publish.preview') }}</h2>
+        <div inert><CatalogCourseCardDS :course="preview" /></div>
+      </aside>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { CourseEdit, PreSortResponse } from '#shared/types/school';
-import { LANGUAGES, LEVELS } from '#shared/types/school';
+import type { CourseCard, CourseColor, CourseEdit, Language, Level, PreSortResponse, SessionUser, Theme } from '#shared/types/school';
+import { COURSE_COLORS, LANGUAGES, LEVELS } from '#shared/types/school';
 import { getApiErrorMessage } from '~/utils/api-error';
 
 type StepId = 'info' | 'montage' | 'recording' | 'checkpoints' | 'publish';
@@ -164,7 +175,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const localePath = useLocalePath();
-const user = useAuthUser() as Ref<{ verified?: boolean; role?: string } | null>;
+const user = useAuthUser() as Ref<SessionUser | null>;
 const api = useAuthorContents();
 useHead({ title: t('community.publish.title') });
 
@@ -184,6 +195,27 @@ const form = reactive({
   themes: [] as string[],
   prerequisites: '',
   access: 'free' as 'free' | 'premium',
+  color: null as CourseColor | null,
+});
+
+// The card of the catalog, drawn from the form before anything is saved.
+const { data: themes } = await useFetch<Theme[]>('/api/themes', { default: () => [] });
+const preview = computed<CourseCard>(() => ({
+  id: course.value?.id ?? '', slug: course.value?.slug ?? '', status: course.value?.status ?? 'draft',
+  title: form.title.trim() || t('community.publish.untitled'), description: form.description,
+  kind: form.kind, type: course.value?.type ?? 'single', access: form.access, board: 'uno',
+  level: form.level === 'none' ? null : form.level as Level, language: form.language === 'none' ? null : form.language as Language,
+  themes: form.themes.flatMap(id => themes.value.find(theme => theme.id === id) ?? []),
+  duration: course.value?.duration ?? 0, color: form.color, featured: false,
+  author: course.value?.author ?? { id: user.value?.id ?? '', username: user.value?.username ?? '', name: user.value?.name ?? '', face: user.value?.face ?? defaultFace(''), bio: '' },
+  published_at: course.value?.published_at ?? null, created: course.value?.created ?? new Date().toISOString(),
+  stats: course.value?.stats ?? { learners: 0, completed: 0, useful: 0, notUseful: 0 },
+}));
+
+/** The colour the card has as long as the author picks none. */
+const themeColor = computed(() => {
+  const { bg } = courseStyle({ ...preview.value, color: null });
+  return COURSE_COLORS.find(color => COURSE_COLOR_STYLES[color].bg === bg) ?? 'peach';
 });
 
 const levelItems = computed(() => [{ value: 'none', label: '-' }, ...LEVELS.map(l => ({ value: l, label: t(`community.levels.${l}`) }))]);
@@ -232,7 +264,7 @@ const goTo = (id: StepId) => router.replace({ query: { ...route.query, id: cours
 function fillForm(c: CourseEdit) {
   Object.assign(form, {
     kind: c.kind, title: c.title, description: c.description, level: c.level ?? 'none', language: c.language ?? 'none',
-    themes: [...c.themeIds], prerequisites: c.prerequisites, access: c.access,
+    themes: [...c.themeIds], prerequisites: c.prerequisites, access: c.access, color: c.color,
   });
 }
 
@@ -273,7 +305,7 @@ async function saveInfo() {
     const body = {
       title: form.title, description: form.description,
       level: form.level === 'none' ? '' : form.level, language: form.language === 'none' ? '' : form.language,
-      themes: form.themes, prerequisites: form.prerequisites,
+      themes: form.themes, prerequisites: form.prerequisites, color: form.color ?? '',
       ...(isAdminUser.value && form.kind === 'course' ? { access: form.access } : {}),
     };
     if (course.value) {
@@ -284,16 +316,6 @@ async function saveInfo() {
       course.value = await api.edit(created.id);
       await router.replace({ query: { id: created.id, step: 'montage' } });
     }
-  });
-}
-
-async function onThumbnail(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file || !course.value) return;
-  await run(async () => {
-    const data = new FormData();
-    data.append('thumbnail', file);
-    course.value = await $fetch<CourseEdit>(`/api/courses/${course.value!.id}`, { method: 'PATCH', body: data });
   });
 }
 

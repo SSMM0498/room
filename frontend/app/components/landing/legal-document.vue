@@ -2,11 +2,10 @@
   <div class="w-full h-full overflow-y-auto pb-12">
     <article class="max-w-3xl mx-auto px-6 py-10">
       <DsAlert color="warning" icon="i-lucide-scale" :description="$t('legal.review')" />
-      <h1 class="mt-8 text-3xl font-bold text-gray-900 dark:text-white">{{ $t(`legal.${doc}.title`) }}</h1>
-      <p class="mt-1 text-sm text-gray-500">{{ $t('legal.updated') }}</p>
+      <DsHeading class="mt-8" :title="$t(`legal.${doc}.title`)" :subtitle="$t('legal.updated')" />
       <section v-for="(section, index) in sections" :key="index" class="mt-8">
-        <h2 class="text-xl font-semibold text-gray-900 dark:text-white">{{ rt(section.title) }}</h2>
-        <p v-for="(paragraph, p) in section.paragraphs" :key="p" class="mt-3 text-gray-700 dark:text-gray-300 leading-relaxed">
+        <h2 class="text-xl font-semibold text-default">{{ rt(section.title) }}</h2>
+        <p v-for="(paragraph, p) in section.paragraphs" :key="p" class="mt-3 text-default leading-relaxed">
           {{ rt(paragraph) }}
         </p>
       </section>

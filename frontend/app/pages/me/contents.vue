@@ -1,59 +1,44 @@
 <template>
-  <div class="w-full max-w-6xl mx-auto p-6 flex flex-col gap-6">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-semibold">{{ $t('community.dashboard.title') }}</h1>
-        <p class="text-muted">{{ $t('community.dashboard.subtitle') }}</p>
-      </div>
+  <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <DsHeading :title="$t('community.dashboard.title')" :subtitle="$t('community.dashboard.subtitle')">
       <DsButton icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('community.dashboard.new') }}</DsButton>
-    </header>
+    </DsHeading>
 
     <DsTabs v-model="tab" :items="tabs" :content="false" />
     <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="pending" class="text-muted">{{ $t('community.loading') }}</p>
-    <p v-else-if="!rows.length" class="text-muted">{{ $t('community.dashboard.empty') }}</p>
+    <DsEmpty v-else-if="!rows.length" icon="i-ri-slideshow-line" :text="$t('community.dashboard.empty')" />
 
     <div v-else class="flex flex-col gap-3">
-      <DsCard v-for="row in rows" :key="`${row.type}-${row.id}`">
-        <div class="flex flex-col gap-3">
+      <article v-for="row in rows" :key="`${row.type}-${row.id}`" class="flex flex-wrap items-center gap-x-5 gap-y-4 rounded-card bg-default dark:bg-elevated shadow-card p-5">
+        <span class="grid place-items-center size-12 rounded-full shrink-0" :style="{ backgroundColor: row.style.bg, color: row.style.ink }">
+          <Icon :name="row.type === 'course' ? 'i-ri-slideshow-line' : 'i-ri-cpu-line'" class="size-6" />
+        </span>
+        <div class="flex flex-col gap-1.5 grow basis-64 min-w-0">
+          <h2 class="text-lg font-extrabold leading-tight break-words">{{ row.title }}</h2>
           <div class="flex flex-wrap items-center gap-2">
-            <Icon :name="row.type === 'course' ? 'i-ri-slideshow-line' : 'i-ri-cpu-line'" class="size-5 text-muted" />
-            <h2 class="font-medium">{{ row.title }}</h2>
             <DsTag :color="statusColor(row.status)">{{ $t(`community.status.${row.status}`) }}</DsTag>
             <DsTag variant="outline" color="neutral">{{ $t(`community.dashboard.type.${row.type}`) }}</DsTag>
           </div>
-          <dl v-if="row.stats" class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
-            <div>{{ $t('community.dashboard.reads') }}: <b class="text-default">{{ row.stats.learners }}</b></div>
-            <div>{{ $t('community.dashboard.completed') }}: <b class="text-default">{{ row.stats.completed }}</b></div>
-            <div>{{ $t('community.dashboard.useful') }}: <b class="text-default">{{ row.stats.useful }}</b></div>
-            <div>{{ $t('community.dashboard.notUseful') }}: <b class="text-default">{{ row.stats.notUseful }}</b></div>
-          </dl>
-          <div class="flex flex-wrap gap-2">
-            <DsButton v-if="row.type === 'course' && row.status !== 'removed'" size="sm" icon="i-ri-edit-line" :to="localePath(`/publish?id=${row.id}`)">
-              {{ $t('community.dashboard.edit') }}
-            </DsButton>
-            <DsButton v-if="row.type === 'montage'" size="sm" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${row.id}`)">
-              {{ $t('community.montages.open') }}
-            </DsButton>
-            <DsButton v-if="row.link && (row.status === 'public' || row.status === 'unlisted')" size="sm" variant="outline" color="neutral" icon="i-ri-eye-line" :to="localePath(row.link)">
-              {{ $t('community.dashboard.view') }}
-            </DsButton>
-            <DsButton v-if="row.status === 'public' || row.status === 'unlisted'" size="sm" variant="outline" color="neutral" @click="move(row, 'draft')">
-              {{ $t('community.unpublish') }}
-            </DsButton>
-            <DsButton
-v-if="row.status === 'public' || row.status === 'unlisted' || row.status === 'draft'" size="sm" variant="outline" color="neutral" icon="i-ri-archive-line"
-              @click="move(row, 'archived')">{{ $t('community.dashboard.archive') }}</DsButton>
-            <DsButton v-if="row.everPublished && (row.status === 'draft' || row.status === 'archived')" size="sm" variant="outline" @click="move(row, 'public')">
-              {{ $t('community.dashboard.publishAgain') }}
-            </DsButton>
-            <DsButton v-if="row.status === 'draft' || row.status === 'review' || row.status === 'removed'" size="sm" variant="ghost" color="neutral" icon="i-ri-chat-1-line" @click="showNote(row)">
-              {{ $t('community.dashboard.note') }}
-            </DsButton>
-            <DsButton v-if="row.status !== 'removed'" size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" @click="deleting = row">{{ $t('community.delete') }}</DsButton>
-          </div>
         </div>
-      </DsCard>
+        <dl v-if="row.stats" class="flex gap-5 text-center text-xs text-muted">
+          <div v-for="stat in (['reads', 'completed', 'useful', 'notUseful'] as const)" :key="stat" class="flex flex-col-reverse">
+            <dt>{{ $t(`community.dashboard.${stat}`) }}</dt>
+            <dd class="text-lg font-extrabold text-default">{{ stat === 'reads' ? row.stats.learners : row.stats[stat] }}</dd>
+          </div>
+        </dl>
+        <div class="flex gap-2">
+          <DsButton v-if="row.type === 'course' && row.status !== 'removed'" color="neutral" :to="localePath(`/publish?id=${row.id}`)">
+            {{ $t('community.dashboard.edit') }}
+          </DsButton>
+          <DsButton v-else-if="row.type === 'montage'" color="neutral" :aria-label="$t('community.montages.open')" :to="localePath(`/arduino?montage=${row.id}`)">
+            {{ $t('community.montages.openShort') }}
+          </DsButton>
+          <DsMenu v-if="menuOf(row).length" :items="menuOf(row)" align="end">
+            <DsButton variant="soft" color="neutral" icon="i-ri-more-2-fill" :aria-label="$t('community.more')" />
+          </DsMenu>
+        </div>
+      </article>
     </div>
 
     <DsModal
@@ -76,6 +61,8 @@ v-if="row.status === 'public' || row.status === 'unlisted' || row.status === 'dr
 
 <script setup lang="ts">
 import type { ContentStatus } from '#shared/types/school';
+import type { DsMenuItem } from '~/utils/ds';
+import type { ThemeStyle } from '~/utils/course-duration';
 import { getApiErrorMessage } from '~/utils/api-error';
 
 interface Row {
@@ -87,6 +74,8 @@ interface Row {
   link: string | null;
   stats: { learners: number; completed: number; useful: number; notUseful: number } | null;
   updated: string;
+  /** The pastel colour of its card in the catalog. */
+  style: ThemeStyle;
 }
 
 definePageMeta({ middleware: 'auth' });
@@ -108,11 +97,11 @@ const tabs = computed(() => [
 const allRows = computed<Row[]>(() => [
   ...(data.value?.courses ?? []).map<Row>(c => ({
     type: 'course', id: c.id, title: c.title, status: c.status, everPublished: !!c.published_at,
-    link: `/catalog/course/${c.slug}`, stats: c.stats, updated: c.created,
+    link: `/catalog/course/${c.slug}`, stats: c.stats, updated: c.created, style: courseStyle(c),
   })),
   ...(data.value?.montages ?? []).map<Row>(m => ({
     type: 'montage', id: m.id, title: m.title, status: m.status, everPublished: !!m.published_at,
-    link: `/montage/${m.id}`, stats: null, updated: m.updated,
+    link: `/montage/${m.id}`, stats: null, updated: m.updated, style: themeStyle(m.themes[0] ?? m.title),
   })),
 ].sort((a, b) => b.updated.localeCompare(a.updated)));
 const rows = computed(() => allRows.value.filter(r => tab.value === 'all' || r.status === tab.value));
@@ -135,6 +124,23 @@ async function run(action: () => Promise<unknown>) {
 }
 
 const move = (row: Row, status: string) => run(() => (row.type === 'course' ? authored.setStatus(row.id, status) : montagesApi.setStatus(row.id, status)));
+
+/** What may be done with a content besides editing it, by its status. */
+function menuOf(row: Row): DsMenuItem[][] {
+  const { status } = row;
+  const online = status === 'public' || status === 'unlisted';
+  const item = (shown: boolean, label: string, icon: string, onSelect: () => void): DsMenuItem[] => (shown ? [{ label: t(label), icon, onSelect }] : []);
+  return [
+    [
+      ...(online && row.link ? [{ label: t('community.dashboard.view'), icon: 'i-ri-eye-line', to: localePath(row.link) }] : []),
+      ...item(row.everPublished && (status === 'draft' || status === 'archived'), 'community.dashboard.publishAgain', 'i-ri-upload-2-line', () => { void move(row, 'public'); }),
+      ...item(online, 'community.unpublish', 'i-ri-eye-off-line', () => { void move(row, 'draft'); }),
+      ...item(online || status === 'draft', 'community.dashboard.archive', 'i-ri-archive-line', () => { void move(row, 'archived'); }),
+      ...item(status === 'draft' || status === 'review' || status === 'removed', 'community.dashboard.note', 'i-ri-chat-1-line', () => { void showNote(row); }),
+    ],
+    item(status !== 'removed', 'community.delete', 'i-ri-delete-bin-line', () => { deleting.value = row; }),
+  ].filter(group => group.length);
+}
 
 async function confirmDelete() {
   const row = deleting.value;

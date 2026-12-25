@@ -1,7 +1,7 @@
 <template>
   <div v-if="user" class="w-full h-full overflow-y-auto">
-    <div class="max-w-5xl mx-auto p-4 sm:p-8">
-      <h1 class="text-2xl font-semibold mb-6">{{ $t('settings.title') }}</h1>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <DsHeading class="mb-6" :title="$t('settings.title')" />
 
       <div class="flex flex-col md:flex-row md:items-start gap-8">
         <DsTabs
@@ -15,17 +15,10 @@ v-model="tab" :items="tabs" :content="false" orientation="vertical" class="hidde
             <h2 class="text-xl font-semibold">{{ $t('settings.profile.title') }}</h2>
           </template>
           <div class="space-y-6">
-            <div class="flex items-start gap-3">
-              <widget-avatar-picker :user="user" :on-avatar-update="handleAvatarUpdate" :alt="user.username" />
-              <DsButton
-v-if="user.avatar" color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2"
-                @click="handleAvatarRemove">
-                {{ $t('settings.avatar.remove') }}
-              </DsButton>
-            </div>
             <DsForm
 ref="profileForm" :schema="profileSchema" :state="profileState" class="space-y-5"
               @submit="handleUpdateProfile">
+              <widget-face-editor v-model="face" />
               <DsField :label="$t('settings.profile.name')" name="name">
                 <DsInput
 v-model="profileState.name" :placeholder="$t('settings.profile.name_placeholder')" class="w-full"
@@ -43,7 +36,7 @@ v-model="profileState.name" :placeholder="$t('settings.profile.name_placeholder'
 v-model="profileState.bio" :placeholder="$t('settings.profile.bio_placeholder')" :rows="5"
                   :maxlength="BIO_MAX_LENGTH" class="w-full" size="xl" />
               </DsField>
-              <p class="text-sm text-gray-500">{{ $t('settings.profile.public_hint') }}</p>
+              <p class="text-sm text-muted">{{ $t('settings.profile.public_hint') }}</p>
               <DsButton type="submit" :loading="pendingProfile">{{ $t('settings.profile.save') }}</DsButton>
             </DsForm>
           </div>
@@ -62,7 +55,7 @@ v-model="profileState.bio" :placeholder="$t('settings.profile.bio_placeholder')"
               </DsTag>
             </div>
             <div v-if="!user.verified" class="flex flex-wrap items-center gap-3">
-              <p class="text-sm text-gray-500 max-w-md">
+              <p class="text-sm text-muted max-w-md">
                 {{ $t('header.verify.text', { email: user.email }) }}
               </p>
               <DsButton variant="outline" color="neutral" :loading="resending" @click="resend">
@@ -104,7 +97,7 @@ v-model="passwordState.newPassword" type="password" autocomplete="new-password" 
 v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-password"
                 class="w-full" size="xl" />
             </DsField>
-            <p class="text-sm text-gray-500">{{ $t('settings.password.oauth_hint') }}</p>
+            <p class="text-sm text-muted">{{ $t('settings.password.oauth_hint') }}</p>
             <DsButton type="submit" :loading="pendingPassword">{{ $t('settings.password.submit') }}</DsButton>
           </DsForm>
         </DsCard>
@@ -115,9 +108,9 @@ v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-pas
             <h2 class="text-xl font-semibold">{{ $t('settings.language.title') }}</h2>
           </template>
           <div class="space-y-4">
-            <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.language.text') }}</p>
+            <p class="text-muted">{{ $t('settings.language.text') }}</p>
             <DsRadioGroup
-:model-value="user.language" :items="languageItems" :disabled="pendingLanguage"
+:model-value="user.language ?? locale" :items="languageItems" :disabled="pendingLanguage"
               @update:model-value="handleLanguage" />
           </div>
         </DsCard>
@@ -128,7 +121,7 @@ v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-pas
             <h2 class="text-xl font-semibold">{{ $t('settings.data.title') }}</h2>
           </template>
           <div class="space-y-4">
-            <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.data.text') }}</p>
+            <p class="text-muted">{{ $t('settings.data.text') }}</p>
             <DsButton to="/api/me/export" external download icon="i-lucide-download">
               {{ $t('settings.data.download') }}
             </DsButton>
@@ -138,10 +131,10 @@ v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-pas
         <!-- Delete -->
         <DsCard v-if="tab === 'delete'">
           <template #header>
-            <h2 class="text-xl font-semibold text-red-500 dark:text-red-400">{{ $t('settings.delete.title') }}</h2>
+            <h2 class="text-xl font-semibold text-error-ink">{{ $t('settings.delete.title') }}</h2>
           </template>
           <div class="space-y-4">
-            <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.delete.text') }}</p>
+            <p class="text-muted">{{ $t('settings.delete.text') }}</p>
             <DsButton color="error" @click="isDeleteModalOpen = true">{{ $t('settings.delete.button') }}</DsButton>
           </div>
         </DsCard>
@@ -180,6 +173,7 @@ color="error" :disabled="deleteState.username !== user.username" :loading="pendi
 </template>
 
 <script setup lang="ts">
+import type { Face } from '#shared/types/school';
 import { z } from 'zod';
 import type { DsFormSubmitEvent, DsTabItem } from '~/utils/ds';
 
@@ -189,7 +183,7 @@ definePageMeta({
   name: 'settings',
 });
 
-const { t, setLocale } = useI18n();
+const { t, locale, setLocale } = useI18n();
 const user = useAuthUser();
 const { updateProfile, changePassword, requestEmailChange, deleteAccount, resendVerification } = useAuth();
 const { fieldErrors, message } = useAccountErrors();
@@ -232,42 +226,19 @@ const profileState = reactive({
   bio: user.value?.bio ?? '',
 });
 
+const face = ref<Face>(user.value?.face ?? defaultFace(user.value?.id ?? ''));
+
 async function handleUpdateProfile(event: DsFormSubmitEvent<z.output<typeof profileSchema>>) {
   profileForm.value?.clear();
   pendingProfile.value = true;
   try {
-    const body = new FormData();
-    body.append('name', event.data.name);
-    body.append('username', event.data.username);
-    body.append('bio', event.data.bio);
-    await updateProfile(body);
+    const { name, username, bio } = event.data;
+    await updateProfile({ name, username, bio, face: face.value });
     saved();
   } catch (error) {
     if (!showFieldErrors(profileForm.value, error)) failed(error);
   } finally {
     pendingProfile.value = false;
-  }
-}
-
-async function handleAvatarUpdate(file: File) {
-  try {
-    const body = new FormData();
-    body.append('avatar', file);
-    await updateProfile(body);
-    saved();
-  } catch (error) {
-    failed(error);
-  }
-}
-
-async function handleAvatarRemove() {
-  try {
-    const body = new FormData();
-    body.append('removeAvatar', 'true');
-    await updateProfile(body);
-    saved();
-  } catch (error) {
-    failed(error);
   }
 }
 
@@ -348,9 +319,7 @@ async function handleLanguage(value: unknown) {
   if (value !== 'en' && value !== 'fr') return;
   pendingLanguage.value = true;
   try {
-    const body = new FormData();
-    body.append('language', value);
-    await updateProfile(body);
+    await updateProfile({ language: value });
     // The interface follows the account; this also moves the URL to the matching prefix.
     await setLocale(value);
   } catch (error) {

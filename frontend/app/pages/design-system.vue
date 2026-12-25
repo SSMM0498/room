@@ -14,6 +14,11 @@
       </header>
 
       <section>
+        <h2 class="ds-h2">Logo</h2>
+        <p class="text-5xl font-bold"><LayoutLogo /></p>
+      </section>
+
+      <section>
         <h2 class="ds-h2">Colours</h2>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
           <div v-for="s in SWATCHES" :key="s" class="flex flex-col gap-2">
@@ -36,6 +41,11 @@
       </section>
 
       <section>
+        <h2 class="ds-h2">Course card colours</h2>
+        <CatalogColorPicker v-model="cardColor" fallback="peach" />
+      </section>
+
+      <section>
         <h2 class="ds-h2">Typography, radii and shadows</h2>
         <div class="flex flex-col gap-3 rounded-card bg-default shadow-card p-7">
           <p class="text-5xl font-extrabold tracking-tight">Display</p>
@@ -43,6 +53,20 @@
           <p class="text-xl font-bold">Heading 2</p>
           <p class="text-base">Body: build electronics by doing.</p>
           <p class="text-sm text-muted">Small and muted: 25 min</p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="ds-h2">Page headings, empty lists and page banner</h2>
+        <div class="flex flex-col gap-6 rounded-card bg-default shadow-card p-7">
+          <DsHeading title="My contents" subtitle="A page title, with its actions"><DsButton icon="i-ri-add-line">New</DsButton></DsHeading>
+          <DsHeading :level="2" title="Section title" />
+          <DsEmpty text="Nothing here yet."><DsButton>Browse the catalog</DsButton></DsEmpty>
+          <CatalogBanner class="rounded-card" title="Read a temperature sensor" :themes="samples[1]!.themes">
+            <template #label><DsTag class="bg-white text-ink" icon="i-ri-time-line">22 min</DsTag></template>
+            <template #author>rOOm courses</template>
+            <DsButton size="lg" icon="i-ri-play-line">Watch</DsButton>
+          </CatalogBanner>
         </div>
       </section>
 
@@ -128,8 +152,11 @@
           <DsTabs :items="TABS" :content="false" variant="link" />
           <DsPagination v-model:page="page" :total="90" :items-per-page="10" />
           <DsProgress :model-value="page * 11" />
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <DsAvatar v-for="size in AVATAR_SIZES" :key="size" :size="size" alt="rOOm" />
+            <DsAvatar v-for="eyes in FACE_EYES" :key="eyes" :face="{ color: 'sky', eyes, mouth: 'flat' }" class="size-12" />
+            <DsAvatar v-for="mouth in FACE_MOUTHS" :key="mouth" :face="{ color: 'mint', eyes: 'open', mouth }" class="size-12" />
+            <DsAvatar alt="rOOm" alive size="3xl" />
             <DsSkeleton class="h-12 w-48" />
           </div>
           <DsSeparator label="or" />
@@ -153,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CourseCard, Theme } from '#shared/types/school';
+import { FACE_EYES, FACE_MOUTHS, type CourseCard, type CourseColor, type Theme } from '#shared/types/school';
 import type { DsMenuItem } from '~/utils/ds';
 
 definePageMeta({ layout: false });
@@ -175,6 +202,7 @@ const VISIBILITY_ITEMS = [
 
 const toast = useToast();
 const chip = ref('All');
+const cardColor = ref<CourseColor | null>(null);
 const modal = ref(false);
 const page = ref(3);
 const form = reactive({
@@ -187,13 +215,13 @@ const menu: DsMenuItem[][] = [
 ];
 
 const theme = (slug: string, name: string): Theme => ({ id: slug, slug, name, name_fr: name });
-const author = { id: 'u1', username: 'room', name: 'rOOm courses', avatar: null, bio: '' };
+const author = { id: 'u1', username: 'room', name: 'rOOm courses', face: defaultFace('room'), bio: '' };
 
 function make(over: Partial<CourseCard>): CourseCard {
   return {
     id: Math.random().toString(36).slice(2), slug: 'demo', title: 'Course', description: '',
     kind: 'course', type: 'single', access: 'free', status: 'public', level: 'beginner',
-    language: 'en', board: 'uno', themes: [], duration: 900000, author, thumbnail: null,
+    language: 'en', board: 'uno', themes: [], duration: 900000, author, color: null,
     featured: false, published_at: '2023-05-20', created: '2023-05-20',
     stats: { learners: 1200, completed: 0, useful: 0, notUseful: 0 }, ...over,
   };

@@ -1,11 +1,10 @@
 /**
- * Serves the public pictures of the school: avatars and course thumbnails.
+ * Serves the public pictures of the school: the thumbnails of the courses.
  *
  * Recordings and voices are not served here: their routes check who may read
  * them (/api/courses/:id/recording and /audio).
  */
 const PUBLIC_FILES: Record<string, string[]> = {
-  users: ['avatar'],
   courses: ['thumbnail'],
 };
 

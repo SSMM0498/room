@@ -15,8 +15,8 @@ v-else-if="invalid" color="error" icon="i-lucide-circle-alert"
 
         <template v-else>
           <div class="text-center">
-            <h1 class="text-3xl font-semibold text-black dark:text-white">{{ $t('auth.reset.title') }}</h1>
-            <p class="mt-3 text-sm text-gray-500 dark:text-gray-300">{{ $t('auth.reset.text') }}</p>
+            <h1 class="text-3xl font-semibold text-default">{{ $t('auth.reset.title') }}</h1>
+            <p class="mt-3 text-sm text-muted">{{ $t('auth.reset.text') }}</p>
           </div>
           <DsForm ref="form" :schema="schema" :state="state" class="mt-8 space-y-6" @submit="onSubmit">
             <DsField :label="$t('settings.password.new')" required name="password">

@@ -18,6 +18,7 @@ export const useAuth = () => {
   /** Signs in with an e-mail or a username; the UI follows the language saved on the account. */
   const login = async (credentials: { identity: string; password: string }) => {
     const response = await $fetch<AuthResponse>('/api/auth/login', { method: 'POST', body: credentials });
+    announceArrival();
     setUser(response.user);
     return response.user;
   };
@@ -28,6 +29,7 @@ export const useAuth = () => {
       method: 'POST',
       body: { ...details, language: locale.value },
     });
+    announceArrival();
     setUser(response.user);
     return response.user;
   };
@@ -61,8 +63,7 @@ export const useAuth = () => {
     }
   };
 
-  /** Sends name / username / bio / language / avatar (FormData). */
-  const updateProfile = async (data: FormData) => {
+  const updateProfile = async (data: Partial<Pick<SessionUser, 'name' | 'username' | 'bio' | 'language' | 'face'>>) => {
     const response = await $fetch<AuthResponse>('/api/auth/profile', { method: 'PATCH', body: data });
     setUser(response.user);
     return response.user;
@@ -86,9 +87,9 @@ export const useAuth = () => {
     await navigateTo('/');
   };
 
-  /** Moves the UI to the account's language, unless it already is. */
+  /** Moves the UI to the account's language, if it chose one and the UI is in another. */
   const followAccountLanguage = async (user: SessionUser | null) => {
-    if (user && user.language !== locale.value) await setLocale(user.language);
+    if (user?.language && user.language !== locale.value) await setLocale(user.language);
   };
 
   return {

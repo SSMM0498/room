@@ -2,9 +2,9 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 import type { H3Event } from 'h3';
 import type {
-  CourseCard, CourseKind, ContentStatus, MontageCard, PathCard, PublicUser, SessionUser, Theme,
+  CourseCard, CourseColor, CourseKind, ContentStatus, MontageCard, PathCard, PublicUser, SessionUser, Theme,
 } from '#shared/types/school';
-import { COMMUNITY_DAILY_LIMIT } from '#shared/types/school';
+import { COMMUNITY_DAILY_LIMIT, COURSE_COLORS } from '#shared/types/school';
 
 /**
  * The rules of the school, applied on the server.
@@ -98,12 +98,12 @@ export function fileUrl(record: RecordModel, field: string, thumb?: string): str
 }
 
 export function toPublicUser(user: RecordModel | undefined | null): PublicUser {
-  if (!user) return { id: '', username: 'deleted', name: '', avatar: null, bio: '' };
+  if (!user) return { id: '', username: 'deleted', name: '', face: { color: 'slate', eyes: 'calm', mouth: 'flat' }, bio: '' };
   return {
     id: user.id,
     username: user.username ?? '',
     name: user.name ?? '',
-    avatar: fileUrl(user, 'avatar', '100x100'),
+    face: toFace(user.face) ?? defaultFace(user.id),
     bio: user.bio ?? '',
   };
 }
@@ -114,7 +114,7 @@ export function toSessionUser(user: RecordModel): SessionUser {
     email: user.email,
     verified: !!user.verified,
     role: user.role === 'admin' ? 'admin' : 'learner',
-    language: user.language === 'fr' ? 'fr' : 'en',
+    language: user.language === 'fr' || user.language === 'en' ? user.language : null,
     created: user.created,
   };
 }
@@ -151,6 +151,9 @@ export async function courseStats(pb: PocketBase, courseIds: string[]): Promise<
   return stats;
 }
 
+/** A colour of the cards, or null for anything else. */
+export const toCourseColor = (value: unknown): CourseColor | null => COURSE_COLORS.find(color => color === value) ?? null;
+
 /** Expects the record expanded with `author,themes`. */
 export function toCourseCard(course: RecordModel, stats?: CourseStats): CourseCard {
   return {
@@ -168,7 +171,7 @@ export function toCourseCard(course: RecordModel, stats?: CourseStats): CourseCa
     themes: (course.expand?.themes ?? []).map(toTheme),
     duration: course.duration ?? 0,
     author: toPublicUser(course.expand?.author),
-    thumbnail: fileUrl(course, 'thumbnail', '640x360'),
+    color: toCourseColor(course.color),
     featured: !!course.featured,
     published_at: course.published_at || null,
     created: course.created,

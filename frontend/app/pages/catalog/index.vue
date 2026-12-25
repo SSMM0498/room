@@ -5,7 +5,7 @@
        then the themes with only their matching courses. -->
   <div class="catalog-page">
     <CatalogFilterPanel />
-    <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections }">
+    <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections, 'has-pinned': sections?.featured.length && !openColumnId }">
       <template v-if="pending && !sections">
         <section v-for="n in 4" :key="n" class="board-col-skeleton">
           <DsSkeleton class="h-8 w-40 mb-2" />
@@ -25,6 +25,7 @@
         <CatalogBoardColumn
           v-if="sections.featured.length"
           :id="CATALOG_FEATURED_ID"
+          pinned
           :title="$t('catalog.sections.featured')"
           :courses="sections.featured"
         />
@@ -78,7 +79,7 @@ const toast = useToast();
 useHead({ title: () => t('catalog.title') });
 
 const { filters, search, activeCount } = useCourseFilters();
-const { close } = useCatalogBoard();
+const { openColumnId, close } = useCatalogBoard();
 const tags = useCatalogTags();
 const board = useTemplateRef<HTMLElement>('board');
 
@@ -150,6 +151,10 @@ const hasAnything = computed(() =>
      the trackpad/shift-wheel move between columns; each column keeps its own. */
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+/* A tag of the header brings its column beside the pinned one, not under it. */
+@media (min-width: 768px) {
+  .catalog-board.has-pinned { scroll-padding-left: clamp(300px, 27.5vw, 440px); }
 }
 .catalog-board::-webkit-scrollbar {
   display: none;

@@ -41,7 +41,7 @@
       "themes": "Thèmes",
       "themesHint": "Cinq au plus",
       "prerequisites": "Prérequis",
-      "thumbnail": "Vignette"
+      "color": "Couleur de la carte"
     },
     "themes": {
       "none": "Aucun thème pour l'instant."
@@ -91,7 +91,7 @@
       "create": "Créer le brouillon",
       "saveNext": "Enregistrer et continuer",
       "montageText": "Le montage de départ est le circuit avec lequel vos apprenants commencent. Construisez-le dans l'atelier, puis lancez l'enregistrement à partir de lui. L'enregistrement, ses chapitres et ses points de contrôle se font là-bas et sont envoyés depuis là-bas.",
-      "recordingText": "Enregistrez votre séance dans l'atelier, avec votre voix. À l'arrêt, l'atelier envoie l'enregistrement à ce brouillon.",
+      "recordingText": "Enregistrez votre séance dans l'atelier, avec votre voix. Quand vous la gardez, elle est envoyée à ce brouillon : il ne reste qu'à la relire.",
       "checkpointsText": "Les points de contrôle sont les moments où l'apprenant compare son circuit ou son code au vôtre. Ajoutez-les pendant l'enregistrement, ou après, dans l'atelier.",
       "openWorkshop": "Ouvrir l'atelier",
       "refresh": "Actualiser",
@@ -110,7 +110,9 @@
       "toDashboard": "Mes contenus",
       "officialText": "C'est un cours du catalogue officiel. Le publier le fait apparaître dans le catalogue.",
       "officialPublish": "Publier dans le catalogue",
-      "submit": "Soumettre"
+      "submit": "Soumettre",
+      "preview": "Aperçu de la carte",
+      "untitled": "Titre du tutoriel"
     },
     "dashboard": {
       "title": "Mes contenus",
@@ -154,7 +156,8 @@
       "compileErrors": "Le programme ne compile pas. Corrigez ces erreurs dans l'atelier d'abord.",
       "noParts": "Ajoutez au moins un composant en plus de la carte.",
       "deleteTitle": "Supprimer ce montage ?",
-      "deleteText": "« {title} » sera supprimé définitivement."
+      "deleteText": "« {title} » sera supprimé définitivement.",
+      "openShort": "Ouvrir"
     },
     "montagePage": {
       "title": "Montage",
@@ -166,6 +169,19 @@
       "copy": "Copier dans mes montages",
       "copyNeedsAccount": "Connectez-vous pour copier",
       "report": "Signaler"
+    },
+    "more": "Autres actions",
+    "colors": {
+      "peach": "Pêche",
+      "yellow": "Jaune",
+      "lime": "Citron vert",
+      "mint": "Menthe",
+      "teal": "Turquoise",
+      "sky": "Bleu ciel",
+      "violet": "Violet",
+      "pink": "Rose",
+      "rose": "Corail",
+      "slate": "Ardoise"
     }
   },
   "admin": {

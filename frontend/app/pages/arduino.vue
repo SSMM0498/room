@@ -2,7 +2,7 @@
   <div class="h-screen w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
     <!-- Tablet / Mobile Notice (Spec: desktop >= 1024px) -->
     <div class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
-      <Icon name="i-heroicons-computer-desktop" class="size-12 text-violet-600 mb-3" />
+      <Icon name="i-heroicons-computer-desktop" class="size-12 text-primary mb-3" />
       <h1 class="text-lg font-bold mb-2">
         {{ uiLocale === 'fr' ? 'Atelier conçu pour ordinateur' : 'Desktop Browser Required' }}
       </h1>
@@ -19,15 +19,10 @@
     <!-- Top Toolbar (reusing rOOm IDE header conventions) -->
     <header class="h-11 shrink-0 flex items-center justify-between gap-2 px-3 whitespace-nowrap border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
       <div class="flex items-center gap-3">
-        <NuxtLink :to="localePath('/')" class="font-bold text-lg tracking-tight">
-          room_
-        </NuxtLink>
-        <span
-          v-if="course.mode !== 'recording'"
-          class="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 font-medium"
-        >
-          Arduino Uno MVP
-        </span>
+        <!-- No way out during a recording: it would be lost. -->
+        <div class="font-bold text-lg tracking-tight">
+          <LayoutLogo :to="course.mode === 'recording' ? undefined : localePath('/')" :trail="trail" />
+        </div>
 
         <!-- Recording in progress: the clock, pause, chapters, end -->
         <div
@@ -74,14 +69,15 @@
           </DsButton>
         </div>
 
-        <!-- A course is open: its name takes the place of the montage tools -->
-        <span
-          v-if="course.mode === 'watch' || course.mode === 'try'"
-          class="flex items-center gap-1.5 text-xs font-medium max-w-64 truncate"
-        >
-          <Icon name="i-heroicons-academic-cap" class="size-4 text-violet-600 shrink-0" />
-          <span class="truncate">{{ course.courseTitle || (uiLocale === 'fr' ? 'Cours' : 'Course') }}</span>
+        <span v-if="course.uploadProgress !== null" class="text-xs text-muted" data-testid="course-sending">
+          {{ uiLocale === 'fr' ? 'Envoi' : 'Sending' }} {{ Math.round(course.uploadProgress * 100) }} %
         </span>
+        <DsButton
+          v-else-if="openedRemoteId" size="xs" icon="i-ri-arrow-right-line" data-testid="course-finish-publication"
+          :to="localePath({ path: '/publish', query: { id: openedRemoteId } })"
+        >
+          {{ uiLocale === 'fr' ? 'Terminer la publication' : 'Finish publishing' }}
+        </DsButton>
 
         <!-- Courses: record, replay -->
         <DsButton
@@ -227,7 +223,14 @@
     </header>
 
     <!-- Main 3-column Studio Workspace -->
-    <div class="flex-1 flex min-h-0 overflow-hidden relative">
+    <div
+      ref="workspaceRef"
+      class="flex-1 flex min-h-0 overflow-hidden relative"
+      @pointermove.passive="reportPointer"
+      @dragover.passive="reportPointer"
+      @pointerleave="course.onPointer(null)"
+    >
+      <arduino-ghost-pointer v-if="course.mode === 'watch'" :pointer="course.ghostPointer" :container="workspaceRef" />
       <!-- A course is replayed: the workshop shows it and cannot be changed. A click is play / pause. -->
       <div
         v-if="course.mode === 'watch'"
@@ -257,7 +260,7 @@
       </div>
 
       <!-- Left Component Palette -->
-      <aside class="w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
+      <aside data-pointer="palette" class="w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
         <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-500">
           {{ uiLocale === 'fr' ? 'Composants' : 'Components' }}
         </div>
@@ -279,8 +282,9 @@
                 v-for="item in group.items"
                 :key="item.type"
                 draggable="true"
+                :data-pointer="`part:${item.type}`"
                 :disabled="isRunning"
-                class="w-full text-left px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/30 transition-colors flex items-center justify-between gap-2 text-xs cursor-grab disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full text-left px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-primary/50 hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 text-xs cursor-grab disabled:opacity-50 disabled:cursor-not-allowed"
                 @dragstart="onPaletteDragStart($event, item.type)"
                 @dragend="draggingPaletteType = null"
                 @click="addPartAtDefault(item.type)"
@@ -322,7 +326,7 @@
           :pin-overload="simSnap.pinOverload"
           :problems="allProblems"
           :locale="uiLocale"
-          :ghost-pointer="course.mode === 'watch' ? course.ghostPointer : null"
+          :ghost-pointer="course.mode === 'watch' && !course.ghostPointer?.on ? course.ghostPointer : null"
           :pressed-parts="course.mode === 'watch' ? course.pressedParts : null"
           @view-change="course.onViewChange"
           @pointer-world="course.onPointer"
@@ -389,7 +393,7 @@
           class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none"
           data-testid="course-preview-end"
         >
-          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-violet-300 dark:border-violet-800 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
+          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-primary/50 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
             <p class="font-semibold text-sm">{{ uiLocale === 'fr' ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
             <p class="text-gray-500">
               {{ uiLocale === 'fr'
@@ -400,9 +404,22 @@
         </div>
       </main>
 
+      <!-- The comments of the course, over the editor, without leaving the player -->
+      <aside
+        v-if="showComments && course.publishedId"
+        class="absolute inset-y-0 right-0 z-50 w-[460px] xl:w-[520px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
+        data-testid="course-comments-panel"
+      >
+        <DsButton
+          class="absolute top-4 right-4 size-9" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid"
+          :aria-label="uiLocale === 'fr' ? 'Fermer les commentaires' : 'Close the comments'" @click="showComments = false"
+        />
+        <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
+      </aside>
+
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
       <section class="w-[460px] xl:w-[520px] shrink-0 border-l border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
-        <div class="flex-[60] min-h-0 flex flex-col">
+        <div data-pointer="code" class="flex-[60] min-h-0 flex flex-col">
           <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
           <div class="h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
             <DsButton
@@ -458,7 +475,7 @@
             @top-line="course.onCodeTopLine"
           />
         </div>
-        <div class="flex-[40] min-h-0">
+        <div data-pointer="bottom" class="flex-[40] min-h-0">
           <arduino-bottom-panel
             v-model:active-tab="bottomTab"
             :problems="allProblems"
@@ -494,6 +511,8 @@
       :try-at="course.tryAt"
       :checkpoints="course.checkpointMarkers"
       :preview-until="course.previewUntil"
+      :has-comments="course.publishedId !== null"
+      @comments="toggleComments"
       :locale="uiLocale"
       @toggle="course.togglePlay()"
       @seek="course.seek"
@@ -574,7 +593,7 @@
                   <input
                     :value="saved.title"
                     maxlength="80"
-                    class="flex-1 min-w-0 bg-transparent font-medium border-b border-transparent focus:border-violet-500 outline-none"
+                    class="flex-1 min-w-0 bg-transparent font-medium border-b border-transparent focus:border-primary outline-none"
                     :aria-label="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
                     @change="course.renameCourse(saved.id, ($event.target as HTMLInputElement).value)"
                   >
@@ -603,7 +622,7 @@
                   <NuxtLink
                     v-if="saved.remote"
                     :to="localePath({ path: '/publish', query: { id: saved.remote.courseId } })"
-                    class="text-violet-600 hover:underline ml-auto"
+                    class="text-primary hover:underline ml-auto"
                     @click="showCourses = false"
                   >
                     {{ uiLocale === 'fr' ? 'Voir la publication' : 'See the publication' }}
@@ -631,6 +650,7 @@
                       class="flex-1 min-w-0 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900"
                       :aria-label="uiLocale === 'fr' ? 'Cours rOOm à alimenter' : 'rOOm course to fill'"
                     >
+                      <option v-if="canCreate" value="new">{{ uiLocale === 'fr' ? 'Nouveau cours (brouillon)' : 'New course (draft)' }}</option>
                       <option v-for="mine in myCourses" :key="mine.id" :value="mine.id">{{ mine.title }}</option>
                     </select>
                     <DsButton size="xs" :loading="publishState === 'sending'" icon="i-heroicons-cloud-arrow-up" @click="confirmPublish">
@@ -676,10 +696,18 @@
               <DsInput v-model="pendingChapterTitles[index]" size="xs" class="flex-1" />
             </div>
           </div>
+          <label v-if="myCourses.length || canCreate" class="block space-y-1">
+            <span class="font-semibold">{{ uiLocale === 'fr' ? 'Relier au cours' : 'Link to the course' }}</span>
+            <DsSelect v-model="pendingTarget" :items="targetItems" size="sm" class="w-full" data-testid="course-save-target" />
+          </label>
           <p class="text-gray-500">
-            {{ uiLocale === 'fr'
-              ? 'Il est gardé dans ce navigateur et s’ouvre aussitôt, pour que vous le relisiez avant de le publier.'
-              : 'It is kept in this browser and opens right away, so you can review it before publishing.' }}
+            {{ pendingTarget === 'none'
+              ? (uiLocale === 'fr'
+                ? 'Il est gardé seulement dans ce navigateur et s’ouvre aussitôt, pour que vous le relisiez.'
+                : 'It is kept in this browser only and opens right away, so you can review it.')
+              : (uiLocale === 'fr'
+                ? 'Il est envoyé à ce cours et s’ouvre aussitôt, pour que vous le relisiez. Rien n’est mis en ligne sans vous, sauf si ce cours est déjà publié.'
+                : 'It is sent to this course and opens right away, so you can review it. Nothing goes online without you, unless this course is already published.') }}
           </p>
           <div class="flex justify-end gap-2">
             <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.discardPending()">
@@ -711,7 +739,7 @@
             {{ uiLocale === 'fr' ? 'Aucune action enregistrée.' : 'No actions recorded yet.' }}
           </div>
           <div v-for="(entry, i) in actionLog" :key="i" class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800">
-            <span class="text-violet-600 dark:text-violet-400">[{{ entry.t }}ms]</span>
+            <span class="text-primary ">[{{ entry.t }}ms]</span>
             <span class="font-semibold mx-1">{{ entry.act }}</span>
             <span class="text-gray-500">{{ JSON.stringify(entry.p) }}</span>
           </div>
@@ -764,7 +792,7 @@
               :key="s.id"
               class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 text-xs"
             >
-              <button class="flex-1 text-left truncate hover:text-violet-600" @click="loadSavedMontage(s.id); showSaveModal = false">
+              <button class="flex-1 text-left truncate hover:text-primary" @click="loadSavedMontage(s.id); showSaveModal = false">
                 {{ s.name }}
               </button>
               <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" :title="uiLocale === 'fr' ? 'Charger' : 'Load'" @click="loadSavedMontage(s.id); showSaveModal = false" />
@@ -844,7 +872,6 @@ import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
-import type { AuthorContents } from '#shared/types/school';
 
 definePageMeta({
   layout: false,
@@ -1022,6 +1049,28 @@ const activeCheckpointState = computed(() =>
   course.checkpointMarkers.find(marker => marker.id === course.activeCheckpoint?.id)?.state ?? 'open');
 
 const showCourses = ref(false);
+const showComments = ref(false);
+const workspaceRef = ref<HTMLElement | null>(null);
+/** The path after the logo: the workshop, then the course open. */
+const trail = computed(() => {
+  if (course.mode === 'recording') return [];
+  const workshop = { label: uiLocale.value === 'fr' ? 'atelier' : 'workshop' };
+  return course.mode === 'edit' ? [workshop] : [workshop, { label: course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course') }];
+});
+/** The pointer outside the workbench, for the recording: on which element, and where in it. */
+function reportPointer(ev: PointerEvent | DragEvent) {
+  if (course.mode !== 'recording') return;
+  const target = (ev.target as Element | null)?.closest<HTMLElement>('[data-pointer]');
+  if (!target) return;
+  const box = target.getBoundingClientRect();
+  course.onPointer({ x: ev.clientX - box.left, y: ev.clientY - box.top, on: target.dataset.pointer });
+}
+/** Opening the comments pauses the course: one does not write and watch at once. */
+function toggleComments() {
+  showComments.value = !showComments.value;
+  if (showComments.value && course.status === 'playing') course.togglePlay();
+}
+watch(() => course.publishedId, () => { showComments.value = false; });
 const courseFileInput = ref<HTMLInputElement | null>(null);
 const pendingTitle = ref('');
 const pendingChapterTitles = ref<string[]>([]);
@@ -1029,13 +1078,41 @@ const publishFor = ref<string | null>(null);
 const publishState = ref<'loading' | 'signed-out' | 'empty' | 'ready' | 'sending'>('loading');
 const publishTarget = ref('');
 const myCourses = ref<Array<{ id: string; title: string }>>([]);
+/** Where a finished recording goes: a course of the author, "new" for a draft made on the spot, or "none". */
+const pendingTarget = ref('none');
+const account = useAuthUser();
+const authorApi = useAuthorContents();
+const canCreate = computed(() => !!account.value?.verified);
+const targetItems = computed(() => [
+  ...(canCreate.value ? [{ value: 'new', label: uiLocale.value === 'fr' ? 'Nouveau cours (brouillon)' : 'New course (draft)' }] : []),
+  ...myCourses.value.map(mine => ({ value: mine.id, label: mine.title })),
+  { value: 'none', label: uiLocale.value === 'fr' ? 'Aucun : garder dans ce navigateur' : 'None: keep in this browser' },
+]);
+/** The course of the school the open recording was sent to. */
+const openedRemoteId = computed(() => course.courses.find(saved => saved.id === course.localId)?.remote?.courseId ?? null);
+/** Drafts made for a recording, so that sending again after a failure does not make a second one. */
+const draftsMade = new Map<string, string>();
 
 watch(() => course.pending, (pending) => {
   if (!pending) return;
   const day = new Date().toLocaleDateString(uiLocale.value === 'fr' ? 'fr-FR' : 'en-US');
   pendingTitle.value = uiLocale.value === 'fr' ? `Cours du ${day}` : `Course of ${day}`;
   pendingChapterTitles.value = pending.recording.chapters.map(chapter => chapter.title);
+  pendingTarget.value = 'none';
+  void loadMyCourses().then(() => {
+    // Opened from the page of a draft: the recording is for it, and takes its name.
+    const wanted = myCourses.value.find(mine => mine.id === route.query.record);
+    if (wanted) pendingTitle.value = wanted.title;
+    pendingTarget.value = wanted?.id ?? (canCreate.value ? 'new' : 'none');
+  }).catch(() => { /* signed out: the recording stays in this browser */ });
 });
+
+/** The courses the author may still change: not withdrawn by the administration. */
+async function loadMyCourses() {
+  myCourses.value = [];
+  const contents = await authorApi.contents();
+  myCourses.value = contents.courses.filter(item => item.status !== 'removed').map(item => ({ id: item.id, title: item.title }));
+}
 
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -1062,7 +1139,9 @@ function onCourseFileChosen(event: Event) {
 }
 
 async function confirmSaveCourse() {
-  await course.savePending(pendingTitle.value, pendingChapterTitles.value);
+  const target = pendingTarget.value;
+  const id = await course.savePending(pendingTitle.value, pendingChapterTitles.value);
+  if (id && target !== 'none') await sendRecording(id, target);
 }
 
 /** Lists the rOOm courses the author may attach the recording to. */
@@ -1074,18 +1153,14 @@ async function openPublish(id: string) {
   publishFor.value = id;
   publishState.value = 'loading';
   try {
-    const contents = await $fetch<AuthorContents>('/api/me/contents');
-    // Only courses the author may still change: not withdrawn by the administration.
-    myCourses.value = contents.courses
-      .filter(item => item.status !== 'removed')
-      .map(item => ({ id: item.id, title: item.title }));
+    await loadMyCourses();
     const recordFor = typeof route.query.record === 'string' ? route.query.record : '';
     if (recordFor && !myCourses.value.some(item => item.id === recordFor)) throw new Error('not yours');
     const already = course.courses.find(saved => saved.id === id)?.remote?.courseId;
     publishTarget.value = myCourses.value.find(mine => mine.id === already)?.id
-      ?? myCourses.value.find(mine => mine.id === route.query.record)?.id
-      ?? myCourses.value[0]?.id ?? '';
-    publishState.value = myCourses.value.length > 0 ? 'ready' : 'empty';
+      ?? myCourses.value.find(mine => mine.id === recordFor)?.id
+      ?? (canCreate.value ? 'new' : myCourses.value[0]?.id ?? '');
+    publishState.value = publishTarget.value ? 'ready' : 'empty';
   } catch {
     publishState.value = 'signed-out';
   }
@@ -1094,24 +1169,44 @@ async function openPublish(id: string) {
 async function confirmPublish() {
   if (!publishFor.value || !publishTarget.value) return;
   publishState.value = 'sending';
-  const done = await course.publishCourse(publishFor.value, publishTarget.value);
+  const done = await sendRecording(publishFor.value, publishTarget.value);
   publishState.value = 'ready';
   if (done) publishFor.value = null;
-  toast.add(done
-    ? {
-        title: uiLocale.value === 'fr' ? 'Cours publié' : 'Course published',
-        description: uiLocale.value === 'fr'
-          ? 'Le serveur l’a confirmé. La copie de ce navigateur est conservée. Terminez la publication dans « Publier ».'
-          : 'The server confirmed it. The copy in this browser is kept. Finish publishing in “Publish”.',
-        color: 'success',
+}
+
+/** Sends a recording of this browser to a course of the author, made first when the target is "new". */
+async function sendRecording(id: string, target: string): Promise<boolean> {
+  const fr = uiLocale.value === 'fr';
+  let courseId = target;
+  try {
+    if (target === 'new') {
+      courseId = draftsMade.get(id) ?? '';
+      if (!courseId) {
+        const title = course.courses.find(saved => saved.id === id)?.title ?? pendingTitle.value;
+        courseId = (await authorApi.create({ kind: 'tutorial', title })).id;
+        draftsMade.set(id, courseId);
       }
-    : {
-        title: uiLocale.value === 'fr' ? 'Publication impossible' : 'Publishing failed',
-        description: uiLocale.value === 'fr'
-          ? 'L’enregistrement reste dans ce navigateur : réessayez plus tard.'
-          : 'The recording stays in this browser: retry later.',
-        color: 'error',
-      });
+    }
+    if (!await course.publishCourse(id, courseId)) throw new Error('not sent');
+  } catch (error) {
+    console.error('[Arduino Course] Could not link the recording', error);
+    toast.add({
+      title: fr ? 'Envoi impossible' : 'Could not send',
+      description: fr
+        ? 'L’enregistrement reste dans ce navigateur. Pour réessayer : « Cours », puis « Publier ».'
+        : 'The recording stays in this browser. To retry: “Courses”, then “Publish”.',
+      color: 'error',
+    });
+    return false;
+  }
+  const to = localePath({ path: '/publish', query: { id: courseId } });
+  toast.add({
+    title: fr ? 'Enregistrement relié au cours' : 'Recording linked to the course',
+    description: fr ? 'Relisez-le, puis terminez la publication.' : 'Review it, then finish publishing.',
+    color: 'success',
+    actions: [{ label: fr ? 'Terminer la publication' : 'Finish publishing', onClick: () => { void navigateTo(to); } }],
+  });
+  return true;
 }
 
 /** Copies an attempt into the saved montages, where it lives on without the course. */

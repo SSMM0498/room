@@ -1,4 +1,4 @@
-import type { Theme } from '#shared/types/school';
+import type { CourseCard, CourseColor, Theme } from '#shared/types/school';
 
 /** "45 s", "12 min", "1 h 05": durations of the catalog are in milliseconds. */
 export function formatDuration(ms: number): string {
@@ -59,4 +59,25 @@ export function themeStyle(seed: string | { slug?: string; name?: string } | nul
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return THEME_STYLE_LIST[h % THEME_STYLE_LIST.length]!;
+}
+
+/** The colours an author may give to a course card: those of the themes, and four more.
+ *  Written in full: Tailwind only keeps the variables it finds in the sources. */
+export const COURSE_COLOR_STYLES: Record<CourseColor, Pick<ThemeStyle, 'bg' | 'ink'>> = {
+  peach: { bg: 'var(--color-theme-leds)', ink: 'var(--color-theme-leds-ink)' },
+  yellow: { bg: 'var(--color-theme-sound)', ink: 'var(--color-theme-sound-ink)' },
+  lime: { bg: 'var(--color-theme-lime)', ink: 'var(--color-theme-lime-ink)' },
+  mint: { bg: 'var(--color-theme-sensors)', ink: 'var(--color-theme-sensors-ink)' },
+  teal: { bg: 'var(--color-theme-teal)', ink: 'var(--color-theme-teal-ink)' },
+  sky: { bg: 'var(--color-theme-motors)', ink: 'var(--color-theme-motors-ink)' },
+  violet: { bg: 'var(--color-theme-robotics)', ink: 'var(--color-theme-robotics-ink)' },
+  pink: { bg: 'var(--color-theme-pink)', ink: 'var(--color-theme-pink-ink)' },
+  rose: { bg: 'var(--color-theme-rose)', ink: 'var(--color-theme-rose-ink)' },
+  slate: { bg: 'var(--color-theme-displays)', ink: 'var(--color-theme-displays-ink)' },
+};
+
+/** Colours and glyph of a course: the glyph of its first theme, and the colour its author chose or that of the theme. */
+export function courseStyle(course: Pick<CourseCard, 'color' | 'themes' | 'title'>): ThemeStyle {
+  const style = themeStyle(course.themes[0] ?? course.title);
+  return course.color ? { ...style, ...COURSE_COLOR_STYLES[course.color] } : style;
 }

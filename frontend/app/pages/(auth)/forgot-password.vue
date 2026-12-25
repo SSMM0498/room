@@ -4,8 +4,8 @@
       <div class="flex-1">
         <template v-if="!sent">
           <div class="text-center">
-            <h1 class="text-3xl font-semibold text-black dark:text-white">{{ $t('auth.forgot.title') }}</h1>
-            <p class="mt-3 text-sm text-gray-500 dark:text-gray-300">{{ $t('auth.forgot.text') }}</p>
+            <h1 class="text-3xl font-semibold text-default">{{ $t('auth.forgot.title') }}</h1>
+            <p class="mt-3 text-sm text-muted">{{ $t('auth.forgot.text') }}</p>
           </div>
 
           <div class="mt-8">
@@ -27,7 +27,7 @@ v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete=
 v-else color="success" icon="i-lucide-mail-check" :title="$t('auth.forgot.sent_title')"
           :description="$t('auth.forgot.sent_text')" />
 
-        <p class="mt-6 text-center text-sm text-gray-500">
+        <p class="mt-6 text-center text-sm text-muted">
           {{ $t('auth.forgot.remember') }}
           <NuxtLink :to="localePath('/login')" class="font-semibold text-primary hover:underline">{{ $t('header.sign_in') }}</NuxtLink>
         </p>

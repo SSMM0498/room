@@ -3,6 +3,7 @@ import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, init
 import type {
   CourseChapter,
   CourseEvent,
+  CoursePointer,
   CourseProgram,
   CourseRecording,
   CourseSnapshot,
@@ -188,17 +189,19 @@ export class CourseRecorder {
     if (this.time - this.lastViewT >= VIEW_INTERVAL_MS) this.flushView();
   }
 
-  /** The pointer on the workbench, or null when it leaves it. Recorded at most 20 times a second. */
-  setPointer(point: { x: number; y: number } | null): void {
+  /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place. */
+  setPointer(point: CoursePointer | null): void {
     if (!this.running) return;
     if (point === null) {
       if (this.state.ui.pointer !== null) this.emit({ a: 'ui:pointer', p: null });
       return;
     }
     const t = this.time;
-    if (t - this.lastPointerT < POINTER_INTERVAL_MS) return;
+    const before = this.state.ui.pointer;
+    const moved = !before || before.on !== point.on;
+    if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) return;
     this.lastPointerT = t;
-    this.emit({ a: 'ui:pointer', p: { x: Math.round(point.x), y: Math.round(point.y) } });
+    this.emit({ a: 'ui:pointer', p: { x: Math.round(point.x), y: Math.round(point.y), ...(point.on ? { on: point.on } : {}) } });
   }
 
   serialCleared(): void {

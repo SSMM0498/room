@@ -12,6 +12,7 @@ const { data: course, error } = await useFetch<CourseDetail>(() => `/api/courses
 });
 if (error.value || !course.value) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true });
 
+useTrailTitle(() => course.value?.title);
 useHead({
   title: () => course.value?.title ?? '',
   meta: [{ name: 'description', content: () => course.value?.description ?? '' }],

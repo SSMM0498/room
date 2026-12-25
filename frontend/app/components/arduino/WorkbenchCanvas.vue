@@ -75,7 +75,7 @@
       <!-- Editing / Simulation mode status pill -->
       <div class="flex items-center gap-1.5 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm pointer-events-auto text-xs">
         <template v-if="pendingWire">
-          <span class="inline-block w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
+          <span class="inline-block w-2 h-2 rounded-full bg-primary/100 animate-pulse" />
           <span>
             {{ locale === 'fr'
               ? 'Clic = coude · Maj = orthogonal · Retour = -1 coude · Échap = annuler'
@@ -284,7 +284,7 @@
               :cy="mid[1]"
               r="4"
               fill="#ffffff"
-              stroke="#8b5cf6"
+              stroke="#2b7fff"
               stroke-width="1.5"
               stroke-dasharray="2 1"
               class="cursor-copy opacity-80 hover:opacity-100"
@@ -296,7 +296,7 @@
               :cx="bend[0] * GRID_PX"
               :cy="bend[1] * GRID_PX"
               r="5.5"
-              fill="#8b5cf6"
+              fill="#2b7fff"
               stroke="#ffffff"
               stroke-width="1.5"
               class="cursor-move"
@@ -311,7 +311,7 @@
               :cy="endPt.y"
               r="6.5"
               fill="#ffffff"
-              :stroke="wire.color === '#ffffff' ? '#8b5cf6' : wire.color"
+              :stroke="wire.color === '#ffffff' ? '#2b7fff' : wire.color"
               stroke-width="2.5"
               class="cursor-grab active:cursor-grabbing"
               @pointerdown.stop="startDragEndpoint(wire, endPt.end, $event)"
@@ -373,7 +373,7 @@
           :y1="gd.type === 'v' ? gd.a : gd.pos"
           :x2="gd.type === 'v' ? gd.pos : gd.b"
           :y2="gd.type === 'v' ? gd.b : gd.pos"
-          stroke="#8b5cf6"
+          stroke="#2b7fff"
           stroke-width="1"
           stroke-dasharray="4 3"
           opacity="0.9"
@@ -388,7 +388,7 @@
           :width="Math.abs(marquee.x2 - marquee.x1)"
           :height="Math.abs(marquee.y2 - marquee.y1)"
           fill="rgba(139, 92, 246, 0.12)"
-          stroke="#8b5cf6"
+          stroke="#2b7fff"
           stroke-width="1.5"
           stroke-dasharray="4 2"
         />
@@ -400,8 +400,8 @@
           pointer-events="none"
           class="arduino-ghost-pointer"
         >
-          <circle r="14" fill="rgba(139, 92, 246, 0.18)" />
-          <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#7c3aed" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+          <circle r="14" fill="rgba(43, 127, 255, 0.18)" />
+          <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
         </g>
       </g>
     </svg>
@@ -412,7 +412,7 @@
       class="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-lg shadow-md text-xs font-medium flex items-center gap-2"
       :class="continuityResult
         ? (continuityResult.connected ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')
-        : 'bg-violet-600 text-white'"
+        : 'bg-primary text-white'"
     >
       <Icon name="i-heroicons-magnifying-glass-circle" class="size-4" />
       <template v-if="continuityResult">
@@ -460,12 +460,12 @@
           :key="mp.id"
           :x="mp.x" :y="mp.y" :width="mp.w" :height="mp.h"
           rx="1"
-          :fill="selectedPartIds.has(mp.id) ? '#8b5cf6' : '#94a3b8'"
+          :fill="selectedPartIds.has(mp.id) ? '#2b7fff' : '#94a3b8'"
           opacity="0.8"
         />
         <rect
           :x="minimap.view.x" :y="minimap.view.y" :width="minimap.view.w" :height="minimap.view.h"
-          fill="rgba(139,92,246,0.12)" stroke="#8b5cf6" stroke-width="1.5" pointer-events="none"
+          fill="rgba(43,127,255,0.12)" stroke="#2b7fff" stroke-width="1.5" pointer-events="none"
         />
       </svg>
     </div>
@@ -478,16 +478,16 @@
         :style="{ left: `${Math.min(contextMenu.x, (svgRef?.clientWidth ?? 800) - 170)}px`, top: `${contextMenu.y}px` }"
       >
         <template v-if="contextMenu.kind === 'part'">
-          <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxRotate(false)">
+          <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxRotate(false)">
             <Icon name="i-heroicons-arrow-path" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}
           </button>
-          <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxRotate(true)">
+          <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxRotate(true)">
             <Icon name="i-heroicons-arrow-uturn-left" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter -90°' : 'Rotate -90°' }}
           </button>
-          <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxDuplicate">
+          <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxDuplicate">
             <Icon name="i-heroicons-document-duplicate" class="size-3.5" />{{ locale === 'fr' ? 'Dupliquer' : 'Duplicate' }}
           </button>
-          <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxToggleLock">
+          <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxToggleLock">
             <Icon name="i-heroicons-lock-closed" class="size-3.5" />{{ ctxPartLocked ? (locale === 'fr' ? 'Déverrouiller' : 'Unlock') : (locale === 'fr' ? 'Verrouiller' : 'Lock') }}
           </button>
           <div class="my-1 border-t border-gray-200 dark:border-gray-700" />
@@ -506,7 +506,7 @@
             />
           </div>
           <div class="my-1 border-t border-gray-200 dark:border-gray-700" />
-          <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxClearBends">
+          <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxClearBends">
             <Icon name="i-heroicons-minus" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends' }}
           </button>
           <button class="w-full text-left px-3 py-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2" @click="ctxDelete">
@@ -552,7 +552,7 @@
           :max="ctrl.max"
           :step="ctrl.step"
           :value="ctrl.value"
-          class="w-24 accent-violet-600"
+          class="w-24 accent-primary"
           @input="onInteractiveSlider(ctrl, $event)"
         >
         <span class="font-mono w-14 text-right">{{ ctrl.display }}</span>
@@ -801,7 +801,7 @@ const props = defineProps<{
   pinOverload: Record<string, boolean>;
   problems: ProblemItem[];
   locale: 'fr' | 'en';
-  /** Replay of a course: where the instructor's pointer is, in workbench coordinates. */
+  /** Replay of a course: where the instructor's pointer is on the workbench, in its coordinates. */
   ghostPointer?: { x: number; y: number } | null;
   /** Replay of a course: the push buttons shown held down. */
   pressedParts?: Set<string> | null;
@@ -1266,7 +1266,7 @@ const hoverTooltip = computed(() => {
           y,
           title: part.id,
           badge: `${Math.round((part.props?.value ?? 0.5) * 100)}%`,
-          badgeClass: 'bg-violet-600 text-white',
+          badgeClass: 'bg-primary text-white',
           detail: props.locale === 'fr' ? 'Glisser le bouton pour tourner' : 'Drag knob to rotate',
         };
       }
@@ -2106,6 +2106,8 @@ function wireIntersectsRect(wire: ArduinoWire, minX: number, minY: number, maxX:
 function handleDragOverFromPalette(ev: DragEvent) {
   if (props.isRunning || !props.draggingPaletteType) return;
   const world = clientToWorld(ev.clientX, ev.clientY);
+  // The browser sends no pointer event while something is dragged.
+  emit('pointer-world', world);
   const g = worldToGrid(world.x, world.y);
   paletteGhost.value = { type: props.draggingPaletteType, x: g.x, y: g.y };
 }

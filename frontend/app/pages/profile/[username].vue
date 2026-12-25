@@ -1,45 +1,38 @@
 <template>
-  <div v-if="profile" class="w-full max-w-6xl mx-auto p-6 flex flex-col gap-8">
-    <header class="flex flex-wrap items-center gap-4">
-      <DsAvatar :src="profile.user.avatar ?? undefined" :alt="profile.user.username" size="3xl" />
-      <div class="flex flex-col gap-1 grow">
-        <h1 class="text-2xl font-semibold">{{ profile.user.name || profile.user.username }}</h1>
-        <span class="text-muted">@{{ profile.user.username }}</span>
-        <p v-if="profile.user.bio" class="whitespace-pre-line max-w-2xl">{{ profile.user.bio }}</p>
-        <p class="text-sm text-muted">
+  <div v-if="profile" class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-10">
+    <header class="flex flex-wrap items-center gap-5 rounded-card p-5 sm:p-8" :style="{ backgroundColor: ts.bg }">
+      <DsAvatar :face="profile.user.face" :alt="profile.user.username" size="3xl" class="ring-4 ring-white" />
+      <div class="flex flex-col gap-0.5 grow min-w-0">
+        <h1 class="text-3xl sm:text-4xl font-extrabold leading-tight text-ink break-words">{{ profile.user.name || profile.user.username }}</h1>
+        <span class="text-sm font-semibold" :style="{ color: ts.ink }">@{{ profile.user.username }}</span>
+        <p v-if="profile.user.bio" class="whitespace-pre-line max-w-2xl text-ink/75 mt-1">{{ profile.user.bio }}</p>
+        <p class="text-sm font-semibold text-ink/75 mt-1">
           {{ $t('catalog.profile.followers', followers) }} · {{ $t('catalog.profile.following', profile.following) }}
         </p>
       </div>
       <div class="flex gap-2">
-        <DsButton v-if="isMe" variant="outline" color="neutral" :to="localePath('/settings')">{{ $t('catalog.profile.edit') }}</DsButton>
-        <DsButton v-else :variant="isFollowing ? 'outline' : 'solid'" :loading="busy" @click="toggleFollow()">
+        <DsButton v-if="isMe" class="bg-white text-ink hover:bg-white/80" :to="localePath('/settings')">{{ $t('catalog.profile.edit') }}</DsButton>
+        <DsButton v-else :class="isFollowing && 'bg-white text-ink hover:bg-white/80'" :loading="busy" @click="toggleFollow()">
           {{ isFollowing ? $t('catalog.profile.unfollow') : $t('catalog.profile.follow') }}
         </DsButton>
-        <DsButton v-if="!isMe" variant="ghost" color="neutral" icon="i-ri-flag-line" :aria-label="$t('catalog.report.button')" @click="startReport()" />
+        <DsButton v-if="!isMe" class="bg-white text-ink hover:bg-white/80" icon="i-ri-flag-line" :aria-label="$t('catalog.report.button')" @click="startReport()" />
       </div>
     </header>
     <p v-if="problem" class="text-sm text-error -mt-6">{{ problem }}</p>
 
-    <section class="flex flex-col gap-3">
-      <h2 class="text-xl font-medium">{{ $t('catalog.profile.tutorials') }}</h2>
-      <p v-if="!profile.tutorials.length" class="text-muted">{{ $t('catalog.profile.noTutorials') }}</p>
-      <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
-        <CatalogCourseCard v-for="course in profile.tutorials" :key="course.id" :course="course" />
+    <section class="flex flex-col gap-4">
+      <DsHeading :level="2" :title="$t('catalog.profile.tutorials')" />
+      <DsEmpty v-if="!profile.tutorials.length" icon="i-ri-slideshow-line" :text="$t('catalog.profile.noTutorials')" />
+      <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+        <CatalogCourseCardDS v-for="course in profile.tutorials" :key="course.id" :course="course" />
       </div>
     </section>
 
-    <section class="flex flex-col gap-3">
-      <h2 class="text-xl font-medium">{{ $t('catalog.profile.montages') }}</h2>
-      <p v-if="!profile.montages.length" class="text-muted">{{ $t('catalog.profile.noMontages') }}</p>
-      <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
-        <NuxtLink
-v-for="montage in profile.montages" :key="montage.id" :to="localePath(`/montage/${montage.id}`)"
-          class="flex flex-col gap-2 rounded-lg border border-default p-4 hover:ring-2 hover:ring-primary transition">
-          <Icon name="i-ri-cpu-line" class="size-8 text-primary" />
-          <h3 class="font-medium">{{ montage.title }}</h3>
-          <p v-if="montage.description" class="text-sm text-muted line-clamp-2">{{ montage.description }}</p>
-          <span class="text-sm text-muted mt-auto">{{ $t('catalog.profile.parts', montage.partCount) }}</span>
-        </NuxtLink>
+    <section class="flex flex-col gap-4">
+      <DsHeading :level="2" :title="$t('catalog.profile.montages')" />
+      <DsEmpty v-if="!profile.montages.length" icon="i-ri-cpu-line" :text="$t('catalog.profile.noMontages')" />
+      <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+        <CatalogMontageCard v-for="montage in profile.montages" :key="montage.id" :montage="montage" />
       </div>
     </section>
 
@@ -60,6 +53,9 @@ definePageMeta({ alias: ['/@/:username()'], name: 'profile' });
 const { data: profile, error } = await useFetch<UserPage>(() => `/api/users/${route.params.username}`);
 if (error.value || !profile.value) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true });
 useHead({ title: () => profile.value?.user.username ?? '' });
+
+// Each member keeps one of the pastel colours, drawn from their name.
+const ts = computed(() => themeStyle(`@${profile.value?.user.username ?? ''}`));
 
 const isMe = computed(() => !!authUser.value && authUser.value.id === profile.value?.user.id);
 const isFollowing = ref(profile.value!.isFollowing);

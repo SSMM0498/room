@@ -8,7 +8,13 @@
     "dark_mode": "Mode sombre",
     "catalog": "Catalogue",
     "workshop": "Atelier",
-    "search": "Rechercher un cours...",
+    "search": "Demandez à rOOm...",
+    "ask": "Que voulez-vous construire ou apprendre ?",
+    "ask_send": "Envoyer la demande",
+    "trail": "Fil d'Ariane",
+    "hello": "Salut {name}",
+    "hello_short": "Salut",
+    "goodbye": "À bientôt",
     "sign_in": "Se connecter",
     "sign_up": "Créer un compte",
     "account_menu": "Menu du compte",
@@ -382,17 +388,5 @@
     "home": "Retour à l'accueil"
   },
   "sign_up": "Créer un compte",
-  "sign_in": "Se connecter",
-  "avatar": {
-    "save": "Enregistrer l'avatar",
-    "upload": "Téléverser une image",
-    "change": "Changer l'image",
-    "remove": "Retirer"
-  },
-  "errors": {
-    "selectOne": "Veuillez choisir un fichier image.",
-    "imageTooLarge": "L'image est trop lourde. Choisissez une image de moins de 2 Mo.",
-    "invalidImageType": "Veuillez choisir une image valide (JPEG, PNG ou WebP).",
-    "invalidDimensions": "Les dimensions de l'image sont invalides. Choisissez une image entre 200x200 et 4096x4096 pixels."
-  }
+  "sign_in": "Se connecter"
 }

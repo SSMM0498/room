@@ -32,11 +32,18 @@ export const MAX_RECORDING_BYTES = 512 * 1024 * 1024;
 export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
 
 /** What anyone may see of an account. */
+/** The avatar of an account: a face made of the "OO" and "_" of the logo (components/ds/Avatar.vue). */
+export const FACE_EYES = ['open', 'happy', 'wink', 'odd', 'calm', 'wince'] as const;
+export const FACE_MOUTHS = ['flat', 'smile', 'round', 'cat'] as const;
+export type FaceEyes = (typeof FACE_EYES)[number];
+export type FaceMouth = (typeof FACE_MOUTHS)[number];
+export interface Face { color: CourseColor; eyes: FaceEyes; mouth: FaceMouth }
+
 export interface PublicUser {
   id: string;
   username: string;
   name: string;
-  avatar: string | null;
+  face: Face;
   bio: string;
 }
 
@@ -45,7 +52,8 @@ export interface SessionUser extends PublicUser {
   email: string;
   verified: boolean;
   role: Role;
-  language: Language;
+  /** Null until the account chooses one: the interface then keeps its own. */
+  language: Language | null;
   created: string;
 }
 
@@ -76,6 +84,10 @@ export interface CheckpointSummary {
 }
 
 /** A course or a tutorial, as listed in the catalog. */
+/** The colours of a course card (utils/course-duration.ts); the same names as in the `courses` collection. */
+export const COURSE_COLORS = ['peach', 'yellow', 'lime', 'mint', 'teal', 'sky', 'violet', 'pink', 'rose', 'slate'] as const;
+export type CourseColor = (typeof COURSE_COLORS)[number];
+
 export interface CourseCard {
   id: string;
   slug: string;
@@ -93,7 +105,8 @@ export interface CourseCard {
   /** Milliseconds. */
   duration: number;
   author: PublicUser;
-  thumbnail: string | null;
+  /** Chosen by the author; null: the colour of the first theme. */
+  color: CourseColor | null;
   featured: boolean;
   published_at: string | null;
   created: string;

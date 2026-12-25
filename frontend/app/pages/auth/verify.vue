@@ -2,7 +2,7 @@
   <div class="min-h-full w-full flex justify-center">
     <div class="mx-auto max-w-md w-full flex items-center px-6 py-24">
       <div class="flex-1">
-        <div v-if="status === 'working'" class="flex items-center justify-center gap-3 text-gray-500">
+        <div v-if="status === 'working'" class="flex items-center justify-center gap-3 text-muted">
           <Icon name="i-lucide-loader-circle" class="size-5 animate-spin" />
           {{ $t('auth.verify.working') }}
         </div>

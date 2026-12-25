@@ -5,10 +5,10 @@
     <div class="mx-auto max-w-md w-full flex items-center px-6 py-24 lg:w-1/2">
       <div class="flex-1">
         <div class="flex w-full items-center justify-center flex-col">
-          <h1 class="text-black dark:text-white text-4xl text-center w-full font-semibold mb-3">
+          <h1 class="text-default text-4xl text-center w-full font-semibold mb-3">
             {{ $t('auth.login.title') }}
           </h1>
-          <p class="text-gray-500 dark:text-gray-300 text-base text-center">
+          <p class="text-muted text-base text-center">
             {{ $t('auth.login.subtitle') }}
           </p>
         </div>
@@ -29,7 +29,7 @@ v-model="state.identity" class="w-full" autocomplete="username" size="xl"
               <template #hint>
                 <NuxtLink
 :to="localePath('/forgot-password')"
-                  class="text-sm text-gray-400 focus:text-blue-500 hover:text-blue-500 hover:underline">
+                  class="text-sm text-muted focus:text-blue-500 hover:text-blue-500 hover:underline">
                   {{ $t('auth.login.forgot') }}
                 </NuxtLink>
               </template>
@@ -44,7 +44,7 @@ v-model="state.password" class="w-full" autocomplete="current-password" type="pa
 
           <landing-oauth-buttons :redirect="redirect" />
 
-          <p class="mt-6 text-center text-sm text-gray-500">
+          <p class="mt-6 text-center text-sm text-muted">
             {{ $t('auth.login.no_account') }}
             <NuxtLink :to="registerLink" class="font-semibold text-primary hover:underline">
               {{ $t('header.sign_up') }}

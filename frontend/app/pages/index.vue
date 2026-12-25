@@ -15,7 +15,7 @@ const { data: sections } = await useFetch<CatalogSections>('/api/catalog/section
 
 // The featured card at the top-right of the hero.
 const hero = computed<CourseCard | null>(() => sections.value?.featured[0] ?? sections.value?.latest[0] ?? null);
-const heroTheme = computed(() => themeStyle(hero.value?.themes[0] ?? hero.value?.title ?? ''));
+const heroTheme = computed(() => hero.value ? courseStyle(hero.value) : themeStyle(''));
 const watchHref = computed(() => (hero.value ? localePath(`/catalog/course/${hero.value.slug}`) : localePath('/catalog')));
 
 // A few author avatars for the promo card.
@@ -35,7 +35,9 @@ const columns = computed<Column[]>(() => {
   return out;
 });
 
-// The arrows move the row of sections by one screenful, and stop at both ends.
+const hasPinned = computed(() => columns.value.length > 1 && columns.value[0]?.key === 'featured');
+
+// The arrows move the row of sections by one screenful (beside the pinned one), and stop at both ends.
 const row = useTemplateRef<HTMLElement>('row');
 const atStart = ref(true);
 const atEnd = ref(false);
@@ -46,7 +48,10 @@ function updateEdges() {
   atEnd.value = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
 }
 function scrollSections(direction: 1 | -1) {
-  row.value?.scrollBy({ left: direction * row.value.clientWidth * 0.8, behavior: 'smooth' });
+  const el = row.value;
+  if (!el) return;
+  const room = el.clientWidth - Number.parseFloat(getComputedStyle(el).scrollPaddingLeft);
+  el.scrollBy({ left: direction * room * 0.9, behavior: 'smooth' });
 }
 onMounted(() => {
   updateEdges();
@@ -91,7 +96,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
               <DsAvatar
                 v-for="(a, i) in avatars"
                 :key="i"
-                :src="a.avatar ?? undefined"
+                :face="a.face"
                 :alt="a.username"
                 size="sm"
                 class="ring-2 ring-primary"
@@ -109,7 +114,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
         >
           <p class="text-white/50 text-sm font-semibold">{{ $t('home.ds.featuredEyebrow') }}</p>
           <div class="flex-1 rounded-2xl grid place-items-center relative overflow-hidden" :style="{ backgroundColor: heroTheme.bg }">
-            <img v-if="hero.thumbnail" :src="hero.thumbnail" :alt="hero.title" class="absolute inset-0 w-full h-full object-cover opacity-90" loading="lazy" />
             <span class="relative grid place-items-center size-20 rounded-full bg-white/80 group-hover:scale-105 transition">
               <Icon :name="heroTheme.icon" class="size-10" :style="{ color: heroTheme.ink }" />
             </span>
@@ -160,10 +164,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
       </div>
       <div
         ref="row"
+        :class="{ 'md:scroll-pl-[406px]': hasPinned }"
         class="sections-row no-scrollbar -mx-5 md:-mx-8 px-5 md:px-8 scroll-px-5 md:scroll-px-8 pt-4 pb-8 grid grid-flow-col grid-rows-[auto_auto_auto] auto-cols-[min(85%,350px)] gap-x-6 gap-y-4 overflow-x-auto snap-x snap-proximity"
         @scroll.passive="updateEdges"
       >
-        <section v-for="col in columns" :key="col.key" class="row-span-3 grid grid-rows-subgrid min-w-0 snap-start">
+        <!-- The featured section stays in place while the others go under it (not on a
+             phone, where it would leave no room). Its background reaches the edge of the row. -->
+        <section
+          v-for="col in columns" :key="col.key" class="isolate row-span-3 grid grid-rows-subgrid min-w-0 snap-start"
+          :class="{ 'md:sticky md:-left-8 md:z-10 md:snap-align-none md:bg-default md:-ml-8 md:pl-8 md:-mr-6 md:pr-6 md:-mt-4 md:pt-4 md:-mb-8 md:pb-8': hasPinned && col.key === 'featured' }"
+        >
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-xl font-extrabold truncate" :title="col.title"><span class="text-primary">#</span>{{ col.title }}</h3>
             <NuxtLink v-if="col.to" :to="col.to" class="shrink-0 text-sm font-semibold text-muted hover:text-default">{{ $t('catalog.ds.seeAll') }}</NuxtLink>
@@ -173,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
       </div>
 
       <!-- COMMUNITY -->
-      <section class="mt-20 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+      <section class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
         <div class="rounded-card min-h-[320px] grid place-items-center relative overflow-hidden" :style="{ backgroundColor: themeStyle('sound').bg }">
           <div class="absolute inset-0 opacity-10" style="background-image:linear-gradient(#0d0d0f 1px,transparent 1px),linear-gradient(90deg,#0d0d0f 1px,transparent 1px);background-size:30px 30px"></div>
           <Icon name="i-ri-mic-2-line" class="relative size-24" :style="{ color: themeStyle('sound').ink }" />
@@ -190,7 +200,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
       </section>
 
       <!-- CTA -->
-      <section class="mt-20 rounded-card bg-primary text-white p-10 md:p-12 relative overflow-hidden">
+      <section class="mt-10 rounded-card bg-primary text-white p-10 md:p-12 relative overflow-hidden">
         <div class="absolute inset-0 opacity-15" style="background-image:repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 15px)"></div>
         <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div>

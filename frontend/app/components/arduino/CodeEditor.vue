@@ -3,10 +3,10 @@
     <!-- Tab & Editor Controls Bar -->
     <nav class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 text-xs bg-white dark:bg-gray-800 shrink-0">
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-900 border-b-2 border-violet-600 font-medium">
+        <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-900 border-b-2 border-primary font-medium">
           <Icon name="i-vscode-icons:file-type-arduino" class="size-4" />
           <span>sketch.ino</span>
-          <span v-if="saving" class="text-[10px] text-violet-500 animate-pulse">●</span>
+          <span v-if="saving" class="text-[10px] text-primary animate-pulse">●</span>
         </div>
         <span class="text-[11px] text-gray-500 font-mono hidden sm:inline">
           {{ (byteLength / 1024).toFixed(1) }} / 100 Ko
@@ -353,7 +353,7 @@ defineExpose({ jumpToLine, applyEdit, showSelection, setTopLine, getViewState })
 <style>
 /* The instructor's caret and selection while a course is replayed. */
 .arduino-replay-caret {
-  border-left: 2px solid #7c3aed;
+  border-left: 2px solid #155dfc;
   margin-left: -1px;
   animation: arduino-replay-caret-blink 1.1s steps(1) infinite;
 }

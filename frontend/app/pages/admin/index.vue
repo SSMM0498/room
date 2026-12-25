@@ -1,9 +1,6 @@
 <template>
-  <div class="w-full max-w-6xl mx-auto p-6 flex flex-col gap-6">
-    <header>
-      <h1 class="text-2xl font-semibold">{{ $t('admin.title') }}</h1>
-      <p class="text-muted">{{ $t('admin.subtitle') }}</p>
-    </header>
+  <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <DsHeading :title="$t('admin.title')" :subtitle="$t('admin.subtitle')" />
     <DsTabs v-model="tab" :items="tabs" :content="false" />
     <AdminMetrics v-if="tab === 'metrics'" />
     <AdminQueue v-else-if="tab === 'queue'" />

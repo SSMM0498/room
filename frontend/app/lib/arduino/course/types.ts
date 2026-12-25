@@ -41,14 +41,22 @@ export interface ViewRect {
   h: number;
 }
 
+/**
+ * Where the instructor's pointer is. On the workbench, in its coordinates. Elsewhere,
+ * `on` names an element of the page (its `data-pointer`: a component of the list, the
+ * program…) and the position is in pixels from its top left corner, so that it falls
+ * on the same thing on another screen.
+ */
+export interface CoursePointer { x: number; y: number; on?: string }
+
 export interface CourseUiState {
   tab: 'problems' | 'serial';
   /** Selected components and wires. */
   parts: string[];
   wires: string[];
   view: ViewRect | null;
-  /** The instructor's pointer on the workbench, or null when it is elsewhere. */
-  pointer: { x: number; y: number } | null;
+  /** The instructor's pointer, or null when it is on nothing a course shows. */
+  pointer: CoursePointer | null;
   /** Selection in the program: anchor and head, as offsets in the text. */
   sel: [number, number] | null;
   /** First visible line of the program. */
@@ -137,7 +145,7 @@ export type CourseEvent =
   | { t: number; a: 'ui:tab'; p: { tab: 'problems' | 'serial' } }
   | { t: number; a: 'ui:select'; p: { parts: string[]; wires: string[] } }
   | { t: number; a: 'ui:view'; p: ViewRect }
-  | { t: number; a: 'ui:pointer'; p: { x: number; y: number } | null }
+  | { t: number; a: 'ui:pointer'; p: CoursePointer | null }
   | { t: number; a: 'ui:serial-clear' }
   | { t: number; a: 'compile'; p: CourseCompileState }
   /** The simulation starts. `eeprom` is the EEPROM content at that moment (base64), when not blank. */
