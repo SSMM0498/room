@@ -25,13 +25,16 @@ footer {
 
 .heart {
   display: inline-block;
-  animation: heartbeat 1s ease-in-out infinite;
+  animation: heartbeat 1.4s ease-in-out infinite;
 }
+/* A resting heart: a strong beat, a weaker one right after, then a long rest. */
 @keyframes heartbeat {
-  0%, 100% { transform: scale(1); }
-  15% { transform: scale(1.3); }
-  30% { transform: scale(1); }
-  45% { transform: scale(1.3); }
-  60% { transform: scale(1); }
+  0%, 38%, 100% { transform: scale(1); }
+  10% { transform: scale(1.22); }
+  20% { transform: scale(1.03); }
+  28% { transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heart { animation: none; }
 }
 </style>
