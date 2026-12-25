@@ -43,6 +43,7 @@
 
 <script setup lang="ts">
 import type * as BlocklyTypes from 'blockly/core';
+import { loadBlocks } from '~/lib/arduino/load-blocks';
 
 const props = defineProps<{
   /** The program, as Blockly's JSON serialization (null or empty: a fresh program). */
@@ -163,7 +164,7 @@ async function build(state: unknown): Promise<void> {
   const L = lib.value;
   if (!L || !host.value || disposed) return;
   const { Blockly } = L;
-  await L.applyBlocksLocale(props.locale);
+  L.applyBlocksLocale(props.locale);
   if (disposed || !host.value) return;
   defineThemes(Blockly);
 
@@ -202,7 +203,7 @@ async function rebuild(): Promise<void> {
 }
 
 onMounted(async () => {
-  lib.value = await import('~/lib/arduino/blocks');
+  lib.value = await loadBlocks();
   if (disposed) return;
   await build(props.modelValue);
   loading.value = false;

@@ -1,6 +1,8 @@
 import * as Blockly from 'blockly/core';
 import 'blockly/blocks';
 import * as en from 'blockly/msg/en';
+// Not loaded on demand: see load-blocks.ts, which protects this whole file while it loads.
+import * as fr from 'blockly/msg/fr';
 import { BLOCK_DEFINITIONS } from './defs';
 import { arduinoGenerator } from './generator';
 import { blockMessages, type BlocksLocale } from './messages';
@@ -33,14 +35,9 @@ export function registerArduinoBlocks(): void {
 }
 
 /** Applies Blockly's own messages and rOOm's, in the given language. Blocks made afterwards use it. */
-export async function applyBlocksLocale(locale: BlocksLocale): Promise<void> {
+export function applyBlocksLocale(locale: BlocksLocale): void {
   registerArduinoBlocks();
-  if (locale === 'fr') {
-    const fr = await import('blockly/msg/fr');
-    Blockly.setLocale(fr as unknown as Record<string, string>);
-  } else {
-    Blockly.setLocale(en as unknown as Record<string, string>);
-  }
+  Blockly.setLocale((locale === 'fr' ? fr : en) as unknown as Record<string, string>);
   Blockly.setLocale(blockMessages(locale));
 }
 

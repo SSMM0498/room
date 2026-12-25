@@ -35,7 +35,9 @@ import {
   type CheckpointResult,
   type CourseCheckpoint,
 } from '~/lib/arduino/course/checkpoints';
+import { chapterSpan, replaceChapter, voicePieces } from '~/lib/arduino/course/retake';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
+import { CourseVoice } from '~/lib/arduino/course/voice';
 import type { CourseProgress } from '#shared/types/school';
 import type {
   CourseChapter,
@@ -96,6 +98,8 @@ export interface CourseWorkshop {
   editor: () => CourseEditorHandle | null;
   workbench: () => CourseWorkbenchHandle | null;
   notify: (title: string, description?: string, color?: 'success' | 'error' | 'warning') => void;
+  /** The screen is too small for the workshop: a course can be watched, not taken over. */
+  watchOnly: () => boolean;
 }
 
 /** A course being replayed, wherever it comes from. */
@@ -127,6 +131,18 @@ interface RemoteCourse {
   canEdit: boolean;
   signedIn: boolean;
   progress: CourseProgress | null;
+}
+
+/** A chapter being recorded again, in a course of this browser. */
+export interface ChapterRetake {
+  courseId: string;
+  index: number;
+  title: string;
+  /** Length of the chapter so far, and where it starts. */
+  length: number;
+  start: number;
+  /** A simulation ran at the start of the chapter: the instructor launches it again if they need it. */
+  hadSimulation: boolean;
 }
 
 const POSITIONS_KEY = 'room_arduino_course_positions_v1';
@@ -172,7 +188,13 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const recHasVoice = ref(false);
   const recChapters = ref<CourseChapter[]>([]);
   /** A finished recording waiting for its title: the page shows the save dialog. */
-  const pending = shallowRef<{ recording: CourseRecording; audio: Blob | null } | null>(null);
+  const pending = shallowRef<{ recording: CourseRecording; audio: Blob | null; retake: ChapterRetake | null } | null>(null);
+  /** The chapter being recorded again, or null when a whole course is recorded. */
+  const retake = ref<ChapterRetake | null>(null);
+  /** The workshop is ready for the new take, and the instructor has not started it yet. */
+  const retakeReady = ref(false);
+  /** The montage the author was working on before recording a chapter again. */
+  let montageBeforeRetake: ArduinoMontage | null = null;
 
   const capturing = () => mode.value === 'recording' && recorder !== null && !recPaused.value;
 
@@ -182,7 +204,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   }
 
   async function startRecording(withVoice: boolean) {
-    if (mode.value !== 'edit') return;
+    if (mode.value !== 'edit' || (retake.value && recorder)) return;
     w.stopSimulation();
 
     let stream: MediaStream | null = null;
@@ -242,6 +264,98 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }, 200);
   }
 
+  /**
+   * Records one chapter of the open course again. The workshop takes the state
+   * the course has at the chapter's mark and waits there, paused, until the
+   * instructor is ready.
+   */
+  async function recordChapterAgain(index: number, withVoice: boolean) {
+    const local = opened?.local;
+    const chapter = chapters.value[index];
+    if (!local || !chapter || !canEditChapters.value || !canRetake.value) return;
+    const { start, end } = chapterSpan(local.recording, index);
+    const { state } = stateAt(local.recording, start);
+    closeCourse();
+    montageBeforeRetake = clone(w.montage.value);
+    retake.value = { courseId: local.id, index, title: chapter.title, length: end - start, start, hadSimulation: state.sim !== null };
+
+    w.montage.value = clone(state.montage);
+    w.bottomTab.value = state.ui.tab;
+    w.setSerial(state.out ?? '');
+    w.resetHistory();
+    // The editor takes the program on the next render; the recording starts from what it shows.
+    await nextTick();
+    if (state.ui.view) w.workbench()?.setView(state.ui.view);
+    else w.workbench()?.fitToScreen();
+    w.editor()?.setTopLine(state.ui.top);
+    await nextTick();
+    await startRecording(withVoice);
+    if ((mode.value as CourseMode) !== 'recording') {
+      await leaveRetake();
+      return;
+    }
+    pauseRecording();
+    retakeReady.value = true;
+  }
+
+  /** The instructor changed their mind before starting: the course is as it was. */
+  async function cancelRetake() {
+    if (retakeReady.value && mode.value === 'recording') await finishRecording(true);
+  }
+
+  /** Gives the author's montage back and reopens the course where the chapter starts. */
+  async function leaveRetake() {
+    const current = retake.value;
+    if (!current) return;
+    if (montageBeforeRetake) w.montage.value = montageBeforeRetake;
+    montageBeforeRetake = null;
+    retake.value = null;
+    w.clearSerial();
+    w.selectedPartIds.value = new Set();
+    w.selectedWireIds.value = new Set();
+    w.resetHistory();
+    await openLocalCourse(current.courseId, current.start);
+  }
+
+  /** Puts the new take in place of the chapter. The course is only changed once everything is ready to be kept. */
+  async function saveRetake(): Promise<boolean> {
+    const waiting = pending.value;
+    if (!waiting?.retake) return false;
+    try {
+      const stored = await getCourse(waiting.retake.courseId);
+      if (!stored) throw new Error('The course is gone');
+      const result = replaceChapter(stored.recording, waiting.retake.index, waiting.recording, {
+        course: stored.audio,
+        take: waiting.audio,
+      });
+      const type = stored.audio?.type || waiting.audio?.type || 'audio/webm';
+      const bytes = result.audio.map(({ source, o, l }) => (source === 'course' ? stored.audio! : waiting.audio!).slice(o, o + l));
+      await putCourse({ ...stored, recording: result.recording, audio: bytes.length > 0 ? new Blob(bytes, { type }) : null });
+      pending.value = null;
+      await refreshCourses();
+      await openLocalCourse(stored.id, waiting.retake.start);
+      const notes = [
+        ...(result.sameEnd ? [] : [fr()
+          ? 'Il ne finit pas comme l’ancien : les chapitres suivants sont marqués « à refaire ».'
+          : 'It does not end like the old one: the next chapters are marked “to redo”.']),
+        ...(result.movedCheckpoints === 0 ? [] : [fr()
+          ? 'Des points de contrôle ont été déplacés avant sa nouvelle fin : vérifiez-les.'
+          : 'Some checkpoints were moved before its new end: check them.']),
+        ...(stored.remote ? [fr() ? 'Publiez à nouveau le cours pour le mettre en ligne.' : 'Publish the course again to put it online.'] : []),
+      ];
+      w.notify(fr() ? 'Chapitre remplacé' : 'Chapter replaced', notes.join(' ') || undefined, result.sameEnd ? 'success' : 'warning');
+      return true;
+    } catch (error) {
+      console.error('[Arduino Course] Could not replace the chapter', error);
+      w.notify(
+        fr() ? 'Chapitre non remplacé' : 'Chapter not replaced',
+        fr() ? 'Le cours n’a pas changé et la nouvelle prise reste ouverte : réessayez.' : 'The course did not change and the new take is still open: retry.',
+        'error',
+      );
+      return false;
+    }
+  }
+
   /** Suspends the voice and the actions together. The workshop is locked meanwhile. */
   function pauseRecording() {
     if (!capturing()) return;
@@ -262,10 +376,11 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (simPausedByRecording) w.getRuntime().resume();
     simPausedByRecording = false;
     recPaused.value = false;
+    retakeReady.value = false;
   }
 
   function addRecordingChapter() {
-    if (!capturing()) return;
+    if (!capturing() || retake.value) return;
     capture();
     const number = recorder!.chapterList.length + 1;
     recorder!.addChapter(`${fr() ? 'Chapitre' : 'Chapter'} ${number}`);
@@ -288,7 +403,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   }
 
   /** Ends the recording. It then waits in `pending` for a title, or to be discarded. */
-  async function finishRecording() {
+  async function finishRecording(cancelled = false) {
     if (mode.value !== 'recording' || !recorder) return;
     if (recPaused.value) resumeRecording();
     capture();
@@ -303,11 +418,12 @@ export function useArduinoCourse(w: CourseWorkshop) {
     recorder = null;
     mode.value = 'edit';
 
-    if (recording.duration < MIN_RECORDING_MS) {
-      w.notify(fr() ? 'Enregistrement trop court' : 'Recording too short', undefined, 'warning');
-      return;
-    }
-    pending.value = { recording, audio };
+    const redone = retake.value;
+    const tooShort = recording.duration < MIN_RECORDING_MS;
+    if (tooShort && !cancelled) w.notify(fr() ? 'Enregistrement trop court' : 'Recording too short', undefined, 'warning');
+    // The course shows again behind the dialog, still unchanged.
+    if (redone) await leaveRetake();
+    if (!tooShort) pending.value = { recording, audio, retake: redone };
   }
 
   /** Keeps the finished recording in this browser and opens it, for the author to review. Returns its id, or null when it could not be kept. */
@@ -406,8 +522,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   let player: CoursePlayer | null = null;
   let opened: OpenCourse | null = null;
-  let audioEl: HTMLAudioElement | null = null;
-  let audioUrl: string | null = null;
+  let voice: CourseVoice | null = null;
   let frame = 0;
   /** The montage the visitor was working on, given back when the course is closed. */
   let workingMontage: ArduinoMontage | null = null;
@@ -418,6 +533,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
   let lastPositionSave = 0;
   /** What the hidden simulation has printed so far: the serial monitor takes it when the viewer takes control. */
   let followerOut = '';
+  /** The hidden simulation is not computed: on a small screen nobody will take it over. */
+  let simSkipped = false;
   /** What of the recording is on screen, to redraw the simulation only when it changed. */
   let shownView: SimView | undefined;
   let shownSimMs = -1;
@@ -434,6 +551,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const ghostPointer = ref<CoursePointer | null>(null);
   const pressedParts = ref<Set<string>>(new Set());
   const canEditChapters = ref(false);
+  /** A chapter can be recorded again: the course is the author's and holds what its simulation showed. */
+  const canRetake = computed(() => canEditChapters.value && tracked.value);
   const hasVoice = ref(false);
   /** The instant the viewer took control at. */
   const tryAt = ref(0);
@@ -601,6 +720,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
           editor?.showSelection(state.ui.sel?.[0] ?? null, state.ui.sel?.[1] ?? null);
           break;
         }
+        case 'blocks':
+          w.montage.value.code = clone(state.montage.code);
+          break;
         case 'code:sel':
           w.editor()?.showSelection(event.p.a, event.p.h);
           break;
@@ -648,6 +770,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       // With a recording that holds the display, the monitor shows the recording's text, not this run's.
       if (!tracked.value) w.clearSerial();
       followerOut = '';
+      if (simSkipped) return;
       pendingStarts++;
       simPosition = { epoch: 0, cycles: 0 };
       w.getRuntime().startScripted(run.montage, program.hex, w.locale.value, {
@@ -658,10 +781,11 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
     simStop() {
       simPosition = null;
-      w.stopSimulation();
+      if (!simSkipped) w.stopSimulation();
     },
 
     simTarget(epoch, cycles) {
+      if (simSkipped) return;
       w.getRuntime().setTarget(epoch, cycles);
     },
 
@@ -670,22 +794,15 @@ export function useArduinoCourse(w: CourseWorkshop) {
     },
 
     audioPlay(atMs, speed) {
-      if (!audioEl) return;
-      audioEl.playbackRate = speed;
-      if (Math.abs(audioEl.currentTime * 1000 - atMs) > 80) audioEl.currentTime = atMs / 1000;
-      if (audioEl.ended) return;
-      void audioEl.play().catch(() => {
-        // The browser refused to start the sound (no gesture yet): the course plays on without it.
-      });
+      voice?.play(atMs, speed);
     },
 
     audioPause() {
-      audioEl?.pause();
+      voice?.pause();
     },
 
     audioPosition() {
-      if (!audioEl || audioEl.paused || audioEl.ended || audioEl.readyState < 2) return null;
-      return audioEl.currentTime * 1000;
+      return voice?.position() ?? null;
     },
 
     changed() {
@@ -751,6 +868,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (mode.value === 'watch') {
       simBehind.value = !player.tracked && player.simulationBehind;
       if (player.status === 'playing') {
+        voice?.follow(player.time, player.rate);
         stopAtCheckpointOrPreview(lastLoopTime, player.time);
         if (now - lastPositionSave > 5000) savePosition();
       }
@@ -843,6 +961,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     localId.value = course.local?.id ?? null;
     hasVoice.value = course.audio !== null;
     tracked.value = course.recording.format >= 2;
+    simSkipped = tracked.value && w.watchOnly();
     preparing.value = false;
     ghostPointer.value = null;
     pressedParts.value = new Set();
@@ -855,9 +974,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     w.getRuntime().setSoundSource(tracked.value ? 'course' : 'simulation');
 
     if (course.audio) {
-      audioUrl = URL.createObjectURL(course.audio);
-      audioEl = new Audio(audioUrl);
-      audioEl.preload = 'auto';
+      voice = new CourseVoice(course.audio, voicePieces(course.recording, course.audio.size));
     }
 
     course.recording.initial = normalizeInitialState(course.recording.initial);
@@ -888,7 +1005,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     frame = requestAnimationFrame(loop);
   }
 
-  async function openLocalCourse(id: string) {
+  async function openLocalCourse(id: string, startAt?: number) {
     const stored = await getCourse(id);
     if (!stored) {
       w.notify(fr() ? 'Cours introuvable' : 'Course not found', undefined, 'error');
@@ -901,6 +1018,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       audio: stored.audio,
       local: stored,
       published: false,
+      startAt,
     });
   }
 
@@ -945,10 +1063,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
     w.stopSimulation();
     w.getRuntime().setSoundSource('simulation');
     w.getRuntime().setMuted(false);
-    audioEl?.pause();
-    audioEl = null;
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = null;
+    voice?.dispose();
+    voice = null;
     opened = null;
     publishedId.value = null;
     localId.value = null;
@@ -1028,7 +1144,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function persistChapters() {
     if (!opened?.local) return;
     opened.recording.chapters = chapters.value
-      .map(chapter => ({ t: chapter.t, title: chapter.title }))
+      .map(chapter => ({ t: chapter.t, title: chapter.title, ...(chapter.stale ? { stale: true } : {}) }))
       .sort((a, b) => a.t - b.t);
     chapters.value = opened.recording.chapters.map(chapter => ({ ...chapter }));
     try {
@@ -1060,6 +1176,14 @@ export function useArduinoCourse(w: CourseWorkshop) {
     await persistChapters();
   }
 
+  /** The author looked at a chapter marked "to redo" and keeps it as it is. */
+  async function keepChapter(index: number) {
+    const chapter = chapters.value[index];
+    if (!chapter?.stale || !canEditChapters.value) return;
+    delete chapter.stale;
+    await persistChapters();
+  }
+
   async function removeChapter(index: number) {
     if (!canEditChapters.value) return;
     chapters.value.splice(index, 1);
@@ -1087,7 +1211,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }
     player.pause();
     savePosition();
-    if (!player.currentState.sim || !player.simulationClock) {
+    if (!player.currentState.sim || !player.simulationClock || simSkipped) {
       enterTry(player.time, null);
       return;
     }
@@ -1469,13 +1593,23 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }
   }
 
+  /** The window changed size, or the phone was turned: the area the course shows is fitted again. */
+  function onResize() {
+    requestAnimationFrame(() => {
+      const view = mode.value === 'watch' ? player?.currentState.ui.view : null;
+      if (view) w.workbench()?.setView(view);
+    });
+  }
+
   onMounted(() => {
     void refreshCourses();
+    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibilityChange);
   });
 
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('resize', onResize);
     if (mode.value === 'watch' || mode.value === 'try') closeCourse();
     if (recTimer) clearInterval(recTimer);
     mediaStream?.getTracks().forEach(track => track.stop());
@@ -1500,6 +1634,11 @@ export function useArduinoCourse(w: CourseWorkshop) {
     recHasVoice,
     recChapters,
     pending,
+    retake,
+    retakeReady,
+    recordChapterAgain,
+    cancelRetake,
+    saveRetake,
     startRecording,
     pauseRecording,
     resumeRecording,
@@ -1532,6 +1671,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     simHidden,
     chapters,
     canEditChapters,
+    canRetake,
     hasVoice,
     ghostPointer,
     pressedParts,
@@ -1544,6 +1684,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     addChapterHere,
     renameChapter,
     removeChapter,
+    keepChapter,
     // Taking control
     tryAt,
     attempts,

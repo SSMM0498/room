@@ -1,19 +1,25 @@
 <template>
-  <div class="h-screen w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
-    <!-- Tablet / Mobile Notice (Spec: desktop >= 1024px) -->
-    <div class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
+  <div class="h-dvh w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <!-- Under 1024 px a course can be watched, but the workshop needs a computer. -->
+    <div v-if="!inCourse" class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
+      <template v-if="openingCourse">
+        <Icon name="i-heroicons-arrow-path" class="size-8 text-primary mb-3 animate-spin" />
+        <p class="text-sm text-gray-600 dark:text-gray-400">{{ uiLocale === 'fr' ? 'Ouverture du cours…' : 'Opening the course…' }}</p>
+      </template>
+      <template v-else>
       <Icon name="i-heroicons-computer-desktop" class="size-12 text-primary mb-3" />
       <h1 class="text-lg font-bold mb-2">
         {{ uiLocale === 'fr' ? 'Atelier conçu pour ordinateur' : 'Desktop Browser Required' }}
       </h1>
       <p class="text-sm text-gray-600 dark:text-gray-400 max-w-md mb-4">
         {{ uiLocale === 'fr'
-          ? 'Le câblage et la simulation Arduino de cette phase sont conçus pour un écran d’ordinateur (1024 px minimum). Les versions tablette et mobile arriveront plus tard.'
-          : 'The Arduino workbench and simulator are designed for desktop screens (1024 px minimum). Tablet and phone support is planned for a later release.' }}
+          ? 'Câbler et simuler un montage demande un écran d’ordinateur (1024 px minimum). Les cours, eux, se regardent aussi sur tablette et téléphone.'
+          : 'Wiring and simulating a circuit needs a computer screen (1024 px minimum). Courses can also be watched on a tablet or a phone.' }}
       </p>
-      <DsButton :to="localePath('/')" variant="soft" icon="i-heroicons-arrow-left">
-        {{ uiLocale === 'fr' ? 'Retour à rOOm' : 'Back to rOOm' }}
+      <DsButton :to="localePath('/catalog')" icon="i-heroicons-academic-cap">
+        {{ uiLocale === 'fr' ? 'Voir les cours' : 'See the courses' }}
       </DsButton>
+      </template>
     </div>
 
     <!-- Top Toolbar (reusing rOOm IDE header conventions) -->
@@ -52,6 +58,7 @@
               : (uiLocale === 'fr' ? 'Pause' : 'Pause') }}
           </DsButton>
           <DsButton
+            v-if="!course.retake"
             size="xs"
             variant="ghost"
             color="neutral"
@@ -174,7 +181,7 @@
           {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
         </DsButton>
       </div>
-      <div v-else class="text-xs text-gray-500 flex items-center gap-1.5">
+      <div v-else class="max-lg:hidden text-xs text-gray-500 flex items-center gap-1.5">
         <Icon name="i-heroicons-eye" class="size-4" />
         {{ uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control' }}
       </div>
@@ -182,7 +189,7 @@
       <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
       <div class="flex items-center gap-1.5">
         <!-- A recording does not capture these windows: they are put away while it runs. -->
-        <template v-if="course.mode !== 'recording'">
+        <template v-if="course.mode !== 'recording' && !smallScreen">
           <DsButton
             size="xs"
             variant="ghost"
@@ -225,7 +232,7 @@
     <!-- Main 3-column Studio Workspace -->
     <div
       ref="workspaceRef"
-      class="flex-1 flex min-h-0 overflow-hidden relative"
+      class="flex-1 flex max-lg:portrait:flex-col min-h-0 overflow-hidden relative"
       @pointermove.passive="reportPointer"
       @dragover.passive="reportPointer"
       @pointerleave="course.onPointer(null)"
@@ -244,7 +251,33 @@
         v-if="course.mode === 'recording' && course.recPaused"
         class="absolute inset-0 z-30 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
       >
-        <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
+        <!-- A chapter is about to be recorded again: the workshop is as the course has it there. -->
+        <div
+          v-if="course.retake && course.retakeReady"
+          class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm"
+          data-testid="course-retake-ready"
+        >
+          <h3 class="font-semibold text-sm">
+            {{ uiLocale === 'fr' ? `Prêt à refaire « ${course.retake.title} »` : `Ready to redo “${course.retake.title}”` }}
+          </h3>
+          <p class="text-xs text-gray-500">
+            {{ uiLocale === 'fr'
+              ? `L’atelier est comme au début du chapitre. L’ancien durait ${formatClock(course.retake.length)}.`
+              : `The workshop is as at the start of the chapter. The old one lasted ${formatClock(course.retake.length)}.` }}
+            <template v-if="course.retake.hadSimulation">
+              {{ uiLocale === 'fr' ? 'La simulation tournait à cet instant : relancez-la si vous en avez besoin.' : 'The simulation was running at this instant: launch it again if you need it.' }}
+            </template>
+          </p>
+          <div class="flex justify-center gap-2">
+            <DsButton size="sm" variant="ghost" color="neutral" data-testid="course-retake-cancel" @click="course.cancelRetake()">
+              {{ uiLocale === 'fr' ? 'Annuler' : 'Cancel' }}
+            </DsButton>
+            <DsButton size="sm" color="error" icon="i-heroicons-microphone" data-testid="course-retake-start" @click="course.resumeRecording()">
+              {{ uiLocale === 'fr' ? 'Commencer' : 'Start' }}
+            </DsButton>
+          </div>
+        </div>
+        <div v-else class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
           <h3 class="font-semibold text-sm">
             {{ uiLocale === 'fr' ? 'Enregistrement en pause' : 'Recording paused' }}
           </h3>
@@ -260,7 +293,7 @@
       </div>
 
       <!-- Left Component Palette -->
-      <aside data-pointer="palette" class="w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
+      <aside data-pointer="palette" class="max-lg:hidden w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
         <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-500">
           {{ uiLocale === 'fr' ? 'Composants' : 'Components' }}
         </div>
@@ -306,7 +339,7 @@
       </aside>
 
       <!-- Center Interactive Workbench -->
-      <main class="flex-1 min-w-0 relative">
+      <main class="flex-1 min-w-0 min-h-0 lg:relative">
         <arduino-workbench-canvas
           ref="workbenchRef"
           :parts="montage.parts"
@@ -328,6 +361,7 @@
           :locale="uiLocale"
           :ghost-pointer="course.mode === 'watch' && !course.ghostPointer?.on ? course.ghostPointer : null"
           :pressed-parts="course.mode === 'watch' ? course.pressedParts : null"
+          :bare="smallScreen"
           @view-change="course.onViewChange"
           @pointer-world="course.onPointer"
           @select-selection="onSelectSelection"
@@ -379,6 +413,7 @@
           :hints-shown="course.hintsShown"
           :trying="course.mode === 'try'"
           :can-take-control="course.canTakeControl"
+          :watch-only="smallScreen"
           :locale="uiLocale"
           @verify="course.verifyActiveCheckpoint"
           @hint="course.showNextHint()"
@@ -407,7 +442,7 @@
       <!-- The comments of the course, over the editor, without leaving the player -->
       <aside
         v-if="showComments && course.publishedId"
-        class="absolute inset-y-0 right-0 z-50 w-[460px] xl:w-[520px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
+        class="absolute inset-y-0 right-0 z-50 w-full sm:w-[460px] xl:w-[520px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
         data-testid="course-comments-panel"
       >
         <DsButton
@@ -418,10 +453,19 @@
       </aside>
 
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
-      <section class="w-[460px] xl:w-[520px] shrink-0 border-l border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
-        <div data-pointer="code" class="flex-[60] min-h-0 flex flex-col">
+      <section class="max-lg:flex-1 lg:w-[460px] xl:w-[520px] min-w-0 lg:shrink-0 max-lg:portrait:border-t border-l max-lg:portrait:border-l-0 border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
+        <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
+        <div class="lg:hidden relative z-35 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+          <DsButton size="sm" color="neutral" :variant="smallPane === 'code' ? 'soft' : 'ghost'" icon="i-heroicons-code-bracket" data-testid="small-pane-code" @click="smallPane = 'code'">
+            {{ uiLocale === 'fr' ? 'Programme' : 'Program' }}
+          </DsButton>
+          <DsButton size="sm" color="neutral" :variant="smallPane === 'bottom' ? 'soft' : 'ghost'" icon="i-ph-terminal-window-duotone" data-testid="small-pane-bottom" @click="smallPane = 'bottom'">
+            {{ uiLocale === 'fr' ? 'Moniteur' : 'Monitor' }}
+          </DsButton>
+        </div>
+        <div data-pointer="code" class="flex-[60] min-h-0 flex flex-col" :class="{ 'max-lg:hidden': smallPane !== 'code' }">
           <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
-          <div class="h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
+          <div class="max-lg:hidden h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
             <DsButton
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'ghost' : 'soft'"
@@ -475,7 +519,7 @@
             @top-line="course.onCodeTopLine"
           />
         </div>
-        <div data-pointer="bottom" class="flex-[40] min-h-0">
+        <div data-pointer="bottom" class="flex-[40] min-h-0" :class="{ 'max-lg:hidden': smallPane !== 'bottom' }">
           <arduino-bottom-panel
             v-model:active-tab="bottomTab"
             :problems="allProblems"
@@ -503,7 +547,9 @@
       :sim-behind="course.simBehind"
       :chapters="course.chapters"
       :attempts="course.attempts"
-      :can-edit-chapters="course.canEditChapters"
+      :can-edit-chapters="course.canEditChapters && !smallScreen"
+      :can-retake="course.canRetake && !smallScreen"
+      :watch-only="smallScreen"
       :can-take-control="course.canTakeControl"
       :preparing="course.preparing"
       :prepare-progress="course.prepareProgress"
@@ -512,8 +558,8 @@
       :checkpoints="course.checkpointMarkers"
       :preview-until="course.previewUntil"
       :has-comments="course.publishedId !== null"
-      @comments="toggleComments"
       :locale="uiLocale"
+      @comments="toggleComments"
       @toggle="course.togglePlay()"
       @seek="course.seek"
       @skip="course.skip"
@@ -529,10 +575,12 @@
       @add-chapter="course.addChapterHere()"
       @rename-chapter="course.renameChapter"
       @remove-chapter="course.removeChapter"
+      @retake-chapter="retakeAsked = $event"
+      @keep-chapter="course.keepChapter"
       @add-checkpoint="course.addCheckpointHere()"
       @edit-checkpoint="course.editCheckpoint"
       @fullscreen="course.toggleFullscreen()"
-      @close="course.closeCourse()"
+      @close="closeCourse"
     />
 
     <arduino-checkpoint-editor
@@ -667,8 +715,58 @@
       </template>
     </DsModal>
 
+    <!-- Recording one chapter again: with or without the voice -->
+    <DsModal :open="retakeAsked !== null" @update:open="retakeAsked = null">
+      <template #header>
+        <h3 class="font-bold text-sm">{{ uiLocale === 'fr' ? 'Réenregistrer ce chapitre' : 'Record this chapter again' }}</h3>
+      </template>
+      <template #body>
+        <div class="space-y-4 text-xs">
+          <p class="text-gray-500">
+            {{ uiLocale === 'fr'
+              ? 'Seul ce chapitre est remplacé. L’atelier reprend l’état qu’il avait à son début, et l’enregistrement attend que vous soyez prêt. Finissez avec le même montage et le même programme qu’avant : sinon, les chapitres suivants seront marqués « à refaire ».'
+              : 'Only this chapter is replaced. The workshop goes back to how it was at its start, and the recording waits until you are ready. End with the same circuit and program as before: otherwise the next chapters are marked “to redo”.' }}
+          </p>
+          <div class="flex items-center gap-2">
+            <DsButton size="xs" color="error" icon="i-heroicons-microphone" data-testid="course-retake-voice" @click="beginRetake(true)">
+              {{ uiLocale === 'fr' ? 'Avec la voix' : 'With the voice' }}
+            </DsButton>
+            <DsButton size="xs" color="neutral" variant="soft" icon="i-heroicons-video-camera" data-testid="course-retake-silent" @click="beginRetake(false)">
+              {{ uiLocale === 'fr' ? 'Sans la voix' : 'Without the voice' }}
+            </DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
+
+    <!-- The new take of a chapter: it replaces the old one, or is thrown away -->
+    <DsModal :open="!!course.pending?.retake" :dismissible="false">
+      <template #header>
+        <h3 class="font-bold text-sm">
+          {{ uiLocale === 'fr' ? `Remplacer « ${course.pending?.retake?.title} » ?` : `Replace “${course.pending?.retake?.title}”?` }}
+        </h3>
+      </template>
+      <template #body>
+        <div class="space-y-3 text-xs">
+          <p class="text-gray-500">
+            {{ uiLocale === 'fr'
+              ? `La nouvelle prise dure ${formatClock(course.pending?.recording.duration ?? 0)}, l’ancienne ${formatClock(course.pending?.retake?.length ?? 0)}. L’ancienne ne pourra pas être retrouvée.`
+              : `The new take lasts ${formatClock(course.pending?.recording.duration ?? 0)}, the old one ${formatClock(course.pending?.retake?.length ?? 0)}. The old one cannot be recovered.` }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <DsButton size="xs" variant="ghost" color="neutral" data-testid="course-retake-discard" @click="course.discardPending()">
+              {{ uiLocale === 'fr' ? 'Garder l’ancien' : 'Keep the old one' }}
+            </DsButton>
+            <DsButton size="xs" icon="i-heroicons-check" :loading="savingRetake" data-testid="course-retake-save" @click="confirmRetake">
+              {{ uiLocale === 'fr' ? 'Remplacer' : 'Replace' }}
+            </DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
+
     <!-- A recording just ended: name it and its chapters, or throw it away -->
-    <DsModal :open="course.pending !== null" :dismissible="false">
+    <DsModal :open="course.pending !== null && !course.pending.retake" :dismissible="false">
       <template #header>
         <h3 class="font-bold text-sm">
           {{ uiLocale === 'fr' ? 'Enregistrement terminé' : 'Recording finished' }}
@@ -870,6 +968,7 @@ import {
 import { ARDUINO_EXAMPLES, STARTER_MONTAGE } from '~/lib/arduino/examples';
 import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
+import { loadBlocks } from '~/lib/arduino/load-blocks';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
 
@@ -884,6 +983,7 @@ useHead({
 
 const { locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const localePath = useLocalePath();
 const toast = useToast();
 
@@ -1011,6 +1111,11 @@ const workbenchRef = ref<(CourseWorkbenchHandle & {
 }) | null>(null);
 const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void }) | null>(null);
 
+/** Too small for the workshop (spec: 1024 px): courses are only watched. */
+const smallScreen = useMediaQuery('(max-width: 1023.98px)');
+/** What the lower half of a small screen shows. */
+const smallPane = ref<'code' | 'bottom'>('code');
+
 // Replayable courses: recording, playback, taking control (see useArduinoCourse).
 const course = reactive(useArduinoCourse({
   montage,
@@ -1040,16 +1145,22 @@ const course = reactive(useArduinoCourse({
   editor: () => editorRef.value,
   workbench: () => workbenchRef.value,
   notify: (title, description, color = 'success') => toast.add({ title, description, color }),
+  watchOnly: () => smallScreen.value,
 }));
+watch(() => course.ghostPointer?.on, (on) => {
+  if (on === 'code' || on === 'bottom') smallPane.value = on;
+});
 /** A course is open: being watched, or paused with the viewer in control. */
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
 /** The montage of the account being edited (saved automatically), for a signed-in user. */
-const accountMontage = reactive(useWorkshopMontage(montage, () => inCourse.value || course.mode === 'recording'));
+const accountMontage = reactive(useWorkshopMontage(montage, () => inCourse.value || course.mode === 'recording' || course.retake !== null));
 const activeCheckpointState = computed(() =>
   course.checkpointMarkers.find(marker => marker.id === course.activeCheckpoint?.id)?.state ?? 'open');
 
 const showCourses = ref(false);
 const showComments = ref(false);
+/** A course linked in the address is being loaded. */
+const openingCourse = ref(false);
 const workspaceRef = ref<HTMLElement | null>(null);
 /** The path after the logo: the workshop, then the course open. */
 const trail = computed(() => {
@@ -1094,7 +1205,7 @@ const openedRemoteId = computed(() => course.courses.find(saved => saved.id === 
 const draftsMade = new Map<string, string>();
 
 watch(() => course.pending, (pending) => {
-  if (!pending) return;
+  if (!pending || pending.retake) return;
   const day = new Date().toLocaleDateString(uiLocale.value === 'fr' ? 'fr-FR' : 'en-US');
   pendingTitle.value = uiLocale.value === 'fr' ? `Cours du ${day}` : `Course of ${day}`;
   pendingChapterTitles.value = pending.recording.chapters.map(chapter => chapter.title);
@@ -1122,6 +1233,29 @@ function formatClock(ms: number): string {
 async function beginRecording(withVoice: boolean) {
   showCourses.value = false;
   await course.startRecording(withVoice);
+}
+
+/** The chapter to record again, until the author chose how. */
+const retakeAsked = ref<number | null>(null);
+const savingRetake = ref(false);
+
+async function beginRetake(withVoice: boolean) {
+  const index = retakeAsked.value;
+  retakeAsked.value = null;
+  if (index !== null) await course.recordChapterAgain(index, withVoice);
+}
+
+async function confirmRetake() {
+  savingRetake.value = true;
+  await course.saveRetake();
+  savingRetake.value = false;
+}
+
+/** On a small screen there is no workshop behind the course: closing it leads back to where one came from. */
+function closeCourse() {
+  if (!smallScreen.value) return course.closeCourse();
+  if (window.history.state?.back) router.back();
+  else void navigateTo(localePath('/catalog'));
 }
 
 async function playSavedCourse(id: string) {
@@ -1247,7 +1381,7 @@ function keepCurrentAttempt() {
 // ---- Blocks ----
 async function switchToBlocks() {
   if (montage.value.code.mode === 'blocks') return;
-  const { emptyBlocksProgram } = await import('~/lib/arduino/blocks');
+  const { emptyBlocksProgram } = await loadBlocks();
   const hasProgram = montage.value.code.text.trim().length > 0;
   if (hasProgram && !window.confirm(uiLocale.value === 'fr'
     ? 'Programmer en blocs remplace le programme texte par un programme en blocs vide. Les blocs se convertissent en texte, pas l’inverse. Continuer ?'
@@ -1262,7 +1396,7 @@ async function convertBlocksToText() {
   if (!window.confirm(uiLocale.value === 'fr'
     ? 'Le programme devient du texte que vous pourrez modifier. Il ne pourra plus revenir en blocs. Continuer ?'
     : 'The program becomes text you can edit. It cannot go back to blocks. Continue?')) return;
-  const { blocksToText } = await import('~/lib/arduino/blocks');
+  const { blocksToText } = await loadBlocks();
   montage.value.code = { mode: 'text', text: blocksToText(montage.value.code.blocks) };
   recordAction('code:mode', { mode: 'text' });
 }
@@ -2215,7 +2349,7 @@ function importJson() {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 watch(montage, () => {
   // A course shows its own montage, and an attempt is kept with the course: neither replaces the visitor's work.
-  if (inCourse.value) return;
+  if (inCourse.value || course.retake) return;
   autoSaving.value = true;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -2372,7 +2506,9 @@ onMounted(() => {
   const linked = route.query.course;
   const startAt = Number(route.query.t);
   if (typeof linked === 'string' && linked) {
-    void course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined);
+    openingCourse.value = true;
+    void course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined)
+      .finally(() => { openingCourse.value = false; });
   }
   // Coming from the publication wizard: record the course here, then send it to that course.
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;

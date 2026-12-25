@@ -30,7 +30,7 @@
     <!-- Timeline: chapters, checkpoints and attempts are all centred on the bar. -->
     <div
       ref="trackRef"
-      class="relative h-5 flex items-center cursor-pointer group"
+      class="relative h-5 max-lg:h-7 flex items-center cursor-pointer group touch-none"
       role="slider"
       tabindex="0"
       :aria-label="fr ? 'Position dans le cours' : 'Position in the course'"
@@ -71,7 +71,7 @@
         @click.stop="emit('seek', checkpoint.t)"
       />
       <button
-        v-for="attempt in attempts"
+        v-for="attempt in watchOnly ? [] : attempts"
         :key="attempt.id"
         class="absolute top-1/2 -translate-1/2 size-3 rounded-full bg-amber-500 ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
         :style="{ left: `${percent(attempt.t)}%` }"
@@ -86,7 +86,7 @@
       />
     </div>
 
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex items-center justify-between gap-x-3 gap-y-1 max-sm:flex-wrap" :class="{ 'touch-row': watchOnly }">
       <div class="flex items-center gap-1 min-w-0">
         <DsButton
           size="xs"
@@ -114,7 +114,7 @@
           :title="fr ? 'Avancer de 10 secondes (→)' : 'Forward 10 seconds (→)'"
           @click="emit('skip', 1)"
         />
-        <span class="font-mono text-xs tabular-nums text-gray-600 dark:text-gray-300 ml-1" data-testid="course-time">
+        <span class="font-mono text-xs tabular-nums whitespace-nowrap text-gray-600 dark:text-gray-300 ml-1" data-testid="course-time">
           {{ format(shownTime) }} / {{ format(duration) }}
         </span>
         <span class="text-xs font-medium truncate ml-2 hidden md:inline">{{ title }}</span>
@@ -133,7 +133,7 @@
         <!-- Chapters -->
         <DsPopover>
           <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
-            {{ fr ? 'Chapitres' : 'Chapters' }} ({{ chapters.length }})
+            <span class="max-sm:hidden">{{ fr ? 'Chapitres' : 'Chapters' }}</span> ({{ chapters.length }})
           </DsButton>
           <template #content>
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
@@ -160,6 +160,30 @@
                 <button v-else class="flex-1 min-w-0 text-left truncate" @click="emit('seek', chapter.t)">
                   {{ chapter.title }}
                 </button>
+                <DsButton
+                  v-if="canEditChapters && chapter.stale"
+                  size="xs"
+                  variant="soft"
+                  color="warning"
+                  :title="fr
+                    ? 'Un chapitre précédent a été réenregistré et ne finit plus comme celui-ci commence. Cliquez pour le garder tel quel.'
+                    : 'An earlier chapter was recorded again and no longer ends as this one begins. Click to keep it as it is.'"
+                  :data-testid="`course-chapter-stale-${index}`"
+                  @click="emit('keep-chapter', index)"
+                >
+                  {{ fr ? 'À refaire' : 'To redo' }}
+                </DsButton>
+                <DsButton
+                  v-if="canRetake"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  icon="i-heroicons-microphone"
+                  :disabled="trying"
+                  :title="fr ? 'Réenregistrer ce chapitre' : 'Record this chapter again'"
+                  :data-testid="`course-chapter-retake-${index}`"
+                  @click="emit('retake-chapter', index)"
+                />
                 <DsButton
                   v-if="canEditChapters"
                   size="xs"
@@ -219,7 +243,7 @@
         </DsPopover>
 
         <!-- Attempts -->
-        <DsPopover v-if="attempts.length > 0">
+        <DsPopover v-if="attempts.length > 0 && !watchOnly">
           <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-beaker" trailing-icon="i-heroicons-chevron-up-20-solid">
             {{ fr ? 'Essais' : 'Attempts' }} ({{ attempts.length }})
           </DsButton>
@@ -263,9 +287,10 @@
           color="neutral"
           icon="i-ri-chat-3-line"
           data-testid="course-comments"
+          :aria-label="fr ? 'Commentaires' : 'Comments'"
           @click="emit('comments')"
         >
-          {{ fr ? 'Commentaires' : 'Comments' }}
+          <span class="max-sm:hidden">{{ fr ? 'Commentaires' : 'Comments' }}</span>
         </DsButton>
 
         <!-- Speed -->
@@ -306,7 +331,7 @@
           />
         </span>
         <DsButton
-          v-else-if="!trying"
+          v-else-if="!trying && !watchOnly"
           size="xs"
           variant="soft"
           :color="canTakeControl ? 'primary' : 'neutral'"
@@ -321,6 +346,7 @@
         </DsButton>
 
         <DsButton
+          v-if="canFullscreen"
           size="xs"
           variant="ghost"
           color="neutral"
@@ -359,6 +385,10 @@ const props = defineProps<{
   chapters: CourseChapter[];
   attempts: StoredAttempt[];
   canEditChapters: boolean;
+  /** Its chapters can be recorded again one by one. */
+  canRetake: boolean;
+  /** Small screen: the course is watched, the workshop is not handed over. */
+  watchOnly: boolean;
   canTakeControl: boolean;
   /** Control was asked for and the simulation is still being computed up to that instant (0 to 1). */
   preparing: boolean;
@@ -391,6 +421,8 @@ const emit = defineEmits<{
   'add-chapter': [];
   'rename-chapter': [index: number, title: string];
   'remove-chapter': [index: number];
+  'retake-chapter': [index: number];
+  'keep-chapter': [index: number];
   'add-checkpoint': [];
   'edit-checkpoint': [id: string];
   'comments': [];
@@ -400,6 +432,8 @@ const emit = defineEmits<{
 
 const fr = computed(() => props.locale === 'fr');
 const trackRef = ref<HTMLElement | null>(null);
+/** Not on an iPhone, where only a video can fill the screen. */
+const canFullscreen = document.fullscreenEnabled === true;
 const scrubbing = ref(false);
 const scrubTime = ref(0);
 
@@ -450,10 +484,20 @@ function startScrub(event: PointerEvent) {
   const up = (ev: PointerEvent) => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
     scrubbing.value = false;
-    emit('seek', timeAt(ev.clientX));
+    if (ev.type === 'pointerup') emit('seek', timeAt(ev.clientX));
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 }
 </script>
+
+<style scoped>
+/* On a phone the buttons are pressed with a finger. */
+.touch-row :deep(button) {
+  min-width: 2.5rem;
+  height: 2.5rem;
+}
+</style>

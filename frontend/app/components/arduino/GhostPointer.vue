@@ -34,6 +34,11 @@ function update() {
   if (shownOn !== pointer.on) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   shownOn = pointer.on;
   const box = target.getBoundingClientRect();
+  // On a small screen some of the places are not shown (the list of components…).
+  if (box.width === 0) {
+    place.value = null;
+    return;
+  }
   const origin = container.getBoundingClientRect();
   place.value = {
     x: box.left - origin.left + Math.min(Math.max(pointer.x, 0), box.width),

@@ -1,7 +1,7 @@
 <template>
   <div class="relative w-full h-full overflow-hidden bg-slate-100 dark:bg-slate-900 select-none">
     <!-- Top floating workbench toolbar -->
-    <div class="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none gap-2">
+    <div v-if="!bare" class="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none gap-2">
       <div class="flex items-center gap-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm pointer-events-auto">
         <DsButton
           size="xs"
@@ -435,7 +435,7 @@
 
     <!-- Net overlay legend -->
     <div
-      v-if="showNetOverlay && !isRunning"
+      v-if="showNetOverlay && !isRunning && !bare"
       class="absolute top-14 left-2 z-10 flex items-center gap-3 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm text-[11px] pointer-events-none"
     >
       <span class="flex items-center gap-1"><span class="w-3 h-1.5 rounded-full" style="background:#ef4444" />{{ locale === 'fr' ? 'Alim.' : 'Power' }}</span>
@@ -446,7 +446,7 @@
 
     <!-- Minimap -->
     <div
-      v-if="minimap"
+      v-if="minimap && !bare"
       class="absolute top-12 right-2 z-10 bg-white/85 dark:bg-gray-800/85 backdrop-blur border border-gray-200 dark:border-gray-700 rounded-lg p-1 shadow-sm pointer-events-auto"
     >
       <svg
@@ -561,7 +561,7 @@
 
     <!-- Bottom-right Inspector Panel (Single Part, Single Wire, or Multi-Selection Batch Actions) -->
     <div
-      v-if="!isRunning && hasAnySelection"
+      v-if="!isRunning && hasAnySelection && !bare"
       class="absolute bottom-2 right-2 z-10 w-64 bg-white/95 dark:bg-gray-800/95 backdrop-blur border border-gray-200 dark:border-gray-700 rounded-lg p-3 shadow-md text-xs space-y-2"
     >
       <!-- Batch multi-selection panel -->
@@ -805,6 +805,8 @@ const props = defineProps<{
   ghostPointer?: { x: number; y: number } | null;
   /** Replay of a course: the push buttons shown held down. */
   pressedParts?: Set<string> | null;
+  /** The circuit alone, without the tools around it: a course watched on a small screen. */
+  bare?: boolean;
 }>();
 
 const emit = defineEmits<{

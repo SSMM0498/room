@@ -1,7 +1,7 @@
 <template>
   <!-- Playback stopped at a checkpoint: the instruction, the check, the hints, skip. -->
   <div
-    class="absolute right-3 top-3 z-40 w-96 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-gray-900 shadow-xl text-xs"
+    class="absolute inset-x-2 top-2 lg:left-auto lg:right-3 lg:top-3 z-40 lg:w-96 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-gray-900 shadow-xl text-xs"
     data-testid="checkpoint-panel"
   >
     <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-start gap-2">
@@ -83,7 +83,9 @@
       </div>
 
       <p v-if="!trying && state === 'open' && needsWork" class="text-gray-500">
-        {{ canTakeControl
+        {{ watchOnly
+          ? (fr ? 'Cet exercice se fait dans l’atelier, sur un ordinateur. Vous pouvez le passer et voir la suite.' : 'This exercise is done in the workshop, on a computer. You can skip it and watch on.')
+          : canTakeControl
           ? (fr ? 'Reprenez la main pour faire l’exercice sur votre copie, puis vérifiez.' : 'Take control to do the exercise on your copy, then check.')
           : (fr ? 'Connectez-vous pour reprendre la main et faire l’exercice.' : 'Sign in to take control and do the exercise.') }}
       </p>
@@ -92,7 +94,7 @@
     <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2 flex-wrap">
       <template v-if="state === 'open'">
         <DsButton
-          v-if="!trying && needsWork"
+          v-if="!trying && needsWork && !watchOnly"
           size="xs"
           icon="i-heroicons-hand-raised"
           :disabled="!canTakeControl"
@@ -102,6 +104,7 @@
           {{ fr ? 'Reprendre la main' : 'Take control' }}
         </DsButton>
         <DsButton
+          v-if="!needsWork || !watchOnly"
           size="xs"
           color="info"
           icon="i-heroicons-check-badge"
@@ -142,6 +145,8 @@ const props = defineProps<{
   hintsShown: number;
   trying: boolean;
   canTakeControl: boolean;
+  /** Small screen: the exercise cannot be done here. */
+  watchOnly: boolean;
   locale: 'fr' | 'en';
 }>();
 

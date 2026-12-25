@@ -147,7 +147,8 @@ export type CourseEvent =
   | { t: number; a: 'ui:view'; p: ViewRect }
   | { t: number; a: 'ui:pointer'; p: CoursePointer | null }
   | { t: number; a: 'ui:serial-clear' }
-  | { t: number; a: 'compile'; p: CourseCompileState }
+  /** Null empties the list of problems, as when a chapter recorded again meets the next one. */
+  | { t: number; a: 'compile'; p: CourseCompileState | null }
   /** The simulation starts. `eeprom` is the EEPROM content at that moment (base64), when not blank. */
   | { t: number; a: 'sim:start'; p: { program: string; eeprom?: string } }
   | { t: number; a: 'sim:stop' }
@@ -188,6 +189,25 @@ export interface CourseSnapshot {
 export interface CourseChapter {
   t: number;
   title: string;
+  /**
+   * An earlier chapter was recorded again and no longer ends as this one
+   * begins: its author should record it again too. Shown to the author only.
+   */
+  stale?: boolean;
+}
+
+/**
+ * One stretch of the voice. Once a chapter has been recorded again the audio
+ * file holds several complete recordings one after the other: `o` and `l` say
+ * which bytes to read, `from` where to start in them, and `at` and `d` when it
+ * is heard in the course (milliseconds).
+ */
+export interface VoicePiece {
+  o: number;
+  l: number;
+  from: number;
+  at: number;
+  d: number;
 }
 
 export interface CourseRecording {
@@ -207,6 +227,8 @@ export interface CourseRecording {
   programs: Record<string, CourseProgram>;
   /** Where playback stops until the learner acts (see checkpoints.ts). Absent in older recordings. */
   checkpoints?: CourseCheckpoint[];
+  /** How the voice is laid out in its file. Absent when the file is one recording, heard from the start. */
+  voice?: VoicePiece[];
 }
 
 /** One gesture of a simulation run, in the form the simulation runner takes. */
