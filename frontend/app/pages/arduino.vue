@@ -359,7 +359,7 @@
             {{ uiLocale === 'fr' ? 'Aucun composant' : 'No component' }}
           </p>
         </div>
-        <div class="p-2.5 border-t border-gray-200 dark:border-gray-800 text-[11px] text-gray-500 space-y-1">
+        <div data-pointer="palette-help" class="p-2.5 border-t border-gray-200 dark:border-gray-800 text-[11px] text-gray-500 space-y-1">
           <p><b>R</b> : {{ uiLocale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}</p>
           <p><b>Suppr</b> : {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}</p>
           <p><b>Ctrl/Cmd+Enter</b> : {{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</p>

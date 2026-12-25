@@ -162,7 +162,7 @@
 
     <div class="flex-1 min-h-0 flex">
       <!-- Shapes -->
-      <aside class="w-48 shrink-0 max-lg:hidden flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+      <aside data-pointer="shapes" class="w-48 shrink-0 max-lg:hidden flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800">
           <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ fr ? 'Formes' : 'Shapes' }}</p>
           <div class="flex items-center gap-1">
@@ -207,7 +207,7 @@
           </div>
         </template>
         </div>
-        <div class="px-3 py-2 border-t border-gray-200 dark:border-gray-800 text-[11px] leading-relaxed text-gray-500">
+        <div data-pointer="shapes-help" class="px-3 py-2 border-t border-gray-200 dark:border-gray-800 text-[11px] leading-relaxed text-gray-500">
           <p>{{ fr ? 'Glissez une forme sur le plan, ou cliquez-la.' : 'Drag a shape onto the plane, or click it.' }}</p>
           <p><b>{{ fr ? 'Clic gauche' : 'Left button' }}</b> : {{ fr ? 'tourner la vue' : 'turn the view' }}</p>
           <p><b>{{ fr ? 'Clic droit' : 'Right button' }}</b> : {{ fr ? 'glisser la vue' : 'slide the view' }}</p>
