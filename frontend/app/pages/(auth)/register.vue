@@ -32,20 +32,13 @@ v-model="state.username" class="w-full" autocomplete="username" size="xl"
             <DsField :label="$t('auth.password')" required name="password">
               <DsInput
 v-model="state.password" class="w-full" :placeholder="$t('auth.password_placeholder')"
-                autocomplete="new-password" :type="showPassword ? 'text' : 'password'" size="xl"
-                icon="i-heroicons:lock-closed">
-                <template #trailing>
-                  <DsButton
-color="neutral" variant="link" size="sm" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                    :aria-label="showPassword ? $t('auth.hide_password') : $t('auth.show_password')"
-                    @click="showPassword = !showPassword" />
-                </template>
-              </DsInput>
+                autocomplete="new-password" type="password" size="xl"
+                icon="i-heroicons:lock-closed" />
             </DsField>
 
             <DsField :label="$t('auth.confirm_password')" required name="passwordConfirm">
               <DsInput
-v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type="showPassword ? 'text' : 'password'"
+v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" type="password"
                 size="xl" icon="i-heroicons:lock-closed" />
             </DsField>
 
@@ -98,7 +91,6 @@ useHead({ title: t('auth.register.page_title') });
 
 const form = ref();
 const pending = ref(false);
-const showPassword = ref(false);
 
 const schema = z.object({
   email: z.string().trim().email(t('auth.field_errors.validation_is_email')),

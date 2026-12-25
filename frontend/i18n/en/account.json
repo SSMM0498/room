@@ -9,8 +9,6 @@
     "password": "Password",
     "password_placeholder": "At least 8 characters",
     "confirm_password": "Confirm the password",
-    "show_password": "Show password",
-    "hide_password": "Hide password",
     "login": {
       "title": "Sign in",
       "subtitle": "Welcome back.",

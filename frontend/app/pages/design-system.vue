@@ -107,6 +107,7 @@
           <DsField label="Search"><DsInput v-model="form.search" icon="i-ri-search-line" pill placeholder="Search a course" class="w-full" /></DsField>
           <DsField label="Level"><DsSelect v-model="form.level" :items="LEVEL_ITEMS" class="w-full" /></DsField>
           <DsField label="E-mail" error="This address is not valid."><DsInput v-model="form.email" class="w-full" /></DsField>
+          <DsField label="Password"><DsInput v-model="form.password" type="password" autocomplete="off" class="w-full" /></DsField>
           <DsField label="Description"><DsTextarea v-model="form.description" /></DsField>
           <DsField label="Resistance (ohms)"><DsNumberInput v-model="form.ohms" :min="0" :max="1000" :step="10" /></DsField>
           <DsField label="Visibility"><DsRadioGroup v-model="form.visibility" :items="VISIBILITY_ITEMS" /></DsField>
@@ -206,6 +207,7 @@ const cardColor = ref<CourseColor | null>(null);
 const modal = ref(false);
 const page = ref(3);
 const form = reactive({
+  password: '',
   title: '', search: '', level: 'beginner', email: 'ada@', description: '', ohms: 220, visibility: 'public', checked: true, featured: true,
 });
 const menu: DsMenuItem[][] = [

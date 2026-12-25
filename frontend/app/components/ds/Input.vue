@@ -5,12 +5,18 @@
       ref="input"
       v-bind="{ ...field, ...$attrs }"
       :value="model ?? ''"
-      :type="type"
-      :class="cn(DS_FIELD, DS_FIELD_SIZE[size], icon && (size === 'xs' ? 'pl-8' : 'pl-9'), $slots.trailing && 'pr-10', pill && 'rounded-pill')"
+      :type="secret && shown ? 'text' : type"
+      :class="cn(DS_FIELD, DS_FIELD_SIZE[size], icon && (size === 'xs' ? 'pl-8' : 'pl-9'), ($slots.trailing || secret) && 'pr-10', pill && 'rounded-pill')"
       @input="onInput"
       @blur="context?.touch('blur')"
     >
-    <div v-if="$slots.trailing" class="absolute right-1.5 inset-y-0 flex items-center"><slot name="trailing" /></div>
+    <div v-if="$slots.trailing || secret" class="absolute right-1.5 inset-y-0 flex items-center">
+      <slot name="trailing">
+        <DsButton
+          color="neutral" variant="link" :size="size === 'xs' ? 'xs' : 'sm'" :icon="shown ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+          :aria-label="shown ? $t('ds.hide_password') : $t('ds.show_password')" @click="shown = !shown" />
+      </slot>
+    </div>
   </div>
 </template>
 
@@ -19,6 +25,7 @@ import type { DsClass, DsSize } from '~/utils/ds';
 
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{
+  /** `password` adds a button that shows what is typed. */
   type?: string;
   size?: DsSize;
   icon?: string;
@@ -30,6 +37,8 @@ const props = withDefaults(defineProps<{
 
 const [model, modifiers] = defineModel<string | number | null, 'number' | 'trim'>();
 const { field: context, attrs: field } = useDsField();
+const secret = computed(() => props.type === 'password');
+const shown = ref(false);
 const input = useTemplateRef<HTMLInputElement>('input');
 
 function onInput(event: Event) {

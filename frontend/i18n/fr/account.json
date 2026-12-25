@@ -9,8 +9,6 @@
     "password": "Mot de passe",
     "password_placeholder": "Au moins 8 caractères",
     "confirm_password": "Confirmez le mot de passe",
-    "show_password": "Afficher le mot de passe",
-    "hide_password": "Masquer le mot de passe",
     "login": {
       "title": "Se connecter",
       "subtitle": "Content de vous revoir.",
