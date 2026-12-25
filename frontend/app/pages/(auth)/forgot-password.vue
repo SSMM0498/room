@@ -9,27 +9,27 @@
           </div>
 
           <div class="mt-8">
-            <UForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
-              <UFormField :label="$t('auth.email')" required name="email">
-                <UInput
+            <DsForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+              <DsField :label="$t('auth.email')" required name="email">
+                <DsInput
 v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete="email" type="email"
-                  size="xl" color="neutral" icon="i-heroicons-envelope" />
-              </UFormField>
+                  size="xl" icon="i-heroicons-envelope" />
+              </DsField>
 
-              <UButton type="submit" color="primary" block size="lg" :loading="pending">
+              <DsButton type="submit" color="primary" block size="lg" :loading="pending">
                 {{ $t('auth.forgot.submit') }}
-              </UButton>
-            </UForm>
+              </DsButton>
+            </DsForm>
           </div>
         </template>
 
-        <UAlert
-v-else color="success" variant="subtle" icon="i-lucide-mail-check" :title="$t('auth.forgot.sent_title')"
+        <DsAlert
+v-else color="success" icon="i-lucide-mail-check" :title="$t('auth.forgot.sent_title')"
           :description="$t('auth.forgot.sent_text')" />
 
         <p class="mt-6 text-center text-sm text-gray-500">
           {{ $t('auth.forgot.remember') }}
-          <ULink :to="localePath('/login')" inactive-class="text-primary">{{ $t('header.sign_in') }}</ULink>
+          <NuxtLink :to="localePath('/login')" class="font-semibold text-primary hover:underline">{{ $t('header.sign_in') }}</NuxtLink>
         </p>
       </div>
     </div>
@@ -38,7 +38,7 @@ v-else color="success" variant="subtle" icon="i-lucide-mail-check" :title="$t('a
 
 <script setup lang="ts">
 import { z } from 'zod';
-import type { FormSubmitEvent } from '#ui/types';
+import type { DsFormSubmitEvent } from '~/utils/ds';
 
 definePageMeta({
   alias: ["/forgot-password"],
@@ -62,7 +62,7 @@ const schema = z.object({
 });
 const state = reactive({ email: '' });
 
-async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   form.value.clear();
   pending.value = true;
   try {

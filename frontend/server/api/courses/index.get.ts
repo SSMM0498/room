@@ -15,7 +15,7 @@ export default defineEventHandler(async (event): Promise<Page<CourseCard>> => {
   else if (shelf === 'community') where.push('kind = "tutorial"');
 
   const search = str(q.q).slice(0, 100);
-  if (search) add('(title ~ {:q} || description ~ {:q})', { q: search });
+  if (search) where.push(courseSearchFilter(pb, search));
   if ((LEVELS as string[]).includes(str(q.level))) add('level = {:v}', { v: str(q.level) });
   if ((LANGUAGES as string[]).includes(str(q.language))) add('language = {:v}', { v: str(q.language) });
   if (str(q.board) === 'uno') add('board = {:v}', { v: 'uno' });

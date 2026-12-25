@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod'
-import type { FormSubmitEvent } from '#ui/types'
+import type { DsFormSubmitEvent } from '~/utils/ds';
 import type { SessionUser } from '#shared/types/school'
 
 const { t } = useI18n()
@@ -98,7 +98,7 @@ onUnmounted(() => {
     }
 })
 
-async function onSubmit(event: FormSubmitEvent<Schema>) {
+async function onSubmit(event: DsFormSubmitEvent<Schema>) {
     event.stopPropagation();
     if (!event.data.avatar) return
 
@@ -131,22 +131,21 @@ const displayUrl = computed<string>(() => {
 </script>
 
 <template>
-    <UForm :schema="schema" :state="state" class="space-y-4" @submit.stop="onSubmit">
-        <UFormField name="avatar">
-            <UFileUpload
-v-slot="{ open }" v-model="state.avatar" accept="image/*" :disabled="disabled || isUploading"
-                :max-files="1">
+    <DsForm :schema="schema" :state="state" class="space-y-4 min-w-0" @submit.stop="onSubmit">
+        <DsField name="avatar">
+            <DsFileUpload
+v-slot="{ open }" v-model="state.avatar" accept="image/*" :disabled="disabled || isUploading">
                 <div
-                    class="w-100 flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                    class="w-100 max-w-full flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                     <div class="flex-shrink-0">
-                        <UAvatar
+                        <DsAvatar
 :src="displayUrl" :alt="user?.username"
                             class="w-30 h-30 rounded-md border-2 border-gray-200 dark:border-gray-700" />
                     </div>
 
                     <div class="flex-1 space-y-3 min-w-0">
                         <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                            <UButton
+                            <DsButton
 :label="state.avatar ? $t('avatar.change') : $t('avatar.upload')" color="neutral"
                                 variant="outline" :loading="isUploading" :disabled="disabled || isUploading"
                                 icon="i-lucide-upload" @click="open()" />
@@ -155,23 +154,23 @@ v-slot="{ open }" v-model="state.avatar" accept="image/*" :disabled="disabled ||
                         <div v-if="state.avatar" class="space-y-4">
                             <div class="flex flex-col items-start justify-start gap-2 text-sm">
                                 <span class="font-medium w-50 truncate">{{ state.avatar.name }}</span>
-                                <UBadge variant="subtle" size="sm">
+                                <DsTag>
                                     {{ formatBytes(state.avatar.size) }}
-                                </UBadge>
+                                </DsTag>
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <UButton
+                                <DsButton
 type="submit" :label="$t('avatar.save')" size="sm"
                                     :loading="isUploading" :disabled="disabled" />
-                                <UButton
+                                <DsButton
 :label="$t('avatar.remove')" color="error" variant="ghost" size="sm"
                                     :disabled="isUploading" @click="handleRemoveFile" />
                             </div>
                         </div>
                     </div>
                 </div>
-            </UFileUpload>
-        </UFormField>
-    </UForm>
+            </DsFileUpload>
+        </DsField>
+    </DsForm>
 </template>

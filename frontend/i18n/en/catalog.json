@@ -5,7 +5,9 @@
     "search": "Search a course...",
     "empty": "No course matches your filters.",
     "error": "The catalog could not be loaded. Please try again.",
+    "noResults": "No course matches \"{q}\".",
     "sections": {
+      "results": "Results ({count})",
       "featured": "Featured",
       "latest": "Latest",
       "seeAll": "See all"
@@ -21,7 +23,18 @@
       "officialHint": "Courses made by the rOOm team, with exercises and checkpoints.",
       "communityHint": "Tutorials shared by members of the school."
     },
+    "ds": {
+      "heading": "Recommended courses",
+      "promoTitle": "Build your best skills with rOOm",
+      "learnMore": "Learn more",
+      "format": "Format",
+      "access": "Access",
+      "sortBy": "Sort by:",
+      "all": "All",
+      "seeAll": "See all"
+    },
     "filters": {
+      "title": "Filters",
       "level": "Level",
       "theme": "Theme",
       "board": "Board",
@@ -100,6 +113,7 @@
       "finalProject": "Final project"
     },
     "course": {
+      "details": "Details",
       "watch": "Watch the course",
       "watchAgain": "Watch again",
       "resume": "Resume",
@@ -157,7 +171,14 @@
       "parts": "No component | 1 component | {n} components",
       "followFailed": "The action failed. Please try again."
     },
+    "bookmark": {
+      "label": "Save this course",
+      "add": "Save for later",
+      "remove": "Remove from saved courses",
+      "failed": "The course could not be saved."
+    },
     "myCourses": {
+      "saved": "Saved",
       "title": "My courses",
       "started": "In progress",
       "completed": "Completed",

@@ -1,12 +1,15 @@
 <template>
   <div :class="embedded ? 'w-full' : 'w-full max-w-6xl mx-auto px-6 pt-6 pb-16'">
     <NuxtLink v-if="!embedded" :to="localePath('/catalog')" class="text-sm text-muted hover:underline flex items-center gap-1 w-fit">
-      <UIcon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
+      <Icon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
     </NuxtLink>
 
     <div class="grid gap-8" :class="embedded ? '' : 'lg:grid-cols-[1fr_340px] mt-4'">
       <!-- Main column -->
       <div class="flex flex-col gap-5 min-w-0">
+        <!-- Header (preview, title, meta, author). Hidden when the catalog board
+             already shows the card's own banner, title and author above it. -->
+        <template v-if="!hideHeader">
         <!-- Video / preview -->
         <div class="relative aspect-video rounded-xl overflow-hidden bg-gradient-to-br from-blue-100 to-blue-300 dark:from-gray-900 dark:to-blue-950">
           <img v-if="course.thumbnail" :src="course.thumbnail" :alt="course.title" class="absolute inset-0 w-full h-full object-cover">
@@ -16,7 +19,7 @@
             class="absolute inset-0 flex items-center justify-center group"
           >
             <span class="absolute inset-0 bg-black/10 group-hover:bg-black/30 transition-colors"></span>
-            <UIcon name="i-ri-play-circle-fill" class="relative size-16 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+            <Icon name="i-ri-play-circle-fill" class="relative size-16 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
           </NuxtLink>
           <div v-else class="absolute inset-0 flex items-center justify-center text-sm text-gray-600 dark:text-gray-300">
             {{ $t('catalog.course.noRecording') }}
@@ -33,21 +36,21 @@
           <span v-if="course.duration">{{ formatDuration(course.duration) }}</span>
           <span class="opacity-50">·</span>
           <span>{{ $t('catalog.meta.students', course.stats.learners) }}</span>
-          <UBadge v-if="course.type === 'live'" class="ml-2" color="error" variant="solid">{{ $t('catalog.type.live') }}</UBadge>
-          <UBadge v-else-if="course.type === 'cursus'" class="ml-2" color="neutral" variant="solid" icon="i-ri-stack-line">{{ $t('catalog.type.cursus') }}</UBadge>
-          <UBadge v-if="course.level" class="ml-auto" color="neutral" variant="subtle">{{ $t(`catalog.level.${course.level}`) }}</UBadge>
+          <DsTag v-if="course.type === 'live'" class="ml-2" color="error" variant="solid">{{ $t('catalog.type.live') }}</DsTag>
+          <DsTag v-else-if="course.type === 'cursus'" class="ml-2" color="neutral" variant="solid" icon="i-ri-stack-line">{{ $t('catalog.type.cursus') }}</DsTag>
+          <DsTag v-if="course.level" class="ml-auto" color="neutral">{{ $t(`catalog.level.${course.level}`) }}</DsTag>
         </div>
 
         <!-- Author row -->
         <div class="flex items-center justify-between gap-3 flex-wrap border-y border-default py-4">
           <div class="flex items-center gap-3">
             <NuxtLink :to="localePath(`/profile/${course.author.username}`)">
-              <UAvatar :src="course.author.avatar ?? undefined" :alt="course.author.username" size="md" />
+              <DsAvatar :src="course.author.avatar ?? undefined" :alt="course.author.username" size="md" />
             </NuxtLink>
             <NuxtLink :to="localePath(`/profile/${course.author.username}`)" class="font-medium hover:underline">
               {{ course.author.name || course.author.username }}
             </NuxtLink>
-            <UButton
+            <DsButton
               v-if="course.author.id !== user?.id"
               :variant="following ? 'soft' : 'outline'"
               color="neutral"
@@ -56,24 +59,25 @@
               @click="toggleFollow"
             >
               {{ following ? $t('catalog.profile.unfollow') : $t('catalog.profile.follow') }}
-            </UButton>
+            </DsButton>
           </div>
           <div class="flex items-center gap-1.5">
-            <UIcon name="i-ri-star-fill" class="text-amber-400" />
+            <Icon name="i-ri-star-fill" class="text-amber-400" />
             <span class="font-medium">{{ ratingLabel }}</span>
             <span class="text-muted text-sm">({{ $t('catalog.meta.reviews', reviewsTotal) }})</span>
           </div>
         </div>
+        </template>
 
         <!-- Tabs (after the author row) -->
-        <UTabs :items="tabItems" variant="link" class="w-full" :ui="{ list: 'border-default' }">
+        <DsTabs :items="tabItems" variant="link" class="w-full">
           <template #about>
             <div class="flex flex-col gap-5 pt-4">
               <div class="flex flex-wrap gap-2">
-                <UBadge color="neutral" variant="subtle" icon="i-ri-cpu-line">{{ $t('catalog.board.uno') }}</UBadge>
-                <UBadge v-if="course.language" color="neutral" variant="subtle" icon="i-ri-translate-2">{{ $t(`catalog.language.${course.language}`) }}</UBadge>
+                <DsTag color="neutral" icon="i-ri-cpu-line">{{ $t('catalog.board.uno') }}</DsTag>
+                <DsTag v-if="course.language" color="neutral" icon="i-ri-translate-2">{{ $t(`catalog.language.${course.language}`) }}</DsTag>
                 <NuxtLink v-for="theme in course.themes" :key="theme.id" :to="localePath(`/catalog/theme/${theme.slug}`)">
-                  <UBadge color="primary" variant="subtle">{{ themeName(theme, locale) }}</UBadge>
+                  <DsTag color="primary">{{ themeName(theme, locale) }}</DsTag>
                 </NuxtLink>
               </div>
               <div>
@@ -117,19 +121,19 @@
             <div class="flex flex-col gap-6 pt-4">
               <div v-if="course.author.id !== user?.id" class="flex flex-wrap items-center gap-3">
                 <span class="font-medium">{{ $t('catalog.review.question') }}</span>
-                <UButton :variant="review === true ? 'solid' : 'outline'" color="neutral" icon="i-ri-thumb-up-line" :loading="reviewBusy" @click="setReview(true)">
+                <DsButton :variant="review === true ? 'solid' : 'outline'" color="neutral" icon="i-ri-thumb-up-line" :loading="reviewBusy" @click="setReview(true)">
                   {{ $t('catalog.review.useful') }} ({{ stats.useful }})
-                </UButton>
-                <UButton :variant="review === false ? 'solid' : 'outline'" color="neutral" icon="i-ri-thumb-down-line" :loading="reviewBusy" @click="setReview(false)">
+                </DsButton>
+                <DsButton :variant="review === false ? 'solid' : 'outline'" color="neutral" icon="i-ri-thumb-down-line" :loading="reviewBusy" @click="setReview(false)">
                   {{ $t('catalog.review.notUseful') }} ({{ stats.notUseful }})
-                </UButton>
-                <UButton class="ml-auto" variant="ghost" color="neutral" icon="i-ri-flag-line" @click="startReport()">{{ $t('catalog.report.button') }}</UButton>
+                </DsButton>
+                <DsButton class="ml-auto" variant="ghost" color="neutral" icon="i-ri-flag-line" @click="startReport()">{{ $t('catalog.report.button') }}</DsButton>
               </div>
               <p v-if="reviewProblem" class="text-sm text-error">{{ reviewProblem }}</p>
               <CatalogComments :course-id="course.id" />
             </div>
           </template>
-        </UTabs>
+        </DsTabs>
       </div>
 
       <!-- Sidebar (hidden when embedded in the catalog board) -->
@@ -140,30 +144,29 @@
           {{ course.access === 'premium' ? $t('catalog.access.premium') : $t('catalog.access.free') }}
         </div>
 
-        <UButton v-if="course.recording" size="lg" block :icon="resuming ? 'i-ri-play-circle-line' : 'i-ri-play-line'" :to="watchUrl">
+        <DsButton v-if="course.recording" size="lg" block :icon="resuming ? 'i-ri-play-circle-line' : 'i-ri-play-line'" :to="watchUrl">
           {{ watchLabel }}
-        </UButton>
+        </DsButton>
         <p v-else class="text-sm text-muted">{{ $t('catalog.course.noRecording') }}</p>
 
-        <UButton v-if="course.canEdit" variant="soft" color="neutral" block icon="i-ri-edit-line" :to="localePath(`/publish?id=${course.id}`)">
+        <DsButton v-if="course.canEdit" variant="soft" color="neutral" block icon="i-ri-edit-line" :to="localePath(`/publish?id=${course.id}`)">
           {{ $t('catalog.course.edit') }}
-        </UButton>
+        </DsButton>
 
-        <UAlert
+        <DsAlert
           v-if="course.previewUntil !== null"
           color="warning"
-          variant="subtle"
           icon="i-ri-vip-crown-line"
           :description="course.previewUntil > 0 ? $t('catalog.course.previewOnly', { time: formatTimestamp(course.previewUntil) }) : $t('catalog.course.premiumOnly')"
         />
 
         <div class="flex flex-col gap-1 text-sm text-muted border-t border-default pt-3">
-          <span class="flex items-center gap-2"><UIcon name="i-ri-infinity-line" /> {{ course.access === 'premium' ? $t('catalog.meta.lifetime') : $t('catalog.meta.freeAccess') }}</span>
-          <span class="flex items-center gap-2"><UIcon name="i-ri-group-line" /> {{ $t('catalog.meta.students', course.stats.learners) }}</span>
+          <span class="flex items-center gap-2"><Icon name="i-ri-infinity-line" /> {{ course.access === 'premium' ? $t('catalog.meta.lifetime') : $t('catalog.meta.freeAccess') }}</span>
+          <span class="flex items-center gap-2"><Icon name="i-ri-group-line" /> {{ $t('catalog.meta.students', course.stats.learners) }}</span>
         </div>
 
         <div v-if="course.progress" class="flex flex-col gap-1 text-sm">
-          <UProgress :model-value="progressShare" :max="100" />
+          <DsProgress :model-value="progressShare" :max="100" />
           <span v-if="resuming" class="text-muted">{{ $t('catalog.course.resumeAt', { time: formatTimestamp(course.progress.position) }) }}</span>
         </div>
 
@@ -174,7 +177,7 @@
             <li v-for="(chapter, i) in course.chapters" :key="i" class="flex items-center gap-3 py-1.5">
               <span class="flex items-center justify-center size-6 shrink-0 rounded-full border border-default text-xs text-muted">{{ i + 1 }}</span>
               <span class="grow text-sm leading-tight">{{ chapter.title }}</span>
-              <UIcon v-if="course.previewUntil !== null && chapter.at >= course.previewUntil" name="i-ri-lock-line" class="text-muted shrink-0" />
+              <Icon v-if="course.previewUntil !== null && chapter.at >= course.previewUntil" name="i-ri-lock-line" class="text-muted shrink-0" />
               <span class="text-xs text-muted shrink-0">{{ formatTimestamp(chapter.at) }}</span>
             </li>
           </ol>
@@ -191,7 +194,7 @@
 <script setup lang="ts">
 import type { CourseDetail } from '#shared/types/school';
 
-const props = defineProps<{ course: CourseDetail; embedded?: boolean }>();
+const props = defineProps<{ course: CourseDetail; embedded?: boolean; hideHeader?: boolean }>();
 
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
@@ -258,7 +261,7 @@ async function setReview(value: boolean) {
 
 // --- Follow -------------------------------------------------------------------------
 
-const following = ref(false);
+const following = ref(props.course.isFollowing);
 const followBusy = ref(false);
 async function toggleFollow() {
   if (!user.value) return navigateTo(localePath('/login'));

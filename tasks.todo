@@ -1,52 +1,42 @@
-### **Phase 3: The Core Experience (Recorder & Player) - Task List**
+### **Task in progress: interface redesign on rOOm's own design system**
 
-#### **1. IDE UI & Foundational Components**
-* [x] Task 1.1: Create the main Learning/Recording page layout (`/learn/[slug]`) and (`/teach/[slug]`).
-* [ ] Task 1.4: Build a reactive File Tree Vue component.
-* [ ] Task 1.2: Create a reusable Vue wrapper component for the Monaco Editor.
-* [ ] Task 1.3: Create a reusable Vue wrapper component for the Xterm.js terminal.
-* [ ] Task 1.6: Build the Mini-Browser component (using an `<iframe>`).
-* [ ] Task 1.5: Build a Tab Management component for both editor and terminal instances.
-* [ ] Task 1.7: Assemble all UI components into the final IDE layout.
+Goal: every page uses rOOm's own components, in light and dark mode, on a computer and on a phone.
+General tasks are in `roadmap.md`. When this one is finished, tick it there and replace this file with the details of the next one.
 
-#### **2. Bridge & Worker Enhancements (Backend Logic)**
-* [ ] Task 2.1 (Bridge) : Create WebSocket message handlers between the Nuxt server and the Worker for consuming the workspace.
-* [ ] Task 2.2 (Bridge): Create WebSocket message handlers for starting and stopping a recording session.
-* [ ] Task 2.3 (Bridge): Implement the `RecordingService` to listen for all commands/events and write them to a temporary NDJSON log.
-* [ ] Task 2.4 (Bridge): Implement logic to merge the all NDJSON logged separately in each component into a single NDJSON file.
-* [ ] Task 2.5 (Nuxt Server): Create the final server endpoint (`POST /api/course_contents`) to receive and save the packaged recording (NDJSON + audio) to storage.
-* [ ] Task 2.5 (Worker): Verify that all file, terminal, and state changes reliably emit events for the Bridge to capture.
-* [ ] Task 2.6 (Worker): Implement the `state:commit` event to capture workspace state changes and emit them to the Bridge.
+#### **1. Design system**
+* [x] Task 1.1: Define the colours (light and dark), radii and shadows in `frontend/app/assets/css/main.css`.
+* [x] Task 1.2: Create the 26 components of `frontend/app/components/ds/`.
+* [x] Task 1.3: Show them all on `/design-system`.
+* [x] Task 1.4: Replace Nuxt UI in the whole app and uninstall it.
 
-#### **3. The Recorder (Client-Side Capture Logic)**
-* [ ] Task 3.1: Create the `useRecorder` composable to manage recording state.
-* [ ] Task 3.2: Implement logic to connect to the Bridge's recording endpoints and manage the session lifecycle (start, stop, pause).
-* [ ] Task 3.3: Implement the `editor:type` event listener with a debounce strategy.
-* [ ] Task 3.4: Implement the `editor:paste` event listener for large content changes.
-* [ ] Task 3.5: Implement listeners for other editor events (`select`, `scroll`).
-* [ ] Task 3.6: Implement the `mouse:path` event listener with a throttle strategy.
-* [ ] Task 3.7: Implement the `mouse:click` event listener.
-* [ ] Task 3.8: Implement listeners for UI events from the File Tree (`files:create`, `delete`, `rename`).
-* [ ] Task 3.9: Implement listeners for IDE-level events (`ide:focus`, `tabs:switch`, `tabs:open`, `tabs:close`).
-* [ ] Task 3.10: Implement `MediaRecorder` API logic for high-quality audio capture.
-* [ ] Task 3.11: Implement the client-side function to package and upload the final recording data to the Nuxt server endpoint.
+#### **2. Home**
+* [x] Task 2.1: New layout: hero, featured course, sections, community, call to action.
+* [x] Task 2.2: Sections side by side on one row, two cards each, with arrows.
+* [x] Task 2.3: French texts in the "vous" form.
+* [x] Task 2.4: Fix the large card that overflowed on phones.
 
-#### **4. The Player (Client-Side Playback Logic)**
-* [ ] Task 4.1: Create the `usePlayer` composable to manage playback state with state-machine implementation (play,pause,resume,goto,loading,end,editing).
-* [ ] Task 4.2: Implement logic to fetch the NDJSON Action Log and audio file for a given course.
-* [ ] Task 4.3: Build the core playback loop (`requestAnimationFrame`) synchronized with the `<audio>` element's `currentTime`.
-* [ ] Task 4.4: Implement the event dispatcher to route actions from the log to the correct UI handlers.
-* [ ] Task 4.5: Implement handler functions to apply state changes to the IDE components (e.g., `updateEditorContent`, `createFileInTree`, `writeToTerminal`).
-* [ ] Task 4.6: Implement the local rendering of visual-only effects (e.g., the animated fake mouse cursor).
+#### **3. Catalog**
+* [x] Task 3.1: Columns that scroll on their own, theme tags in the header.
+* [x] Task 3.2: New course card, which opens in place with the same elements.
+* [x] Task 3.3: Thin neutral scrollbars, in light and dark mode.
+* [x] Task 3.4: Bookmark button: a saved course appears in My courses.
+* [x] Task 3.5: The Follow button of the course page shows whether the author is already followed.
 
-#### **5. Player Controls & Advanced UX**
-* [ ] Task 5.1: Build the Player Controls Vue component (timeline slider, play/pause button, speed controls, chapter markers).
-* [ ] Task 5.2: Connect the play/pause button and speed controls to the `usePlayer` state.
-* [ ] Task 5.3: Implement the timeline scrubbing (fast-forward/rewind) functionality.
-* [ ] Task 5.4: Implement the full state-reset logic for seeking:
-    * [ ] Sub-task: Trigger a workspace state reset via the Bridge.
-    * [ ] Sub-task: Rapidly process all `state:commit` and `files:*` events up to the target timestamp to re-hydrate the workspace.
-    * [ ] Sub-task: Seek the audio element to the target timestamp.
-* [ ] Task 5.5: Implement the UI logic for "Action-Locked" periods (e.g., showing a "Process running..." message instead of unlocking the IDE on pause).
-* [ ] Task 5.6 (Nuxt Server): Create the server endpoint (`POST /api/progress`) to save learning progress.
-* [ ] Task 5.7 (Player): Implement the client-side logic to periodically call the progress-saving endpoint.
+#### **4. Header and search**
+* [x] Task 4.1: Make the search filter the catalog (title, description, theme name).
+* [x] Task 4.2: "No result" message and button to clear the search.
+* [x] Task 4.3: Search icon on small screens.
+* [x] Task 4.4: Links to the catalog and the workshop, and one menu on small screens.
+
+#### **5. Clean-up**
+* [ ] Task 5.1: Delete `shop-board`, `news-board` and `model-board` in `frontend/app/pages/`: test pages that import a module that does not exist.
+* [ ] Task 5.2: Delete the mockups of `frontend/public/mockups/`, which would be published with the site.
+* [ ] Task 5.3: Delete the components no longer used (old landing sections, `widget/date-picker.vue`).
+
+#### **6. Checks before closing**
+* [x] Task 6.1: Main pages seen in a browser, each in light or dark mode.
+* [x] Task 6.2: Look at the administration pages with an administrator account.
+* [x] Task 6.3: Look at the other pages on a phone (sign-up, filters, footer, avatar and error page fixed).
+* [x] Task 6.4: Run the tests with the compilation service: 160 pass, 6 are skipped.
+* [x] Task 6.5: Run `yarn build`.
+* [x] Task 6.6: Commit on `feat/design-system`.

@@ -1,11 +1,11 @@
 <template>
   <div class="flex flex-col gap-8">
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
 
     <section class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-medium">{{ $t('admin.catalog.courses') }}</h2>
-        <UButton size="sm" icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('admin.catalog.newCourse') }}</UButton>
+        <DsButton size="sm" icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('admin.catalog.newCourse') }}</DsButton>
       </div>
       <p v-if="courses && !courses.length" class="text-muted">{{ $t('admin.catalog.noCourses') }}</p>
       <div v-else class="flex flex-col divide-y divide-default border border-default rounded-lg">
@@ -14,13 +14,13 @@
             <p class="font-medium">{{ course.title }}</p>
             <p class="text-sm text-muted">{{ course.duration ? formatDuration(course.duration) : '-' }}</p>
           </div>
-          <USelect :model-value="course.status" :items="statusItems" class="w-36" @update:model-value="(v: string) => act(() => admin.moveContent({ type: 'course', id: course.id }, v))" />
-          <USelect :model-value="course.access" :items="accessItems" class="w-32" @update:model-value="(v: string) => act(() => admin.updateCourse(course.id, { access: v }))" />
-          <USwitch
+          <DsSelect :model-value="course.status" :items="statusItems" class="w-36" @update:model-value="(v: string) => act(() => admin.moveContent({ type: 'course', id: course.id }, v))" />
+          <DsSelect :model-value="course.access" :items="accessItems" class="w-32" @update:model-value="(v: string) => act(() => admin.updateCourse(course.id, { access: v }))" />
+          <DsSwitch
 :model-value="course.featured" :label="$t('admin.catalog.featured')"
             @update:model-value="(v: boolean) => act(() => admin.feature('course', course.id, v))" />
-          <UButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" :to="localePath(`/publish?id=${course.id}`)">{{ $t('community.dashboard.edit') }}</UButton>
-          <UButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click="deleteCourse(course)" />
+          <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" :to="localePath(`/publish?id=${course.id}`)">{{ $t('community.dashboard.edit') }}</DsButton>
+          <DsButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click="deleteCourse(course)" />
         </div>
       </div>
     </section>
@@ -28,7 +28,7 @@
     <section class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-medium">{{ $t('admin.catalog.paths') }}</h2>
-        <UButton size="sm" icon="i-ri-add-line" @click="edit(null)">{{ $t('admin.catalog.newPath') }}</UButton>
+        <DsButton size="sm" icon="i-ri-add-line" @click="edit(null)">{{ $t('admin.catalog.newPath') }}</DsButton>
       </div>
       <p v-if="paths && !paths.length && !editing" class="text-muted">{{ $t('admin.catalog.noPaths') }}</p>
       <div class="flex flex-col divide-y divide-default border border-default rounded-lg" :class="{ hidden: !paths?.length }">
@@ -37,45 +37,45 @@
             <p class="font-medium">{{ path.title }}</p>
             <p class="text-sm text-muted">{{ $t(`admin.catalog.pathStatus.${path.status}`) }} · {{ $t('admin.catalog.courseCount', path.courseCount) }}</p>
           </div>
-          <USwitch :model-value="path.featured" :label="$t('admin.catalog.featured')" @update:model-value="(v: boolean) => act(() => admin.feature('path', path.id, v))" />
-          <UButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" @click="edit(path)">{{ $t('community.dashboard.edit') }}</UButton>
-          <UButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click="deletePath(path)" />
+          <DsSwitch :model-value="path.featured" :label="$t('admin.catalog.featured')" @update:model-value="(v: boolean) => act(() => admin.feature('path', path.id, v))" />
+          <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" @click="edit(path)">{{ $t('community.dashboard.edit') }}</DsButton>
+          <DsButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click="deletePath(path)" />
         </div>
       </div>
 
       <form v-if="editing" class="flex flex-col gap-4 border border-default rounded-lg p-4" @submit.prevent="savePath">
         <h3 class="font-medium">{{ editing.id ? $t('admin.catalog.editPath') : $t('admin.catalog.newPath') }}</h3>
-        <UFormField :label="$t('community.fields.title')" required><UInput v-model="editing.title" :maxlength="120" class="w-full" /></UFormField>
-        <UFormField :label="$t('community.fields.description')"><UTextarea v-model="editing.description" :rows="3" class="w-full" /></UFormField>
+        <DsField :label="$t('community.fields.title')" required><DsInput v-model="editing.title" :maxlength="120" class="w-full" /></DsField>
+        <DsField :label="$t('community.fields.description')"><DsTextarea v-model="editing.description" :rows="3" class="w-full" /></DsField>
         <div class="grid gap-4 sm:grid-cols-4">
-          <UFormField :label="$t('community.fields.level')"><USelect v-model="editing.level" :items="levelItems" class="w-full" /></UFormField>
-          <UFormField :label="$t('community.publish.access')"><USelect v-model="editing.access" :items="accessItems" class="w-full" /></UFormField>
-          <UFormField :label="$t('admin.catalog.status')"><USelect v-model="editing.status" :items="pathStatusItems" class="w-full" /></UFormField>
-          <UFormField :label="$t('admin.themes.order')"><UInput v-model.number="editing.order" type="number" class="w-full" /></UFormField>
+          <DsField :label="$t('community.fields.level')"><DsSelect v-model="editing.level" :items="levelItems" class="w-full" /></DsField>
+          <DsField :label="$t('community.publish.access')"><DsSelect v-model="editing.access" :items="accessItems" class="w-full" /></DsField>
+          <DsField :label="$t('admin.catalog.status')"><DsSelect v-model="editing.status" :items="pathStatusItems" class="w-full" /></DsField>
+          <DsField :label="$t('admin.themes.order')"><DsInput v-model.number="editing.order" type="number" class="w-full" /></DsField>
         </div>
-        <UFormField :label="$t('community.fields.themes')"><CommunityThemePicker v-model="editing.themes" /></UFormField>
+        <DsField :label="$t('community.fields.themes')"><CommunityThemePicker v-model="editing.themes" /></DsField>
 
-        <UFormField :label="$t('admin.catalog.pathCourses')" :hint="$t('admin.catalog.pathCoursesHint')">
+        <DsField :label="$t('admin.catalog.pathCourses')" :hint="$t('admin.catalog.pathCoursesHint')">
           <ol class="flex flex-col gap-2">
             <li v-for="(id, i) in editing.courses" :key="id" class="flex items-center gap-2">
               <span class="w-6 text-muted">{{ i + 1 }}.</span>
               <span class="grow">{{ titleOf(id) }}</span>
-              <UButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-up-line" :disabled="i === 0" :aria-label="$t('admin.catalog.up')" @click="move(i, -1)" />
-              <UButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-down-line" :disabled="i === editing.courses.length - 1" :aria-label="$t('admin.catalog.down')" @click="move(i, 1)" />
-              <UButton size="xs" variant="ghost" color="error" icon="i-ri-close-line" :aria-label="$t('admin.catalog.removeFromPath')" @click="editing.courses.splice(i, 1)" />
+              <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-up-line" :disabled="i === 0" :aria-label="$t('admin.catalog.up')" @click="move(i, -1)" />
+              <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-down-line" :disabled="i === editing.courses.length - 1" :aria-label="$t('admin.catalog.down')" @click="move(i, 1)" />
+              <DsButton size="xs" variant="ghost" color="error" icon="i-ri-close-line" :aria-label="$t('admin.catalog.removeFromPath')" @click="editing.courses.splice(i, 1)" />
             </li>
           </ol>
-          <USelect
+          <DsSelect
 v-if="available.length" :model-value="undefined" :items="available" :placeholder="$t('admin.catalog.addCourse')" class="mt-2 w-full"
             @update:model-value="(v: string) => editing && editing.courses.push(v)" />
-        </UFormField>
-        <UFormField :label="$t('admin.catalog.finalProject')" :hint="$t('admin.catalog.finalProjectHint')">
-          <USelect v-model="editing.final_project" :items="finalItems" class="w-full" />
-        </UFormField>
+        </DsField>
+        <DsField :label="$t('admin.catalog.finalProject')" :hint="$t('admin.catalog.finalProjectHint')">
+          <DsSelect v-model="editing.final_project" :items="finalItems" class="w-full" />
+        </DsField>
 
         <div class="flex justify-end gap-2">
-          <UButton variant="ghost" color="neutral" @click="editing = null">{{ $t('community.cancel') }}</UButton>
-          <UButton type="submit" :disabled="!editing.title.trim()">{{ $t('community.save') }}</UButton>
+          <DsButton variant="ghost" color="neutral" @click="editing = null">{{ $t('community.cancel') }}</DsButton>
+          <DsButton type="submit" :disabled="!editing.title.trim()">{{ $t('community.save') }}</DsButton>
         </div>
       </form>
     </section>

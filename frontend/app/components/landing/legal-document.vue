@@ -1,7 +1,7 @@
 <template>
   <div class="w-full h-full overflow-y-auto pb-12">
     <article class="max-w-3xl mx-auto px-6 py-10">
-      <UAlert color="warning" variant="subtle" icon="i-lucide-scale" :description="$t('legal.review')" />
+      <DsAlert color="warning" icon="i-lucide-scale" :description="$t('legal.review')" />
       <h1 class="mt-8 text-3xl font-bold text-gray-900 dark:text-white">{{ $t(`legal.${doc}.title`) }}</h1>
       <p class="mt-1 text-sm text-gray-500">{{ $t('legal.updated') }}</p>
       <section v-for="(section, index) in sections" :key="index" class="mt-8">

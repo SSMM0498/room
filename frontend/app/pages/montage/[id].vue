@@ -5,7 +5,7 @@
       <header class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-2xl font-semibold">{{ montage.title }}</h1>
-          <UBadge v-if="montage.status !== 'public'" variant="subtle" color="neutral">{{ $t(`community.status.${montage.status}`) }}</UBadge>
+          <DsTag v-if="montage.status !== 'public'" color="neutral">{{ $t(`community.status.${montage.status}`) }}</DsTag>
         </div>
         <p class="text-muted">
           {{ $t('community.montagePage.by') }}
@@ -17,9 +17,9 @@
         </p>
         <p v-if="montage.description" class="whitespace-pre-line">{{ montage.description }}</p>
         <div v-if="montage.themes.length" class="flex flex-wrap gap-2">
-          <UBadge v-for="theme in montage.themes" :key="theme.id" variant="outline" color="neutral">
+          <DsTag v-for="theme in montage.themes" :key="theme.id" variant="outline" color="neutral">
             {{ locale === 'fr' && theme.name_fr ? theme.name_fr : theme.name }}
-          </UBadge>
+          </DsTag>
         </div>
       </header>
 
@@ -27,22 +27,22 @@
         <h2 class="text-lg font-medium">{{ $t('community.montagePage.parts') }}</h2>
         <p v-if="!parts.length" class="text-muted">{{ $t('community.montagePage.noParts') }}</p>
         <ul v-else class="flex flex-wrap gap-2">
-          <li v-for="part in parts" :key="part.type"><UBadge variant="subtle" color="primary">{{ part.count }} × {{ part.label }}</UBadge></li>
+          <li v-for="part in parts" :key="part.type"><DsTag color="primary">{{ part.count }} × {{ part.label }}</DsTag></li>
         </ul>
       </section>
 
-      <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+      <DsAlert v-if="problem" color="error" :title="problem" />
       <div class="flex flex-wrap gap-2">
-        <UButton icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montagePage.open') }}</UButton>
-        <UButton v-if="user" variant="outline" color="neutral" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
+        <DsButton icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montagePage.open') }}</DsButton>
+        <DsButton v-if="user" variant="outline" color="neutral" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
           {{ $t('community.montagePage.copy') }}
-        </UButton>
-        <UButton v-else variant="outline" color="neutral" icon="i-ri-file-copy-line" :to="localePath('/login')">
+        </DsButton>
+        <DsButton v-else variant="outline" color="neutral" icon="i-ri-file-copy-line" :to="localePath('/login')">
           {{ $t('community.montagePage.copyNeedsAccount') }}
-        </UButton>
-        <UButton v-if="!montage.canEdit" variant="ghost" color="neutral" icon="i-ri-flag-line" @click="reporting = true">
+        </DsButton>
+        <DsButton v-if="!montage.canEdit" variant="ghost" color="neutral" icon="i-ri-flag-line" @click="reporting = true">
           {{ $t('community.montagePage.report') }}
-        </UButton>
+        </DsButton>
       </div>
       <CatalogReportModal v-model:open="reporting" target-type="montage" :target-id="montage.id" />
     </template>

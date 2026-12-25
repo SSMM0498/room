@@ -10,7 +10,7 @@
             : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'"
           @click="emit('update:activeTab', 'problems')"
         >
-          <UIcon name="i-heroicons-exclamation-triangle" class="size-3.5" />
+          <Icon name="i-heroicons-exclamation-triangle" class="size-3.5" />
           <span>{{ locale === 'fr' ? 'Problèmes' : 'Problems' }}</span>
           <span
             v-if="errorCount > 0"
@@ -29,7 +29,7 @@
             : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'"
           @click="emit('update:activeTab', 'serial')"
         >
-          <UIcon name="i-ph-terminal-window-duotone" class="size-3.5" />
+          <Icon name="i-ph-terminal-window-duotone" class="size-3.5" />
           <span>{{ locale === 'fr' ? 'Moniteur série' : 'Serial Monitor' }}</span>
           <span v-if="serialLines.length > 0" class="text-[10px] font-mono text-gray-400">
             ({{ baudRate }} baud)
@@ -43,12 +43,12 @@
           <input v-model="autoScroll" type="checkbox" class="accent-violet-600">
           <span>{{ locale === 'fr' ? 'Défilement' : 'Autoscroll' }}</span>
         </label>
-        <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-clipboard" @click="copySerial">
+        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-clipboard" @click="copySerial">
           {{ locale === 'fr' ? 'Copier' : 'Copy' }}
-        </UButton>
-        <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-trash" @click="emit('clear-serial')">
+        </DsButton>
+        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-trash" @click="emit('clear-serial')">
           {{ locale === 'fr' ? 'Effacer' : 'Clear' }}
-        </UButton>
+        </DsButton>
       </div>
       <div v-else-if="compileInfo" class="text-[11px] font-mono text-gray-500">
         Flash: {{ compileInfo.flash.used }}/{{ compileInfo.flash.max }} B · RAM: {{ compileInfo.ram.used }}/{{ compileInfo.ram.max }} B
@@ -71,7 +71,7 @@
         @click="handleProblemClick(item)"
       >
         <div class="flex items-start gap-2 min-w-0">
-          <UIcon
+          <Icon
             :name="item.severity === 'error' ? 'i-heroicons-x-circle' : 'i-heroicons-exclamation-triangle'"
             class="size-4 shrink-0 mt-0.5"
             :class="item.severity === 'error' ? 'text-red-600' : 'text-amber-600'"
@@ -119,7 +119,7 @@
 
       <!-- Serial Send Bar -->
       <form class="flex items-center gap-1.5 p-1.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 shrink-0" @submit.prevent="sendInput">
-        <UInput
+        <DsInput
           v-model="serialInput"
           size="xs"
           class="flex-1 font-mono"
@@ -135,9 +135,9 @@
           <option value="cr">{{ locale === 'fr' ? 'Retour chariot (\\r)' : 'Carriage return (\\r)' }}</option>
           <option value="both">{{ locale === 'fr' ? 'Les deux (\\r\\n)' : 'Both NL & CR' }}</option>
         </select>
-        <UButton size="xs" type="submit" :disabled="!isRunning">
+        <DsButton size="xs" type="submit" :disabled="!isRunning">
           {{ locale === 'fr' ? 'Envoyer' : 'Send' }}
-        </UButton>
+        </DsButton>
       </form>
     </div>
   </div>

@@ -5,12 +5,12 @@
     <div v-if="!user" class="text-sm text-muted">
       <NuxtLink :to="localePath('/login')" class="underline">{{ $t('catalog.comments.signIn') }}</NuxtLink>
     </div>
-    <UAlert
-v-else-if="!user.verified" color="warning" variant="subtle" icon="i-ri-mail-line"
+    <DsAlert
+v-else-if="!user.verified" color="warning" icon="i-ri-mail-line"
       :description="$t('catalog.comments.verifyFirst')" />
     <form v-else class="flex flex-col gap-2" @submit.prevent="post(null)">
-      <UTextarea v-model="draft" :rows="2" :maxlength="2000" :placeholder="$t('catalog.comments.placeholder')" />
-      <UButton type="submit" class="self-start" :disabled="!draft.trim()" :loading="busy">{{ $t('catalog.comments.post') }}</UButton>
+      <DsTextarea v-model="draft" :rows="2" :maxlength="2000" :placeholder="$t('catalog.comments.placeholder')" />
+      <DsButton type="submit" class="self-start" :disabled="!draft.trim()" :loading="busy">{{ $t('catalog.comments.post') }}</DsButton>
     </form>
     <p v-if="problem" class="text-sm text-error">{{ problem }}</p>
 
@@ -24,10 +24,10 @@ v-else-if="!user.verified" color="warning" variant="subtle" icon="i-ri-mail-line
           </li>
         </ul>
         <form v-if="replyingTo === comment.id" class="ml-8 pl-4 flex flex-col gap-2" @submit.prevent="post(comment.id)">
-          <UTextarea v-model="replyDraft" :rows="2" :maxlength="2000" autofocus :placeholder="$t('catalog.comments.replyPlaceholder')" />
+          <DsTextarea v-model="replyDraft" :rows="2" :maxlength="2000" autofocus :placeholder="$t('catalog.comments.replyPlaceholder')" />
           <div class="flex gap-2">
-            <UButton type="submit" size="sm" :disabled="!replyDraft.trim()" :loading="busy">{{ $t('catalog.comments.reply') }}</UButton>
-            <UButton size="sm" variant="ghost" color="neutral" @click="replyingTo = null">{{ $t('catalog.cancel') }}</UButton>
+            <DsButton type="submit" size="sm" :disabled="!replyDraft.trim()" :loading="busy">{{ $t('catalog.comments.reply') }}</DsButton>
+            <DsButton size="sm" variant="ghost" color="neutral" @click="replyingTo = null">{{ $t('catalog.cancel') }}</DsButton>
           </div>
         </form>
       </li>

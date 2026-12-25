@@ -5,7 +5,9 @@
     "search": "Rechercher un cours...",
     "empty": "Aucun cours ne correspond à vos filtres.",
     "error": "Le catalogue n'a pas pu être chargé. Veuillez réessayer.",
+    "noResults": "Aucun cours ne correspond à « {q} ».",
     "sections": {
+      "results": "Résultats ({count})",
       "featured": "À la une",
       "latest": "Derniers",
       "seeAll": "Tout voir"
@@ -21,7 +23,18 @@
       "officialHint": "Des cours réalisés par l'équipe rOOm, avec exercices et points de contrôle.",
       "communityHint": "Des tutoriels partagés par les membres de l'école."
     },
+    "ds": {
+      "heading": "Cours recommandés",
+      "promoTitle": "Développez vos meilleures compétences avec rOOm",
+      "learnMore": "En savoir plus",
+      "format": "Format",
+      "access": "Accès",
+      "sortBy": "Trier par :",
+      "all": "Tous",
+      "seeAll": "Voir tout"
+    },
     "filters": {
+      "title": "Filtres",
       "level": "Niveau",
       "theme": "Thème",
       "board": "Carte",
@@ -100,6 +113,7 @@
       "finalProject": "Projet final"
     },
     "course": {
+      "details": "Détails",
       "watch": "Regarder le cours",
       "watchAgain": "Revoir",
       "resume": "Reprendre",
@@ -157,7 +171,14 @@
       "parts": "Aucun composant | 1 composant | {n} composants",
       "followFailed": "L'action a échoué. Veuillez réessayer."
     },
+    "bookmark": {
+      "label": "Enregistrer ce cours",
+      "add": "Enregistrer pour plus tard",
+      "remove": "Retirer des cours enregistrés",
+      "failed": "Le cours n'a pas pu être enregistré."
+    },
     "myCourses": {
+      "saved": "Enregistrés",
       "title": "Mes cours",
       "started": "En cours",
       "completed": "Terminés",

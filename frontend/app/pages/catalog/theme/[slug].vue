@@ -1,7 +1,7 @@
 <template>
   <div class="w-full max-w-7xl mx-auto p-6 flex flex-col gap-4">
     <NuxtLink :to="localePath('/catalog')" class="text-sm text-muted hover:underline flex items-center gap-1">
-      <UIcon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
+      <Icon name="i-heroicons-arrow-left-20-solid" /> {{ $t('catalog.title') }}
     </NuxtLink>
     <h1 class="text-3xl font-semibold">{{ title }}</h1>
     <CatalogCourseList :fixed-theme="slug" />

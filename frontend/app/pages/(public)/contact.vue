@@ -4,9 +4,9 @@
       <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ $t('contact.title') }}</h1>
       <p class="mt-4 text-lg text-gray-700 dark:text-gray-300">{{ $t('contact.text') }}</p>
       <p class="mt-6 flex items-center gap-2 text-lg">
-        <UIcon name="i-lucide-mail" class="size-5" />
+        <Icon name="i-lucide-mail" class="size-5" />
         <span class="font-medium">{{ $t('contact.email_label') }}</span>
-        <ULink :href="`mailto:${CONTACT_EMAIL}`" class="text-primary hover:underline">{{ CONTACT_EMAIL }}</ULink>
+        <NuxtLink :href="`mailto:${CONTACT_EMAIL}`" class="text-primary hover:underline">{{ CONTACT_EMAIL }}</NuxtLink>
       </p>
       <p class="mt-6 text-sm text-gray-500">{{ $t('contact.account_hint') }}</p>
     </div>

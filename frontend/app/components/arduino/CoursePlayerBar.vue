@@ -10,7 +10,7 @@
       class="flex items-center justify-between gap-3 text-xs px-2 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
     >
       <span class="flex items-center gap-1.5 min-w-0">
-        <UIcon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
+        <Icon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
         <span class="truncate">
           {{ fr
             ? `Vous avez la main : modifiez et simulez librement. Le cours est en pause à ${format(tryAt)}.`
@@ -18,12 +18,12 @@
         </span>
       </span>
       <span class="flex items-center gap-1.5 shrink-0">
-        <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
+        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
           {{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}
-        </UButton>
-        <UButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="emit('return')">
+        </DsButton>
+        <DsButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="emit('return')">
           {{ fr ? 'Revenir au cours' : 'Back to the course' }}
-        </UButton>
+        </DsButton>
       </span>
     </div>
 
@@ -88,7 +88,7 @@
 
     <div class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-1 min-w-0">
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"
@@ -96,7 +96,7 @@
           :title="fr ? 'Reculer de 10 secondes (←)' : 'Back 10 seconds (←)'"
           @click="emit('skip', -1)"
         />
-        <UButton
+        <DsButton
           size="sm"
           color="primary"
           :icon="status === 'playing' || status === 'waiting' ? 'i-heroicons-pause' : status === 'ended' ? 'i-heroicons-arrow-path' : 'i-heroicons-play'"
@@ -106,7 +106,7 @@
           @keydown.space.prevent.stop="!$event.repeat && playOrReturn()"
           @keyup.space.prevent
         />
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"
@@ -124,17 +124,17 @@
           class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 ml-2 shrink-0"
           data-testid="course-waiting"
         >
-          <UIcon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
+          <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
           {{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}
         </span>
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
         <!-- Chapters -->
-        <UPopover>
-          <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
+        <DsPopover>
+          <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
             {{ fr ? 'Chapitres' : 'Chapters' }} ({{ chapters.length }})
-          </UButton>
+          </DsButton>
           <template #content>
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
               <p v-if="chapters.length === 0" class="text-gray-400 text-center py-2">
@@ -160,7 +160,7 @@
                 <button v-else class="flex-1 min-w-0 text-left truncate" @click="emit('seek', chapter.t)">
                   {{ chapter.title }}
                 </button>
-                <UButton
+                <DsButton
                   v-if="canEditChapters"
                   size="xs"
                   variant="ghost"
@@ -170,7 +170,7 @@
                   @click="emit('remove-chapter', index)"
                 />
               </div>
-              <UButton
+              <DsButton
                 v-if="canEditChapters"
                 size="xs"
                 variant="soft"
@@ -181,8 +181,8 @@
                 @click="emit('add-chapter')"
               >
                 {{ fr ? `Nouveau chapitre à ${format(shownTime)}` : `New chapter at ${format(shownTime)}` }}
-              </UButton>
-              <UButton
+              </DsButton>
+              <DsButton
                 v-if="canEditChapters"
                 size="xs"
                 variant="soft"
@@ -194,7 +194,7 @@
                 @click="emit('add-checkpoint')"
               >
                 {{ fr ? `Point de contrôle à ${format(shownTime)}` : `Checkpoint at ${format(shownTime)}` }}
-              </UButton>
+              </DsButton>
               <div v-if="checkpoints.length > 0" class="pt-1 mt-1 border-t border-gray-200 dark:border-gray-700 space-y-1">
                 <p class="font-semibold px-1.5">{{ fr ? 'Points de contrôle' : 'Checkpoints' }}</p>
                 <div v-for="checkpoint in checkpoints" :key="checkpoint.id" class="flex items-center gap-1.5 px-1.5">
@@ -202,8 +202,8 @@
                     {{ format(checkpoint.t) }}
                   </button>
                   <span class="flex-1 min-w-0 truncate">{{ checkpoint.title }}</span>
-                  <UIcon v-if="checkpoint.state === 'passed'" name="i-heroicons-check-circle" class="size-4 text-green-500 shrink-0" />
-                  <UButton
+                  <Icon v-if="checkpoint.state === 'passed'" name="i-heroicons-check-circle" class="size-4 text-green-500 shrink-0" />
+                  <DsButton
                     v-if="canEditChapters"
                     size="xs"
                     variant="ghost"
@@ -216,13 +216,13 @@
               </div>
             </div>
           </template>
-        </UPopover>
+        </DsPopover>
 
         <!-- Attempts -->
-        <UPopover v-if="attempts.length > 0">
-          <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-beaker" trailing-icon="i-heroicons-chevron-up-20-solid">
+        <DsPopover v-if="attempts.length > 0">
+          <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-beaker" trailing-icon="i-heroicons-chevron-up-20-solid">
             {{ fr ? 'Essais' : 'Attempts' }} ({{ attempts.length }})
-          </UButton>
+          </DsButton>
           <template #content>
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
               <div
@@ -234,7 +234,7 @@
                   <span class="font-mono text-amber-600 dark:text-amber-400">{{ format(attempt.t) }}</span>
                   <span class="text-gray-500 ml-1.5">{{ new Date(attempt.savedAt).toLocaleString(fr ? 'fr-FR' : 'en-US') }}</span>
                 </button>
-                <UButton
+                <DsButton
                   size="xs"
                   variant="ghost"
                   color="neutral"
@@ -242,7 +242,7 @@
                   :title="fr ? 'Copier dans Mes montages' : 'Copy to My montages'"
                   @click="emit('keep-attempt', attempt.id)"
                 />
-                <UButton
+                <DsButton
                   size="xs"
                   variant="ghost"
                   color="error"
@@ -253,14 +253,14 @@
               </div>
             </div>
           </template>
-        </UPopover>
+        </DsPopover>
 
         <!-- Speed -->
-        <UDropdownMenu :items="rateItems">
-          <UButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vitesse de lecture' : 'Playback speed'">
+        <DsMenu :items="rateItems">
+          <DsButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vitesse de lecture' : 'Playback speed'">
             {{ rate }}×
-          </UButton>
-        </UDropdownMenu>
+          </DsButton>
+        </DsMenu>
 
         <!-- The simulation is being computed up to this instant, to hand it over still running -->
         <span
@@ -268,10 +268,10 @@
           class="flex items-center gap-1 pl-2 rounded-md bg-amber-50 dark:bg-amber-950/40 text-[11px] text-amber-800 dark:text-amber-200"
           data-testid="course-preparing"
         >
-          <UIcon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
+          <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
           {{ fr ? 'Préparation de la simulation…' : 'Preparing the simulation…' }}
           <span class="font-mono tabular-nums">{{ Math.floor(prepareProgress * 100) }} %</span>
-          <UButton
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -282,8 +282,8 @@
             @click="emit('take-control-now')"
           >
             {{ fr ? 'Sans attendre' : 'Do not wait' }}
-          </UButton>
-          <UButton
+          </DsButton>
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -292,7 +292,7 @@
             @click="emit('cancel-take-control')"
           />
         </span>
-        <UButton
+        <DsButton
           v-else-if="!trying"
           size="xs"
           variant="soft"
@@ -305,9 +305,9 @@
           @click="emit('take-control')"
         >
           {{ fr ? 'Reprendre la main' : 'Take control' }}
-        </UButton>
+        </DsButton>
 
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"
@@ -316,7 +316,7 @@
           data-testid="course-fullscreen"
           @click="emit('fullscreen')"
         />
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"
@@ -331,7 +331,7 @@
 </template>
 
 <script setup lang="ts">
-import type { DropdownMenuItem } from '#ui/types';
+import type { DsMenuItem } from '~/utils/ds';
 import { chapterIndexAt, PLAYBACK_RATES, type PlayerStatus } from '~/lib/arduino/course/player';
 import type { StoredAttempt } from '~/lib/arduino/course/store';
 import type { CourseChapter } from '~/lib/arduino/course/types';
@@ -392,7 +392,7 @@ const shownTime = computed(() => (scrubbing.value ? scrubTime.value : props.time
 const currentChapterIndex = computed(() => chapterIndexAt(props.chapters, shownTime.value));
 const currentChapter = computed(() => props.chapters[currentChapterIndex.value] ?? null);
 
-const rateItems = computed<DropdownMenuItem[][]>(() => [
+const rateItems = computed<DsMenuItem[][]>(() => [
   PLAYBACK_RATES.map(value => ({
     label: `${value}×`,
     icon: value === props.rate ? 'i-heroicons-check' : undefined,

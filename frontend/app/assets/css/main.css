@@ -1,20 +1,147 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
-@import "@nuxt/ui";
 @import "./reset.css";
 @import "./mouse.css";
 
-/*
- * Nuxt UI resolves its light surfaces from `var(--color-white)` (and dark from
- * `--color-black`). Tailwind v4 only emits a theme variable when a scanned file
- * uses it, so once nothing referenced white/black these dropped out and every
- * overlay (popovers, modals, selects) lost its background. `static` forces them
- * to stay.
- */
-@theme static {
-  --color-white: #fff;
-  --color-black: #000;
+/* The color-mode module puts .dark on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * rOOm design system: tokens
+ * One source of truth for the colours, radii, shadows and fonts. Each token is
+ * a Tailwind v4 theme variable, so it is usable as a utility (bg-default,
+ * text-muted, bg-primary, rounded-card, shadow-card, bg-theme-leds…).
+ * The components built on them are in app/components/ds; both are shown live
+ * at /design-system.
+ *
+ * What changes between light and dark goes through a --ds-* variable.
+ * ────────────────────────────────────────────────────────────────────────── */
+@layer base {
+  :root {
+    color-scheme: light;
+    /* Surfaces */
+    --ds-bg: #ffffff;
+    --ds-bg-page: #f4f5f7;
+    --ds-bg-elevated: #eceef2;
+    --ds-bg-accented: #dcdfe6;
+    --ds-bg-inverted: #0d0d0f;
+    /* Text */
+    --ds-text: #0d0d0f;
+    --ds-text-muted: #656b78;
+    --ds-text-dimmed: #9399a5;
+    --ds-text-inverted: #ffffff;
+    /* Lines */
+    --ds-border: #e5e7eb;
+    --ds-border-field: #d0d4dc;
+    --ds-border-field-hover: #a8aeba;
+    /* Roles: the colour itself, then its readable version for text */
+    --ds-primary: #155dfc;
+    --ds-primary-ink: #1447e6;
+    --ds-success: #059669;
+    --ds-success-ink: #047857;
+    --ds-warning: #d97706;
+    --ds-warning-ink: #92400e;
+    --ds-error: #dc2626;
+    --ds-error-ink: #b91c1c;
+    --ds-info: #0284c7;
+    --ds-info-ink: #0369a1;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --ds-bg: #101828;
+    --ds-bg-page: #0b111d;
+    --ds-bg-elevated: #1e2939;
+    --ds-bg-accented: #364153;
+    --ds-bg-inverted: #f4f5f7;
+    --ds-text: #e5e7eb;
+    --ds-text-muted: #99a1af;
+    --ds-text-dimmed: #6a7282;
+    --ds-text-inverted: #0d0d0f;
+    --ds-border: #1e2939;
+    --ds-border-field: #364153;
+    --ds-border-field-hover: #4a5565;
+    --ds-primary: #2b7fff;
+    --ds-primary-ink: #8ec5ff;
+    --ds-success-ink: #5ee9b5;
+    --ds-warning-ink: #ffd230;
+    --ds-error-ink: #ffa2a2;
+    --ds-info-ink: #74d4ff;
+  }
+
+  body {
+    @apply antialiased bg-default text-default;
+  }
+}
+
+@theme inline {
+  --background-color-default: var(--ds-bg);
+  --background-color-page: var(--ds-bg-page);
+  --background-color-elevated: var(--ds-bg-elevated);
+  --background-color-accented: var(--ds-bg-accented);
+  --background-color-inverted: var(--ds-bg-inverted);
+
+  --text-color-default: var(--ds-text);
+  --text-color-muted: var(--ds-text-muted);
+  --text-color-dimmed: var(--ds-text-dimmed);
+  --text-color-inverted: var(--ds-text-inverted);
+
+  --border-color-default: var(--ds-border);
+  --border-color-field: var(--ds-border-field);
+  --border-color-field-hover: var(--ds-border-field-hover);
+  --divide-color-default: var(--ds-border);
+
+  --color-primary: var(--ds-primary);
+  --color-primary-ink: var(--ds-primary-ink);
+  --color-success: var(--ds-success);
+  --color-success-ink: var(--ds-success-ink);
+  --color-warning: var(--ds-warning);
+  --color-warning-ink: var(--ds-warning-ink);
+  --color-error: var(--ds-error);
+  --color-error-ink: var(--ds-error-ink);
+  --color-info: var(--ds-info);
+  --color-info-ink: var(--ds-info-ink);
+}
+
+@theme {
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Ink: text on a pastel surface and dark promo cards, the same in both modes */
+  --color-ink: #0d0d0f;
+
+  /* Course themes: a pastel surface and a readable ink for what is drawn on it */
+  --color-theme-leds: #fde4cf;
+  --color-theme-leds-ink: #9a3412;
+  --color-theme-sensors: #d7f2e3;
+  --color-theme-sensors-ink: #065f46;
+  --color-theme-motors: #dcebfb;
+  --color-theme-motors-ink: #1e40af;
+  --color-theme-displays: #e8eaf0;
+  --color-theme-displays-ink: #334155;
+  --color-theme-robotics: #e6e0fa;
+  --color-theme-robotics-ink: #5b21b6;
+  --color-theme-sound: #fef3c7;
+  --color-theme-sound-ink: #92400e;
+
+  /* Radii: cards are soft and generous, controls are pills */
+  --radius-card: 1.5rem;
+  --radius-pill: 9999px;
+
+  /* Elevation: a soft shadow for cards, a deeper one for what floats */
+  --shadow-card: 0 1px 2px rgb(13 13 15 / 0.04), 0 10px 30px -12px rgb(13 13 15 / 0.12);
+  --shadow-card-hover: 0 2px 4px rgb(13 13 15 / 0.05), 0 18px 40px -14px rgb(13 13 15 / 0.22);
+  --shadow-pop: 0 4px 12px rgb(13 13 15 / 0.08), 0 20px 48px -12px rgb(13 13 15 / 0.28);
+
+  /* Motion: how menus and windows appear */
+  --animate-ds-pop: ds-pop 120ms ease-out;
+  --animate-ds-fade: ds-fade 150ms ease-out;
+  @keyframes ds-pop {
+    from { opacity: 0; transform: scale(0.97); }
+  }
+  @keyframes ds-fade {
+    from { opacity: 0; }
+  }
 }
 
 @source "../../../content/**/*";
-@source "../../../layers/**/*.{vue,ts}";

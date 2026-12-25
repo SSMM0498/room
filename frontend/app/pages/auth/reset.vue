@@ -2,13 +2,13 @@
   <div class="min-h-full w-full flex justify-center">
     <div class="mx-auto max-w-md w-full flex items-center px-6 py-24">
       <div class="flex-1">
-        <UAlert
-v-if="done" color="success" variant="subtle" icon="i-lucide-circle-check"
+        <DsAlert
+v-if="done" color="success" icon="i-lucide-circle-check"
           :title="$t('auth.reset.success_title')" :description="$t('auth.reset.success_text')"
           :actions="[{ label: $t('header.sign_in'), to: localePath('/login'), color: 'neutral' }]" />
 
-        <UAlert
-v-else-if="invalid" color="error" variant="subtle" icon="i-lucide-circle-alert"
+        <DsAlert
+v-else-if="invalid" color="error" icon="i-lucide-circle-alert"
           :title="$t('auth.reset.invalid_title')"
           :description="token ? $t('auth.reset.invalid_text') : $t('auth.reset.missing')"
           :actions="[{ label: $t('auth.reset.ask_again'), to: localePath('/forgot-password'), color: 'neutral' }]" />
@@ -18,21 +18,19 @@ v-else-if="invalid" color="error" variant="subtle" icon="i-lucide-circle-alert"
             <h1 class="text-3xl font-semibold text-black dark:text-white">{{ $t('auth.reset.title') }}</h1>
             <p class="mt-3 text-sm text-gray-500 dark:text-gray-300">{{ $t('auth.reset.text') }}</p>
           </div>
-          <UForm ref="form" :schema="schema" :state="state" class="mt-8 space-y-6" @submit="onSubmit">
-            <UFormField :label="$t('settings.password.new')" required name="password">
-              <UInput
-v-model="state.password" class="w-full" autocomplete="new-password" type="password" size="xl"
-                color="neutral" icon="i-heroicons:lock-closed" />
-            </UFormField>
-            <UFormField :label="$t('auth.confirm_password')" required name="passwordConfirm">
-              <UInput
-v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" type="password" size="xl"
-                color="neutral" icon="i-heroicons:lock-closed" />
-            </UFormField>
-            <UButton type="submit" color="primary" block size="lg" :loading="pending">
+          <DsForm ref="form" :schema="schema" :state="state" class="mt-8 space-y-6" @submit="onSubmit">
+            <DsField :label="$t('settings.password.new')" required name="password">
+              <DsInput
+v-model="state.password" class="w-full" autocomplete="new-password" type="password" size="xl" icon="i-heroicons:lock-closed" />
+            </DsField>
+            <DsField :label="$t('auth.confirm_password')" required name="passwordConfirm">
+              <DsInput
+v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" type="password" size="xl" icon="i-heroicons:lock-closed" />
+            </DsField>
+            <DsButton type="submit" color="primary" block size="lg" :loading="pending">
               {{ $t('auth.reset.submit') }}
-            </UButton>
-          </UForm>
+            </DsButton>
+          </DsForm>
         </template>
       </div>
     </div>
@@ -41,7 +39,7 @@ v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" type=
 
 <script setup lang="ts">
 import { z } from 'zod';
-import type { FormSubmitEvent } from '#ui/types';
+import type { DsFormSubmitEvent } from '~/utils/ds';
 
 definePageMeta({ layout: 'auth' });
 
@@ -67,7 +65,7 @@ const schema = z.object({
 });
 const state = reactive({ password: '', passwordConfirm: '' });
 
-async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   form.value.clear();
   pending.value = true;
   try {

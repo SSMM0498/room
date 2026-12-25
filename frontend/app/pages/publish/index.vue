@@ -5,70 +5,70 @@
       <p class="text-muted">{{ $t('community.publish.subtitle') }}</p>
     </header>
 
-    <UAlert v-if="!user?.verified" color="warning" variant="subtle" icon="i-ri-mail-line" :title="$t('community.verifyRequired')">
+    <DsAlert v-if="!user?.verified" color="warning" icon="i-ri-mail-line" :title="$t('community.verifyRequired')">
       <template #description>
         {{ $t('community.publish.verifyText') }}
         <NuxtLink :to="localePath('/settings')" class="underline">{{ $t('community.verifyLink') }}</NuxtLink>
       </template>
-    </UAlert>
+    </DsAlert>
 
     <nav class="flex flex-wrap gap-2" :aria-label="$t('community.publish.steps')">
-      <UButton
+      <DsButton
 v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' : 'outline'" :color="s.id === step ? 'primary' : 'neutral'"
         :disabled="i > 0 && !course" :icon="s.done ? 'i-ri-check-line' : undefined" @click="goTo(s.id)">
         {{ i + 1 }}. {{ $t(`community.publish.step.${s.id}`) }}
-      </UButton>
+      </DsButton>
     </nav>
 
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="loading" class="text-muted">{{ $t('community.loading') }}</p>
 
     <template v-else>
       <!-- 1. Information -->
       <form v-if="step === 'info'" class="flex flex-col gap-4" @submit.prevent="saveInfo">
-        <UFormField v-if="isAdminUser && !course" :label="$t('community.publish.kind')">
-          <URadioGroup v-model="form.kind" :items="kindItems" />
-        </UFormField>
-        <UFormField :label="$t('community.fields.title')" required>
-          <UInput v-model="form.title" :maxlength="120" class="w-full" />
-        </UFormField>
-        <UFormField :label="$t('community.fields.description')">
-          <UTextarea v-model="form.description" :rows="5" :maxlength="5000" class="w-full" />
-        </UFormField>
+        <DsField v-if="isAdminUser && !course" :label="$t('community.publish.kind')">
+          <DsRadioGroup v-model="form.kind" :items="kindItems" />
+        </DsField>
+        <DsField :label="$t('community.fields.title')" required>
+          <DsInput v-model="form.title" :maxlength="120" class="w-full" />
+        </DsField>
+        <DsField :label="$t('community.fields.description')">
+          <DsTextarea v-model="form.description" :rows="5" :maxlength="5000" class="w-full" />
+        </DsField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="$t('community.fields.level')">
-            <USelect v-model="form.level" :items="levelItems" class="w-full" />
-          </UFormField>
-          <UFormField :label="$t('community.fields.language')">
-            <USelect v-model="form.language" :items="languageItems" class="w-full" />
-          </UFormField>
+          <DsField :label="$t('community.fields.level')">
+            <DsSelect v-model="form.level" :items="levelItems" class="w-full" />
+          </DsField>
+          <DsField :label="$t('community.fields.language')">
+            <DsSelect v-model="form.language" :items="languageItems" class="w-full" />
+          </DsField>
         </div>
-        <UFormField :label="$t('community.fields.themes')" :hint="$t('community.fields.themesHint')">
+        <DsField :label="$t('community.fields.themes')" :hint="$t('community.fields.themesHint')">
           <CommunityThemePicker v-model="form.themes" />
-        </UFormField>
-        <UFormField :label="$t('community.fields.prerequisites')">
-          <UTextarea v-model="form.prerequisites" :rows="2" :maxlength="2000" class="w-full" />
-        </UFormField>
-        <UFormField v-if="isAdminUser && form.kind === 'course'" :label="$t('community.publish.access')">
-          <URadioGroup v-model="form.access" :items="accessItems" />
-        </UFormField>
-        <UFormField v-if="course" :label="$t('community.fields.thumbnail')">
+        </DsField>
+        <DsField :label="$t('community.fields.prerequisites')">
+          <DsTextarea v-model="form.prerequisites" :rows="2" :maxlength="2000" class="w-full" />
+        </DsField>
+        <DsField v-if="isAdminUser && form.kind === 'course'" :label="$t('community.publish.access')">
+          <DsRadioGroup v-model="form.access" :items="accessItems" />
+        </DsField>
+        <DsField v-if="course" :label="$t('community.fields.thumbnail')">
           <div class="flex items-center gap-3">
             <img v-if="course.thumbnail" :src="course.thumbnail" alt="" class="h-16 rounded border border-default">
             <input type="file" accept="image/png,image/jpeg,image/webp" class="text-sm" @change="onThumbnail">
           </div>
-        </UFormField>
+        </DsField>
         <div class="flex justify-end">
-          <UButton type="submit" :loading="busy" :disabled="!form.title.trim() || (form.kind === 'tutorial' && !user?.verified)">
+          <DsButton type="submit" :loading="busy" :disabled="!form.title.trim() || (form.kind === 'tutorial' && !user?.verified)">
             {{ course ? $t('community.publish.saveNext') : $t('community.publish.create') }}
-          </UButton>
+          </DsButton>
         </div>
       </form>
 
       <!-- 2 to 4. Starting montage, recording, checkpoints: all happen in the workshop -->
       <section v-else-if="step === 'montage' || step === 'recording' || step === 'checkpoints'" class="flex flex-col gap-4">
         <p>{{ $t(`community.publish.${step}Text`) }}</p>
-        <UCard>
+        <DsCard>
           <dl class="grid gap-2 sm:grid-cols-2 text-sm">
             <div>
               <dt class="text-muted">{{ $t('community.publish.recordingState') }}</dt>
@@ -98,50 +98,50 @@ v-for="(s, i) in steps" :key="s.id" size="sm" :variant="s.id === step ? 'solid' 
           <ol v-if="course?.chapters.length" class="mt-3 text-sm list-decimal pl-5">
             <li v-for="chapter in course.chapters" :key="`${chapter.at}-${chapter.title}`">{{ chapter.title }} <span class="text-muted">({{ formatDuration(chapter.at) }})</span></li>
           </ol>
-        </UCard>
+        </DsCard>
         <div class="flex flex-wrap gap-2 justify-between">
-          <UButton :to="localePath(`/arduino?record=${course?.id}`)" icon="i-ri-cpu-line">{{ $t('community.publish.openWorkshop') }}</UButton>
+          <DsButton :to="localePath(`/arduino?record=${course?.id}`)" icon="i-ri-cpu-line">{{ $t('community.publish.openWorkshop') }}</DsButton>
           <div class="flex gap-2">
-            <UButton variant="outline" color="neutral" icon="i-ri-refresh-line" :loading="busy" @click="reload">{{ $t('community.publish.refresh') }}</UButton>
-            <UButton variant="outline" color="neutral" @click="goTo(nextStep)">{{ $t('community.publish.next') }}</UButton>
+            <DsButton variant="outline" color="neutral" icon="i-ri-refresh-line" :loading="busy" @click="reload">{{ $t('community.publish.refresh') }}</DsButton>
+            <DsButton variant="outline" color="neutral" @click="goTo(nextStep)">{{ $t('community.publish.next') }}</DsButton>
           </div>
         </div>
       </section>
 
       <!-- 5. Publication -->
       <section v-else class="flex flex-col gap-4">
-        <UAlert v-if="course?.moderation_note && course.status === 'draft'" color="warning" variant="subtle" :title="$t('community.publish.returned')">
+        <DsAlert v-if="course?.moderation_note && course.status === 'draft'" color="warning" :title="$t('community.publish.returned')">
           <template #description><CommunityModerationNote :note="course.moderation_note" /></template>
-        </UAlert>
+        </DsAlert>
 
         <template v-if="course?.status === 'public' || course?.status === 'unlisted'">
-          <UAlert color="success" variant="subtle" icon="i-ri-checkbox-circle-line" :title="$t('community.publish.alreadyPublished')" />
+          <DsAlert color="success" icon="i-ri-checkbox-circle-line" :title="$t('community.publish.alreadyPublished')" />
           <div class="flex gap-2">
-            <UButton :to="localePath(`/catalog/course/${course.slug}`)">{{ $t('community.dashboard.view') }}</UButton>
-            <UButton variant="outline" color="neutral" :to="localePath('/me/contents')">{{ $t('community.publish.toDashboard') }}</UButton>
+            <DsButton :to="localePath(`/catalog/course/${course.slug}`)">{{ $t('community.dashboard.view') }}</DsButton>
+            <DsButton variant="outline" color="neutral" :to="localePath('/me/contents')">{{ $t('community.publish.toDashboard') }}</DsButton>
           </div>
         </template>
 
-        <UAlert
-v-else-if="course?.status === 'review'" color="warning" variant="subtle" icon="i-ri-time-line" :title="$t('community.verdict.review.title')"
+        <DsAlert
+v-else-if="course?.status === 'review'" color="warning" icon="i-ri-time-line" :title="$t('community.verdict.review.title')"
           :description="$t('community.verdict.review.text')" />
 
         <!-- Official catalog course: an administrator sets the status directly. -->
         <template v-else-if="course?.kind === 'course'">
           <p>{{ $t('community.publish.officialText') }}</p>
           <div class="flex gap-2">
-            <UButton :loading="busy" :disabled="!course.hasRecording" @click="adminPublish">{{ $t('community.publish.officialPublish') }}</UButton>
+            <DsButton :loading="busy" :disabled="!course.hasRecording" @click="adminPublish">{{ $t('community.publish.officialPublish') }}</DsButton>
           </div>
           <p v-if="!course.hasRecording" class="text-sm text-muted">{{ $t('community.publish.needsRecording') }}</p>
         </template>
 
         <template v-else>
           <p v-if="!course?.hasRecording" class="text-sm text-error">{{ $t('community.publish.needsRecording') }}</p>
-          <UFormField :label="$t('community.visibility.label')">
-            <URadioGroup v-model="visibility" :items="visibilityItems" />
-          </UFormField>
+          <DsField :label="$t('community.visibility.label')">
+            <DsRadioGroup v-model="visibility" :items="visibilityItems" />
+          </DsField>
           <div class="flex justify-end">
-            <UButton :loading="busy" :disabled="!course?.hasRecording || !user?.verified" @click="submit">{{ $t('community.publish.submit') }}</UButton>
+            <DsButton :loading="busy" :disabled="!course?.hasRecording || !user?.verified" @click="submit">{{ $t('community.publish.submit') }}</DsButton>
           </div>
         </template>
 

@@ -5,15 +5,15 @@
     data-testid="checkpoint-panel"
   >
     <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-start gap-2">
-      <UIcon name="i-heroicons-flag" class="size-5 text-sky-600 shrink-0 mt-0.5" />
+      <Icon name="i-heroicons-flag" class="size-5 text-sky-600 shrink-0 mt-0.5" />
       <div class="min-w-0 flex-1">
         <p class="text-[10px] uppercase tracking-wider text-sky-700 dark:text-sky-400 font-semibold">
           {{ fr ? 'Point de contrôle' : 'Checkpoint' }}
         </p>
         <h3 class="font-semibold text-sm">{{ checkpoint.title }}</h3>
       </div>
-      <UBadge v-if="state === 'passed'" color="success" variant="soft" size="sm">{{ fr ? 'Validé' : 'Passed' }}</UBadge>
-      <UBadge v-else-if="state === 'skipped'" color="neutral" variant="soft" size="sm">{{ fr ? 'Passé' : 'Skipped' }}</UBadge>
+      <DsTag v-if="state === 'passed'" color="success">{{ fr ? 'Validé' : 'Passed' }}</DsTag>
+      <DsTag v-else-if="state === 'skipped'" color="neutral">{{ fr ? 'Passé' : 'Skipped' }}</DsTag>
     </div>
 
     <div class="px-4 py-3 space-y-3">
@@ -22,7 +22,7 @@
       <!-- What will be checked -->
       <ul v-if="checkpoint.checks.length > 0 && !result" class="space-y-0.5 text-gray-500">
         <li v-for="(line, i) in plannedChecks" :key="i" class="flex items-center gap-1.5">
-          <UIcon name="i-heroicons-minus-small" class="size-3.5 shrink-0" />{{ line }}
+          <Icon name="i-heroicons-minus-small" class="size-3.5 shrink-0" />{{ line }}
         </li>
       </ul>
 
@@ -46,7 +46,7 @@
         </p>
         <ul class="space-y-0.5">
           <li v-for="(outcome, i) in shownOutcomes" :key="i" class="flex items-start gap-1.5">
-            <UIcon
+            <Icon
               :name="outcome.ok ? 'i-heroicons-check-circle' : 'i-heroicons-x-circle'"
               class="size-4 shrink-0"
               :class="outcome.ok ? 'text-green-600' : 'text-amber-600'"
@@ -54,7 +54,7 @@
             <span>{{ outcome.message }}</span>
           </li>
           <li v-if="result.quiz" class="flex items-start gap-1.5">
-            <UIcon
+            <Icon
               :name="result.quiz.ok ? 'i-heroicons-check-circle' : 'i-heroicons-x-circle'"
               class="size-4 shrink-0"
               :class="result.quiz.ok ? 'text-green-600' : 'text-amber-600'"
@@ -70,7 +70,7 @@
         <p v-for="(hint, i) in checkpoint.hints.slice(0, hintsShown)" :key="i" class="px-2 py-1.5 rounded bg-violet-50 dark:bg-violet-950/40">
           <span class="font-semibold">{{ fr ? `Indice ${i + 1}` : `Hint ${i + 1}` }} ·</span> {{ hint }}
         </p>
-        <UButton
+        <DsButton
           v-if="hintsShown < checkpoint.hints.length && state === 'open'"
           size="xs"
           variant="ghost"
@@ -79,7 +79,7 @@
           @click="emit('hint')"
         >
           {{ fr ? `Un indice (${hintsShown + 1}/${checkpoint.hints.length})` : `A hint (${hintsShown + 1}/${checkpoint.hints.length})` }}
-        </UButton>
+        </DsButton>
       </div>
 
       <p v-if="!trying && state === 'open' && needsWork" class="text-gray-500">
@@ -91,7 +91,7 @@
 
     <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2 flex-wrap">
       <template v-if="state === 'open'">
-        <UButton
+        <DsButton
           v-if="!trying && needsWork"
           size="xs"
           icon="i-heroicons-hand-raised"
@@ -100,8 +100,8 @@
           @click="emit('take-control')"
         >
           {{ fr ? 'Reprendre la main' : 'Take control' }}
-        </UButton>
-        <UButton
+        </DsButton>
+        <DsButton
           size="xs"
           color="info"
           icon="i-heroicons-check-badge"
@@ -111,14 +111,14 @@
           @click="emit('verify', [...answers])"
         >
           {{ fr ? 'Vérifier' : 'Check' }}
-        </UButton>
-        <UButton size="xs" variant="ghost" color="neutral" class="ml-auto" data-testid="checkpoint-skip" @click="emit('skip')">
+        </DsButton>
+        <DsButton size="xs" variant="ghost" color="neutral" class="ml-auto" data-testid="checkpoint-skip" @click="emit('skip')">
           {{ fr ? 'Passer (voir la solution)' : 'Skip (see the solution)' }}
-        </UButton>
+        </DsButton>
       </template>
-      <UButton v-else size="xs" icon="i-heroicons-play" data-testid="checkpoint-continue" @click="emit('continue')">
+      <DsButton v-else size="xs" icon="i-heroicons-play" data-testid="checkpoint-continue" @click="emit('continue')">
         {{ fr ? 'Continuer le cours' : 'Continue the course' }}
-      </UButton>
+      </DsButton>
     </div>
   </div>
 </template>

@@ -4,186 +4,184 @@
       <h1 class="text-2xl font-semibold mb-6">{{ $t('settings.title') }}</h1>
 
       <div class="flex flex-col md:flex-row md:items-start gap-8">
-        <UTabs
-v-model="tab" :items="tabs" :content="false" orientation="vertical" variant="link" size="lg"
-          :ui="{ root: 'hidden md:flex w-56 shrink-0', list: 'w-full' }" />
-        <USelect v-model="tab" :items="tabs" value-key="value" class="md:hidden w-full" />
+        <DsTabs
+v-model="tab" :items="tabs" :content="false" orientation="vertical" class="hidden md:flex w-56 shrink-0" />
+        <DsSelect v-model="tab" :items="tabs" class="md:hidden w-full" />
 
         <div class="flex-1 min-w-0">
         <!-- Profile -->
-        <UCard v-if="tab === 'profile'" variant="outline">
+        <DsCard v-if="tab === 'profile'">
           <template #header>
             <h2 class="text-xl font-semibold">{{ $t('settings.profile.title') }}</h2>
           </template>
           <div class="space-y-6">
             <div class="flex items-start gap-3">
               <widget-avatar-picker :user="user" :on-avatar-update="handleAvatarUpdate" :alt="user.username" />
-              <UButton
+              <DsButton
 v-if="user.avatar" color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2"
                 @click="handleAvatarRemove">
                 {{ $t('settings.avatar.remove') }}
-              </UButton>
+              </DsButton>
             </div>
-            <UForm
+            <DsForm
 ref="profileForm" :schema="profileSchema" :state="profileState" class="space-y-5"
               @submit="handleUpdateProfile">
-              <UFormField :label="$t('settings.profile.name')" name="name">
-                <UInput
+              <DsField :label="$t('settings.profile.name')" name="name">
+                <DsInput
 v-model="profileState.name" :placeholder="$t('settings.profile.name_placeholder')" class="w-full"
                   size="xl" />
-              </UFormField>
-              <UFormField
+              </DsField>
+              <DsField
 :label="$t('settings.profile.username')" :hint="$t('auth.register.username_hint')"
                 name="username">
-                <UInput v-model="profileState.username" autocomplete="username" class="w-full" size="xl" />
-              </UFormField>
-              <UFormField
+                <DsInput v-model="profileState.username" autocomplete="username" class="w-full" size="xl" />
+              </DsField>
+              <DsField
 :label="$t('settings.profile.bio')" name="bio"
                 :hint="$t('settings.profile.bio_count', { count: profileState.bio.length, max: BIO_MAX_LENGTH })">
-                <UTextarea
+                <DsTextarea
 v-model="profileState.bio" :placeholder="$t('settings.profile.bio_placeholder')" :rows="5"
                   :maxlength="BIO_MAX_LENGTH" class="w-full" size="xl" />
-              </UFormField>
+              </DsField>
               <p class="text-sm text-gray-500">{{ $t('settings.profile.public_hint') }}</p>
-              <UButton type="submit" :loading="pendingProfile">{{ $t('settings.profile.save') }}</UButton>
-            </UForm>
+              <DsButton type="submit" :loading="pendingProfile">{{ $t('settings.profile.save') }}</DsButton>
+            </DsForm>
           </div>
-        </UCard>
+        </DsCard>
 
         <!-- E-mail -->
-        <UCard v-if="tab === 'email'" variant="outline">
+        <DsCard v-if="tab === 'email'">
           <template #header>
             <h2 class="text-xl font-semibold">{{ $t('settings.email.title') }}</h2>
           </template>
           <div class="space-y-5">
             <div class="flex flex-wrap items-center gap-3">
               <span>{{ $t('settings.email.current', { email: user.email }) }}</span>
-              <UBadge :color="user.verified ? 'success' : 'warning'" variant="subtle">
+              <DsTag :color="user.verified ? 'success' : 'warning'">
                 {{ user.verified ? $t('settings.email.verified') : $t('settings.email.not_verified') }}
-              </UBadge>
+              </DsTag>
             </div>
             <div v-if="!user.verified" class="flex flex-wrap items-center gap-3">
               <p class="text-sm text-gray-500 max-w-md">
                 {{ $t('header.verify.text', { email: user.email }) }}
               </p>
-              <UButton variant="outline" color="neutral" :loading="resending" @click="resend">
+              <DsButton variant="outline" color="neutral" :loading="resending" @click="resend">
                 {{ $t('header.verify.resend') }}
-              </UButton>
+              </DsButton>
             </div>
-            <UAlert
-v-if="emailSent" color="success" variant="subtle" icon="i-lucide-mail-check"
+            <DsAlert
+v-if="emailSent" color="success" icon="i-lucide-mail-check"
               :title="$t('settings.email.sent_title')" :description="$t('settings.email.sent_text')" />
-            <UForm ref="emailForm" :schema="emailSchema" :state="emailState" class="space-y-4" @submit="handleChangeEmail">
-              <UFormField :label="$t('settings.email.new')" name="newEmail" required>
-                <UInput v-model="emailState.newEmail" type="email" autocomplete="email" class="w-full" size="xl" />
-              </UFormField>
-              <UButton type="submit" :loading="pendingEmail">{{ $t('settings.email.submit') }}</UButton>
-            </UForm>
+            <DsForm ref="emailForm" :schema="emailSchema" :state="emailState" class="space-y-4" @submit="handleChangeEmail">
+              <DsField :label="$t('settings.email.new')" name="newEmail" required>
+                <DsInput v-model="emailState.newEmail" type="email" autocomplete="email" class="w-full" size="xl" />
+              </DsField>
+              <DsButton type="submit" :loading="pendingEmail">{{ $t('settings.email.submit') }}</DsButton>
+            </DsForm>
           </div>
-        </UCard>
+        </DsCard>
 
         <!-- Password -->
-        <UCard v-if="tab === 'password'" variant="outline">
+        <DsCard v-if="tab === 'password'">
           <template #header>
             <h2 class="text-xl font-semibold">{{ $t('settings.password.title') }}</h2>
           </template>
-          <UForm
+          <DsForm
 ref="passwordForm" :schema="passwordSchema" :state="passwordState" class="space-y-4"
             @submit="handleChangePassword">
-            <UFormField :label="$t('settings.password.old')" name="oldPassword" required>
-              <UInput
+            <DsField :label="$t('settings.password.old')" name="oldPassword" required>
+              <DsInput
 v-model="passwordState.oldPassword" type="password" autocomplete="current-password" class="w-full"
                 size="xl" />
-            </UFormField>
-            <UFormField :label="$t('settings.password.new')" name="newPassword" required>
-              <UInput
+            </DsField>
+            <DsField :label="$t('settings.password.new')" name="newPassword" required>
+              <DsInput
 v-model="passwordState.newPassword" type="password" autocomplete="new-password" class="w-full"
                 size="xl" />
-            </UFormField>
-            <UFormField :label="$t('settings.password.confirm')" name="newPasswordConfirm" required>
-              <UInput
+            </DsField>
+            <DsField :label="$t('settings.password.confirm')" name="newPasswordConfirm" required>
+              <DsInput
 v-model="passwordState.newPasswordConfirm" type="password" autocomplete="new-password"
                 class="w-full" size="xl" />
-            </UFormField>
+            </DsField>
             <p class="text-sm text-gray-500">{{ $t('settings.password.oauth_hint') }}</p>
-            <UButton type="submit" :loading="pendingPassword">{{ $t('settings.password.submit') }}</UButton>
-          </UForm>
-        </UCard>
+            <DsButton type="submit" :loading="pendingPassword">{{ $t('settings.password.submit') }}</DsButton>
+          </DsForm>
+        </DsCard>
 
         <!-- Language -->
-        <UCard v-if="tab === 'language'" variant="outline">
+        <DsCard v-if="tab === 'language'">
           <template #header>
             <h2 class="text-xl font-semibold">{{ $t('settings.language.title') }}</h2>
           </template>
           <div class="space-y-4">
             <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.language.text') }}</p>
-            <URadioGroup
+            <DsRadioGroup
 :model-value="user.language" :items="languageItems" :disabled="pendingLanguage"
               @update:model-value="handleLanguage" />
           </div>
-        </UCard>
+        </DsCard>
 
         <!-- Data -->
-        <UCard v-if="tab === 'data'" variant="outline">
+        <DsCard v-if="tab === 'data'">
           <template #header>
             <h2 class="text-xl font-semibold">{{ $t('settings.data.title') }}</h2>
           </template>
           <div class="space-y-4">
             <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.data.text') }}</p>
-            <UButton to="/api/me/export" external download icon="i-lucide-download">
+            <DsButton to="/api/me/export" external download icon="i-lucide-download">
               {{ $t('settings.data.download') }}
-            </UButton>
+            </DsButton>
           </div>
-        </UCard>
+        </DsCard>
 
         <!-- Delete -->
-        <UCard v-if="tab === 'delete'" variant="outline">
+        <DsCard v-if="tab === 'delete'">
           <template #header>
             <h2 class="text-xl font-semibold text-red-500 dark:text-red-400">{{ $t('settings.delete.title') }}</h2>
           </template>
           <div class="space-y-4">
             <p class="text-gray-600 dark:text-gray-300">{{ $t('settings.delete.text') }}</p>
-            <UButton color="error" @click="isDeleteModalOpen = true">{{ $t('settings.delete.button') }}</UButton>
+            <DsButton color="error" @click="isDeleteModalOpen = true">{{ $t('settings.delete.button') }}</DsButton>
           </div>
-        </UCard>
+        </DsCard>
         </div>
       </div>
     </div>
 
-    <UModal v-model:open="isDeleteModalOpen" :title="$t('settings.delete.modal_title')">
+    <DsModal v-model:open="isDeleteModalOpen" :title="$t('settings.delete.modal_title')">
       <template #body>
         <div class="space-y-4">
           <p>{{ $t('settings.delete.modal_text', { username: user.username }) }}</p>
-          <UFormField :label="$t('settings.delete.username')" :error="deleteErrors.username">
-            <UInput v-model="deleteState.username" autocomplete="off" class="w-full" />
-          </UFormField>
-          <UFormField
+          <DsField :label="$t('settings.delete.username')" :error="deleteErrors.username">
+            <DsInput v-model="deleteState.username" autocomplete="off" class="w-full" />
+          </DsField>
+          <DsField
 :label="$t('settings.delete.password')" :hint="$t('settings.delete.password_hint')"
             :error="deleteErrors.password">
-            <UInput v-model="deleteState.password" type="password" autocomplete="current-password" class="w-full" />
-          </UFormField>
+            <DsInput v-model="deleteState.password" type="password" autocomplete="current-password" class="w-full" />
+          </DsField>
         </div>
       </template>
       <template #footer>
         <div class="flex justify-end gap-3 w-full">
-          <UButton color="neutral" variant="outline" @click="isDeleteModalOpen = false">
+          <DsButton color="neutral" variant="outline" @click="isDeleteModalOpen = false">
             {{ $t('settings.delete.cancel') }}
-          </UButton>
-          <UButton
+          </DsButton>
+          <DsButton
 color="error" :disabled="deleteState.username !== user.username" :loading="pendingDelete"
             @click="handleDeleteAccount">
             {{ $t('settings.delete.confirm') }}
-          </UButton>
+          </DsButton>
         </div>
       </template>
-    </UModal>
+    </DsModal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { z } from 'zod';
-import type { FormSubmitEvent } from '#ui/types';
-import type { TabsItem } from '@nuxt/ui';
+import type { DsFormSubmitEvent, DsTabItem } from '~/utils/ds';
 
 definePageMeta({
   middleware: 'auth',
@@ -200,7 +198,7 @@ const toast = useToast();
 useHead({ title: t('settings.title') });
 
 const tab = ref('profile');
-const tabs = computed<(TabsItem & { value: string })[]>(() => [
+const tabs = computed<(DsTabItem & { value: string })[]>(() => [
   { value: 'profile', label: t('settings.nav.profile'), icon: 'i-lucide-user' },
   { value: 'email', label: t('settings.nav.email'), icon: 'i-lucide-mail' },
   { value: 'password', label: t('settings.nav.password'), icon: 'i-lucide-lock' },
@@ -234,7 +232,7 @@ const profileState = reactive({
   bio: user.value?.bio ?? '',
 });
 
-async function handleUpdateProfile(event: FormSubmitEvent<z.output<typeof profileSchema>>) {
+async function handleUpdateProfile(event: DsFormSubmitEvent<z.output<typeof profileSchema>>) {
   profileForm.value?.clear();
   pendingProfile.value = true;
   try {
@@ -280,7 +278,7 @@ const emailSent = ref(false);
 const emailSchema = z.object({ newEmail: z.string().trim().email(t('auth.field_errors.validation_is_email')) });
 const emailState = reactive({ newEmail: '' });
 
-async function handleChangeEmail(event: FormSubmitEvent<z.output<typeof emailSchema>>) {
+async function handleChangeEmail(event: DsFormSubmitEvent<z.output<typeof emailSchema>>) {
   emailForm.value?.clear();
   pendingEmail.value = true;
   try {
@@ -324,7 +322,7 @@ const passwordSchema = z.object({
 });
 const passwordState = reactive({ oldPassword: '', newPassword: '', newPasswordConfirm: '' });
 
-async function handleChangePassword(event: FormSubmitEvent<z.output<typeof passwordSchema>>) {
+async function handleChangePassword(event: DsFormSubmitEvent<z.output<typeof passwordSchema>>) {
   passwordForm.value?.clear();
   pendingPassword.value = true;
   try {

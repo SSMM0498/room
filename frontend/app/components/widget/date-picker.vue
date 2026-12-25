@@ -1,28 +1,15 @@
 <script setup lang="ts">
-import type { CalendarDate} from '@internationalized/date';
-import { DateFormatter, getLocalTimeZone } from '@internationalized/date'
+import type { CalendarDate } from '@internationalized/date';
+import { parseDate } from '@internationalized/date';
 
-const {locale } = useI18n();
+const date = defineModel<CalendarDate | null>('date', { default: null });
 
-const df = new DateFormatter(locale.value, {
-  dateStyle: 'medium'
-})
-
-const modelValue = defineModel('date', {
-  type: Object as () => CalendarDate | null,
-  default: null,
+const text = computed({
+  get: () => date.value?.toString() ?? '',
+  set: (value) => { date.value = value ? parseDate(value) : null; },
 });
 </script>
 
 <template>
-  <UPopover>
-    <UButton color="neutral" variant="subtle" icon="i-lucide-calendar">
-      {{ modelValue ? df.format(modelValue.toDate(getLocalTimeZone())) : 'Select a date' }}
-    </UButton>
-
-    <template #content>
-      <UCalendar v-model="modelValue" class="p-2" />
-    </template>
-  </UPopover>
+  <DsInput v-model="text" type="date" />
 </template>
-

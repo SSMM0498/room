@@ -19,28 +19,34 @@ html {
     @apply bg-primary;
 }
 
+/* A thin neutral thumb that follows the theme, darker under the pointer. */
 *::-webkit-scrollbar {
-    position: fixed;
-    left: 0;
     background: transparent;
     border: none;
-    width: 7.5px;
+    width: 8px;
+    height: 8px;
 }
 
 *::-webkit-scrollbar-track {
     background: transparent;
 }
 
-*::-webkit-scrollbar-track:hover {
-    background-color: transparent
-}
-
 *::-webkit-scrollbar-thumb {
-    @apply bg-primary;
+    border-radius: 999px;
+    background-color: var(--ds-border-field);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    opacity: .9;
+    background-color: var(--ds-border-field-hover);
+}
+
+/* For the rows that scroll sideways and show it otherwise. */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
 }
 
 body::-webkit-scrollbar-track {

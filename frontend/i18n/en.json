@@ -1,5 +1,12 @@
 {
+  "ds": {
+    "close": "Close"
+  },
   "header": {
+    "main": "Main navigation",
+    "open_menu": "Open the menu",
+    "light_mode": "Light mode",
+    "dark_mode": "Dark mode",
     "catalog": "Catalog",
     "workshop": "Workshop",
     "search": "Search courses...",
@@ -112,6 +119,30 @@
   },
   "home": {
     "title": "rOOm: learn electronics by doing",
+    "ds": {
+      "headlineA": "Learn electronics by ",
+      "headlineB": "building",
+      "headlineC": ", one project at a time.",
+      "point1": "Hands-on in the browser",
+      "point2": "Real Arduino, simulated",
+      "point3": "Self-paced replays",
+      "brand": "rOOm · Electronics school",
+      "promo": "Pick a kit, press play, build it live.",
+      "promoText": "A rOOm course replays a real build in a live simulator: pause, take control, then carry on.",
+      "promoStat": "Learn by building, at your own pace.",
+      "startBuilding": "Start building",
+      "learnMore": "Learn more",
+      "continue": "Continue learning",
+      "browseAll": "Browse all",
+      "featuredEyebrow": "Featured course",
+      "previousSections": "Previous sections",
+      "nextSections": "Next sections",
+      "coursesEyebrow": "Discover our courses",
+      "coursesTitle": "Recent courses to dive into",
+      "communityEyebrow": "Explore our community",
+      "ctaTitle": "Every maker deserves a workshop.",
+      "ctaText": "Get a kit, press play, and build real electronics right in your browser."
+    },
     "hero": {
       "title": "Learn electronics\nby doing, not just watching.",
       "subtitle": "A rOOm course is not a video. It is the recording of an instructor building a circuit and programming an Arduino, replayed live in a simulator in your browser. Pause at any moment, take control of a copy, then return to the course.",

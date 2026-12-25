@@ -18,3 +18,45 @@ export function formatTimestamp(ms: number): string {
 /** The name of a theme in the language of the page, falling back to English. */
 export const themeName = (theme: Theme, locale: string): string =>
   locale === 'fr' && theme.name_fr ? theme.name_fr : theme.name;
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Design-system theme palettes
+ * Maps a course theme to one of the pastel palettes declared in main.css
+ * (see /design-system). Returns CSS-var values so callers bind them with
+ * :style and Tailwind never needs to purge dynamic classes.
+ * ────────────────────────────────────────────────────────────────────────── */
+export interface ThemeStyle { key: string; bg: string; ink: string; icon: string }
+
+const THEME_STYLES: Record<string, ThemeStyle> = {
+  leds: { key: 'leds', bg: 'var(--color-theme-leds)', ink: 'var(--color-theme-leds-ink)', icon: 'i-ri-lightbulb-line' },
+  sensors: { key: 'sensors', bg: 'var(--color-theme-sensors)', ink: 'var(--color-theme-sensors-ink)', icon: 'i-ri-temp-hot-line' },
+  motors: { key: 'motors', bg: 'var(--color-theme-motors)', ink: 'var(--color-theme-motors-ink)', icon: 'i-ri-settings-3-line' },
+  displays: { key: 'displays', bg: 'var(--color-theme-displays)', ink: 'var(--color-theme-displays-ink)', icon: 'i-ri-tv-2-line' },
+  robotics: { key: 'robotics', bg: 'var(--color-theme-robotics)', ink: 'var(--color-theme-robotics-ink)', icon: 'i-ri-cpu-line' },
+  sound: { key: 'sound', bg: 'var(--color-theme-sound)', ink: 'var(--color-theme-sound-ink)', icon: 'i-ri-volume-up-line' },
+};
+export const THEME_STYLE_LIST = Object.values(THEME_STYLES);
+
+function matchThemeKey(s: string): string | null {
+  const t = s.toLowerCase();
+  // Screens first: "OLED" also contains "led".
+  if (/lcd|screen|segment|oled/.test(t)) return 'displays';
+  if (/led|light|blink|pwm|fade/.test(t)) return 'leds';
+  if (/sensor|temp|ultrason|distance|measure/.test(t)) return 'sensors';
+  if (/motor|servo|drive|wheel|dc\b/.test(t)) return 'motors';
+  if (/display/.test(t)) return 'displays';
+  if (/robot|car|rover|avoid/.test(t)) return 'robotics';
+  if (/sound|buzz|audio|tone|melod/.test(t)) return 'sound';
+  return null;
+}
+
+/** A stable pastel palette for a course/theme, keyed by its slug or name; the
+ *  same seed always resolves to the same colour (deterministic fallback). */
+export function themeStyle(seed: string | { slug?: string; name?: string } | null | undefined): ThemeStyle {
+  const s = typeof seed === 'string' ? seed : (seed?.slug || seed?.name || '');
+  const matched = matchThemeKey(s);
+  if (matched) return THEME_STYLES[matched]!;
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return THEME_STYLE_LIST[h % THEME_STYLE_LIST.length]!;
+}

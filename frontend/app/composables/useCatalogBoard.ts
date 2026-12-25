@@ -28,3 +28,6 @@ export const useCatalogBoard = () => {
 
   return { openCourseId, openColumnId, open, close };
 };
+
+/** The themes on the board, set by the catalog page and shown as tags by the header. */
+export const useCatalogTags = () => useState<{ id: string; name: string }[]>('catalog-tags', () => []);

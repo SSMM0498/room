@@ -6,7 +6,7 @@
       <div v-if="loading" class="absolute inset-0 flex items-center justify-center text-xs text-gray-500">
         {{ locale === 'fr' ? 'Chargement des blocs…' : 'Loading blocks…' }}
       </div>
-      <UButton
+      <DsButton
         v-if="!showCode"
         class="absolute top-2 right-2 z-10"
         size="xs"
@@ -17,7 +17,7 @@
         @click="showCode = true"
       >
         C++
-      </UButton>
+      </DsButton>
     </div>
 
     <!-- The generated C++ stays visible, read-only -->
@@ -27,7 +27,7 @@
     >
       <div class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 text-xs shrink-0">
         <span class="font-medium">{{ locale === 'fr' ? 'Code C++ généré' : 'Generated C++ code' }}</span>
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"

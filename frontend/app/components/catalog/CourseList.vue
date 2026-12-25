@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-6 w-full">
-    <UTabs :model-value="filters.shelf" :items="shelfItems" variant="link" :content="false" @update:model-value="setShelf" />
+    <DsTabs :model-value="filters.shelf" :items="shelfItems" variant="link" :content="false" @update:model-value="setShelf" />
     <p class="text-sm text-muted -mt-4">{{ $t(`catalog.shelves.${filters.shelf}Hint`) }}</p>
 
     <section v-if="filters.shelf === 'official' && !fixedTheme && paths?.length && !hasFilters" class="flex flex-col gap-3">
@@ -10,44 +10,44 @@
       </div>
     </section>
 
-    <div class="flex flex-wrap items-end gap-3">
-      <UInput
-v-model="searchText" icon="i-heroicons-magnifying-glass-20-solid" class="min-w-64 grow max-w-md"
+    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-3">
+      <DsInput
+v-model="searchText" icon="i-heroicons-magnifying-glass-20-solid" class="max-sm:col-span-2 sm:min-w-64 grow sm:max-w-md"
         :placeholder="$t('catalog.search')" @keydown.enter="applySearch" @blur="applySearch">
         <template v-if="searchText" #trailing>
-          <UButton
+          <DsButton
 color="neutral" variant="link" size="xs" icon="i-heroicons-x-mark-20-solid"
             :aria-label="$t('catalog.filters.clearSearch')" @click="searchText = ''; applySearch()" />
         </template>
-      </UInput>
-      <USelect
-:model-value="filters.level || ALL" :items="levelItems" class="w-40" :aria-label="$t('catalog.filters.level')"
+      </DsInput>
+      <DsSelect
+:model-value="filters.level || ALL" :items="levelItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.level')"
         @update:model-value="setFilters({ level: clean($event) })" />
-      <USelect
-v-if="!fixedTheme" :model-value="filters.theme || ALL" :items="themeItems" class="w-48"
+      <DsSelect
+v-if="!fixedTheme" :model-value="filters.theme || ALL" :items="themeItems" class="w-full sm:w-48"
         :aria-label="$t('catalog.filters.theme')" @update:model-value="setFilters({ theme: clean($event) })" />
-      <USelect
-:model-value="filters.board || ALL" :items="boardItems" class="w-40" :aria-label="$t('catalog.filters.board')"
+      <DsSelect
+:model-value="filters.board || ALL" :items="boardItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.board')"
         @update:model-value="setFilters({ board: clean($event) })" />
-      <USelect
-:model-value="filters.duration || ALL" :items="durationItems" class="w-44" :aria-label="$t('catalog.filters.duration')"
+      <DsSelect
+:model-value="filters.duration || ALL" :items="durationItems" class="w-full sm:w-44" :aria-label="$t('catalog.filters.duration')"
         @update:model-value="setFilters({ duration: clean($event) })" />
-      <USelect
-:model-value="filters.language || ALL" :items="languageItems" class="w-40" :aria-label="$t('catalog.filters.language')"
+      <DsSelect
+:model-value="filters.language || ALL" :items="languageItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.language')"
         @update:model-value="setFilters({ language: clean($event) })" />
-      <USelect
-:model-value="filters.access || ALL" :items="accessItems" class="w-40" :aria-label="$t('catalog.filters.access')"
+      <DsSelect
+:model-value="filters.access || ALL" :items="accessItems" class="w-full sm:w-40" :aria-label="$t('catalog.filters.access')"
         @update:model-value="setFilters({ access: clean($event) })" />
-      <USelect
-:model-value="filters.sort" :items="sortItems" class="w-44 ml-auto" :aria-label="$t('catalog.filters.sort')"
+      <DsSelect
+:model-value="filters.sort" :items="sortItems" class="w-full sm:w-44 sm:ml-auto" :aria-label="$t('catalog.filters.sort')"
         @update:model-value="setFilters({ sort: $event === 'recent' ? null : String($event) })" />
-      <UButton v-if="hasFilters" variant="ghost" color="neutral" icon="i-heroicons-arrow-path-20-solid" @click="resetFilters()">
+      <DsButton v-if="hasFilters" variant="ghost" color="neutral" icon="i-heroicons-arrow-path-20-solid" @click="resetFilters()">
         {{ $t('catalog.filters.reset') }}
-      </UButton>
+      </DsButton>
     </div>
 
     <div v-if="pending && !page" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
-      <USkeleton v-for="n in 6" :key="n" class="h-72" />
+      <DsSkeleton v-for="n in 6" :key="n" class="h-72" />
     </div>
     <p v-else-if="error" class="text-error">{{ $t('catalog.error') }}</p>
     <template v-else-if="page">
@@ -55,7 +55,7 @@ v-if="!fixedTheme" :model-value="filters.theme || ALL" :items="themeItems" class
       <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]" :class="{ 'opacity-60': pending }">
         <CatalogCourseCard v-for="course in page.items" :key="course.id" :course="course" />
       </div>
-      <UPagination
+      <DsPagination
 v-if="page.totalPages > 1" class="self-center" :page="page.page" :items-per-page="page.perPage"
         :total="page.totalItems" @update:page="setFilters({ page: $event })" />
     </template>

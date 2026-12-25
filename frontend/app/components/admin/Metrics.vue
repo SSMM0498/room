@@ -3,19 +3,19 @@
     <p v-if="!metrics" class="text-muted">{{ $t('admin.loading') }}</p>
     <template v-else>
       <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
-        <UCard v-for="tile in tiles" :key="tile.label">
+        <DsCard v-for="tile in tiles" :key="tile.label">
           <p class="text-sm text-muted">{{ tile.label }}</p>
           <p class="text-3xl font-semibold">{{ tile.value }}</p>
-        </UCard>
+        </DsCard>
       </div>
-      <UCard>
+      <DsCard>
         <template #header><h3 class="font-medium">{{ $t('admin.metrics.contentByStatus') }}</h3></template>
         <ul class="flex flex-wrap gap-4">
           <li v-for="(count, status) in metrics.contentByStatus" :key="status">
             {{ $t(`community.status.${status}`) }}: <b>{{ count }}</b>
           </li>
         </ul>
-      </UCard>
+      </DsCard>
     </template>
   </div>
 </template>

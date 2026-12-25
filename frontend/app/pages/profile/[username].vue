@@ -1,7 +1,7 @@
 <template>
   <div v-if="profile" class="w-full max-w-6xl mx-auto p-6 flex flex-col gap-8">
     <header class="flex flex-wrap items-center gap-4">
-      <UAvatar :src="profile.user.avatar ?? undefined" :alt="profile.user.username" size="3xl" />
+      <DsAvatar :src="profile.user.avatar ?? undefined" :alt="profile.user.username" size="3xl" />
       <div class="flex flex-col gap-1 grow">
         <h1 class="text-2xl font-semibold">{{ profile.user.name || profile.user.username }}</h1>
         <span class="text-muted">@{{ profile.user.username }}</span>
@@ -11,11 +11,11 @@
         </p>
       </div>
       <div class="flex gap-2">
-        <UButton v-if="isMe" variant="outline" color="neutral" :to="localePath('/settings')">{{ $t('catalog.profile.edit') }}</UButton>
-        <UButton v-else :variant="isFollowing ? 'outline' : 'solid'" :loading="busy" @click="toggleFollow()">
+        <DsButton v-if="isMe" variant="outline" color="neutral" :to="localePath('/settings')">{{ $t('catalog.profile.edit') }}</DsButton>
+        <DsButton v-else :variant="isFollowing ? 'outline' : 'solid'" :loading="busy" @click="toggleFollow()">
           {{ isFollowing ? $t('catalog.profile.unfollow') : $t('catalog.profile.follow') }}
-        </UButton>
-        <UButton v-if="!isMe" variant="ghost" color="neutral" icon="i-ri-flag-line" :aria-label="$t('catalog.report.button')" @click="startReport()" />
+        </DsButton>
+        <DsButton v-if="!isMe" variant="ghost" color="neutral" icon="i-ri-flag-line" :aria-label="$t('catalog.report.button')" @click="startReport()" />
       </div>
     </header>
     <p v-if="problem" class="text-sm text-error -mt-6">{{ problem }}</p>
@@ -35,7 +35,7 @@
         <NuxtLink
 v-for="montage in profile.montages" :key="montage.id" :to="localePath(`/montage/${montage.id}`)"
           class="flex flex-col gap-2 rounded-lg border border-default p-4 hover:ring-2 hover:ring-primary transition">
-          <UIcon name="i-ri-cpu-line" class="size-8 text-primary" />
+          <Icon name="i-ri-cpu-line" class="size-8 text-primary" />
           <h3 class="font-medium">{{ montage.title }}</h3>
           <p v-if="montage.description" class="text-sm text-muted line-clamp-2">{{ montage.description }}</p>
           <span class="text-sm text-muted mt-auto">{{ $t('catalog.profile.parts', montage.partCount) }}</span>

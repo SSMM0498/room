@@ -5,22 +5,22 @@
         <h1 class="text-2xl font-semibold">{{ $t('community.dashboard.title') }}</h1>
         <p class="text-muted">{{ $t('community.dashboard.subtitle') }}</p>
       </div>
-      <UButton icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('community.dashboard.new') }}</UButton>
+      <DsButton icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('community.dashboard.new') }}</DsButton>
     </header>
 
-    <UTabs v-model="tab" :items="tabs" :content="false" />
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsTabs v-model="tab" :items="tabs" :content="false" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="pending" class="text-muted">{{ $t('community.loading') }}</p>
     <p v-else-if="!rows.length" class="text-muted">{{ $t('community.dashboard.empty') }}</p>
 
     <div v-else class="flex flex-col gap-3">
-      <UCard v-for="row in rows" :key="`${row.type}-${row.id}`">
+      <DsCard v-for="row in rows" :key="`${row.type}-${row.id}`">
         <div class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-2">
-            <UIcon :name="row.type === 'course' ? 'i-ri-slideshow-line' : 'i-ri-cpu-line'" class="size-5 text-muted" />
+            <Icon :name="row.type === 'course' ? 'i-ri-slideshow-line' : 'i-ri-cpu-line'" class="size-5 text-muted" />
             <h2 class="font-medium">{{ row.title }}</h2>
-            <UBadge :color="statusColor(row.status)" variant="subtle">{{ $t(`community.status.${row.status}`) }}</UBadge>
-            <UBadge variant="outline" color="neutral">{{ $t(`community.dashboard.type.${row.type}`) }}</UBadge>
+            <DsTag :color="statusColor(row.status)">{{ $t(`community.status.${row.status}`) }}</DsTag>
+            <DsTag variant="outline" color="neutral">{{ $t(`community.dashboard.type.${row.type}`) }}</DsTag>
           </div>
           <dl v-if="row.stats" class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
             <div>{{ $t('community.dashboard.reads') }}: <b class="text-default">{{ row.stats.learners }}</b></div>
@@ -29,48 +29,48 @@
             <div>{{ $t('community.dashboard.notUseful') }}: <b class="text-default">{{ row.stats.notUseful }}</b></div>
           </dl>
           <div class="flex flex-wrap gap-2">
-            <UButton v-if="row.type === 'course' && row.status !== 'removed'" size="sm" icon="i-ri-edit-line" :to="localePath(`/publish?id=${row.id}`)">
+            <DsButton v-if="row.type === 'course' && row.status !== 'removed'" size="sm" icon="i-ri-edit-line" :to="localePath(`/publish?id=${row.id}`)">
               {{ $t('community.dashboard.edit') }}
-            </UButton>
-            <UButton v-if="row.type === 'montage'" size="sm" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${row.id}`)">
+            </DsButton>
+            <DsButton v-if="row.type === 'montage'" size="sm" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${row.id}`)">
               {{ $t('community.montages.open') }}
-            </UButton>
-            <UButton v-if="row.link && (row.status === 'public' || row.status === 'unlisted')" size="sm" variant="outline" color="neutral" icon="i-ri-eye-line" :to="localePath(row.link)">
+            </DsButton>
+            <DsButton v-if="row.link && (row.status === 'public' || row.status === 'unlisted')" size="sm" variant="outline" color="neutral" icon="i-ri-eye-line" :to="localePath(row.link)">
               {{ $t('community.dashboard.view') }}
-            </UButton>
-            <UButton v-if="row.status === 'public' || row.status === 'unlisted'" size="sm" variant="outline" color="neutral" @click="move(row, 'draft')">
+            </DsButton>
+            <DsButton v-if="row.status === 'public' || row.status === 'unlisted'" size="sm" variant="outline" color="neutral" @click="move(row, 'draft')">
               {{ $t('community.unpublish') }}
-            </UButton>
-            <UButton
+            </DsButton>
+            <DsButton
 v-if="row.status === 'public' || row.status === 'unlisted' || row.status === 'draft'" size="sm" variant="outline" color="neutral" icon="i-ri-archive-line"
-              @click="move(row, 'archived')">{{ $t('community.dashboard.archive') }}</UButton>
-            <UButton v-if="row.everPublished && (row.status === 'draft' || row.status === 'archived')" size="sm" variant="outline" @click="move(row, 'public')">
+              @click="move(row, 'archived')">{{ $t('community.dashboard.archive') }}</DsButton>
+            <DsButton v-if="row.everPublished && (row.status === 'draft' || row.status === 'archived')" size="sm" variant="outline" @click="move(row, 'public')">
               {{ $t('community.dashboard.publishAgain') }}
-            </UButton>
-            <UButton v-if="row.status === 'draft' || row.status === 'review' || row.status === 'removed'" size="sm" variant="ghost" color="neutral" icon="i-ri-chat-1-line" @click="showNote(row)">
+            </DsButton>
+            <DsButton v-if="row.status === 'draft' || row.status === 'review' || row.status === 'removed'" size="sm" variant="ghost" color="neutral" icon="i-ri-chat-1-line" @click="showNote(row)">
               {{ $t('community.dashboard.note') }}
-            </UButton>
-            <UButton v-if="row.status !== 'removed'" size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" @click="deleting = row">{{ $t('community.delete') }}</UButton>
+            </DsButton>
+            <DsButton v-if="row.status !== 'removed'" size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" @click="deleting = row">{{ $t('community.delete') }}</DsButton>
           </div>
         </div>
-      </UCard>
+      </DsCard>
     </div>
 
-    <UModal
+    <DsModal
 :open="!!deleting" :title="$t('community.dashboard.deleteTitle')" :description="$t('community.dashboard.deleteText', { title: deleting?.title })"
       @update:open="v => { if (!v) deleting = null; }">
       <template #footer>
-        <UButton variant="ghost" color="neutral" @click="deleting = null">{{ $t('community.cancel') }}</UButton>
-        <UButton color="error" @click="confirmDelete">{{ $t('community.delete') }}</UButton>
+        <DsButton variant="ghost" color="neutral" @click="deleting = null">{{ $t('community.cancel') }}</DsButton>
+        <DsButton color="error" @click="confirmDelete">{{ $t('community.delete') }}</DsButton>
       </template>
-    </UModal>
+    </DsModal>
 
-    <UModal :open="noteOpen" :title="$t('community.dashboard.noteTitle')" @update:open="v => { noteOpen = v; }">
+    <DsModal :open="noteOpen" :title="$t('community.dashboard.noteTitle')" @update:open="v => { noteOpen = v; }">
       <template #body>
         <CommunityModerationNote v-if="noteText" :note="noteText" />
         <p v-else class="text-muted">{{ $t('community.dashboard.noNote') }}</p>
       </template>
-    </UModal>
+    </DsModal>
   </div>
 </template>
 

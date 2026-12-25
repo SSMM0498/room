@@ -5,9 +5,9 @@
   <section :id="id" class="board-col" :class="{ expanded, dimmed }">
     <div v-if="!expanded" class="col-head">
       <h1 class="col-title" :title="title">{{ title }}</h1>
-      <UButton v-if="to" variant="link" :to="to" size="sm" class="shrink-0">
+      <DsButton v-if="to" variant="link" :to="to" size="sm" class="shrink-0">
         {{ $t('catalog.sections.seeAll') }}
-      </UButton>
+      </DsButton>
     </div>
 
     <CatalogBoardCard

@@ -2,7 +2,7 @@
   <div class="h-screen w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
     <!-- Tablet / Mobile Notice (Spec: desktop >= 1024px) -->
     <div class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
-      <UIcon name="i-heroicons-computer-desktop" class="size-12 text-violet-600 mb-3" />
+      <Icon name="i-heroicons-computer-desktop" class="size-12 text-violet-600 mb-3" />
       <h1 class="text-lg font-bold mb-2">
         {{ uiLocale === 'fr' ? 'Atelier conçu pour ordinateur' : 'Desktop Browser Required' }}
       </h1>
@@ -11,9 +11,9 @@
           ? 'Le câblage et la simulation Arduino de cette phase sont conçus pour un écran d’ordinateur (1024 px minimum). Les versions tablette et mobile arriveront plus tard.'
           : 'The Arduino workbench and simulator are designed for desktop screens (1024 px minimum). Tablet and phone support is planned for a later release.' }}
       </p>
-      <UButton :to="localePath('/')" variant="soft" icon="i-heroicons-arrow-left">
+      <DsButton :to="localePath('/')" variant="soft" icon="i-heroicons-arrow-left">
         {{ uiLocale === 'fr' ? 'Retour à rOOm' : 'Back to rOOm' }}
-      </UButton>
+      </DsButton>
     </div>
 
     <!-- Top Toolbar (reusing rOOm IDE header conventions) -->
@@ -37,14 +37,14 @@
         >
           <span class="size-2.5 rounded-full bg-red-600" :class="{ 'animate-pulse': !course.recPaused }" />
           <span class="font-mono text-xs tabular-nums text-red-700 dark:text-red-300">{{ formatClock(course.recTime) }}</span>
-          <UIcon
+          <Icon
             :name="course.recHasVoice ? 'i-heroicons-microphone' : 'i-heroicons-speaker-x-mark'"
             class="size-3.5 text-red-700 dark:text-red-300"
             :title="course.recHasVoice
               ? (uiLocale === 'fr' ? 'La voix est enregistrée' : 'The voice is recorded')
               : (uiLocale === 'fr' ? 'Enregistrement sans la voix' : 'Recording without the voice')"
           />
-          <UButton
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -55,8 +55,8 @@
             {{ course.recPaused
               ? (uiLocale === 'fr' ? 'Reprendre' : 'Resume')
               : (uiLocale === 'fr' ? 'Pause' : 'Pause') }}
-          </UButton>
-          <UButton
+          </DsButton>
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -68,10 +68,10 @@
           >
             {{ uiLocale === 'fr' ? 'Chapitre' : 'Chapter' }}
             <span v-if="course.recChapters.length > 0" class="opacity-60">({{ course.recChapters.length }})</span>
-          </UButton>
-          <UButton size="xs" color="error" variant="solid" icon="i-heroicons-stop" data-testid="course-rec-finish" @click="course.finishRecording()">
+          </DsButton>
+          <DsButton size="xs" color="error" variant="solid" icon="i-heroicons-stop" data-testid="course-rec-finish" @click="course.finishRecording()">
             {{ uiLocale === 'fr' ? 'Terminer' : 'Finish' }}
-          </UButton>
+          </DsButton>
         </div>
 
         <!-- A course is open: its name takes the place of the montage tools -->
@@ -79,12 +79,12 @@
           v-if="course.mode === 'watch' || course.mode === 'try'"
           class="flex items-center gap-1.5 text-xs font-medium max-w-64 truncate"
         >
-          <UIcon name="i-heroicons-academic-cap" class="size-4 text-violet-600 shrink-0" />
+          <Icon name="i-heroicons-academic-cap" class="size-4 text-violet-600 shrink-0" />
           <span class="truncate">{{ course.courseTitle || (uiLocale === 'fr' ? 'Cours' : 'Course') }}</span>
         </span>
 
         <!-- Courses: record, replay -->
-        <UButton
+        <DsButton
           v-if="course.mode === 'edit'"
           size="xs"
           variant="soft"
@@ -95,30 +95,30 @@
         >
           {{ uiLocale === 'fr' ? 'Cours' : 'Courses' }}
           <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
-        </UButton>
+        </DsButton>
 
         <!-- Examples Picker -->
-        <UDropdownMenu v-if="!inCourse" :items="exampleMenuItems">
-          <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
+        <DsMenu v-if="!inCourse" :items="exampleMenuItems">
+          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
               {{ uiLocale === 'fr' ? 'Exemples (12)' : 'Examples (12)' }}
             </span>
-          </UButton>
-        </UDropdownMenu>
+          </DsButton>
+        </DsMenu>
 
         <!-- Saved Montages -->
-        <UDropdownMenu v-if="!inCourse" :items="savesMenuItems">
-          <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
+        <DsMenu v-if="!inCourse" :items="savesMenuItems">
+          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
               Montages
               <span v-if="savedMontages.length > 0" class="opacity-60">({{ savedMontages.length }})</span>
             </span>
-          </UButton>
-        </UDropdownMenu>
+          </DsButton>
+        </DsMenu>
 
         <!-- Undo / Redo (circuit history separate from code editor) -->
         <div v-if="course.mode !== 'watch'" class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
-          <UButton
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -127,7 +127,7 @@
             :title="uiLocale === 'fr' ? 'Annuler (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'"
             @click="undoCircuit"
           />
-          <UButton
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -141,7 +141,7 @@
 
       <!-- Center Simulation Controls (a replayed course runs the simulation by itself) -->
       <div v-if="course.mode !== 'watch'" class="flex items-center gap-2">
-        <UButton
+        <DsButton
           size="xs"
           color="primary"
           variant="solid"
@@ -153,9 +153,9 @@
           {{ isRunning
             ? (uiLocale === 'fr' ? 'Relancer' : 'Restart')
             : (uiLocale === 'fr' ? 'Lancer' : 'Run') }}
-        </UButton>
+        </DsButton>
 
-        <UButton
+        <DsButton
           v-if="isRunning"
           size="xs"
           color="error"
@@ -165,9 +165,9 @@
           @click="stopSimulation"
         >
           {{ uiLocale === 'fr' ? 'Arrêter' : 'Stop' }}
-        </UButton>
+        </DsButton>
 
-        <UButton
+        <DsButton
           v-if="simSnap.paused && !course.recPaused"
           size="xs"
           color="warning"
@@ -176,10 +176,10 @@
           @click="resumeSimulation"
         >
           {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
-        </UButton>
+        </DsButton>
       </div>
       <div v-else class="text-xs text-gray-500 flex items-center gap-1.5">
-        <UIcon name="i-heroicons-eye" class="size-4" />
+        <Icon name="i-heroicons-eye" class="size-4" />
         {{ uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control' }}
       </div>
 
@@ -187,7 +187,7 @@
       <div class="flex items-center gap-1.5">
         <!-- A recording does not capture these windows: they are put away while it runs. -->
         <template v-if="course.mode !== 'recording'">
-          <UButton
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -196,8 +196,8 @@
             @click="showBom = true"
           >
             BOM
-          </UButton>
-          <UButton
+          </DsButton>
+          <DsButton
             size="xs"
             variant="ghost"
             color="neutral"
@@ -205,13 +205,13 @@
             @click="showActionLog = true"
           >
             {{ uiLocale === 'fr' ? 'Journal' : 'Log' }} ({{ actionLog.length }})
-          </UButton>
-          <UDropdownMenu :items="exportMenuItems">
-            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid">
+          </DsButton>
+          <DsMenu :items="exportMenuItems">
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid">
               {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
-            </UButton>
-          </UDropdownMenu>
-          <UButton
+            </DsButton>
+          </DsMenu>
+          <DsButton
             size="xs"
             variant="soft"
             color="neutral"
@@ -219,7 +219,7 @@
             @click="openShareModal"
           >
             {{ uiLocale === 'fr' ? 'Partager / JSON' : 'Share / JSON' }}
-          </UButton>
+          </DsButton>
         </template>
         <layout-lang-switch />
         <layout-color-switch />
@@ -250,9 +250,9 @@
               ? 'La voix et les actions sont suspendues ensemble. L’atelier est verrouillé jusqu’à la reprise.'
               : 'The voice and the actions are suspended together. The workshop is locked until you resume.' }}
           </p>
-          <UButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">
+          <DsButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">
             {{ uiLocale === 'fr' ? 'Reprendre l’enregistrement' : 'Resume recording' }}
-          </UButton>
+          </DsButton>
         </div>
       </div>
 
@@ -262,7 +262,7 @@
           {{ uiLocale === 'fr' ? 'Composants' : 'Components' }}
         </div>
         <div class="px-2 py-2 border-b border-gray-200 dark:border-gray-800">
-          <UInput
+          <DsInput
             v-model="paletteSearch"
             size="xs"
             icon="i-heroicons-magnifying-glass"
@@ -286,7 +286,7 @@
                 @click="addPartAtDefault(item.type)"
               >
                 <span class="font-medium truncate">{{ uiLocale === 'fr' ? item.nameFr : item.nameEn }}</span>
-                <UIcon name="i-heroicons-plus-circle" class="size-4 text-gray-400 shrink-0" />
+                <Icon name="i-heroicons-plus-circle" class="size-4 text-gray-400 shrink-0" />
               </button>
             </div>
           </div>
@@ -359,9 +359,9 @@
                 ? (uiLocale === 'fr' ? 'Mise en pause automatique après 10 minutes d’inactivité.' : 'Auto-paused after 10 minutes of inactivity.')
                 : (uiLocale === 'fr' ? 'Mise en pause automatique (onglet masqué).' : 'Auto-paused while tab was hidden.') }}
             </p>
-            <UButton size="sm" icon="i-heroicons-play" @click="resumeSimulation">
+            <DsButton size="sm" icon="i-heroicons-play" @click="resumeSimulation">
               {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
-            </UButton>
+            </DsButton>
           </div>
         </div>
 
@@ -405,7 +405,7 @@
         <div class="flex-[60] min-h-0 flex flex-col">
           <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
           <div class="h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
-            <UButton
+            <DsButton
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'ghost' : 'soft'"
               color="neutral"
@@ -414,8 +414,8 @@
               @click="convertBlocksToText"
             >
               {{ montage.code.mode === 'blocks' ? (uiLocale === 'fr' ? 'Convertir en texte' : 'Convert to text') : (uiLocale === 'fr' ? 'Texte' : 'Text') }}
-            </UButton>
-            <UButton
+            </DsButton>
+            <DsButton
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'soft' : 'ghost'"
               color="neutral"
@@ -425,9 +425,9 @@
               @click="switchToBlocks"
             >
               {{ uiLocale === 'fr' ? 'Blocs' : 'Blocks' }}
-            </UButton>
+            </DsButton>
             <span v-if="accountMontage.current" class="ml-auto truncate text-gray-500" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes montages' : 'Saved in My montages'">
-              <UIcon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
+              <Icon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
               {{ accountMontage.current.title }}
             </span>
             <span v-else-if="accountMontage.foreign" class="ml-auto truncate text-gray-500">
@@ -527,310 +527,298 @@
     />
 
     <!-- Courses: record one, replay one -->
-    <UModal v-model:open="showCourses">
-      <template #content>
-        <UCard>
-          <template #header>
-            <h3 class="font-bold text-sm">
-              {{ uiLocale === 'fr' ? 'Cours rejouables' : 'Replayable courses' }}
-            </h3>
-          </template>
-          <div class="space-y-4 text-xs">
-            <div class="space-y-2">
-              <p class="text-gray-500">
-                {{ uiLocale === 'fr'
-                  ? 'Un cours enregistre ce que vous faites dans l’atelier, avec votre voix. Il part du montage affiché en ce moment.'
-                  : 'A course records what you do in the workshop, with your voice. It starts from the circuit shown right now.' }}
-              </p>
-              <div class="flex items-center gap-2">
-                <UButton size="xs" color="error" icon="i-heroicons-microphone" data-testid="course-record-voice" @click="beginRecording(true)">
-                  {{ uiLocale === 'fr' ? 'Enregistrer avec la voix' : 'Record with the voice' }}
-                </UButton>
-                <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-video-camera" data-testid="course-record-silent" @click="beginRecording(false)">
-                  {{ uiLocale === 'fr' ? 'Enregistrer sans la voix' : 'Record without the voice' }}
-                </UButton>
-              </div>
+    <DsModal v-model:open="showCourses">
+      <template #header>
+        <h3 class="font-bold text-sm">
+          {{ uiLocale === 'fr' ? 'Cours rejouables' : 'Replayable courses' }}
+        </h3>
+      </template>
+      <template #body>
+        <div class="space-y-4 text-xs">
+          <div class="space-y-2">
+            <p class="text-gray-500">
+              {{ uiLocale === 'fr'
+                ? 'Un cours enregistre ce que vous faites dans l’atelier, avec votre voix. Il part du montage affiché en ce moment.'
+                : 'A course records what you do in the workshop, with your voice. It starts from the circuit shown right now.' }}
+            </p>
+            <div class="flex items-center gap-2">
+              <DsButton size="xs" color="error" icon="i-heroicons-microphone" data-testid="course-record-voice" @click="beginRecording(true)">
+                {{ uiLocale === 'fr' ? 'Enregistrer avec la voix' : 'Record with the voice' }}
+              </DsButton>
+              <DsButton size="xs" color="neutral" variant="soft" icon="i-heroicons-video-camera" data-testid="course-record-silent" @click="beginRecording(false)">
+                {{ uiLocale === 'fr' ? 'Enregistrer sans la voix' : 'Record without the voice' }}
+              </DsButton>
             </div>
+          </div>
 
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <h4 class="font-semibold">
-                  {{ uiLocale === 'fr' ? 'Mes enregistrements (dans ce navigateur)' : 'My recordings (in this browser)' }}
-                </h4>
-                <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" @click="courseFileInput?.click()">
-                  {{ uiLocale === 'fr' ? 'Importer un fichier' : 'Import a file' }}
-                </UButton>
-                <input ref="courseFileInput" type="file" accept=".json,application/json" class="hidden" @change="onCourseFileChosen">
-              </div>
-              <p v-if="course.courses.length === 0" class="text-gray-400 text-center py-3">
-                {{ uiLocale === 'fr' ? 'Aucun enregistrement pour l’instant.' : 'No recording yet.' }}
-              </p>
-              <div v-else class="max-h-64 overflow-y-auto space-y-1">
-                <div
-                  v-for="saved in course.courses"
-                  :key="saved.id"
-                  class="px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 space-y-1.5"
-                >
-                  <div class="flex items-center gap-1.5">
-                    <input
-                      :value="saved.title"
-                      maxlength="80"
-                      class="flex-1 min-w-0 bg-transparent font-medium border-b border-transparent focus:border-violet-500 outline-none"
-                      :aria-label="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
-                      @change="course.renameCourse(saved.id, ($event.target as HTMLInputElement).value)"
-                    >
-                    <span class="font-mono text-gray-500 shrink-0">{{ formatClock(saved.recording.duration) }}</span>
-                    <UIcon
-                      :name="saved.audio ? 'i-heroicons-microphone' : 'i-heroicons-speaker-x-mark'"
-                      class="size-3.5 text-gray-400 shrink-0"
-                      :title="saved.audio ? (uiLocale === 'fr' ? 'Avec la voix' : 'With the voice') : (uiLocale === 'fr' ? 'Sans la voix' : 'Without the voice')"
-                    />
-                  </div>
-                  <div class="flex items-center gap-1 flex-wrap">
-                    <UButton size="xs" icon="i-heroicons-play" :data-testid="`course-play-${saved.id}`" @click="playSavedCourse(saved.id)">
-                      {{ uiLocale === 'fr' ? 'Lire' : 'Play' }}
-                    </UButton>
-                    <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="course.exportCourse(saved.id)">
-                      {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
-                    </UButton>
-                    <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-cloud-arrow-up" @click="openPublish(saved.id)">
-                      {{ saved.remote
-                        ? (uiLocale === 'fr' ? 'Publier à nouveau' : 'Publish again')
-                        : (uiLocale === 'fr' ? 'Publier' : 'Publish') }}
-                    </UButton>
-                    <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.removeCourse(saved.id)">
-                      {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}
-                    </UButton>
-                    <NuxtLink
-                      v-if="saved.remote"
-                      :to="localePath({ path: '/publish', query: { id: saved.remote.courseId } })"
-                      class="text-violet-600 hover:underline ml-auto"
-                      @click="showCourses = false"
-                    >
-                      {{ uiLocale === 'fr' ? 'Voir la publication' : 'See the publication' }}
-                    </NuxtLink>
-                  </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h4 class="font-semibold">
+                {{ uiLocale === 'fr' ? 'Mes enregistrements (dans ce navigateur)' : 'My recordings (in this browser)' }}
+              </h4>
+              <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" @click="courseFileInput?.click()">
+                {{ uiLocale === 'fr' ? 'Importer un fichier' : 'Import a file' }}
+              </DsButton>
+              <input ref="courseFileInput" type="file" accept=".json,application/json" class="hidden" @change="onCourseFileChosen">
+            </div>
+            <p v-if="course.courses.length === 0" class="text-gray-400 text-center py-3">
+              {{ uiLocale === 'fr' ? 'Aucun enregistrement pour l’instant.' : 'No recording yet.' }}
+            </p>
+            <div v-else class="max-h-64 overflow-y-auto space-y-1">
+              <div
+                v-for="saved in course.courses"
+                :key="saved.id"
+                class="px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 space-y-1.5"
+              >
+                <div class="flex items-center gap-1.5">
+                  <input
+                    :value="saved.title"
+                    maxlength="80"
+                    class="flex-1 min-w-0 bg-transparent font-medium border-b border-transparent focus:border-violet-500 outline-none"
+                    :aria-label="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
+                    @change="course.renameCourse(saved.id, ($event.target as HTMLInputElement).value)"
+                  >
+                  <span class="font-mono text-gray-500 shrink-0">{{ formatClock(saved.recording.duration) }}</span>
+                  <Icon
+                    :name="saved.audio ? 'i-heroicons-microphone' : 'i-heroicons-speaker-x-mark'"
+                    class="size-3.5 text-gray-400 shrink-0"
+                    :title="saved.audio ? (uiLocale === 'fr' ? 'Avec la voix' : 'With the voice') : (uiLocale === 'fr' ? 'Sans la voix' : 'Without the voice')"
+                  />
+                </div>
+                <div class="flex items-center gap-1 flex-wrap">
+                  <DsButton size="xs" icon="i-heroicons-play" :data-testid="`course-play-${saved.id}`" @click="playSavedCourse(saved.id)">
+                    {{ uiLocale === 'fr' ? 'Lire' : 'Play' }}
+                  </DsButton>
+                  <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="course.exportCourse(saved.id)">
+                    {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
+                  </DsButton>
+                  <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-cloud-arrow-up" @click="openPublish(saved.id)">
+                    {{ saved.remote
+                      ? (uiLocale === 'fr' ? 'Publier à nouveau' : 'Publish again')
+                      : (uiLocale === 'fr' ? 'Publier' : 'Publish') }}
+                  </DsButton>
+                  <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.removeCourse(saved.id)">
+                    {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}
+                  </DsButton>
+                  <NuxtLink
+                    v-if="saved.remote"
+                    :to="localePath({ path: '/publish', query: { id: saved.remote.courseId } })"
+                    class="text-violet-600 hover:underline ml-auto"
+                    @click="showCourses = false"
+                  >
+                    {{ uiLocale === 'fr' ? 'Voir la publication' : 'See the publication' }}
+                  </NuxtLink>
+                </div>
 
-                  <!-- Publishing: the recording becomes the content of one of the author's rOOm courses -->
-                  <div v-if="publishFor === saved.id" class="pt-1.5 border-t border-gray-200 dark:border-gray-700 space-y-1.5">
-                    <p v-if="publishState === 'loading'" class="text-gray-500">
-                      {{ uiLocale === 'fr' ? 'Chargement de vos cours…' : 'Loading your courses…' }}
-                    </p>
-                    <p v-else-if="publishState === 'signed-out'" class="text-amber-600">
-                      {{ uiLocale === 'fr'
-                        ? 'Connectez-vous pour publier. L’enregistrement reste dans ce navigateur en attendant.'
-                        : 'Sign in to publish. The recording stays in this browser meanwhile.' }}
-                    </p>
-                    <p v-else-if="publishState === 'empty'" class="text-amber-600">
-                      {{ uiLocale === 'fr'
-                        ? 'Créez d’abord un tutoriel dans « Publier » : l’enregistrement en deviendra le contenu.'
-                        : 'First create a tutorial in “Publish”: the recording becomes its content.' }}
-                    </p>
-                    <div v-else class="flex items-center gap-1.5">
-                      <select
-                        v-model="publishTarget"
-                        class="flex-1 min-w-0 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900"
-                        :aria-label="uiLocale === 'fr' ? 'Cours rOOm à alimenter' : 'rOOm course to fill'"
-                      >
-                        <option v-for="mine in myCourses" :key="mine.id" :value="mine.id">{{ mine.title }}</option>
-                      </select>
-                      <UButton size="xs" :loading="publishState === 'sending'" icon="i-heroicons-cloud-arrow-up" @click="confirmPublish">
-                        {{ course.uploadProgress !== null
-                          ? `${Math.round(course.uploadProgress * 100)} %`
-                          : (uiLocale === 'fr' ? 'Envoyer' : 'Send') }}
-                      </UButton>
-                    </div>
+                <!-- Publishing: the recording becomes the content of one of the author's rOOm courses -->
+                <div v-if="publishFor === saved.id" class="pt-1.5 border-t border-gray-200 dark:border-gray-700 space-y-1.5">
+                  <p v-if="publishState === 'loading'" class="text-gray-500">
+                    {{ uiLocale === 'fr' ? 'Chargement de vos cours…' : 'Loading your courses…' }}
+                  </p>
+                  <p v-else-if="publishState === 'signed-out'" class="text-amber-600">
+                    {{ uiLocale === 'fr'
+                      ? 'Connectez-vous pour publier. L’enregistrement reste dans ce navigateur en attendant.'
+                      : 'Sign in to publish. The recording stays in this browser meanwhile.' }}
+                  </p>
+                  <p v-else-if="publishState === 'empty'" class="text-amber-600">
+                    {{ uiLocale === 'fr'
+                      ? 'Créez d’abord un tutoriel dans « Publier » : l’enregistrement en deviendra le contenu.'
+                      : 'First create a tutorial in “Publish”: the recording becomes its content.' }}
+                  </p>
+                  <div v-else class="flex items-center gap-1.5">
+                    <select
+                      v-model="publishTarget"
+                      class="flex-1 min-w-0 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900"
+                      :aria-label="uiLocale === 'fr' ? 'Cours rOOm à alimenter' : 'rOOm course to fill'"
+                    >
+                      <option v-for="mine in myCourses" :key="mine.id" :value="mine.id">{{ mine.title }}</option>
+                    </select>
+                    <DsButton size="xs" :loading="publishState === 'sending'" icon="i-heroicons-cloud-arrow-up" @click="confirmPublish">
+                      {{ course.uploadProgress !== null
+                        ? `${Math.round(course.uploadProgress * 100)} %`
+                        : (uiLocale === 'fr' ? 'Envoyer' : 'Send') }}
+                    </DsButton>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </UCard>
+        </div>
       </template>
-    </UModal>
+    </DsModal>
 
     <!-- A recording just ended: name it and its chapters, or throw it away -->
-    <UModal :open="course.pending !== null" :dismissible="false">
-      <template #content>
-        <UCard>
-          <template #header>
-            <h3 class="font-bold text-sm">
-              {{ uiLocale === 'fr' ? 'Enregistrement terminé' : 'Recording finished' }}
-              <span v-if="course.pending" class="font-mono font-normal text-gray-500 ml-1">
-                {{ formatClock(course.pending.recording.duration) }}
-              </span>
-            </h3>
-          </template>
-          <form class="space-y-3 text-xs" @submit.prevent="confirmSaveCourse">
-            <UInput
-              v-model="pendingTitle"
-              size="xs"
-              class="w-full"
-              :placeholder="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
-              data-testid="course-save-title"
-              autofocus
-            />
-            <div v-if="pendingChapterTitles.length > 0" class="space-y-1">
-              <h4 class="font-semibold">{{ uiLocale === 'fr' ? 'Chapitres' : 'Chapters' }}</h4>
-              <div v-for="(_, index) in pendingChapterTitles" :key="index" class="flex items-center gap-2">
-                <span class="font-mono text-gray-500 w-10 shrink-0">
-                  {{ formatClock(course.pending?.recording.chapters[index]?.t ?? 0) }}
-                </span>
-                <UInput v-model="pendingChapterTitles[index]" size="xs" class="flex-1" />
-              </div>
-            </div>
-            <p class="text-gray-500">
-              {{ uiLocale === 'fr'
-                ? 'Il est gardé dans ce navigateur et s’ouvre aussitôt, pour que vous le relisiez avant de le publier.'
-                : 'It is kept in this browser and opens right away, so you can review it before publishing.' }}
-            </p>
-            <div class="flex justify-end gap-2">
-              <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.discardPending()">
-                {{ uiLocale === 'fr' ? 'Jeter' : 'Discard' }}
-              </UButton>
-              <UButton size="xs" type="submit" icon="i-heroicons-check" data-testid="course-save">
-                {{ uiLocale === 'fr' ? 'Garder et relire' : 'Keep and review' }}
-              </UButton>
-            </div>
-          </form>
-        </UCard>
+    <DsModal :open="course.pending !== null" :dismissible="false">
+      <template #header>
+        <h3 class="font-bold text-sm">
+          {{ uiLocale === 'fr' ? 'Enregistrement terminé' : 'Recording finished' }}
+          <span v-if="course.pending" class="font-mono font-normal text-gray-500 ml-1">
+            {{ formatClock(course.pending.recording.duration) }}
+          </span>
+        </h3>
       </template>
-    </UModal>
+      <template #body>
+        <form class="space-y-3 text-xs" @submit.prevent="confirmSaveCourse">
+          <DsInput
+            v-model="pendingTitle"
+            size="xs"
+            class="w-full"
+            :placeholder="uiLocale === 'fr' ? 'Titre du cours' : 'Course title'"
+            data-testid="course-save-title"
+            autofocus
+          />
+          <div v-if="pendingChapterTitles.length > 0" class="space-y-1">
+            <h4 class="font-semibold">{{ uiLocale === 'fr' ? 'Chapitres' : 'Chapters' }}</h4>
+            <div v-for="(_, index) in pendingChapterTitles" :key="index" class="flex items-center gap-2">
+              <span class="font-mono text-gray-500 w-10 shrink-0">
+                {{ formatClock(course.pending?.recording.chapters[index]?.t ?? 0) }}
+              </span>
+              <DsInput v-model="pendingChapterTitles[index]" size="xs" class="flex-1" />
+            </div>
+          </div>
+          <p class="text-gray-500">
+            {{ uiLocale === 'fr'
+              ? 'Il est gardé dans ce navigateur et s’ouvre aussitôt, pour que vous le relisiez avant de le publier.'
+              : 'It is kept in this browser and opens right away, so you can review it before publishing.' }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.discardPending()">
+              {{ uiLocale === 'fr' ? 'Jeter' : 'Discard' }}
+            </DsButton>
+            <DsButton size="xs" type="submit" icon="i-heroicons-check" data-testid="course-save">
+              {{ uiLocale === 'fr' ? 'Garder et relire' : 'Keep and review' }}
+            </DsButton>
+          </div>
+        </form>
+      </template>
+    </DsModal>
 
     <!-- Action Log Modal (Reproducibility & Course Recorder Preview) -->
-    <UModal v-model:open="showActionLog">
-      <template #content>
-        <UCard>
-          <template #header>
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-sm">
-                {{ uiLocale === 'fr' ? 'Journal d’actions nommées' : 'Named Action Log' }}
-              </h3>
-              <UButton size="xs" variant="ghost" color="neutral" @click="actionLog = []">
-                {{ uiLocale === 'fr' ? 'Vider' : 'Clear' }}
-              </UButton>
-            </div>
-          </template>
-          <div class="max-h-80 overflow-y-auto font-mono text-xs space-y-1">
-            <div v-if="actionLog.length === 0" class="text-gray-400 py-4 text-center">
-              {{ uiLocale === 'fr' ? 'Aucune action enregistrée.' : 'No actions recorded yet.' }}
-            </div>
-            <div v-for="(entry, i) in actionLog" :key="i" class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800">
-              <span class="text-violet-600 dark:text-violet-400">[{{ entry.t }}ms]</span>
-              <span class="font-semibold mx-1">{{ entry.act }}</span>
-              <span class="text-gray-500">{{ JSON.stringify(entry.p) }}</span>
-            </div>
-          </div>
-        </UCard>
+    <DsModal v-model:open="showActionLog">
+      <template #header>
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm">
+            {{ uiLocale === 'fr' ? 'Journal d’actions nommées' : 'Named Action Log' }}
+          </h3>
+          <DsButton size="xs" variant="ghost" color="neutral" @click="actionLog = []">
+            {{ uiLocale === 'fr' ? 'Vider' : 'Clear' }}
+          </DsButton>
+        </div>
       </template>
-    </UModal>
+      <template #body>
+        <div class="max-h-80 overflow-y-auto font-mono text-xs space-y-1">
+          <div v-if="actionLog.length === 0" class="text-gray-400 py-4 text-center">
+            {{ uiLocale === 'fr' ? 'Aucune action enregistrée.' : 'No actions recorded yet.' }}
+          </div>
+          <div v-for="(entry, i) in actionLog" :key="i" class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800">
+            <span class="text-violet-600 dark:text-violet-400">[{{ entry.t }}ms]</span>
+            <span class="font-semibold mx-1">{{ entry.act }}</span>
+            <span class="text-gray-500">{{ JSON.stringify(entry.p) }}</span>
+          </div>
+        </div>
+      </template>
+    </DsModal>
 
     <!-- Bill of Materials Modal -->
-    <UModal v-model:open="showBom">
-      <template #content>
-        <UCard>
-          <template #header>
-            <h3 class="font-bold text-sm">
-              {{ uiLocale === 'fr' ? 'Nomenclature (BOM)' : 'Bill of Materials' }}
-            </h3>
-          </template>
-          <div class="space-y-1 max-h-80 overflow-y-auto text-xs">
-            <div v-if="billOfMaterials.length === 0" class="text-gray-400 py-4 text-center">
-              {{ uiLocale === 'fr' ? 'Aucun composant.' : 'No components.' }}
-            </div>
-            <div
-              v-for="(item, i) in billOfMaterials"
-              :key="i"
-              class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700"
-            >
-              <span>{{ item.label }}</span>
-              <span class="font-mono font-semibold">×{{ item.count }}</span>
-            </div>
-          </div>
-        </UCard>
+    <DsModal v-model:open="showBom">
+      <template #header>
+        <h3 class="font-bold text-sm">
+          {{ uiLocale === 'fr' ? 'Nomenclature (BOM)' : 'Bill of Materials' }}
+        </h3>
       </template>
-    </UModal>
+      <template #body>
+        <div class="space-y-1 max-h-80 overflow-y-auto text-xs">
+          <div v-if="billOfMaterials.length === 0" class="text-gray-400 py-4 text-center">
+            {{ uiLocale === 'fr' ? 'Aucun composant.' : 'No components.' }}
+          </div>
+          <div
+            v-for="(item, i) in billOfMaterials"
+            :key="i"
+            class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700"
+          >
+            <span>{{ item.label }}</span>
+            <span class="font-mono font-semibold">×{{ item.count }}</span>
+          </div>
+        </div>
+      </template>
+    </DsModal>
 
     <!-- Save / Manage Montages Modal -->
-    <UModal v-model:open="showSaveModal">
-      <template #content>
-        <UCard>
-          <template #header>
-            <h3 class="font-bold text-sm">
-              {{ uiLocale === 'fr' ? 'Sauvegarder / gérer les montages' : 'Save / manage montages' }}
-            </h3>
-          </template>
-          <div class="space-y-3">
-            <form class="flex items-center gap-2" @submit.prevent="confirmSaveMontage">
-              <UInput v-model="saveNameInput" size="xs" class="flex-1" :placeholder="uiLocale === 'fr' ? 'Nom du montage' : 'Montage name'" autofocus />
-              <UButton size="xs" type="submit" icon="i-heroicons-bookmark">
-                {{ uiLocale === 'fr' ? 'Sauvegarder' : 'Save' }}
-              </UButton>
-            </form>
-            <div v-if="savedMontages.length > 0" class="max-h-64 overflow-y-auto space-y-1">
-              <div
-                v-for="s in savedMontages"
-                :key="s.id"
-                class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 text-xs"
-              >
-                <button class="flex-1 text-left truncate hover:text-violet-600" @click="loadSavedMontage(s.id); showSaveModal = false">
-                  {{ s.name }}
-                </button>
-                <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" :title="uiLocale === 'fr' ? 'Charger' : 'Load'" @click="loadSavedMontage(s.id); showSaveModal = false" />
-                <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="deleteSavedMontage(s.id)" />
-              </div>
-            </div>
-            <p v-else class="text-xs text-gray-400 text-center py-2">
-              {{ uiLocale === 'fr' ? 'Aucun montage sauvegardé pour l’instant.' : 'No saved montages yet.' }}
-            </p>
-          </div>
-        </UCard>
+    <DsModal v-model:open="showSaveModal">
+      <template #header>
+        <h3 class="font-bold text-sm">
+          {{ uiLocale === 'fr' ? 'Sauvegarder / gérer les montages' : 'Save / manage montages' }}
+        </h3>
       </template>
-    </UModal>
+      <template #body>
+        <div class="space-y-3">
+          <form class="flex items-center gap-2" @submit.prevent="confirmSaveMontage">
+            <DsInput v-model="saveNameInput" size="xs" class="flex-1" :placeholder="uiLocale === 'fr' ? 'Nom du montage' : 'Montage name'" autofocus />
+            <DsButton size="xs" type="submit" icon="i-heroicons-bookmark">
+              {{ uiLocale === 'fr' ? 'Sauvegarder' : 'Save' }}
+            </DsButton>
+          </form>
+          <div v-if="savedMontages.length > 0" class="max-h-64 overflow-y-auto space-y-1">
+            <div
+              v-for="s in savedMontages"
+              :key="s.id"
+              class="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 text-xs"
+            >
+              <button class="flex-1 text-left truncate hover:text-violet-600" @click="loadSavedMontage(s.id); showSaveModal = false">
+                {{ s.name }}
+              </button>
+              <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" :title="uiLocale === 'fr' ? 'Charger' : 'Load'" @click="loadSavedMontage(s.id); showSaveModal = false" />
+              <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="deleteSavedMontage(s.id)" />
+            </div>
+          </div>
+          <p v-else class="text-xs text-gray-400 text-center py-2">
+            {{ uiLocale === 'fr' ? 'Aucun montage sauvegardé pour l’instant.' : 'No saved montages yet.' }}
+          </p>
+        </div>
+      </template>
+    </DsModal>
 
     <!-- Share / JSON Format 1 Modal -->
-    <UModal v-model:open="showShareModal">
-      <template #content>
-        <UCard>
-          <template #header>
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-sm">
-                {{ uiLocale === 'fr' ? 'Format du montage (JSON) & Partage' : 'Montage JSON & Share' }}
-              </h3>
-              <span class="text-xs text-gray-500 font-mono">
-                {{ (jsonByteSize / 1024).toFixed(1) }} / 200 Ko
-              </span>
-            </div>
-          </template>
-          <div class="space-y-3">
-            <div class="flex items-center gap-2">
-              <UInput :model-value="shareUrl" readonly size="xs" class="flex-1 font-mono" />
-              <UButton size="xs" icon="i-heroicons-link" @click="copyShareLink">
-                {{ uiLocale === 'fr' ? 'Copier le lien' : 'Copy Link' }}
-              </UButton>
-            </div>
-            <textarea
-              v-model="jsonEditorText"
-              rows="12"
-              class="w-full font-mono text-xs p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900"
-            />
-            <div class="flex justify-end gap-2">
-              <UButton size="xs" variant="soft" color="neutral" @click="downloadJson">
-                {{ uiLocale === 'fr' ? 'Télécharger .json' : 'Download .json' }}
-              </UButton>
-              <UButton size="xs" @click="importJson">
-                {{ uiLocale === 'fr' ? 'Charger ce JSON' : 'Load JSON' }}
-              </UButton>
-            </div>
-          </div>
-        </UCard>
+    <DsModal v-model:open="showShareModal">
+      <template #header>
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm">
+            {{ uiLocale === 'fr' ? 'Format du montage (JSON) & Partage' : 'Montage JSON & Share' }}
+          </h3>
+          <span class="text-xs text-gray-500 font-mono">
+            {{ (jsonByteSize / 1024).toFixed(1) }} / 200 Ko
+          </span>
+        </div>
       </template>
-    </UModal>
+      <template #body>
+        <div class="space-y-3">
+          <div class="flex items-center gap-2">
+            <DsInput :model-value="shareUrl" readonly size="xs" class="flex-1 font-mono" />
+            <DsButton size="xs" icon="i-heroicons-link" @click="copyShareLink">
+              {{ uiLocale === 'fr' ? 'Copier le lien' : 'Copy Link' }}
+            </DsButton>
+          </div>
+          <textarea
+            v-model="jsonEditorText"
+            rows="12"
+            class="w-full font-mono text-xs p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900"
+          />
+          <div class="flex justify-end gap-2">
+            <DsButton size="xs" variant="soft" color="neutral" @click="downloadJson">
+              {{ uiLocale === 'fr' ? 'Télécharger .json' : 'Download .json' }}
+            </DsButton>
+            <DsButton size="xs" @click="importJson">
+              {{ uiLocale === 'fr' ? 'Charger ce JSON' : 'Load JSON' }}
+            </DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { DropdownMenuItem } from '#ui/types';
+import type { DsMenuItem } from '~/utils/ds';
 import type {
   ActionLogEntry,
   ArduinoMontage,
@@ -1206,7 +1194,7 @@ const allProblems = computed<ProblemItem[]>(() => [
 const jsonByteSize = computed(() => new TextEncoder().encode(JSON.stringify(montage.value)).length);
 
 // Examples dropdown menu
-const exampleMenuItems = computed<DropdownMenuItem[][]>(() => [
+const exampleMenuItems = computed<DsMenuItem[][]>(() => [
   ARDUINO_EXAMPLES.map(ex => ({
     label: uiLocale.value === 'fr' ? ex.titleFr : ex.titleEn,
     onSelect: () => loadExample(ex.id),
@@ -1747,9 +1735,9 @@ function deleteSavedMontage(id: string) {
   persistSaves();
 }
 
-const savesMenuItems = computed<DropdownMenuItem[][]>(() => {
+const savesMenuItems = computed<DsMenuItem[][]>(() => {
   if (accountMontage.signedIn) {
-    const head: DropdownMenuItem[] = [{
+    const head: DsMenuItem[] = [{
       label: uiLocale.value === 'fr' ? 'Enregistrer dans Mes montages…' : 'Save to My montages…',
       icon: 'i-heroicons-bookmark',
       onSelect: openSaveModal,
@@ -1758,7 +1746,7 @@ const savesMenuItems = computed<DropdownMenuItem[][]>(() => {
       icon: 'i-heroicons-squares-2x2',
       to: localePath('/me/montages'),
     }];
-    const list: DropdownMenuItem[] = accountMontage.mine.length === 0
+    const list: DsMenuItem[] = accountMontage.mine.length === 0
       ? [{ label: uiLocale.value === 'fr' ? '(aucun montage)' : '(no montage)', disabled: true }]
       : accountMontage.mine.slice(0, 30).map(item => ({
         label: item.title,
@@ -1767,12 +1755,12 @@ const savesMenuItems = computed<DropdownMenuItem[][]>(() => {
       }));
     return [head, list];
   }
-  const header: DropdownMenuItem[] = [{
+  const header: DsMenuItem[] = [{
     label: uiLocale.value === 'fr' ? 'Sauvegarder le montage actuel…' : 'Save current montage…',
     icon: 'i-heroicons-bookmark',
     onSelect: openSaveModal,
   }];
-  const saves: DropdownMenuItem[] = savedMontages.value.length === 0
+  const saves: DsMenuItem[] = savedMontages.value.length === 0
     ? [{ label: uiLocale.value === 'fr' ? '(aucun montage sauvegardé)' : '(no saved montages)', disabled: true }]
     : savedMontages.value.map(s => ({
       label: s.name,
@@ -1835,7 +1823,7 @@ function downloadSketch() {
   downloadBlob(new Blob([montage.value.code.text], { type: 'text/plain;charset=utf-8' }), 'sketch.ino');
 }
 
-const exportMenuItems = computed<DropdownMenuItem[][]>(() => [[
+const exportMenuItems = computed<DsMenuItem[][]>(() => [[
   { label: uiLocale.value === 'fr' ? 'Programme (.ino)' : 'Sketch (.ino)', icon: 'i-heroicons-document-text', onSelect: downloadSketch },
   { label: uiLocale.value === 'fr' ? 'Image PNG' : 'PNG image', icon: 'i-heroicons-photo', onSelect: exportMontagePng },
   { label: 'SVG', icon: 'i-heroicons-code-bracket', onSelect: exportMontageSvg },

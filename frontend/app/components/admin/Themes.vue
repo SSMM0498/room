@@ -1,17 +1,17 @@
 <template>
   <div class="flex flex-col gap-4">
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
     <form
 v-for="theme in drafts" :key="theme.id || 'new'" class="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_2fr_5rem_auto] items-end border border-default rounded-lg p-3"
       @submit.prevent="save(theme)">
-      <UFormField :label="$t('admin.themes.name')"><UInput v-model="theme.name" :maxlength="60" /></UFormField>
-      <UFormField :label="$t('admin.themes.nameFr')"><UInput v-model="theme.name_fr" :maxlength="60" /></UFormField>
-      <UFormField :label="$t('admin.themes.slug')"><UInput v-model="theme.slug" :maxlength="60" /></UFormField>
-      <UFormField :label="$t('admin.themes.description')"><UInput v-model="theme.description" :maxlength="500" /></UFormField>
-      <UFormField :label="$t('admin.themes.order')"><UInput v-model.number="theme.order" type="number" /></UFormField>
+      <DsField :label="$t('admin.themes.name')"><DsInput v-model="theme.name" :maxlength="60" /></DsField>
+      <DsField :label="$t('admin.themes.nameFr')"><DsInput v-model="theme.name_fr" :maxlength="60" /></DsField>
+      <DsField :label="$t('admin.themes.slug')"><DsInput v-model="theme.slug" :maxlength="60" /></DsField>
+      <DsField :label="$t('admin.themes.description')"><DsInput v-model="theme.description" :maxlength="500" /></DsField>
+      <DsField :label="$t('admin.themes.order')"><DsInput v-model.number="theme.order" type="number" /></DsField>
       <div class="flex gap-2">
-        <UButton type="submit" size="sm" :disabled="!theme.name.trim()">{{ theme.id ? $t('community.save') : $t('admin.themes.add') }}</UButton>
-        <UButton v-if="theme.id" size="sm" color="error" variant="ghost" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click.prevent="remove(theme)" />
+        <DsButton type="submit" size="sm" :disabled="!theme.name.trim()">{{ theme.id ? $t('community.save') : $t('admin.themes.add') }}</DsButton>
+        <DsButton v-if="theme.id" size="sm" color="error" variant="ghost" icon="i-ri-delete-bin-line" :aria-label="$t('community.delete')" @click.prevent="remove(theme)" />
       </div>
     </form>
   </div>

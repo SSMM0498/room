@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import tailwindcss from '@tailwindcss/vite';
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
@@ -16,8 +18,21 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
 
+  app: {
+    head: {
+      link: [
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+        {
+          rel: 'stylesheet',
+          href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+        },
+      ],
+    },
+  },
+
   modules: [
-    '@nuxt/ui',
+    '@nuxt/icon',
     '@nuxt/content',
     '@nuxtjs/color-mode',
     '@nuxtjs/i18n',
@@ -51,6 +66,11 @@ export default defineNuxtConfig({
   },
 
   css: ['~/assets/css/main.css'],
+
+  // The styles of the icons stay under the utilities, so that `size-5` applies.
+  icon: { cssLayer: 'components' },
+
+  vite: { plugins: [tailwindcss()] },
 
   content: {
     build: {

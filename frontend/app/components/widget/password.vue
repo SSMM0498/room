@@ -7,7 +7,7 @@ const props = defineProps({
     placeholder: { type: String, default: 'Password' },
     showStrengthTips: { type: Boolean, default: true },
 
-    size: { type: Object as PropType<"xl" | "xs" | "sm" | "md" | "lg">, default: 'xl' },
+    size: { type: String as PropType<"xl" | "xs" | "sm" | "md" | "lg">, default: 'xl' },
     // Requirements
     requirements: {
         type: Array as PropType<Array<{ regex: RegExp; text: string }>>,
@@ -42,7 +42,7 @@ const props = defineProps({
     }
 })
 
-type ScoreColor = "neutral" | "error" | "warning" | "success" | "primary" | "secondary" | "info"
+type ScoreColor = "neutral" | "error" | "warning" | "success" | "primary" | "info"
 
 const show = ref(false)
 const isFocused = ref(false)
@@ -74,22 +74,21 @@ const text = computed(() => {
 
 <template>
     <div class="space-y-2">
-        <UFormField :label="label">
-            <UInput
-v-model="password" :placeholder="placeholder" :color="color" :size="size" :type="show ? 'text' : 'password'"
-                :aria-invalid="score < requirements.length" aria-describedby="password-strength"
-                :ui="{ trailing: 'pe-1' }" class="w-full" icon="i-heroicons:lock-closed" @focus="isFocused = true" @blur="isFocused = false">
+        <DsField :label="label">
+            <DsInput
+v-model="password" :placeholder="placeholder" :size="size" :type="show ? 'text' : 'password'"
+                :aria-invalid="score < requirements.length" aria-describedby="password-strength" class="w-full" icon="i-heroicons:lock-closed" @focus="isFocused = true" @blur="isFocused = false">
                 <template #trailing>
-                    <UButton
+                    <DsButton
 color="neutral" variant="link" size="sm" :icon="show ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                         :aria-label="show ? 'Hide password' : 'Show password'" :aria-pressed="show"
                         aria-controls="password" @click="show = !show" />
                 </template>
-            </UInput>
-        </UFormField>
+            </DsInput>
+        </DsField>
 
         <template v-if="props.showStrengthTips && isFocused && password.length > 0">
-            <UProgress :color="color" :indicator="text" :model-value="score" :max="requirements.length" size="sm" />
+            <DsProgress :color="color" :model-value="score" :max="requirements.length" />
 
             <p id="password-strength" class="text-sm font-medium">
                 {{ text }}. Must contain:
@@ -99,7 +98,7 @@ color="neutral" variant="link" size="sm" :icon="show ? 'i-lucide-eye-off' : 'i-l
                 <li
 v-for="(req, index) in strength" :key="index" class="flex items-center gap-0.5"
                     :class="req.met ? 'text-success' : 'text-muted'">
-                    <UIcon :name="req.met ? 'i-lucide-circle-check' : 'i-lucide-circle-x'" class="size-4 shrink-0" />
+                    <Icon :name="req.met ? 'i-lucide-circle-check' : 'i-lucide-circle-x'" class="size-4 shrink-0" />
                     <span class="text-xs font-light">
                         {{ req.text }}
                         <span class="sr-only">

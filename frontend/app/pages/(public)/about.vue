@@ -10,8 +10,8 @@
       </section>
 
       <div class="mt-12 flex flex-wrap gap-3">
-        <UButton v-if="!user" :to="localePath('/register')" size="lg">{{ $t('about.cta') }}</UButton>
-        <UButton :to="localePath('/catalog')" size="lg" variant="outline" color="neutral">{{ $t('about.catalog') }}</UButton>
+        <DsButton v-if="!user" :to="localePath('/register')" size="lg">{{ $t('about.cta') }}</DsButton>
+        <DsButton :to="localePath('/catalog')" size="lg" variant="outline" color="neutral">{{ $t('about.catalog') }}</DsButton>
       </div>
     </div>
   </div>

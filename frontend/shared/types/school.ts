@@ -114,6 +114,8 @@ export interface CourseDetail extends CourseCard {
   /** For a premium course read by someone without the right: playback stops here (ms). */
   previewUntil: number | null;
   canEdit: boolean;
+  /** Whether the signed-in account follows the author. */
+  isFollowing: boolean;
   progress: CourseProgress | null;
   myReview: boolean | null;
 }

@@ -4,7 +4,7 @@
     <nav class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 text-xs bg-white dark:bg-gray-800 shrink-0">
       <div class="flex items-center gap-2">
         <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-900 border-b-2 border-violet-600 font-medium">
-          <UIcon name="i-vscode-icons:file-type-arduino" class="size-4" />
+          <Icon name="i-vscode-icons:file-type-arduino" class="size-4" />
           <span>sketch.ino</span>
           <span v-if="saving" class="text-[10px] text-violet-500 animate-pulse">●</span>
         </div>
@@ -14,7 +14,7 @@
       </div>
 
       <div class="flex items-center gap-1.5">
-        <UButton
+        <DsButton
           size="xs"
           variant="ghost"
           color="neutral"
@@ -23,11 +23,11 @@
           @click="openFind"
         />
         <div class="flex items-center border border-gray-200 dark:border-gray-700 rounded px-1">
-          <UButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(-1)">A-</UButton>
+          <DsButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(-1)">A-</DsButton>
           <span class="font-mono text-[11px] px-1">{{ fontSize }}</span>
-          <UButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(1)">A+</UButton>
+          <DsButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(1)">A+</DsButton>
         </div>
-        <UButton
+        <DsButton
           size="xs"
           variant="soft"
           color="neutral"
@@ -36,7 +36,7 @@
           @click="downloadIno"
         >
           .ino
-        </UButton>
+        </DsButton>
       </div>
     </nav>
 

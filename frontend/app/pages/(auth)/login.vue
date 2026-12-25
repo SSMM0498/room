@@ -13,43 +13,42 @@
           </p>
         </div>
 
-        <UAlert
-v-if="routeError" class="mt-6" color="error" variant="subtle" icon="i-lucide-circle-alert"
+        <DsAlert
+v-if="routeError" class="mt-6" color="error" icon="i-lucide-circle-alert"
           :description="routeError" />
 
         <div class="mt-8">
-          <UForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
-            <UFormField :label="$t('auth.login.identity')" required name="identity">
-              <UInput
-v-model="state.identity" class="w-full" autocomplete="username" size="xl" color="neutral"
+          <DsForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+            <DsField :label="$t('auth.login.identity')" required name="identity">
+              <DsInput
+v-model="state.identity" class="w-full" autocomplete="username" size="xl"
                 icon="i-heroicons-user" />
-            </UFormField>
+            </DsField>
 
-            <UFormField :label="$t('auth.password')" required name="password">
+            <DsField :label="$t('auth.password')" required name="password">
               <template #hint>
-                <ULink
+                <NuxtLink
 :to="localePath('/forgot-password')"
                   class="text-sm text-gray-400 focus:text-blue-500 hover:text-blue-500 hover:underline">
                   {{ $t('auth.login.forgot') }}
-                </ULink>
+                </NuxtLink>
               </template>
-              <UInput
-v-model="state.password" class="w-full" autocomplete="current-password" type="password" size="xl"
-                color="neutral" icon="i-heroicons:lock-closed" />
-            </UFormField>
+              <DsInput
+v-model="state.password" class="w-full" autocomplete="current-password" type="password" size="xl" icon="i-heroicons:lock-closed" />
+            </DsField>
 
-            <UButton type="submit" color="primary" block size="lg" :loading="pending">
+            <DsButton type="submit" color="primary" block size="lg" :loading="pending">
               {{ $t('auth.login.submit') }}
-            </UButton>
-          </UForm>
+            </DsButton>
+          </DsForm>
 
           <landing-oauth-buttons :redirect="redirect" />
 
           <p class="mt-6 text-center text-sm text-gray-500">
             {{ $t('auth.login.no_account') }}
-            <ULink :to="registerLink" inactive-class="text-primary">
+            <NuxtLink :to="registerLink" class="font-semibold text-primary hover:underline">
               {{ $t('header.sign_up') }}
-            </ULink>
+            </NuxtLink>
           </p>
         </div>
       </div>
@@ -59,7 +58,7 @@ v-model="state.password" class="w-full" autocomplete="current-password" type="pa
 
 <script setup lang="ts">
 import { z } from 'zod';
-import type { FormSubmitEvent } from '#ui/types';
+import type { DsFormSubmitEvent } from '~/utils/ds';
 
 const { login, followAccountLanguage } = useAuth();
 const { message } = useAccountErrors();
@@ -105,7 +104,7 @@ const routeError = computed(() => {
   return t(`auth.errors.${known.includes(reason) ? reason : 'generic'}`);
 });
 
-async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   form.value.clear();
   pending.value = true;
   try {

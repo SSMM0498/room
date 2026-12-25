@@ -12,7 +12,7 @@
         <pre v-if="entry.details" class="text-xs bg-elevated rounded p-2 overflow-auto">{{ JSON.stringify(entry.details) }}</pre>
       </div>
     </div>
-    <UPagination v-if="data && data.totalPages > 1" v-model:page="page" :total="data.totalItems" :items-per-page="data.perPage" />
+    <DsPagination v-if="data && data.totalPages > 1" v-model:page="page" :total="data.totalItems" :items-per-page="data.perPage" />
   </div>
 </template>
 

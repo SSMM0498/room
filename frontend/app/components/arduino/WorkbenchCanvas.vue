@@ -3,7 +3,7 @@
     <!-- Top floating workbench toolbar -->
     <div class="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none gap-2">
       <div class="flex items-center gap-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm pointer-events-auto">
-        <UButton
+        <DsButton
           size="xs"
           :variant="panToolActive ? 'solid' : 'ghost'"
           :color="panToolActive ? 'primary' : 'neutral'"
@@ -12,13 +12,13 @@
           @click="panToolActive = !panToolActive"
         />
         <span class="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-0.5" />
-        <UButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-minus" @click="zoomBy(0.85)" />
+        <DsButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-minus" @click="zoomBy(0.85)" />
         <span class="text-xs font-mono w-11 text-center">{{ Math.round(zoom * 100) }}%</span>
-        <UButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-plus" @click="zoomBy(1.15)" />
-        <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-arrows-pointing-out" @click="fitToScreen">
+        <DsButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-plus" @click="zoomBy(1.15)" />
+        <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-arrows-pointing-out" @click="fitToScreen">
           {{ locale === 'fr' ? 'Ajuster' : 'Fit' }}
-        </UButton>
-        <UButton
+        </DsButton>
+        <DsButton
           v-if="hasAnySelection"
           size="xs"
           variant="ghost"
@@ -27,7 +27,7 @@
           :title="locale === 'fr' ? 'Zoomer sur la sélection (F)' : 'Zoom to selection (F)'"
           @click="zoomToSelection"
         />
-        <UButton
+        <DsButton
           v-if="!isRunning"
           size="xs"
           :variant="showNetOverlay ? 'solid' : 'ghost'"
@@ -36,7 +36,7 @@
           :title="locale === 'fr' ? 'Afficher l\'état électrique des pistes (édition)' : 'Show net electrical state (edit)'"
           @click="showNetOverlay = !showNetOverlay"
         />
-        <UButton
+        <DsButton
           size="xs"
           :variant="showPinNames ? 'solid' : 'ghost'"
           :color="showPinNames ? 'primary' : 'neutral'"
@@ -44,7 +44,7 @@
           :title="locale === 'fr' ? 'Afficher les noms de broches' : 'Show pin names'"
           @click="showPinNames = !showPinNames"
         />
-        <UButton
+        <DsButton
           size="xs"
           :variant="continuityMode ? 'solid' : 'ghost'"
           :color="continuityMode ? 'primary' : 'neutral'"
@@ -52,7 +52,7 @@
           :title="locale === 'fr' ? 'Testeur de continuité : cliquez 2 broches' : 'Continuity tester: click 2 pins'"
           @click="toggleContinuityMode"
         />
-        <UButton
+        <DsButton
           v-if="!isRunning && wires.length > 1"
           size="xs"
           variant="ghost"
@@ -61,7 +61,7 @@
           :title="locale === 'fr' ? 'Ranger les fils (auto-routage)' : 'Tidy wires (auto-route)'"
           @click="autoRouteWires"
         />
-        <UButton
+        <DsButton
           v-if="!isRunning"
           size="xs"
           variant="ghost"
@@ -81,9 +81,9 @@
               ? 'Clic = coude · Maj = orthogonal · Retour = -1 coude · Échap = annuler'
               : 'Click = bend · Shift = ortho · Backspace = undo bend · Esc = cancel' }}
           </span>
-          <UButton size="xs" variant="ghost" color="neutral" @click="cancelWire">
+          <DsButton size="xs" variant="ghost" color="neutral" @click="cancelWire">
             {{ locale === 'fr' ? 'Annuler' : 'Cancel' }}
-          </UButton>
+          </DsButton>
         </template>
         <template v-else-if="isRunning">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -414,7 +414,7 @@
         ? (continuityResult.connected ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')
         : 'bg-violet-600 text-white'"
     >
-      <UIcon name="i-heroicons-magnifying-glass-circle" class="size-4" />
+      <Icon name="i-heroicons-magnifying-glass-circle" class="size-4" />
       <template v-if="continuityResult">
         <span class="font-mono">{{ continuityResult.a }} ↔ {{ continuityResult.b }}</span>
         <span>·</span>
@@ -479,20 +479,20 @@
       >
         <template v-if="contextMenu.kind === 'part'">
           <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxRotate(false)">
-            <UIcon name="i-heroicons-arrow-path" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}
+            <Icon name="i-heroicons-arrow-path" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}
           </button>
           <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxRotate(true)">
-            <UIcon name="i-heroicons-arrow-uturn-left" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter -90°' : 'Rotate -90°' }}
+            <Icon name="i-heroicons-arrow-uturn-left" class="size-3.5" />{{ locale === 'fr' ? 'Pivoter -90°' : 'Rotate -90°' }}
           </button>
           <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxDuplicate">
-            <UIcon name="i-heroicons-document-duplicate" class="size-3.5" />{{ locale === 'fr' ? 'Dupliquer' : 'Duplicate' }}
+            <Icon name="i-heroicons-document-duplicate" class="size-3.5" />{{ locale === 'fr' ? 'Dupliquer' : 'Duplicate' }}
           </button>
           <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxToggleLock">
-            <UIcon name="i-heroicons-lock-closed" class="size-3.5" />{{ ctxPartLocked ? (locale === 'fr' ? 'Déverrouiller' : 'Unlock') : (locale === 'fr' ? 'Verrouiller' : 'Lock') }}
+            <Icon name="i-heroicons-lock-closed" class="size-3.5" />{{ ctxPartLocked ? (locale === 'fr' ? 'Déverrouiller' : 'Unlock') : (locale === 'fr' ? 'Verrouiller' : 'Lock') }}
           </button>
           <div class="my-1 border-t border-gray-200 dark:border-gray-700" />
           <button class="w-full text-left px-3 py-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2" @click="ctxDelete">
-            <UIcon name="i-heroicons-trash" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer' : 'Delete' }}
+            <Icon name="i-heroicons-trash" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer' : 'Delete' }}
           </button>
         </template>
         <template v-else>
@@ -507,10 +507,10 @@
           </div>
           <div class="my-1 border-t border-gray-200 dark:border-gray-700" />
           <button class="w-full text-left px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-2" @click="ctxClearBends">
-            <UIcon name="i-heroicons-minus" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends' }}
+            <Icon name="i-heroicons-minus" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends' }}
           </button>
           <button class="w-full text-left px-3 py-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2" @click="ctxDelete">
-            <UIcon name="i-heroicons-trash" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer le fil' : 'Delete wire' }}
+            <Icon name="i-heroicons-trash" class="size-3.5" />{{ locale === 'fr' ? 'Supprimer le fil' : 'Delete wire' }}
           </button>
         </template>
       </div>
@@ -572,7 +572,7 @@
             {{ locale === 'fr' ? 'éléments sélectionnés' : 'items selected' }}
           </span>
           <div class="flex items-center gap-1">
-            <UButton
+            <DsButton
               v-if="selectedPartIds.size > 0"
               size="xs"
               variant="ghost"
@@ -580,7 +580,7 @@
               title="Shift+R"
               @click="emit('rotate-selected-ccw')"
             />
-            <UButton
+            <DsButton
               v-if="selectedPartIds.size > 0"
               size="xs"
               variant="ghost"
@@ -588,7 +588,7 @@
               title="R"
               @click="emit('rotate-selected')"
             />
-            <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
           </div>
         </div>
         <p class="text-[10px] text-gray-400">
@@ -603,7 +603,7 @@
         <div class="flex items-center justify-between font-semibold">
           <span>{{ selectedSinglePart.id }} ({{ selectedSinglePart.type }})</span>
           <div class="flex items-center gap-1">
-            <UButton
+            <DsButton
               size="xs"
               variant="ghost"
               :color="selectedSinglePart.props?.locked ? 'primary' : 'neutral'"
@@ -611,9 +611,9 @@
               :title="locale === 'fr' ? 'Verrouiller la position' : 'Lock position'"
               @click="updatePartProp(selectedSinglePart.id, 'locked', !selectedSinglePart.props?.locked)"
             />
-            <UButton size="xs" variant="ghost" icon="i-heroicons-arrow-uturn-left" title="Shift+R" @click="emit('rotate-selected-ccw')" />
-            <UButton size="xs" variant="ghost" icon="i-heroicons-arrow-path" title="R" @click="emit('rotate-selected')" />
-            <UButton
+            <DsButton size="xs" variant="ghost" icon="i-heroicons-arrow-uturn-left" title="Shift+R" @click="emit('rotate-selected-ccw')" />
+            <DsButton size="xs" variant="ghost" icon="i-heroicons-arrow-path" title="R" @click="emit('rotate-selected')" />
+            <DsButton
               v-if="selectedSinglePart.type !== 'arduino-uno'"
               size="xs"
               variant="ghost"
@@ -720,7 +720,7 @@
         <div class="flex items-center justify-between font-semibold">
           <span>{{ locale === 'fr' ? 'Fil sélectionné' : 'Selected Wire' }}</span>
           <div class="flex items-center gap-1">
-            <UButton
+            <DsButton
               v-if="selectedSingleWire.bends.length > 0"
               size="xs"
               variant="ghost"
@@ -729,7 +729,7 @@
               :title="locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends'"
               @click="emit('update-wire-bends', selectedSingleWire.id, [], true)"
             />
-            <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
           </div>
         </div>
         <div class="text-[11px] text-gray-500 font-mono">

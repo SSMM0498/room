@@ -20,18 +20,18 @@ const href = (provider: string) => {
 
 <template>
   <div v-if="providers.length" class="mt-4">
-    <USeparator :label="$t('auth.or')" class="my-4" />
+    <DsSeparator :label="$t('auth.or')" class="my-4" />
     <div class="flex flex-col w-full gap-2">
-      <UButton
+      <DsButton
 v-if="providers.includes('google')" :to="href('google')" external size="lg" block variant="outline"
         color="neutral" icon="i-logos:google-icon">
         {{ $t('auth.continue_google') }}
-      </UButton>
-      <UButton
+      </DsButton>
+      <DsButton
 v-if="providers.includes('github')" :to="href('github')" external size="lg" block variant="outline"
         color="neutral" icon="i-simple-icons:github">
         {{ $t('auth.continue_github') }}
-      </UButton>
+      </DsButton>
     </div>
   </div>
 </template>

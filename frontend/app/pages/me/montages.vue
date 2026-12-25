@@ -5,23 +5,23 @@
         <h1 class="text-2xl font-semibold">{{ $t('community.montages.title') }}</h1>
         <p class="text-muted">{{ $t('community.montages.subtitle') }}</p>
       </div>
-      <UButton icon="i-ri-add-line" :to="localePath('/arduino')">{{ $t('community.montages.new') }}</UButton>
+      <DsButton icon="i-ri-add-line" :to="localePath('/arduino')">{{ $t('community.montages.new') }}</DsButton>
     </header>
 
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="pending" class="text-muted">{{ $t('community.loading') }}</p>
     <p v-else-if="!montages?.length" class="text-muted">{{ $t('community.montages.empty') }}</p>
 
     <div v-else class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
-      <UCard v-for="montage in montages" :key="montage.id">
+      <DsCard v-for="montage in montages" :key="montage.id">
         <div class="flex flex-col gap-2">
           <div class="flex items-start justify-between gap-2">
             <template v-if="renaming === montage.id">
-              <UInput v-model="newTitle" class="grow" autofocus :maxlength="120" @keyup.enter="rename(montage)" @keyup.esc="renaming = ''" />
-              <UButton size="sm" icon="i-ri-check-line" :aria-label="$t('community.save')" @click="rename(montage)" />
+              <DsInput v-model="newTitle" class="grow" autofocus :maxlength="120" @keyup.enter="rename(montage)" @keyup.esc="renaming = ''" />
+              <DsButton size="sm" icon="i-ri-check-line" :aria-label="$t('community.save')" @click="rename(montage)" />
             </template>
             <h2 v-else class="font-medium break-words">{{ montage.title }}</h2>
-            <UBadge :color="statusColor(montage.status)" variant="subtle">{{ $t(`community.status.${montage.status}`) }}</UBadge>
+            <DsTag :color="statusColor(montage.status)">{{ $t(`community.status.${montage.status}`) }}</DsTag>
           </div>
           <p v-if="montage.originalAuthor" class="text-sm text-muted">
             {{ $t('community.montages.copiedFrom') }}
@@ -31,34 +31,34 @@
             {{ $t('community.montages.parts', montage.partCount) }} · {{ new Date(montage.updated).toLocaleDateString(locale) }}
           </p>
           <div class="flex flex-wrap gap-2 mt-2">
-            <UButton size="sm" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montages.open') }}</UButton>
-            <UButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" @click="startRename(montage)">{{ $t('community.montages.rename') }}</UButton>
-            <UButton size="sm" variant="outline" color="neutral" icon="i-ri-file-copy-line" @click="duplicate(montage)">{{ $t('community.montages.duplicate') }}</UButton>
-            <UButton size="sm" variant="outline" color="neutral" icon="i-ri-share-line" @click="share(montage)">{{ $t('community.montages.share') }}</UButton>
-            <UButton
+            <DsButton size="sm" icon="i-ri-cpu-line" :to="localePath(`/arduino?montage=${montage.id}`)">{{ $t('community.montages.open') }}</DsButton>
+            <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-edit-line" @click="startRename(montage)">{{ $t('community.montages.rename') }}</DsButton>
+            <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-file-copy-line" @click="duplicate(montage)">{{ $t('community.montages.duplicate') }}</DsButton>
+            <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-share-line" @click="share(montage)">{{ $t('community.montages.share') }}</DsButton>
+            <DsButton
 v-if="montage.status !== 'public' && montage.status !== 'unlisted' && montage.status !== 'review'" size="sm" variant="outline" icon="i-ri-upload-2-line"
-              @click="publishing = montage">{{ $t('community.montages.publish') }}</UButton>
-            <UButton v-else-if="montage.status !== 'review'" size="sm" variant="outline" color="neutral" icon="i-ri-eye-off-line" @click="unpublish(montage)">
+              @click="publishing = montage">{{ $t('community.montages.publish') }}</DsButton>
+            <DsButton v-else-if="montage.status !== 'review'" size="sm" variant="outline" color="neutral" icon="i-ri-eye-off-line" @click="unpublish(montage)">
               {{ $t('community.unpublish') }}
-            </UButton>
-            <UButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" @click="deleting = montage">{{ $t('community.delete') }}</UButton>
+            </DsButton>
+            <DsButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" @click="deleting = montage">{{ $t('community.delete') }}</DsButton>
           </div>
         </div>
-      </UCard>
+      </DsCard>
     </div>
 
     <CommunityMontagePublishModal
 :open="!!publishing" :montage="publishing" :verified="!!user?.verified"
       @update:open="v => { if (!v) publishing = null; }" @published="refresh()" />
 
-    <UModal
+    <DsModal
 :open="!!deleting" :title="$t('community.montages.deleteTitle')" :description="$t('community.montages.deleteText', { title: deleting?.title })"
       @update:open="v => { if (!v) deleting = null; }">
       <template #footer>
-        <UButton variant="ghost" color="neutral" @click="deleting = null">{{ $t('community.cancel') }}</UButton>
-        <UButton color="error" :loading="busy" @click="confirmDelete">{{ $t('community.delete') }}</UButton>
+        <DsButton variant="ghost" color="neutral" @click="deleting = null">{{ $t('community.cancel') }}</DsButton>
+        <DsButton color="error" :loading="busy" @click="confirmDelete">{{ $t('community.delete') }}</DsButton>
       </template>
-    </UModal>
+    </DsModal>
   </div>
 </template>
 

@@ -8,6 +8,8 @@ export interface CatalogShelf {
 export interface CatalogSections {
   featured: CourseCard[];
   latest: CourseCard[];
+  /** Every match of a search, featured first; absent when nothing is searched. */
+  results?: CourseCard[];
   shelves: CatalogShelf[];
 }
 
@@ -15,13 +17,18 @@ export interface CatalogSections {
  * The catalog, laid out as shelves: a "featured" row, a "latest" row, then one
  * row per theme. Everything is built from a single page of public courses
  * grouped by theme, so twenty themes cost one query, not twenty.
+ *
+ * With `?q=`, the same shelves hold only the matching courses, and one list of
+ * all the matches takes the place of the featured and latest rows.
  */
-export default defineEventHandler(async (): Promise<CatalogSections> => {
+export default defineEventHandler(async (event): Promise<CatalogSections> => {
   const pb = await adminPb();
+  const q = getQuery(event).q;
+  const search = typeof q === 'string' ? q.trim().slice(0, 100) : '';
   const [themes, records] = await Promise.all([
     pb.collection('themes').getFullList({ sort: 'order,name' }),
     pb.collection('courses').getList(1, 200, {
-      filter: 'status = "public"',
+      filter: ['status = "public"', search && courseSearchFilter(pb, search)].filter(Boolean).join(' && '),
       sort: '-featured,-published_at,-created',
       expand: COURSE_EXPAND,
     }),
@@ -44,6 +51,8 @@ export default defineEventHandler(async (): Promise<CatalogSections> => {
       return { theme: toTheme(theme), courses };
     })
     .filter(shelf => shelf.courses.length > 0);
+
+  if (search) return { featured: [], latest: [], results: cards, shelves };
 
   return { featured, latest, shelves };
 });

@@ -1,146 +1,142 @@
 <template>
   <!-- The author writes a checkpoint: instruction, checks, question, hints. -->
-  <UModal :open="true" :dismissible="false" :ui="{ content: 'max-w-2xl' }">
-    <template #content>
-      <UCard :ui="{ body: 'max-h-[70vh] overflow-y-auto' }">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-heroicons-flag" class="size-5 text-sky-600" />
-            <h3 class="font-bold text-sm flex-1">{{ fr ? 'Point de contrôle' : 'Checkpoint' }} · {{ clock(draft.t) }}</h3>
-          </div>
-        </template>
+  <DsModal :open="true" :dismissible="false" size="lg">
+    <template #header>
+      <div class="flex items-center gap-2">
+        <Icon name="i-heroicons-flag" class="size-5 text-sky-600" />
+        <h3 class="font-bold text-sm flex-1">{{ fr ? 'Point de contrôle' : 'Checkpoint' }} · {{ clock(draft.t) }}</h3>
+      </div>
+    </template>
+    <template #body>
+      <div class="space-y-4 text-xs">
+        <DsField :label="fr ? 'Titre' : 'Title'">
+          <DsInput v-model="draft.title" size="sm" class="w-full" maxlength="80" data-testid="checkpoint-title" />
+        </DsField>
+        <DsField :label="fr ? 'Consigne' : 'Instruction'">
+          <DsTextarea v-model="draft.instruction" :rows="3" class="w-full" maxlength="1000" :placeholder="fr ? 'Ce que l’apprenant doit faire' : 'What the learner has to do'" />
+        </DsField>
 
-        <div class="space-y-4 text-xs">
-          <UFormField :label="fr ? 'Titre' : 'Title'">
-            <UInput v-model="draft.title" size="sm" class="w-full" maxlength="80" data-testid="checkpoint-title" />
-          </UFormField>
-          <UFormField :label="fr ? 'Consigne' : 'Instruction'">
-            <UTextarea v-model="draft.instruction" :rows="3" class="w-full" maxlength="1000" :placeholder="fr ? 'Ce que l’apprenant doit faire' : 'What the learner has to do'" />
-          </UFormField>
-
-          <!-- Checks -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <h4 class="font-semibold">{{ fr ? 'Vérifications' : 'Checks' }}</h4>
-              <UDropdownMenu :items="addCheckItems">
-                <UButton size="xs" variant="soft" color="neutral" icon="i-heroicons-plus" data-testid="checkpoint-add-check">
-                  {{ fr ? 'Ajouter' : 'Add' }}
-                </UButton>
-              </UDropdownMenu>
-            </div>
-            <p v-if="draft.checks.length === 0" class="text-gray-400">
-              {{ fr ? 'Aucune vérification : seule la question compte, ou le point se valide d’un clic.' : 'No check: only the question counts, or the checkpoint passes in one click.' }}
-            </p>
-            <div v-for="(check, index) in draft.checks" :key="index" class="flex items-center gap-1.5 flex-wrap p-2 rounded border border-gray-200 dark:border-gray-700">
-              <span class="font-medium w-28 shrink-0">{{ kindLabel(check.kind) }}</span>
-
-              <template v-if="check.kind === 'part'">
-                <USelect v-model="check.partType" :items="partItems" size="xs" class="w-44" />
-                <span>≥</span>
-                <UInputNumber v-model="check.min" :min="1" :max="20" size="xs" class="w-20" />
-              </template>
-
-              <template v-else-if="check.kind === 'link'">
-                <USelect v-model="check.a.partType" :items="partItems" size="xs" class="w-36" @update:model-value="check.a.pin = firstPin(check.a.partType)" />
-                <USelect v-model="check.a.pin" :items="pinItems(check.a.partType)" size="xs" class="w-28" />
-                <span>↔</span>
-                <USelect v-model="check.b.partType" :items="partItems" size="xs" class="w-36" @update:model-value="check.b.pin = firstPin(check.b.partType)" />
-                <USelect v-model="check.b.pin" :items="pinItems(check.b.partType)" size="xs" class="w-28" />
-              </template>
-
-              <template v-else-if="check.kind === 'resistor'">
-                <UInputNumber v-model="check.minOhms" :min="0" size="xs" class="w-28" />
-                <span>–</span>
-                <UInputNumber v-model="check.maxOhms" :min="0" size="xs" class="w-28" />
-                <span>Ω</span>
-              </template>
-
-              <template v-else-if="check.kind === 'code'">
-                <UInput v-model="check.pattern" size="xs" class="w-48 font-mono" :placeholder="'digitalWrite(13, HIGH)'" />
-                <UInput v-model="check.label" size="xs" class="w-36" :placeholder="fr ? 'Nom affiché' : 'Shown as'" />
-                <UCheckbox v-model="check.regex" :label="fr ? 'expression régulière' : 'regular expression'" />
-              </template>
-
-              <template v-else-if="check.kind === 'pin'">
-                <USelect v-model="check.pin" :items="unoPins" size="xs" class="w-24" />
-                <USelect v-model="check.expect" :items="expectItems" size="xs" class="w-32" />
-                <template v-if="check.expect === 'blinking'">
-                  <UInputNumber v-model="check.minHz" :min="0" :step="0.1" size="xs" class="w-24" />
-                  <span>–</span>
-                  <UInputNumber v-model="check.maxHz" :min="0" :step="0.1" size="xs" class="w-24" />
-                  <span>Hz</span>
-                </template>
-              </template>
-
-              <template v-else-if="check.kind === 'serial'">
-                <UInput v-model="check.contains" size="xs" class="w-64 font-mono" :placeholder="fr ? 'Texte attendu' : 'Expected text'" />
-              </template>
-
-              <template v-else-if="check.kind === 'servo'">
-                <UInputNumber v-model="check.angle" :min="0" :max="180" size="xs" class="w-24" />
-                <span>° ±</span>
-                <UInputNumber v-model="check.tolerance" :min="0" :max="90" size="xs" class="w-20" />
-              </template>
-
-              <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" class="ml-auto" @click="draft.checks.splice(index, 1)" />
-            </div>
-            <UFormField v-if="hasBehaviour" :label="fr ? 'Durée observée (secondes de simulation)' : 'Observed time (simulated seconds)'">
-              <UInputNumber v-model="seconds" :min="1" :max="20" size="xs" class="w-24" />
-            </UFormField>
-          </div>
-
-          <!-- Question -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <h4 class="font-semibold">{{ fr ? 'Question à choix' : 'Multiple-choice question' }}</h4>
-              <UButton v-if="!draft.quiz" size="xs" variant="soft" color="neutral" icon="i-heroicons-plus" @click="addQuiz">
+        <!-- Checks -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-semibold">{{ fr ? 'Vérifications' : 'Checks' }}</h4>
+            <DsMenu :items="addCheckItems">
+              <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-plus" data-testid="checkpoint-add-check">
                 {{ fr ? 'Ajouter' : 'Add' }}
-              </UButton>
-              <UButton v-else size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="draft.quiz = undefined" />
-            </div>
-            <template v-if="draft.quiz">
-              <UInput v-model="draft.quiz.question" size="xs" class="w-full" :placeholder="fr ? 'La question' : 'The question'" />
-              <div v-for="(choice, index) in draft.quiz.choices" :key="index" class="flex items-center gap-1.5">
-                <UCheckbox v-model="choice.correct" :title="fr ? 'Bonne réponse' : 'Right answer'" />
-                <UInput v-model="choice.text" size="xs" class="flex-1" :placeholder="`${fr ? 'Réponse' : 'Answer'} ${index + 1}`" />
-                <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-x-mark" :disabled="draft.quiz.choices.length <= 2" @click="draft.quiz.choices.splice(index, 1)" />
-              </div>
-              <UButton v-if="draft.quiz.choices.length < 6" size="xs" variant="ghost" color="neutral" icon="i-heroicons-plus" @click="draft.quiz.choices.push({ text: '', correct: false })">
-                {{ fr ? 'Une réponse' : 'An answer' }}
-              </UButton>
-              <UTextarea v-model="draft.quiz.explanation" :rows="2" class="w-full" :placeholder="fr ? 'Explication, montrée après une bonne réponse' : 'Explanation, shown after a right answer'" />
+              </DsButton>
+            </DsMenu>
+          </div>
+          <p v-if="draft.checks.length === 0" class="text-gray-400">
+            {{ fr ? 'Aucune vérification : seule la question compte, ou le point se valide d’un clic.' : 'No check: only the question counts, or the checkpoint passes in one click.' }}
+          </p>
+          <div v-for="(check, index) in draft.checks" :key="index" class="flex items-center gap-1.5 flex-wrap p-2 rounded border border-gray-200 dark:border-gray-700">
+            <span class="font-medium w-28 shrink-0">{{ kindLabel(check.kind) }}</span>
+
+            <template v-if="check.kind === 'part'">
+              <DsSelect v-model="check.partType" :items="partItems" size="xs" class="w-44" />
+              <span>≥</span>
+              <DsNumberInput v-model="check.min" :min="1" :max="20" size="xs" class="w-20" />
             </template>
-          </div>
 
-          <!-- Hints -->
-          <div class="space-y-2">
-            <h4 class="font-semibold">{{ fr ? 'Indices (du plus vague au plus précis)' : 'Hints (vaguest first)' }}</h4>
-            <UInput v-for="i in 3" :key="i" v-model="hints[i - 1]" size="xs" class="w-full" :placeholder="`${fr ? 'Indice' : 'Hint'} ${i}`" maxlength="300" />
-          </div>
+            <template v-else-if="check.kind === 'link'">
+              <DsSelect v-model="check.a.partType" :items="partItems" size="xs" class="w-36" @update:model-value="check.a.pin = firstPin(check.a.partType)" />
+              <DsSelect v-model="check.a.pin" :items="pinItems(check.a.partType)" size="xs" class="w-28" />
+              <span>↔</span>
+              <DsSelect v-model="check.b.partType" :items="partItems" size="xs" class="w-36" @update:model-value="check.b.pin = firstPin(check.b.partType)" />
+              <DsSelect v-model="check.b.pin" :items="pinItems(check.b.partType)" size="xs" class="w-28" />
+            </template>
 
-          <p v-if="error" class="text-red-600">{{ error }}</p>
+            <template v-else-if="check.kind === 'resistor'">
+              <DsNumberInput v-model="check.minOhms" :min="0" size="xs" class="w-28" />
+              <span>–</span>
+              <DsNumberInput v-model="check.maxOhms" :min="0" size="xs" class="w-28" />
+              <span>Ω</span>
+            </template>
+
+            <template v-else-if="check.kind === 'code'">
+              <DsInput v-model="check.pattern" size="xs" class="w-48 font-mono" :placeholder="'digitalWrite(13, HIGH)'" />
+              <DsInput v-model="check.label" size="xs" class="w-36" :placeholder="fr ? 'Nom affiché' : 'Shown as'" />
+              <DsCheckbox :model-value="!!check.regex" :label="fr ? 'expression régulière' : 'regular expression'" @update:model-value="check.regex = $event" />
+            </template>
+
+            <template v-else-if="check.kind === 'pin'">
+              <DsSelect v-model="check.pin" :items="unoPins" size="xs" class="w-24" />
+              <DsSelect v-model="check.expect" :items="expectItems" size="xs" class="w-32" />
+              <template v-if="check.expect === 'blinking'">
+                <DsNumberInput v-model="check.minHz" :min="0" :step="0.1" size="xs" class="w-24" />
+                <span>–</span>
+                <DsNumberInput v-model="check.maxHz" :min="0" :step="0.1" size="xs" class="w-24" />
+                <span>Hz</span>
+              </template>
+            </template>
+
+            <template v-else-if="check.kind === 'serial'">
+              <DsInput v-model="check.contains" size="xs" class="w-64 font-mono" :placeholder="fr ? 'Texte attendu' : 'Expected text'" />
+            </template>
+
+            <template v-else-if="check.kind === 'servo'">
+              <DsNumberInput v-model="check.angle" :min="0" :max="180" size="xs" class="w-24" />
+              <span>° ±</span>
+              <DsNumberInput v-model="check.tolerance" :min="0" :max="90" size="xs" class="w-20" />
+            </template>
+
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" class="ml-auto" @click="draft.checks.splice(index, 1)" />
+          </div>
+          <DsField v-if="hasBehaviour" :label="fr ? 'Durée observée (secondes de simulation)' : 'Observed time (simulated seconds)'">
+            <DsNumberInput v-model="seconds" :min="1" :max="20" size="xs" class="w-24" />
+          </DsField>
         </div>
 
-        <template #footer>
-          <div class="flex items-center gap-2">
-            <UButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('remove', draft.id)">
-              {{ fr ? 'Supprimer' : 'Delete' }}
-            </UButton>
-            <UButton size="xs" variant="ghost" color="neutral" class="ml-auto" @click="emit('cancel')">
-              {{ fr ? 'Annuler' : 'Cancel' }}
-            </UButton>
-            <UButton size="xs" icon="i-heroicons-check" data-testid="checkpoint-save" @click="save">
-              {{ fr ? 'Enregistrer' : 'Save' }}
-            </UButton>
+        <!-- Question -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-semibold">{{ fr ? 'Question à choix' : 'Multiple-choice question' }}</h4>
+            <DsButton v-if="!draft.quiz" size="xs" variant="soft" color="neutral" icon="i-heroicons-plus" @click="addQuiz">
+              {{ fr ? 'Ajouter' : 'Add' }}
+            </DsButton>
+            <DsButton v-else size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="draft.quiz = undefined" />
           </div>
-        </template>
-      </UCard>
+          <template v-if="draft.quiz">
+            <DsInput v-model="draft.quiz.question" size="xs" class="w-full" :placeholder="fr ? 'La question' : 'The question'" />
+            <div v-for="(choice, index) in draft.quiz.choices" :key="index" class="flex items-center gap-1.5">
+              <DsCheckbox v-model="choice.correct" :title="fr ? 'Bonne réponse' : 'Right answer'" />
+              <DsInput v-model="choice.text" size="xs" class="flex-1" :placeholder="`${fr ? 'Réponse' : 'Answer'} ${index + 1}`" />
+              <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-x-mark" :disabled="draft.quiz.choices.length <= 2" @click="draft.quiz.choices.splice(index, 1)" />
+            </div>
+            <DsButton v-if="draft.quiz.choices.length < 6" size="xs" variant="ghost" color="neutral" icon="i-heroicons-plus" @click="draft.quiz.choices.push({ text: '', correct: false })">
+              {{ fr ? 'Une réponse' : 'An answer' }}
+            </DsButton>
+            <DsTextarea v-model="draft.quiz.explanation" :rows="2" class="w-full" :placeholder="fr ? 'Explication, montrée après une bonne réponse' : 'Explanation, shown after a right answer'" />
+          </template>
+        </div>
+
+        <!-- Hints -->
+        <div class="space-y-2">
+          <h4 class="font-semibold">{{ fr ? 'Indices (du plus vague au plus précis)' : 'Hints (vaguest first)' }}</h4>
+          <DsInput v-for="i in 3" :key="i" v-model="hints[i - 1]" size="xs" class="w-full" :placeholder="`${fr ? 'Indice' : 'Hint'} ${i}`" maxlength="300" />
+        </div>
+
+        <p v-if="error" class="text-red-600">{{ error }}</p>
+      </div>
     </template>
-  </UModal>
+    <template #footer>
+      <div class="flex items-center gap-2">
+        <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('remove', draft.id)">
+          {{ fr ? 'Supprimer' : 'Delete' }}
+        </DsButton>
+        <DsButton size="xs" variant="ghost" color="neutral" class="ml-auto" @click="emit('cancel')">
+          {{ fr ? 'Annuler' : 'Cancel' }}
+        </DsButton>
+        <DsButton size="xs" icon="i-heroicons-check" data-testid="checkpoint-save" @click="save">
+          {{ fr ? 'Enregistrer' : 'Save' }}
+        </DsButton>
+      </div>
+    </template>
+  </DsModal>
 </template>
 
 <script setup lang="ts">
-import type { DropdownMenuItem } from '#ui/types';
+import type { DsMenuItem } from '~/utils/ds';
 import type { ArduinoPartType } from '~/types/arduino';
 import { BEHAVIOUR_KINDS, type CheckKind, type CheckpointCheck, type CourseCheckpoint } from '~/lib/arduino/course/checkpoints';
 import { COMPONENT_CATALOG, getPartPins } from '~/lib/arduino/parts';
@@ -200,7 +196,7 @@ function blankCheck(kind: CheckKind): CheckpointCheck {
   }
 }
 
-const addCheckItems = computed<DropdownMenuItem[][]>(() => [KINDS.map(k => ({
+const addCheckItems = computed<DsMenuItem[][]>(() => [KINDS.map(k => ({
   label: fr.value ? k.fr : k.en,
   onSelect: () => draft.checks.push(blankCheck(k.kind)),
 }))]);

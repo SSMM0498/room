@@ -12,13 +12,12 @@ useHead({
 
 <template>
 
-  <Body class="bg-white dark:bg-gray-900 h-screen w-screen">
+  <Body class="h-screen w-screen">
     <NuxtLoadingIndicator />
     <NuxtLayout>
-      <UApp :toaster="{ position: 'bottom-center' }">
-        <NuxtPage />
-      </UApp>
+      <NuxtPage />
     </NuxtLayout>
+    <DsToaster />
   </Body>
 </template>
 

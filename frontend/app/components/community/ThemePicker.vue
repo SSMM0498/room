@@ -1,10 +1,10 @@
 <template>
   <div class="flex flex-wrap gap-2">
-    <UButton
+    <DsButton
 v-for="theme in themes" :key="theme.id" size="sm" :variant="selected.includes(theme.id) ? 'solid' : 'outline'"
       :color="selected.includes(theme.id) ? 'primary' : 'neutral'" @click="toggle(theme.id)">
       {{ locale === 'fr' && theme.name_fr ? theme.name_fr : theme.name }}
-    </UButton>
+    </DsButton>
     <span v-if="!themes.length" class="text-sm text-muted">{{ $t('community.themes.none') }}</span>
   </div>
 </template>

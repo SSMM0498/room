@@ -3,17 +3,17 @@
     <div class="mx-auto max-w-md w-full flex items-center px-6 py-24">
       <div class="flex-1">
         <div v-if="status === 'working'" class="flex items-center justify-center gap-3 text-gray-500">
-          <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
+          <Icon name="i-lucide-loader-circle" class="size-5 animate-spin" />
           {{ $t('auth.verify.working') }}
         </div>
 
-        <UAlert
-v-else-if="status === 'ok'" color="success" variant="subtle" icon="i-lucide-circle-check"
+        <DsAlert
+v-else-if="status === 'ok'" color="success" icon="i-lucide-circle-check"
           :title="$t('auth.verify.success_title')" :description="$t('auth.verify.success_text')"
           :actions="[{ label: $t('auth.verify.continue'), to: localePath('/catalog'), color: 'neutral' }]" />
 
-        <UAlert
-v-else color="error" variant="subtle" icon="i-lucide-circle-alert"
+        <DsAlert
+v-else color="error" icon="i-lucide-circle-alert"
           :title="$t('auth.verify.failed_title')" :description="$t('auth.verify.failed_text')"
           :actions="[{ label: $t('auth.verify.continue'), to: localePath('/'), color: 'neutral' }]" />
       </div>

@@ -2,7 +2,7 @@
 import type { NuxtError } from '#app'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps({
+defineProps({
   error: Object as () => NuxtError
 })
 
@@ -38,9 +38,9 @@ const getMessage = (statusCode?: number) =>
       {{ error }}
     </p>
 
-    <UButton class="mt-8" size="lg" color="primary" @click="handleError">
+    <DsButton class="mt-8" size="lg" color="primary" @click="handleError">
       {{ t('error.home') }}
-    </UButton>
+    </DsButton>
   </div>
 </template>
 <style scoped>
@@ -64,7 +64,8 @@ const getMessage = (statusCode?: number) =>
   cursor: pointer;
   transition: text-shadow 0.3s ease;
   position: relative;
-  font-size: 20rem;
+  white-space: nowrap;
+  font-size: clamp(8rem, 40vw, 20rem);
   line-height: 0.75;
   margin: 0;
   margin-bottom: 5rem;

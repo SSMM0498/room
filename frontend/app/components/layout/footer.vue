@@ -1,7 +1,7 @@
 <template>
   <footer
     class="fixed bottom-0 left-0 z-20 w-full flex items-center justify-between gap-4 border-t bg-default px-2 py-1 text-xs border-gray-200 dark:border-gray-800">
-    <nav class="flex flex-wrap items-center gap-x-5">
+    <nav class="flex items-center gap-x-3 sm:gap-x-5 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap max-sm:text-[11px]">
       <nuxt-link class="hover:underline" :to="localePath('/about')">{{ $t('footer.about') }}</nuxt-link>
       <nuxt-link class="hover:underline" :to="localePath('/contact')">{{ $t('footer.contact') }}</nuxt-link>
       <nuxt-link class="hover:underline" :to="localePath('/terms')">{{ $t('footer.terms') }}</nuxt-link>

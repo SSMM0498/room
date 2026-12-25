@@ -1,5 +1,12 @@
 {
+  "ds": {
+    "close": "Fermer"
+  },
   "header": {
+    "main": "Navigation principale",
+    "open_menu": "Ouvrir le menu",
+    "light_mode": "Mode clair",
+    "dark_mode": "Mode sombre",
     "catalog": "Catalogue",
     "workshop": "Atelier",
     "search": "Rechercher un cours...",
@@ -112,6 +119,30 @@
   },
   "home": {
     "title": "rOOm : apprendre l'électronique en pratiquant",
+    "ds": {
+      "headlineA": "Apprenez l'électronique en ",
+      "headlineB": "construisant",
+      "headlineC": ", un projet à la fois.",
+      "point1": "En pratique, dans le navigateur",
+      "point2": "Un vrai Arduino, simulé",
+      "point3": "Rejouable à votre rythme",
+      "brand": "rOOm · École d'électronique",
+      "promo": "Choisissez un kit, lancez la lecture, construisez en direct.",
+      "promoText": "Un cours rOOm rejoue un vrai montage dans un simulateur en direct : mettez en pause, prenez la main, puis reprenez.",
+      "promoStat": "Apprenez en construisant, à votre rythme.",
+      "startBuilding": "Commencer",
+      "learnMore": "En savoir plus",
+      "continue": "Reprendre",
+      "browseAll": "Tout parcourir",
+      "featuredEyebrow": "Cours à la une",
+      "previousSections": "Sections précédentes",
+      "nextSections": "Sections suivantes",
+      "coursesEyebrow": "Découvrez nos cours",
+      "coursesTitle": "Les cours récents à explorer",
+      "communityEyebrow": "Explorez la communauté",
+      "ctaTitle": "Chaque maker mérite son atelier.",
+      "ctaText": "Prenez un kit, lancez la lecture et construisez de vrais circuits directement dans votre navigateur."
+    },
     "hero": {
       "title": "Apprenez l'électronique\nen faisant, pas seulement en regardant.",
       "subtitle": "Un cours rOOm n'est pas une vidéo. C'est l'enregistrement d'un instructeur qui monte un circuit et programme un Arduino, rejoué en direct dans un simulateur de votre navigateur. Mettez en pause à tout moment, prenez la main sur une copie, puis revenez au cours.",

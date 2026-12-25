@@ -1,13 +1,13 @@
 <template>
   <div class="flex flex-col gap-4">
-    <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+    <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="!queue" class="text-muted">{{ $t('admin.loading') }}</p>
     <p v-else-if="!queue.contents.length" class="text-muted">{{ $t('admin.queue.empty') }}</p>
-    <UCard v-for="item in queue?.contents" :key="`${item.type}-${item.id}`">
+    <DsCard v-for="item in queue?.contents" :key="`${item.type}-${item.id}`">
       <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="font-medium">{{ item.title }}</h3>
-          <UBadge variant="outline" color="neutral">{{ $t(`admin.queue.kind.${item.kind}`) }}</UBadge>
+          <DsTag variant="outline" color="neutral">{{ $t(`admin.queue.kind.${item.kind}`) }}</DsTag>
           <span class="text-sm text-muted">
             @{{ item.author.username }} · {{ new Date(item.created).toLocaleDateString(locale) }}
           </span>
@@ -19,15 +19,15 @@
           <span class="text-muted">{{ $t('admin.queue.why') }}</span>
           <CommunityModerationNote :note="item.moderation_note" />
         </div>
-        <UInput v-model="notes[item.id]" :placeholder="$t('admin.queue.notePlaceholder')" :maxlength="2000" />
+        <DsInput v-model="notes[item.id]" :placeholder="$t('admin.queue.notePlaceholder')" :maxlength="2000" />
         <div class="flex flex-wrap gap-2">
-          <UButton size="sm" color="success" @click="decide(item, 'public')">{{ $t('admin.queue.publish') }}</UButton>
-          <UButton size="sm" color="success" variant="outline" @click="decide(item, 'unlisted')">{{ $t('admin.queue.publishUnlisted') }}</UButton>
-          <UButton size="sm" color="warning" variant="outline" @click="decide(item, 'draft')">{{ $t('admin.queue.refuse') }}</UButton>
-          <UButton size="sm" color="error" variant="outline" @click="decide(item, 'removed')">{{ $t('admin.queue.remove') }}</UButton>
+          <DsButton size="sm" color="success" @click="decide(item, 'public')">{{ $t('admin.queue.publish') }}</DsButton>
+          <DsButton size="sm" color="success" variant="outline" @click="decide(item, 'unlisted')">{{ $t('admin.queue.publishUnlisted') }}</DsButton>
+          <DsButton size="sm" color="warning" variant="outline" @click="decide(item, 'draft')">{{ $t('admin.queue.refuse') }}</DsButton>
+          <DsButton size="sm" color="error" variant="outline" @click="decide(item, 'removed')">{{ $t('admin.queue.remove') }}</DsButton>
         </div>
       </div>
-    </UCard>
+    </DsCard>
   </div>
 </template>
 

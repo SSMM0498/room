@@ -1,81 +1,92 @@
 <template>
-  <!-- Compact: a tall image banner (play icon on hover, Free/Premium ribbon,
-       author and date), then themes, title and description. Clicking the card
-       opens it: the column widens to ~80% and the card shows the full course
-       page (the same component the /catalog/course/:slug page renders). -->
+  <!-- Design-system card used inside the board columns. A pastel header keyed to
+       the course theme (date pill, author, title, theme glyph, tags) over a white
+       footer with the duration and an action. Clicking it opens the card in place:
+       the column widens and the same header is reused (the pill switches to the
+       duration and the header starts the course) above the full course page. -->
   <article
-    class="board-card relative w-full"
+    class="board-card group relative w-full shrink-0 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover transition overflow-hidden"
     :class="{ premium: course.access === 'premium', 'is-open': expanded, cursus: course.type === 'cursus', 'is-live': course.type === 'live' }"
   >
-    <!-- Compact card -->
-    <template v-if="!expanded">
-      <div
-        class="banner group"
-        role="button"
-        tabindex="0"
-        :aria-label="course.title"
-        @click="open(course.id, columnId)"
-        @keydown.enter="open(course.id, columnId)"
-        @keydown.space.prevent="open(course.id, columnId)"
-      >
-        <img v-if="course.thumbnail" :src="course.thumbnail" :alt="course.title" class="cover" loading="lazy" />
-        <div class="cover-fade"></div>
-        <UIcon name="i-ri-play-circle-line" class="play" />
+    <!-- Pastel header, shared by both variants. Compact: opens. Open: plays. -->
+    <div
+      class="banner"
+      :style="{ backgroundColor: ts.bg }"
+      role="button"
+      tabindex="0"
+      :aria-label="expanded ? $t('catalog.course.watch') : course.title"
+      @click="onBanner"
+      @keydown.enter="onBanner"
+      @keydown.space.prevent="onBanner"
+    >
+      <div class="flex items-center justify-between">
+        <DsTag v-if="pillLabel" class="bg-white text-ink" :icon="expanded ? 'i-ri-time-line' : undefined">{{ pillLabel }}</DsTag>
 
-        <UBadge
-          class="absolute top-3 right-3 z-20"
-          :color="course.kind === 'course' ? 'primary' : 'neutral'"
-          variant="solid"
-          size="sm"
-        >
-          {{ course.kind === 'course' ? $t('catalog.shelves.official') : $t('catalog.shelves.community') }}
-        </UBadge>
-
-        <UAvatar
-          :src="course.author.avatar ?? undefined"
-          :alt="course.author.username"
-          size="sm"
-          class="absolute left-3 bottom-3 z-20 ring-2 ring-white dark:ring-gray-900"
-        />
-
-        <UBadge v-if="course.type === 'live'" class="absolute top-3 left-3 z-20 live-badge" color="error" variant="solid" size="sm">
-          <span class="live-dot"></span>{{ $t('catalog.type.live') }}
-        </UBadge>
-        <UBadge v-else-if="course.type === 'cursus'" class="absolute top-3 left-3 z-20" color="neutral" variant="solid" size="sm" icon="i-ri-stack-line">
-          {{ $t('catalog.type.cursus') }}
-        </UBadge>
-
-        <div class="date">{{ dateLabel }}</div>
-        <div class="ribbon">{{ course.access === 'premium' ? $t('catalog.access.premium') : $t('catalog.access.free') }}</div>
+        <div class="flex items-center gap-2 ml-auto">
+          <DsTag v-if="!expanded && course.type === 'live'" color="error" variant="solid"><span class="live-dot"></span>{{ $t('catalog.type.live') }}</DsTag>
+          <DsTag v-else-if="!expanded && course.type === 'cursus'" variant="solid" class="bg-ink" icon="i-ri-stack-line">{{ $t('catalog.type.cursus') }}</DsTag>
+          <CatalogBookmarkButton :course="course" />
+          <DsButton
+            v-if="expanded"
+            icon="i-heroicons-x-mark-20-solid"
+            color="neutral"
+            variant="solid"
+            class="size-9"
+            :aria-label="$t('catalog.close')"
+            @click.stop="close"
+            @keydown.enter.stop
+            @keydown.space.stop
+          />
+        </div>
       </div>
 
-      <div v-if="course.themes.length || course.level" class="tags">
-        <UBadge v-if="course.level" class="tag" color="neutral" variant="subtle" size="sm">
+      <div class="flex items-start justify-between gap-3 mt-4">
+        <div class="min-w-0">
+          <p class="flex items-center gap-2 text-sm font-semibold" :style="{ color: ts.ink }">
+            <DsAvatar :src="course.author.avatar ?? undefined" :alt="course.author.username" size="3xs" />
+            {{ authorName }}
+          </p>
+          <component
+            :is="expanded ? 'h2' : 'button'"
+            type="button"
+            class="title mt-1 block text-left text-2xl font-extrabold leading-tight text-ink"
+            @click.stop="!expanded && open(course.id, columnId)"
+          >{{ course.title }}</component>
+        </div>
+        <span class="grid place-items-center size-12 rounded-full bg-white shrink-0">
+          <Icon :name="ts.icon" class="size-6" :style="{ color: ts.ink }" />
+        </span>
+      </div>
+
+      <div v-if="!expanded && (course.level || course.themes.length)" class="flex flex-wrap gap-2 mt-4">
+        <DsTag v-if="course.level" variant="outline" class="text-ink">
           {{ $t(`catalog.level.${course.level}`) }}
-        </UBadge>
-        <UBadge v-for="theme in course.themes" :key="theme.id" class="tag" color="neutral" variant="subtle" size="sm">
+        </DsTag>
+        <DsTag v-for="theme in course.themes" :key="theme.id" variant="outline" class="text-ink">
           {{ themeName(theme, locale) }}
-        </UBadge>
+        </DsTag>
+        <DsTag variant="outline" class="text-ink">
+          {{ course.access === 'premium' ? $t('catalog.access.premium') : $t('catalog.access.free') }}
+        </DsTag>
       </div>
-      <button type="button" class="title" @click="open(course.id, columnId)">{{ course.title }}</button>
-      <p v-if="course.description" class="desc">{{ course.description }}</p>
-    </template>
+    </div>
 
-    <!-- Expanded: the full course page -->
-    <div v-else class="detail">
-      <div class="flex justify-end mb-1">
-        <UButton
-          icon="i-heroicons-x-mark-20-solid"
-          size="sm"
-          color="neutral"
-          variant="ghost"
-          :aria-label="$t('catalog.close')"
-          @click="close"
-        />
+    <!-- Compact footer: duration + action that opens the card. -->
+    <div v-if="!expanded" class="flex items-center justify-between p-5">
+      <div class="min-w-0">
+        <p class="text-base font-extrabold">{{ formatDuration(course.duration) }}</p>
+        <p class="text-sm text-muted truncate">{{ subtitle }}</p>
       </div>
-      <CatalogCourseView v-if="detail" :course="detail" embedded />
+      <DsButton color="neutral" variant="solid" @click="open(course.id, columnId)">
+        {{ $t('catalog.course.details') }}
+      </DsButton>
+    </div>
+
+    <!-- Open: the full course page, without its own duplicate header. -->
+    <div v-else class="detail px-1 pb-2">
+      <CatalogCourseView v-if="detail" :course="detail" embedded hide-header />
       <div v-else class="flex items-center justify-center py-24">
-        <UIcon name="i-ri-loader-4-line" class="size-8 animate-spin text-muted" />
+        <Icon name="i-ri-loader-4-line" class="size-8 animate-spin text-muted" />
       </div>
     </div>
   </article>
@@ -90,8 +101,13 @@ const props = defineProps<{
   columnId?: string;
 }>();
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
+const localePath = useLocalePath();
 const { openCourseId, openColumnId, open, close } = useCatalogBoard();
+
+const firstTheme = computed(() => props.course.themes[0] ?? null);
+const ts = computed(() => themeStyle(firstTheme.value ?? props.course.title));
+const authorName = computed(() => props.course.author.name || props.course.author.username);
 
 // Scoped to this column: a course may also sit in Featured/Latest, and only the
 // instance in the opened column should expand.
@@ -116,8 +132,33 @@ watch(expanded, async (isOpen) => {
 const dateLabel = computed(() => {
   const iso = props.course.published_at ?? props.course.created;
   if (!iso) return '';
-  return new Date(iso).toLocaleDateString(locale.value, { month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' });
 });
+
+// The header pill: the publication date when compact, the course duration when open.
+const pillLabel = computed(() =>
+  expanded.value ? (props.course.duration ? formatDuration(props.course.duration) : '') : dateLabel.value);
+
+const subtitle = computed(() => {
+  if (props.course.type === 'cursus') return t('catalog.type.cursus');
+  if (props.course.type === 'live') return t('catalog.type.live');
+  return t('catalog.meta.students', props.course.stats.learners);
+});
+
+// Where "watch" goes once the detail is loaded (resumes if there is progress).
+const watchTo = computed(() => {
+  const d = detail.value;
+  if (!d?.recording) return null;
+  const p = d.progress;
+  const resumeAt = p && !p.completed && p.position > 0 ? p.position : null;
+  return localePath({ path: '/arduino', query: { course: d.id, ...(resumeAt !== null ? { t: resumeAt } : {}) } });
+});
+
+// Compact: open the card. Open: start the course from its reused header.
+function onBanner() {
+  if (!expanded.value) return open(props.course.id, props.columnId);
+  if (watchTo.value) return navigateTo(watchTo.value);
+}
 </script>
 
 <style scoped lang="css">
@@ -125,58 +166,41 @@ const dateLabel = computed(() => {
 @variant dark (&:where(.dark, .dark *));
 
 .banner {
-  @apply relative flex items-center justify-center w-full overflow-hidden rounded-[7.5px] shadow-lg shadow-blue-500/20 mb-5 cursor-pointer;
-  height: clamp(300px, 22vw, 350px);
-  transition: height 0.35s ease;
-  @apply bg-gradient-to-br from-blue-100 to-blue-300 dark:from-gray-900 dark:to-blue-950;
+  @apply p-5 cursor-pointer;
 }
+.title {
+  @apply hover:underline;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+article.is-open .title { @apply cursor-default no-underline hover:no-underline; }
 
-.banner .cover {
-  @apply absolute inset-0 w-full h-full object-cover z-0;
+/* Cursus: a stacked-paper look, hinting at a series. */
+.board-card.cursus { @apply mr-2; }
+.board-card.cursus::before,
+.board-card.cursus::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: inherit;
+  box-shadow: var(--shadow-card);
 }
+.board-card.cursus::before { transform: translate(6px, 6px); opacity: 0.6; }
+.board-card.cursus::after { transform: translate(12px, 12px); opacity: 0.35; }
 
-/* Darkens the banner on hover so the play button reads over any cover. */
-.banner .cover-fade {
-  @apply absolute inset-0 z-10 transition-colors duration-150 bg-transparent;
-}
-.banner:hover .cover-fade {
-  @apply bg-black/40;
-}
-
-.banner .play {
-  @apply absolute z-20 size-12 text-white opacity-0 transition-all duration-150;
-  transform: scale(0.6);
-}
-.banner:hover .play {
-  @apply opacity-100;
-  transform: scale(1.2);
-}
-
-.banner:hover {
-  @apply ring-2 ring-blue-400;
-}
-
-/* Cursus: a stacked-paper look behind the banner, hinting at a series. */
-.board-card.cursus .banner {
-  box-shadow: 8px 7px 0 -1px rgb(0 0 0 / 0.08), 16px 15px 0 -2px rgb(0 0 0 / 0.06);
-}
-.dark .board-card.cursus .banner {
-  box-shadow: 8px 7px 0 -1px rgb(255 255 255 / 0.1), 16px 15px 0 -2px rgb(255 255 255 / 0.06);
-}
-.board-card.cursus {
-  @apply pr-3;
-}
-
-/* Live: a soft red glow around the banner. */
-.board-card.is-live .banner {
-  animation: live-glow 1.6s ease-in-out infinite alternate;
-}
+/* Live: a soft red glow. */
+.board-card.is-live { animation: live-glow 1.8s ease-in-out infinite alternate; }
 @keyframes live-glow {
-  from { box-shadow: 0 0 0 0 rgb(239 68 68 / 0); }
-  to { box-shadow: 0 0 14px 2px rgb(239 68 68 / 0.45); }
+  from { box-shadow: var(--shadow-card); }
+  to { box-shadow: 0 0 16px 2px rgb(239 68 68 / 0.4); }
 }
 .live-dot {
-  @apply inline-block size-2 rounded-full bg-white mr-1;
+  @apply inline-block size-2 rounded-full bg-white;
   animation: live-pulse 1.2s ease-in-out infinite;
 }
 @keyframes live-pulse {
@@ -184,56 +208,7 @@ const dateLabel = computed(() => {
   50% { opacity: 0.3; }
 }
 
-.banner .date {
-  @apply absolute z-20 right-3 bottom-3 text-[0.75rem] px-2 py-1 rounded-2xl bg-white text-gray-950 dark:bg-gray-900 dark:text-white;
-}
-
-/* The corner ribbon, hidden until the banner is hovered. */
-.banner .ribbon {
-  --f: 10px;
-  --r: 10px;
-  --t: 10px;
-  position: absolute;
-  z-index: 20;
-  pointer-events: none;
-  inset: var(--t) auto auto calc(-1 * var(--f));
-  padding: 0 calc(10px + var(--r)) var(--f) 10px;
-  clip-path: polygon(100% 0, 0 0, 0 calc(100% - var(--f)), var(--f) 100%, var(--f) calc(100% - var(--f)), 100% calc(100% - var(--f)), calc(100% - var(--r)) calc(50% - var(--f) / 2));
-  box-shadow: 0 calc(-1 * var(--f)) 0 inset #2c2c2c55;
-  @apply bg-blue-500 text-white font-semibold flex items-center justify-end text-sm;
-  transform: translateY(-150%) rotate(-5deg);
-  opacity: 0;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease-out;
-}
-.board-card.premium .banner .ribbon {
-  @apply bg-amber-500;
-}
-.banner:hover .ribbon {
-  transform: translateY(0) translate(-2px) rotate(0);
-  opacity: 1;
-}
-
-.tags {
-  @apply flex flex-wrap gap-1 mb-2;
-}
-
-.title {
-  @apply block text-left text-2xl font-medium mb-2 hover:underline cursor-pointer;
-}
-
-.desc {
-  @apply text-base leading-6 text-gray-500 dark:text-gray-400 m-0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-
-/* The detail panel fades in as the column widens. */
-.detail {
-  animation: detail-in 0.35s ease both;
-}
+.detail { animation: detail-in 0.35s ease both; }
 @keyframes detail-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }

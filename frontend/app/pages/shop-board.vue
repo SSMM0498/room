@@ -138,9 +138,9 @@ board.columns.value = [
               {{ product.name }}
             </h3>
             <p class="mb-4" v-html="product.blurb" />
-            <UButton class="shop__cta" @click="collapse">
+            <DsButton class="shop__cta" @click="collapse">
               Add to cart — {{ product.price }} €
-            </UButton>
+            </DsButton>
           </template>
         </board-card>
       </board-column>

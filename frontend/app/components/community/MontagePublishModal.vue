@@ -1,36 +1,36 @@
 <template>
-  <UModal v-model:open="open" :title="$t('community.montages.publishTitle')" :description="$t('community.montages.publishText')">
+  <DsModal v-model:open="open" :title="$t('community.montages.publishTitle')" :description="$t('community.montages.publishText')">
     <template #body>
       <div v-if="result" class="flex flex-col gap-3">
         <CommunityPublishVerdict :result="result" />
-        <UButton class="self-end" @click="close">{{ $t('community.close') }}</UButton>
+        <DsButton class="self-end" @click="close">{{ $t('community.close') }}</DsButton>
       </div>
       <form v-else class="flex flex-col gap-4" @submit.prevent="send">
-        <UAlert v-if="!verified" color="warning" variant="subtle" icon="i-ri-mail-line" :title="$t('community.verifyRequired')">
+        <DsAlert v-if="!verified" color="warning" icon="i-ri-mail-line" :title="$t('community.verifyRequired')">
           <template #description>
             <NuxtLink :to="localePath('/settings')" class="underline">{{ $t('community.verifyLink') }}</NuxtLink>
           </template>
-        </UAlert>
-        <UFormField :label="$t('community.visibility.label')">
-          <URadioGroup v-model="visibility" :items="visibilityItems" />
-        </UFormField>
-        <UFormField :label="$t('community.fields.description')">
-          <UTextarea v-model="description" :rows="4" :maxlength="5000" class="w-full" />
-        </UFormField>
-        <UFormField :label="$t('community.fields.themes')">
+        </DsAlert>
+        <DsField :label="$t('community.visibility.label')">
+          <DsRadioGroup v-model="visibility" :items="visibilityItems" />
+        </DsField>
+        <DsField :label="$t('community.fields.description')">
+          <DsTextarea v-model="description" :rows="4" :maxlength="5000" class="w-full" />
+        </DsField>
+        <DsField :label="$t('community.fields.themes')">
           <CommunityThemePicker v-model="themes" />
-        </UFormField>
-        <UAlert v-if="problem" color="error" variant="subtle" :title="problem" />
+        </DsField>
+        <DsAlert v-if="problem" color="error" :title="problem" />
         <ul v-if="compileErrors.length" class="text-sm font-mono bg-elevated rounded p-3 max-h-40 overflow-auto">
           <li v-for="(e, i) in compileErrors" :key="i">{{ e.line ? `${e.line}: ` : '' }}{{ translateCompileError(e, locale === 'fr' ? 'fr' : 'en') }}</li>
         </ul>
         <div class="flex justify-end gap-2">
-          <UButton variant="ghost" color="neutral" @click="close">{{ $t('community.cancel') }}</UButton>
-          <UButton type="submit" :loading="busy" :disabled="!verified">{{ $t('community.montages.publish') }}</UButton>
+          <DsButton variant="ghost" color="neutral" @click="close">{{ $t('community.cancel') }}</DsButton>
+          <DsButton type="submit" :loading="busy" :disabled="!verified">{{ $t('community.montages.publish') }}</DsButton>
         </div>
       </form>
     </template>
-  </UModal>
+  </DsModal>
 </template>
 
 <script setup lang="ts">

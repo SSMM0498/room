@@ -5,18 +5,18 @@
 class="relative flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900"
             :class="previewClass">
             <img v-if="previewUrl" :src="previewUrl" :alt="label" class="h-full w-full object-cover">
-            <UIcon v-else :name="placeholderIcon" class="h-8 w-8 text-gray-400" />
+            <Icon v-else :name="placeholderIcon" class="h-8 w-8 text-gray-400" />
         </div>
         <div class="flex items-center gap-2">
-            <UButton size="xs" color="neutral" variant="outline" icon="i-heroicons-arrow-up-tray" @click="openPicker">
+            <DsButton size="xs" color="neutral" variant="outline" icon="i-heroicons-arrow-up-tray" @click="openPicker">
                 {{ previewUrl ? 'Replace' : 'Upload' }}
-            </UButton>
-            <UButton v-if="previewUrl" size="xs" color="error" variant="ghost" icon="i-heroicons-trash" @click="clear">
+            </DsButton>
+            <DsButton v-if="previewUrl" size="xs" color="error" variant="ghost" icon="i-heroicons-trash" @click="clear">
                 Remove
-            </UButton>
-            <UButton v-if="removed && currentUrl" size="xs" color="neutral" variant="link" @click="undoRemove">
+            </DsButton>
+            <DsButton v-if="removed && currentUrl" size="xs" color="neutral" variant="link" @click="undoRemove">
                 Undo
-            </UButton>
+            </DsButton>
         </div>
         <p v-if="hint" class="text-xs text-gray-500 dark:text-gray-400">{{ hint }}</p>
         <input ref="inputRef" type="file" :accept="accept" class="hidden" @change="handleChange">

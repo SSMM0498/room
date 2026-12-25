@@ -14,62 +14,62 @@
         </div>
 
         <div class="mt-8">
-          <UForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
-            <UFormField :label="$t('auth.email')" required name="email">
-              <UInput
+          <DsForm ref="form" :schema="schema" :state="state" class="space-y-6" @submit="onSubmit">
+            <DsField :label="$t('auth.email')" required name="email">
+              <DsInput
 v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete="email" type="email"
-                size="xl" color="neutral" icon="i-heroicons-envelope" />
-            </UFormField>
+                size="xl" icon="i-heroicons-envelope" />
+            </DsField>
 
-            <UFormField
+            <DsField
 :label="$t('auth.register.username')" :hint="$t('auth.register.username_hint')" required
               name="username">
-              <UInput
-v-model="state.username" class="w-full" autocomplete="username" size="xl" color="neutral"
+              <DsInput
+v-model="state.username" class="w-full" autocomplete="username" size="xl"
                 icon="i-heroicons-user" />
-            </UFormField>
+            </DsField>
 
-            <UFormField :label="$t('auth.password')" required name="password">
-              <UInput
+            <DsField :label="$t('auth.password')" required name="password">
+              <DsInput
 v-model="state.password" class="w-full" :placeholder="$t('auth.password_placeholder')"
-                autocomplete="new-password" :type="showPassword ? 'text' : 'password'" size="xl" color="neutral"
-                icon="i-heroicons:lock-closed" :ui="{ trailing: 'pe-1' }">
+                autocomplete="new-password" :type="showPassword ? 'text' : 'password'" size="xl"
+                icon="i-heroicons:lock-closed">
                 <template #trailing>
-                  <UButton
+                  <DsButton
 color="neutral" variant="link" size="sm" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                     :aria-label="showPassword ? $t('auth.hide_password') : $t('auth.show_password')"
                     @click="showPassword = !showPassword" />
                 </template>
-              </UInput>
-            </UFormField>
+              </DsInput>
+            </DsField>
 
-            <UFormField :label="$t('auth.confirm_password')" required name="passwordConfirm">
-              <UInput
+            <DsField :label="$t('auth.confirm_password')" required name="passwordConfirm">
+              <DsInput
 v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type="showPassword ? 'text' : 'password'"
-                size="xl" color="neutral" icon="i-heroicons:lock-closed" />
-            </UFormField>
+                size="xl" icon="i-heroicons:lock-closed" />
+            </DsField>
 
-            <UButton type="submit" color="primary" block size="lg" :loading="pending">
+            <DsButton type="submit" color="primary" block size="lg" :loading="pending">
               {{ $t('auth.register.submit') }}
-            </UButton>
+            </DsButton>
 
             <i18n-t keypath="auth.register.terms" tag="p" class="text-xs text-gray-500 text-center">
               <template #terms>
-                <ULink :to="localePath('/terms')" class="underline">{{ $t('auth.register.terms_link') }}</ULink>
+                <NuxtLink :to="localePath('/terms')" class="underline">{{ $t('auth.register.terms_link') }}</NuxtLink>
               </template>
               <template #privacy>
-                <ULink :to="localePath('/privacy')" class="underline">{{ $t('auth.register.privacy_link') }}</ULink>
+                <NuxtLink :to="localePath('/privacy')" class="underline">{{ $t('auth.register.privacy_link') }}</NuxtLink>
               </template>
             </i18n-t>
-          </UForm>
+          </DsForm>
 
           <landing-oauth-buttons :redirect="redirect" />
 
           <p class="mt-6 text-center text-sm text-gray-500">
             {{ $t('auth.register.have_account') }}
-            <ULink :to="loginLink" inactive-class="text-primary">
+            <NuxtLink :to="loginLink" class="font-semibold text-primary hover:underline">
               {{ $t('header.sign_in') }}
-            </ULink>
+            </NuxtLink>
           </p>
         </div>
       </div>
@@ -79,7 +79,7 @@ v-model="state.passwordConfirm" class="w-full" autocomplete="new-password" :type
 
 <script setup lang="ts">
 import { z } from 'zod';
-import type { FormSubmitEvent } from '#ui/types';
+import type { DsFormSubmitEvent } from '~/utils/ds';
 
 definePageMeta({
   alias: ["/register"],
@@ -118,7 +118,7 @@ const loginLink = computed(() => ({
   query: redirect.value ? { redirect: redirect.value } : {},
 }));
 
-async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   form.value.clear();
   pending.value = true;
   try {

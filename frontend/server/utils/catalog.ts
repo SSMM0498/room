@@ -90,6 +90,10 @@ export function durationFilter(band: string): string | null {
 
 // --- Database ------------------------------------------------------------------------
 
+/** Filter fragment of a text search: the words of the course, or the name of one of its themes. */
+export const courseSearchFilter = (pb: PocketBase, search: string): string =>
+  pb.filter('(title ~ {:q} || description ~ {:q} || themes.name ?~ {:q} || themes.name_fr ?~ {:q})', { q: search });
+
 export async function findCourseBySlug(pb: PocketBase, slug: string): Promise<RecordModel> {
   try {
     return await pb.collection('courses').getFirstListItem(pb.filter('slug = {:slug}', { slug }), { expand: COURSE_EXPAND });

@@ -4,7 +4,7 @@
       <h1 class="text-2xl font-semibold">{{ $t('admin.title') }}</h1>
       <p class="text-muted">{{ $t('admin.subtitle') }}</p>
     </header>
-    <UTabs v-model="tab" :items="tabs" :content="false" />
+    <DsTabs v-model="tab" :items="tabs" :content="false" />
     <AdminMetrics v-if="tab === 'metrics'" />
     <AdminQueue v-else-if="tab === 'queue'" />
     <AdminReports v-else-if="tab === 'reports'" />

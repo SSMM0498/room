@@ -1,6 +1,6 @@
 <template>
-  <UAlert
-:color="color" variant="subtle" :icon="icon" :title="$t(`community.verdict.${result.verdict}.title`)"
+  <DsAlert
+:color="color" :icon="icon" :title="$t(`community.verdict.${result.verdict}.title`)"
     :description="$t(`community.verdict.${result.verdict}.text`)">
     <template v-if="result.reasons.length" #description>
       <p>{{ $t(`community.verdict.${result.verdict}.text`) }}</p>
@@ -8,7 +8,7 @@
         <li v-for="reason in result.reasons" :key="reason">{{ reasonText(reason) }}</li>
       </ul>
     </template>
-  </UAlert>
+  </DsAlert>
 </template>
 
 <script setup lang="ts">

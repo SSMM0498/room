@@ -11,14 +11,14 @@
           {{ $t('hero.subtitle') }}
         </p>
         <div class="mt-10 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-          <UButton :to="localePath('/register')" color="neutral" variant="outline" size="xl" class="px-4 py-2 border-3">
+          <DsButton :to="localePath('/register')" color="neutral" variant="outline" size="xl" class="px-4 py-2 border-3">
             {{ $t('hero.start_learning') }}
-          </UButton>
-          <UButton
+          </DsButton>
+          <DsButton
 :to="localePath('/catalog')" variant="link" color="primary" size="xl"
             icon="i-heroicons-play-circle-20-solid">
             {{ $t('hero.watch_video') }}
-          </UButton>
+          </DsButton>
         </div>
       </div>
       <div class="relative flex items-center justify-center w-3/5 -mr-30 -mt-30 h-full">
