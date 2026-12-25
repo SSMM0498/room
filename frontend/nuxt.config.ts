@@ -24,7 +24,7 @@ export default defineNuxtConfig({
     // For the pages rendered on Vercel; the browsers' requests take the route below.
     ...(API_ORIGIN ? { '/api/**': { proxy: `${API_ORIGIN}/api/**` } } : {}),
   },
-  // Any page open in the browser could send commands to the version this Nuxt comes with.
+  // Not used, and some versions let any page open in the browser send them commands.
   devtools: { enabled: false },
 
   app: {

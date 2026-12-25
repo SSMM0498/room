@@ -37,7 +37,7 @@ The data model is drawn in [`exports/schema/schema.png`](./exports/schema/schema
 
 ## Getting started
 
-**You need:** Node.js 22.22+ or 24, [Yarn 1](https://classic.yarnpkg.com/), Go 1.25+, and Docker for the compilation service.
+**You need:** Node.js 22.22.3+ or 24.15+, [Yarn 1](https://classic.yarnpkg.com/), Go 1.27+ (an older Go downloads it by itself), and Docker for the compilation service.
 
 ```bash
 # 1. Settings: choose the e-mail and password of the PocketBase superuser
