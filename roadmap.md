@@ -10,7 +10,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 
 ### **In progress**
 
-* [ ] **Interface redesign on rOOm's own design system** (home, catalog, header, all components). Details in `tasks.todo`.
+* [x] **Interface redesign on rOOm's own design system** (home, catalog, header, all components). Details in `tasks.todo`.
 
 ### **Phase 0: Foundations**
 

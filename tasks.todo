@@ -29,9 +29,9 @@ General tasks are in `roadmap.md`. When this one is finished, tick it there and 
 * [x] Task 4.4: Links to the catalog and the workshop, and one menu on small screens.
 
 #### **5. Clean-up**
-* [ ] Task 5.1: Delete `shop-board`, `news-board` and `model-board` in `frontend/app/pages/`: test pages that import a module that does not exist.
-* [ ] Task 5.2: Delete the mockups of `frontend/public/mockups/`, which would be published with the site.
-* [ ] Task 5.3: Delete the components no longer used (old landing sections, `widget/date-picker.vue`).
+* [x] Task 5.1: Delete `shop-board`, `news-board` and `model-board` in `frontend/app/pages/`: test pages that import a module that does not exist.
+* [x] Task 5.2: Delete the mockups of `frontend/public/mockups/`, which would be published with the site.
+* [x] Task 5.3: Delete the components no longer used (old landing sections, `widget/date-picker.vue`).
 
 #### **6. Checks before closing**
 * [x] Task 6.1: Main pages seen in a browser, each in light or dark mode.
