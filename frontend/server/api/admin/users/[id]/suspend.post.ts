@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
   } catch {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
+  if (body.suspended) stopLiveOf(id);
   await audit(pb, admin, body.suspended ? 'user.suspend' : 'user.reinstate', { type: 'user', id });
   return { ...toSessionUser(updated), suspended: !!updated.suspended };
 });

@@ -58,7 +58,6 @@ const dateLabel = computed(() => {
 });
 
 const subtitle = computed(() => {
-  if (props.course.type === 'cursus') return t('catalog.type.cursus');
   if (props.course.type === 'live') return t('catalog.type.live');
   return t('catalog.meta.students', props.course.stats.learners);
 });

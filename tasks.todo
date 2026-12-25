@@ -1,24 +1,34 @@
-### **Task in progress: end of phase 1 (free beta)**
+### **Task in progress: live sessions**
 
-Goal: what phase 1 still lacks in the code is built and tested.
+Goal: an author teaches live in the workshop, learners follow, ask questions and take part, and the session becomes a course to publish.
 General tasks are in `roadmap.md`. When this one is finished, replace this file with the details of the next one.
 
-#### **1. Record a chapter again**
-* [x] Task 1.1: Replace the events of one chapter and join it to the next one (`course/retake.ts`).
-* [x] Task 1.2: Voice made of several recordings in one file (`course/voice.ts`).
-* [x] Task 1.3: Microphone button in the list of chapters, "ready" screen, replace or keep the old one.
-* [x] Task 1.4: Next chapters marked "to redo"; the author can keep them as they are.
-* [ ] Task 1.5: Remove the replaced voice from the file (today it is no longer heard, but still in it).
+Decided on 2026-12-25:
+* Every author (verified account) may go live. A live can be reported, and an administrator can end it.
+* Learners ask written questions, and may try things on their own copy, then come back to the live.
+* The instructor may give a learner control of the instructor's montage, or ask a learner to share theirs. Everyone who takes part has their own named pointer.
+* Once over, the live is a replayable course, kept as a draft for its author to review.
 
-#### **2. Courses on a tablet and a phone**
-* [x] Task 2.1: Circuit above, program or monitor below, following the pointer of the instructor.
-* [x] Task 2.2: Player bar for fingers; checkpoints: questions answered, exercises skipped.
-* [ ] Task 2.3: Check on a real iPhone and a real Android phone, with the voice.
+#### **1. Shared montage**
+* [x] Task 1.1: Edits made at the same time by several people, circuit and program (`app/lib/arduino/live/merge.ts`).
+* [x] Task 1.2: Named pointers and carets, in the live and in its replay (`ui:peer`).
 
-#### **3. Access rights**
-* [x] Task 3.1: Tests of every server route, by role (`make test-access`).
-* [x] Task 3.2: Tests of direct access to the database (`make test-backend`).
+#### **2. Server**
+* [x] Task 2.1: Rooms: who is there, questions, raised hands, control, sharing (`server/utils/live-room.ts`).
+* [x] Task 2.2: Routes, WebSocket, `lives` collection, reports, notification of the followers.
 
-#### **4. Left from the previous task**
-* [ ] Task 4.1: Test a real compilation with the compilation service running.
-* [ ] Task 4.2: Replace the sample prices and stocks of the shop with the real ones.
+#### **3. Workshop**
+* [x] Task 3.1: Instructor: start, panel, give and take back control, ask for a montage, end.
+* [x] Task 3.2: Learner: follow, listen, ask, raise a hand, try on a copy, share.
+* [x] Task 3.3: Voice sent live (`app/lib/arduino/live/voice.ts`).
+
+#### **4. Around**
+* [x] Task 4.1: Lives in progress shown in the catalog; a course made from a live is labelled as a replay.
+* [x] Task 4.2: Tests: merge, rooms, access rights, and a complete live with several browsers.
+* [ ] Task 4.3: Try a live between two real computers, with a real microphone.
+
+#### **5. Left from the previous task**
+* [ ] Task 5.1: Remove the replaced voice of a chapter from the file (today it is no longer heard, but still in it).
+* [ ] Task 5.2: Check a course on a real iPhone and a real Android phone, with the voice.
+* [ ] Task 5.3: Test a real compilation with the compilation service running.
+* [ ] Task 5.4: Replace the sample prices and stocks of the shop with the real ones.

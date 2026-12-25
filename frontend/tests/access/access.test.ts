@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import WebSocketClient from 'ws';
 import PocketBase, { type RecordModel } from 'pocketbase';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -105,6 +106,10 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['courses/slug/[slug].get', 'anyone', 'courses/slug/public'],
   ['files/[collection]/[recordId]/[filename].get', 'anyone', 'files/courses/:public/none.png'],
   ['health.get', 'anyone', 'health'],
+  ['live/[id].get', 'anyone', 'live/:live'],
+  ['live/[id]/end.post', 'author', 'live/:live/end', {}],
+  ['live/index.get', 'anyone', 'live'],
+  ['live/index.post', 'verified', 'live', { title: 'Live' }],
   ['me/bookmarks.get', 'account', 'me/bookmarks'],
   ['me/contents.get', 'account', 'me/contents'],
   ['me/courses.get', 'account', 'me/courses'],
@@ -135,6 +140,9 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['users/[username]/follow.delete', 'account', 'users/author/follow'],
   ['users/[username]/follow.post', 'account', 'users/author/follow', {}],
 ];
+
+/** Not called as the others: a WebSocket, whose rights are tested in tests/live and below. */
+const SOCKETS = ['live/[id]/socket'];
 
 const cookies: Partial<Record<Who, string>> = {};
 const users = {} as Record<Exclude<Who, 'visitor'> | 'other', RecordModel>;
@@ -194,6 +202,11 @@ async function database(): Promise<Record<string, RecordModel[]>> {
   return Object.fromEntries(await Promise.all(names.map(async name => [name, await pb.collection(name).getFullList()] as const)));
 }
 
+/** A live of the author's. Starting one ends the one before. */
+async function startLive() {
+  ids.live = JSON.parse((await call('author', 'post', 'live', { title: 'Live' })).text).id;
+}
+
 beforeAll(async () => {
   if (!SITE) throw new Error('Run these tests with `yarn test:access`');
   await pb.collection('_superusers').authWithPassword(process.env.ACCESS_EMAIL!, process.env.ACCESS_PASSWORD!);
@@ -227,13 +240,14 @@ beforeAll(async () => {
     lines: [{ product: ids.product, name: 'Produit', price: 100, quantity: 1 }], delivery: { name: 'Adresse privée' },
   })).id;
   await pb.collection('notifications').create({ user: users.author.id, type: 'comment', title: 'Notification privée' });
+  await startLive();
 });
 
 describe('every route', () => {
   it('has its line in the list', () => {
     const files = readdirSync(fileURLToPath(new URL('../../server/api', import.meta.url)), { recursive: true, encoding: 'utf8' })
       .filter(file => file.endsWith('.ts')).map(file => file.slice(0, -3)).sort();
-    expect(ROUTES.map(([route]) => route).sort()).toEqual(files);
+    expect([...ROUTES.map(([route]) => route), ...SOCKETS].sort()).toEqual(files);
   });
 
   it('refuses those it is not for, and changes nothing', async () => {
@@ -270,6 +284,7 @@ describe('every route', () => {
         wrong.push(`${route} as ${who}: ${status} ${text.slice(0, 160)}`);
       }
       // What a call changes must not decide the next one.
+      if (route.startsWith('live/')) await startLive();
       if (route === 'admin/users/[id]/role.post') await pb.collection('users').update(users.other.id, { role: 'learner' });
       if (/(status|submit|publish)\.post$/.test(route)) {
         await pb.collection('courses').update(ids.draft!, { status: 'draft' });
@@ -364,5 +379,36 @@ describe('personal data', () => {
       expect(text, address).not.toMatch(/@test\.dev|tokenKey|"password/);
     }
     expect((await call('author', 'get', 'me/export')).text).not.toMatch(/tokenKey|"password/);
+  });
+});
+
+describe('a live', () => {
+  /** Opens the WebSocket of the live and returns the first message, or null when there is none. */
+  const hello = (who: Who | null, query = '', cookie = who ? cookies[who] : undefined) => new Promise<Record<string, unknown> | null>((done) => {
+    // Node's own WebSocket cannot send cookies.
+    const socket = new WebSocketClient(`${SITE.replace('http', 'ws')}/api/live/${ids.live}/socket${query}`, { headers: cookie ? { cookie } : {} });
+    socket.on('message', (data: Buffer) => {
+      done(JSON.parse(data.toString()));
+      socket.close();
+    });
+    socket.on('error', () => done(null));
+    setTimeout(() => done(null), 3000).unref();
+  });
+
+  it('is led by its author only', async () => {
+    await startLive();
+    expect(await hello('visitor')).toMatchObject({ m: 'hello', you: null, host: false });
+    expect(await hello('suspended')).toMatchObject({ m: 'hello', you: null });
+    expect(await hello('learner', '?host=1')).toMatchObject({ you: users.learner.id, host: false });
+    expect(await hello('author', '?host=1')).toMatchObject({ you: users.author.id, host: true });
+  });
+
+  it('does not believe a cookie made by hand', async () => {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ id: users.author.id, type: 'auth', collectionId: users.author.collectionId, exp: 4102444800 })}.${part({})}`;
+    const forged = `__room_session=${encodeURIComponent(`pb_auth=${encodeURIComponent(JSON.stringify({ token, record: { id: users.author.id, collectionId: users.author.collectionId, collectionName: 'users' } }))}`)}`;
+    expect(await hello(null, '?host=1', forged)).toMatchObject({ you: null, host: false });
+    // The same cookie, on an ordinary route.
+    expect((await fetch(`${SITE}/api/me/contents`, { headers: { cookie: forged } })).status).toBe(401);
   });
 });

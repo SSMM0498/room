@@ -33,6 +33,10 @@ export interface RecorderOptions {
   locale: 'fr' | 'en';
   /** A clock in milliseconds that never goes back, e.g. `performance.now`. */
   now: () => number;
+  /** Told of each event as it is recorded: a live sends them as they come. */
+  onEvent?: (event: CourseEvent) => void;
+  /** Told of each program before the events that name it. */
+  onProgram?: (id: string, program: CourseProgram) => void;
 }
 
 /** `Omit` applied to each member of a union, so every kind of event keeps its own fields. */
@@ -56,6 +60,8 @@ type NewEvent = DistributiveOmit<CourseEvent, 't'>;
 export class CourseRecorder {
   private readonly now: () => number;
   private readonly locale: 'fr' | 'en';
+  private readonly onEvent: RecorderOptions['onEvent'];
+  private readonly onProgram: RecorderOptions['onProgram'];
   private readonly initial: CourseState;
   private readonly state: CourseState;
   private readonly events: CourseEvent[] = [];
@@ -88,6 +94,8 @@ export class CourseRecorder {
   constructor(options: RecorderOptions) {
     this.now = options.now;
     this.locale = options.locale;
+    this.onEvent = options.onEvent;
+    this.onProgram = options.onProgram;
     this.initial = initialCourseState(options.montage, options.out ?? '');
     Object.assign(this.initial.ui, clone(options.ui ?? {}));
     this.state = clone(this.initial);
@@ -106,6 +114,11 @@ export class CourseRecorder {
 
   get chapterList(): readonly CourseChapter[] {
     return this.chapters;
+  }
+
+  /** Everything recorded so far, as it stands: what someone who joins a live needs. */
+  get current(): { state: CourseState; programs: Record<string, CourseProgram> } {
+    return { state: clone(this.state), programs: { ...this.programs } };
   }
 
   start(): void {
@@ -347,6 +360,24 @@ export class CourseRecorder {
     this.emit({ a: 'sim:clock', c: cycles, e: epoch });
   }
 
+  // -------------------------------------------------------------------- Live
+
+  /** The other people taking part in the live, as recorded. */
+  get peers(): NonNullable<CourseUiState['peers']> {
+    return this.state.ui.peers ?? {};
+  }
+
+  /** Records what someone else did, at the current time. */
+  relay(event: CourseEvent): void {
+    const { t: _t, ...rest } = event;
+    this.emit(rest as NewEvent);
+  }
+
+  /** Keeps a program compiled by someone else. Returns its id in this recording. */
+  addProgram(program: CourseProgram): string {
+    return this.programId(program);
+  }
+
   // ---------------------------------------------------------------- Chapters
 
   /** Starts a chapter at the current time. */
@@ -365,6 +396,7 @@ export class CourseRecorder {
     const dated = { ...event, t: this.time } as CourseEvent;
     this.events.push(dated);
     applyEvent(this.state, dated);
+    this.onEvent?.(dated);
     if (emptiesOutput(dated)) this.outFrom = this.events.length;
     if (dated.t - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
@@ -407,6 +439,7 @@ export class CourseRecorder {
     }
     const id = `p${Object.keys(this.programs).length + 1}`;
     this.programs[id] = clone(program);
+    this.onProgram?.(id, program);
     return id;
   }
 }

@@ -39,12 +39,17 @@ import {
 import { chapterSpan, replaceChapter, voicePieces } from '~/lib/arduino/course/retake';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
+import type { LiveOp } from '~/lib/arduino/live/protocol';
+import { useArduinoLive } from './useArduinoLive';
 import type { CourseProgress } from '#shared/types/school';
 import type {
+  CircuitPatch,
   CourseChapter,
   CourseCompileState,
   CourseDraft,
   CourseEvent,
+  CoursePeer,
+  CourseProgram,
   CourseRecording,
   CourseState,
   SimView,
@@ -65,8 +70,11 @@ import type {
 export type CourseMode = 'edit' | 'recording' | 'watch' | 'try';
 
 export interface CourseEditorHandle {
-  applyEdit: (offset: number, deleteCount: number, text: string) => boolean;
+  /** `undoable`: the person is typing in this editor too, and its undo list must stay right. */
+  applyEdit: (offset: number, deleteCount: number, text: string, undoable?: boolean) => boolean;
   showSelection: (anchor: number | null, head: number | null, reveal?: boolean) => void;
+  /** Draws the carets of the other people taking part in a live. */
+  showPeers: (peers: CoursePeer[]) => void;
   setTopLine: (line: number) => void;
   getViewState: () => { anchor: number; head: number; top: number } | null;
 }
@@ -97,6 +105,12 @@ export interface CourseWorkshop {
   appendSerial: (chunk: string) => void;
   /** Forgets the undo history of the circuit. */
   resetHistory: () => void;
+  /** Someone else changed the circuit: undoing one's own steps must not undo theirs. */
+  patchHistory: (patch: CircuitPatch) => void;
+  /** New components and wires are numbered from here, apart from those of the others. */
+  reserveIds: (from: number) => void;
+  /** Does what someone else asked for in a live, as if it were done here. */
+  act: (op: Exclude<LiveOp, { k: 'step' }>) => void;
   editor: () => CourseEditorHandle | null;
   workbench: () => CourseWorkbenchHandle | null;
   notify: (title: string, description?: string, color?: 'success' | 'error' | 'warning') => void;
@@ -202,7 +216,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
   /** The montage the author was working on before recording a chapter again. */
   let montageBeforeRetake: ArduinoMontage | null = null;
 
-  const capturing = () => mode.value === 'recording' && recorder !== null && !recPaused.value;
+  /** In a live, a learner who shares their montage has it captured too. */
+  let sharing = false;
+  const capturing = () => (mode.value === 'recording' || sharing) && recorder !== null && !recPaused.value;
 
   /** Records what changed in the montage since the last call. Called before any other event, to keep the order. */
   function capture() {
@@ -256,6 +272,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       out: w.serialText(),
       locale: w.locale.value,
       now: () => performance.now(),
+      ...live.recorderHooks,
       ui: {
         tab: w.bottomTab.value,
         parts: Array.from(w.selectedPartIds.value),
@@ -437,6 +454,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function finishRecording(cancelled = false) {
     if (mode.value !== 'recording' || !recorder) return;
     if (recPaused.value) resumeRecording();
+    live.beforeFinish();
     checkForGaps();
     capture();
     w.stopSimulation();
@@ -472,6 +490,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       createdAt: Date.now(),
       recording: waiting.recording,
       audio: waiting.audio,
+      ...(live.ended.value ? { live: true } : {}),
     };
     try {
       await putCourse(course);
@@ -485,6 +504,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       return null;
     }
     pending.value = null;
+    live.ended.value = null;
     await refreshCourses();
     await openLocalCourse(course.id);
     return course.id;
@@ -492,6 +512,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   function discardPending() {
     pending.value = null;
+    live.ended.value = null;
   }
 
   // What the page reports while a recording is on.
@@ -507,6 +528,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   });
 
   function onPointer(point: CoursePointer | null) {
+    live.touched({ pointer: point });
     if (capturing()) recorder!.setPointer(point);
   }
 
@@ -533,6 +555,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   }
 
   function onCodeSelection(anchor: number, head: number) {
+    live.touched({ sel: [anchor, head] });
     if (!capturing()) return;
     capture();
     recorder!.setCodeSelection(anchor, head);
@@ -621,10 +644,15 @@ export function useArduinoCourse(w: CourseWorkshop) {
     intentTimer = setTimeout(() => { ghostIntent.value = null; }, INTENT_SHOWN_MS);
   }
 
+  /** In a live and in its replay: the pointers of those who take part with the instructor. */
+  const peers = ref<Record<string, CoursePeer>>({});
+  watch(peers, list => w.editor()?.showPeers(Object.values(list)));
+
   /** Takes the instructor's gestures off the screen, or puts those of a state. */
   function showGestures(ui: CourseState['ui'] | null) {
     ghostPointer.value = ui?.pointer ?? null;
     ghostDraft.value = ui?.draft ?? null;
+    if (!live.role.value) peers.value = { ...ui?.peers };
     ghostClick.value = 0;
     ghostIntent.value = null;
   }
@@ -688,6 +716,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
     return `${authUser.value?.id ?? 'local'}|${opened?.key ?? ''}`;
   }
 
+  /** The programs of the live being followed, by id. */
+  let livePrograms: Record<string, CourseProgram> = {};
+
   function showCompile(compile: CourseCompileState | null) {
     if (!compile) {
       w.compilerProblems.value = [];
@@ -704,7 +735,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       message: compile.ok ? item.raw : translateCompileError(item, w.locale.value),
       rawMessage: compile.ok ? undefined : item.raw,
     }));
-    const program = compile.ok ? opened?.recording.programs[compile.program] : undefined;
+    const program = compile.ok ? (opened?.recording.programs ?? livePrograms)[compile.program] : undefined;
     w.compileResult.value = program
       ? { ok: true, hex: program.hex, flash: program.flash, ram: program.ram, warnings: [], cached: false }
       : null;
@@ -713,8 +744,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
   /** Draws what the recording says the simulation shows at the current instant. */
   function renderSim() {
     if (!player || !simHidden.value) return;
-    const sim = player.currentState.sim;
-    const clock = player.simulationClock;
+    drawSim(player.currentState.sim, player.simulationClock);
+  }
+
+  function drawSim(sim: CourseState['sim'], clock: { epoch: number; cycles: number } | null) {
     const runtime = w.getRuntime();
     if (!sim || !clock) {
       shownView = undefined;
@@ -825,6 +858,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
         case 'ui:draft':
           ghostDraft.value = event.p;
           break;
+        case 'ui:peer':
+          // A live chooses whose pointers to show.
+          if (!live.role.value) peers.value = { ...state.ui.peers };
+          break;
         case 'ui:click':
           showClick();
           break;
@@ -929,7 +966,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
    * show it: it comes from the simulation computed out of sight.
    */
   function onSimOutput(text: string): boolean {
-    if (mode.value === 'recording') {
+    if (mode.value === 'recording' || sharing) {
       // Kept even during a pause: the recorder holds it until the recording resumes.
       recorder?.simOutput(text);
       return false;
@@ -1672,6 +1709,48 @@ export function useArduinoCourse(w: CourseWorkshop) {
     }
   }
 
+  // ------------------------------------------------------------------- Live
+
+  const live = useArduinoLive(w, {
+    mode,
+    recPaused,
+    peers,
+    recorder: () => recorder,
+    attachRecorder: (next) => {
+      recorder = next;
+      sharing = next !== null;
+    },
+    stream: () => mediaStream,
+    capture,
+    startRecording,
+    finishRecording: () => finishRecording(),
+    setPrograms: (programs) => { livePrograms = programs; },
+    showState: state => host.showState(state),
+    showEvent: (event, state) => host.showEvent(event, state),
+    showGestures,
+    drawSim,
+    openView: () => {
+      if (mode.value !== 'edit') closeCourse();
+      workingMontage = clone(w.montage.value);
+      w.stopSimulation();
+      w.clearSerial();
+      w.resetHistory();
+      tracked.value = false;
+      shownView = undefined;
+      shownSimMs = -1;
+      mode.value = 'watch';
+    },
+    closeView: () => {
+      // From a copy or from the live itself, the way out is the same as from a course.
+      if (mode.value === 'edit') mode.value = 'watch';
+      closeCourse();
+    },
+  });
+  /** The montage the visitor had before the live: the one they may share when asked. */
+  const ownMontage = () => (live.stance.value === 'try' ? w.montage.value : live.copy.value ?? workingMontage ?? w.montage.value);
+  /** Someone else's gestures are on screen. */
+  const withOthers = computed(() => mode.value === 'watch' || (live.role.value === 'guest' && live.stance.value !== 'try'));
+
   // ---------------------------------------------------------------- Lifecycle
 
   function onVisibilityChange() {
@@ -1699,6 +1778,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('resize', onResize);
+    live.dispose();
     if (mode.value === 'watch' || mode.value === 'try') closeCourse();
     if (recTimer) clearInterval(recTimer);
     mediaStream?.getTracks().forEach(track => track.stop());
@@ -1812,5 +1892,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
     previewUntil,
     previewReached,
     uploadProgress,
+    // Live
+    live,
+    peers,
+    withOthers,
+    ownMontage,
   };
 }

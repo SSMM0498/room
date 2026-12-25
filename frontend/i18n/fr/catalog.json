@@ -67,10 +67,14 @@
       "free": "Gratuit",
       "premium": "Premium"
     },
+    "live": {
+      "title": "En direct maintenant",
+      "now": "En direct",
+      "viewers": "Personne pour l'instant | 1 personne | {count} personnes"
+    },
     "type": {
       "single": "Cours",
-      "cursus": "Cursus",
-      "live": "Live"
+      "live": "Rediffusion"
     },
     "tabs": {
       "about": "À propos",

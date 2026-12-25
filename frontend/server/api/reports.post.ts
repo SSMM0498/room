@@ -5,6 +5,7 @@ const COLLECTIONS: Record<ReportTarget, string> = {
   montage: 'montages',
   comment: 'comments',
   user: 'users',
+  live: 'lives',
 };
 const MAX_OPEN_REPORTS = 20;
 

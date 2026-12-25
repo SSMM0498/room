@@ -43,7 +43,7 @@ const { list, refresh, markRead } = useNotifications();
 
 /** For those that come from no one in particular. */
 const ICONS: Record<NotificationType, string> = {
-  comment: 'i-ri-chat-3-line', reply: 'i-ri-chat-3-line', course: 'i-ri-slideshow-line', follow: 'i-ri-user-add-line',
+  comment: 'i-ri-chat-3-line', reply: 'i-ri-chat-3-line', course: 'i-ri-slideshow-line', follow: 'i-ri-user-add-line', live: 'i-ri-live-line',
   published: 'i-ri-check-line', refused: 'i-ri-edit-line', removed: 'i-ri-close-line',
   order: 'i-ri-truck-line', review: 'i-ri-eye-line', new_order: 'i-ri-shopping-bag-3-line',
 };

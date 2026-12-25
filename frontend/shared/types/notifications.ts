@@ -5,6 +5,7 @@ export const NOTIFICATION_TYPES = [
   'comment', // someone commented on one of my courses
   'reply', // someone answered my comment
   'course', // an author I follow published something
+  'live', // an author I follow is live
   'follow', // someone follows me
   'published', 'refused', 'removed', // the decision about my publication
   'order', // my order moved on

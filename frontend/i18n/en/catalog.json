@@ -67,10 +67,14 @@
       "free": "Free",
       "premium": "Premium"
     },
+    "live": {
+      "title": "Live now",
+      "now": "Live",
+      "viewers": "Nobody yet | 1 person | {count} people"
+    },
     "type": {
       "single": "Course",
-      "cursus": "Cursus",
-      "live": "Live"
+      "live": "Replay"
     },
     "tabs": {
       "about": "About",

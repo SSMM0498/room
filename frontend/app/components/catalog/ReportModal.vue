@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{ targetType: 'course' | 'montage' | 'comment' | 'user'; targetId: string }>();
+const props = defineProps<{ targetType: 'course' | 'montage' | 'comment' | 'user' | 'live'; targetId: string }>();
 const open = defineModel<boolean>('open', { default: false });
 const { t } = useI18n();
 

@@ -22,6 +22,8 @@ export interface StoredCourse {
   recording: CourseRecording;
   /** The voice, or null for a course recorded without it. */
   audio: Blob | null;
+  /** It was taught live: once published it is labelled as a replay. */
+  live?: boolean;
   /** Set once the course is published: where the server keeps it. */
   remote?: { courseId: string; contentId: string; publishedAt: number };
 }

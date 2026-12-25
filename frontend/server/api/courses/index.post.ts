@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
     level,
     language,
     board: 'uno',
+    type: body.type === 'live' ? 'live' : 'single',
     themes: await checkedThemes(pb, body.themes),
     color: toCourseColor(body.color) ?? '',
     duration: 0,

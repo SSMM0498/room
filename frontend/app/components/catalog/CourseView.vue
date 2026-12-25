@@ -6,8 +6,7 @@
       <CatalogBanner v-if="!embedded" :title="course.title" :themes="course.themes" :color="course.color">
         <template #label>
           <DsTag v-if="course.duration" class="bg-white text-ink" icon="i-ri-time-line">{{ formatDuration(course.duration) }}</DsTag>
-          <DsTag v-if="course.type === 'live'" color="error" variant="solid">{{ $t('catalog.type.live') }}</DsTag>
-          <DsTag v-else-if="course.type === 'cursus'" variant="solid" class="bg-ink" icon="i-ri-stack-line">{{ $t('catalog.type.cursus') }}</DsTag>
+          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
         </template>
         <template #actions><CatalogBookmarkButton :course="course" /></template>
         <template #author>

@@ -37,7 +37,7 @@ export default defineEventHandler(async (event): Promise<{ contents: AdminQueueI
 });
 
 async function reportTargetTitle(pb: Awaited<ReturnType<typeof adminPb>>, type: string, id: string): Promise<string> {
-  const collection = { course: 'courses', montage: 'montages', comment: 'comments', user: 'users' }[type];
+  const collection = { course: 'courses', montage: 'montages', comment: 'comments', user: 'users', live: 'lives' }[type];
   if (!collection) return '';
   try {
     const record = await pb.collection(collection).getOne(id);

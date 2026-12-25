@@ -333,7 +333,7 @@ Dix-huit objets métier, dont onze nouveaux. Chaque objet d'apprentissage relie 
 
 *Diagram: L’apprentissage est entièrement neuf ; le compte et le contenu s’adaptent (modèle de données cible · 18 objets, 11 nouveaux)*
 
-Trois objets disparaissent : l'école, l'espace de travail et le cours live. Le cursus devient le parcours, et les technologies deviennent les thèmes.
+Deux objets disparaissent : l'école et l'espace de travail. Le cours live est gardé (décidé le 25/12/2026). Le cursus devient le parcours, et les technologies deviennent les thèmes.
 
 Le prix d'un cours laisse la place à un accès gratuit ou premium. La note en « j'aime » laisse la place à l'avis.
 
@@ -410,7 +410,7 @@ Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE gén
 | Prix d'un cours | Remplacé | Un cours est gratuit ou premium. Le prix par cours disparaît |
 | Note d'un cours | Remplacé | Avis « utile » ou « pas utile » |
 | Écoles | Retiré | Chaque école devient le profil d'auteur de son propriétaire : nom, description, logo |
-| Cours live | Retiré | Formulaire et type de cours supprimés |
+| Cours live | Fait | Séance suivie en direct dans l'atelier : voix, questions, essai sur une copie, main donnée, montage d'un élève partagé, puis brouillon à publier (25/12/2026) |
 | IDE multi-langage et terminaux | Retiré | Remplacés par l'atelier : éditeur C++ Arduino, blocs, moniteur série |
 | Espaces de travail Kubernetes | Retiré | Remplacés par la simulation dans le navigateur et le service de compilation |
 | Progression | Nouveau | Voir Catalogue, parcours et progression |
@@ -425,12 +425,12 @@ Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE gén
 
 Ces décisions vous reviennent. Les quatre premières conditionnent la phase 1.
 
-- [ ] Voix des cours : vous enregistrez, ou une voix de synthèse lit le scénario ?
+- [x] Voix des cours : enregistrée par l'instructeur, pas de voix de synthèse (décidé le 25/12/2026).
 - [ ] Sujet du premier cours gratuit et du premier parcours premium.
 - [ ] Électricité à la bêta : avertissements simples, comme décrit ici, ou calcul complet des tensions et des courants dès le départ ?
 - [ ] Plaque d'essai : imposée dans tous les cours, ou câblage direct permis pour les premiers pas ?
 - [ ] Cours de programmation déjà publiés : archiver ou supprimer ?
-- [ ] Lecture seule sur téléphone : suffisante à la bêta, ou atelier tactile attendu ?
+- [x] Lecture seule sur téléphone : suffisante, pas d'atelier tactile (décidé le 25/12/2026).
 - [ ] Plafond du tuteur en premium : 200 questions par jour ?
 - [ ] Limite de trois publications par jour dans la Communauté : la bonne mesure ?
 - [ ] Durée de conservation des échanges avec le tuteur IA.

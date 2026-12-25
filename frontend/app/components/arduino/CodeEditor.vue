@@ -59,6 +59,8 @@
 import Editor from '@guolao/vue-monaco-editor';
 import type * as monaco from 'monaco-editor';
 import type { ProblemItem } from '~/types/arduino';
+import type { CoursePeer } from '~/lib/arduino/course/types';
+import { peerColourIndex } from '~/lib/arduino/live/colours';
 
 const props = defineProps<{
   modelValue: string;
@@ -270,12 +272,12 @@ function watchEditorForCourses(ed: monaco.editor.IStandaloneCodeEditor) {
 }
 
 /** Replay: applies one recorded edit where it was made, without moving the view. */
-function applyEdit(offset: number, deleteCount: number, text: string): boolean {
+function applyEdit(offset: number, deleteCount: number, text: string, undoable = false): boolean {
   const model = editorRef.value?.getModel();
   if (!model) return false;
   const start = model.getPositionAt(offset);
   const end = model.getPositionAt(offset + deleteCount);
-  model.applyEdits([{
+  const edits = [{
     range: {
       startLineNumber: start.lineNumber,
       startColumn: start.column,
@@ -284,7 +286,9 @@ function applyEdit(offset: number, deleteCount: number, text: string): boolean {
     },
     text,
     forceMoveMarkers: true,
-  }]);
+  }];
+  if (undoable) model.pushEditOperations(null, edits, () => null);
+  else model.applyEdits(edits);
   return true;
 }
 
@@ -353,7 +357,29 @@ onUnmounted(() => {
   completionDisposable = null;
 });
 
-defineExpose({ jumpToLine, applyEdit, showSelection, setTopLine, getViewState });
+let peerCarets: monaco.editor.IEditorDecorationsCollection | null = null;
+
+/** Live: the carets and selections of the other people, each in their colour. */
+function showPeers(peers: CoursePeer[]) {
+  const ed = editorRef.value;
+  const m = monacoRef.value;
+  const model = ed?.getModel();
+  if (!ed || !m || !model) return;
+  peerCarets ??= ed.createDecorationsCollection();
+  peerCarets.set(peers.flatMap(({ sel, n }) => {
+    if (!sel) return [];
+    const colour = peerColourIndex(n);
+    const from = model.getPositionAt(Math.min(...sel));
+    const to = model.getPositionAt(Math.max(...sel));
+    const caret = model.getPositionAt(sel[1]);
+    return [
+      { range: new m.Range(caret.lineNumber, caret.column, caret.lineNumber, caret.column), options: { beforeContentClassName: `arduino-peer-caret arduino-peer-${colour}`, stickiness: 1 } },
+      ...(sel[0] === sel[1] ? [] : [{ range: new m.Range(from.lineNumber, from.column, to.lineNumber, to.column), options: { className: `arduino-peer-selection arduino-peer-${colour}` } }]),
+    ];
+  }));
+}
+
+defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getViewState });
 </script>
 
 <style>
@@ -366,6 +392,18 @@ defineExpose({ jumpToLine, applyEdit, showSelection, setTopLine, getViewState })
 .arduino-replay-selection {
   background: rgba(124, 58, 237, 0.28);
 }
+/* The carets of the others in a live: same colours as lib/arduino/live/colours.ts. */
+.arduino-peer-0 { --peer: #c2410c; }
+.arduino-peer-1 { --peer: #047857; }
+.arduino-peer-2 { --peer: #be185d; }
+.arduino-peer-3 { --peer: #7e22ce; }
+.arduino-peer-4 { --peer: #a16207; }
+.arduino-peer-5 { --peer: #0e7490; }
+.arduino-peer-caret {
+  border-left: 2px solid var(--peer);
+  margin-left: -1px;
+}
+.arduino-peer-selection { background: color-mix(in srgb, var(--peer) 28%, transparent); }
 /* The viewer's own caret would be a second one. */
 .arduino-editor-replay .monaco-editor .cursors-layer {
   display: none;

@@ -7,7 +7,7 @@
        neither border nor shadow. -->
   <article
     class="board-card group relative w-full transition"
-    :class="{ 'shrink-0 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover overflow-hidden': !expanded, premium: course.access === 'premium', 'is-open': expanded, cursus: course.type === 'cursus', 'is-live': course.type === 'live' }"
+    :class="{ 'shrink-0 rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover overflow-hidden': !expanded, premium: course.access === 'premium', 'is-open': expanded }"
   >
     <!-- Pastel header, shared by both variants. Compact: opens. Open: plays. -->
     <div
@@ -24,8 +24,7 @@
         <DsTag v-if="pillLabel" class="bg-white text-ink" :icon="expanded ? 'i-ri-time-line' : undefined">{{ pillLabel }}</DsTag>
 
         <div class="flex items-center gap-2 ml-auto">
-          <DsTag v-if="!expanded && course.type === 'live'" color="error" variant="solid"><span class="live-dot"></span>{{ $t('catalog.type.live') }}</DsTag>
-          <DsTag v-else-if="!expanded && course.type === 'cursus'" variant="solid" class="bg-ink" icon="i-ri-stack-line">{{ $t('catalog.type.cursus') }}</DsTag>
+          <DsTag v-if="!expanded && course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
           <CatalogBookmarkButton :course="course" />
           <DsButton
             v-if="expanded"
@@ -128,7 +127,6 @@ const pillLabel = computed(() =>
   expanded.value ? (props.course.duration ? formatDuration(props.course.duration) : '') : dateLabel.value);
 
 const subtitle = computed(() => {
-  if (props.course.type === 'cursus') return t('catalog.type.cursus');
   if (props.course.type === 'live') return t('catalog.type.live');
   return t('catalog.meta.students', props.course.stats.learners);
 });
@@ -159,35 +157,6 @@ function onBanner() {
 }
 article.is-open .title { @apply cursor-default no-underline hover:no-underline; }
 
-/* Cursus: a stacked-paper look, hinting at a series. */
-.board-card.cursus:not(.is-open) { @apply mr-2; }
-.board-card.cursus:not(.is-open)::before,
-.board-card.cursus:not(.is-open)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: inherit;
-  box-shadow: var(--shadow-card);
-}
-.board-card.cursus:not(.is-open)::before { transform: translate(6px, 6px); opacity: 0.6; }
-.board-card.cursus:not(.is-open)::after { transform: translate(12px, 12px); opacity: 0.35; }
-
-/* Live: a soft red glow. */
-.board-card.is-live:not(.is-open) { animation: live-glow 1.8s ease-in-out infinite alternate; }
-@keyframes live-glow {
-  from { box-shadow: var(--shadow-card); }
-  to { box-shadow: 0 0 16px 2px rgb(239 68 68 / 0.4); }
-}
-.live-dot {
-  @apply inline-block size-2 rounded-full bg-white;
-  animation: live-pulse 1.2s ease-in-out infinite;
-}
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
 
 /* Open: the card takes the height of the column; its header stays, the rest scrolls. */
 article.is-open { @apply flex flex-col flex-1 min-h-0; }

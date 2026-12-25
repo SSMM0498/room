@@ -1,0 +1,465 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
+import type { PublicUser } from '#shared/types/school';
+import { applyEvent } from '../../app/lib/arduino/course/state';
+import type { CourseEvent, CourseProgram } from '../../app/lib/arduino/course/types';
+import { checkEvents, checkOp, checkStage, checkTouch } from '../../app/lib/arduino/live/check';
+import {
+  type FromServer, HOST_GRACE_MS, type LiveMessage, type LivePerson, type LiveRoomView, type LiveStage,
+  MAX_CONTROL, MAX_MESSAGE_CHARS, MAX_PEOPLE, VOICE_BYTES,
+} from '../../app/lib/arduino/live/protocol';
+
+/**
+ * The room of a live: who is there, and who may do what. It holds the workshop
+ * as the instructor's browser last described it, for those who join, and passes
+ * on what each one sends once it is checked. It knows nothing of the network:
+ * a connection is an object with `send` and `close`.
+ */
+
+export interface LiveConnection {
+  user: PublicUser | null;
+  send: (data: string | Uint8Array) => void;
+  close: () => void;
+}
+
+export interface LiveRoomOptions {
+  id: string;
+  title: string;
+  author: PublicUser;
+  /** The workshop is on: called once, when the instructor's browser has sent it. */
+  onOpen?: () => void;
+  onEnd?: (reason: 'finished' | 'stopped', peak: number) => void;
+  now?: () => number;
+}
+
+type EndReason = Extract<FromServer, { m: 'end' }>['reason'];
+
+const MAX_HOST_BYTES = 4_000_000;
+const MAX_GUEST_BYTES = 1_000_000;
+const MAX_PROGRAMS = 30;
+const MAX_PROGRAM_CHARS = 200_000;
+const KEPT_MESSAGES = 200;
+const SAY_INTERVAL_MS = 1500;
+/** Messages a learner may send in a second: their pointer alone takes twenty. */
+const GUEST_PER_SECOND = 80;
+/** Colours of the pointers. */
+const COLOURS = 6;
+
+interface Member extends LivePerson { connection: LiveConnection | null }
+
+export class LiveRoom {
+  readonly id: string;
+  readonly title: string;
+  readonly author: PublicUser;
+  readonly startedAt: number;
+  ended = false;
+  peak = 0;
+
+  private readonly options: LiveRoomOptions;
+  private readonly now: () => number;
+  private host: LiveConnection | null = null;
+  private stage: LiveStage | null = null;
+  private opened = false;
+  private paused = false;
+  private readonly members = new Map<string, Member>();
+  private readonly visitors = new Set<LiveConnection>();
+  private readonly expelled = new Set<string>();
+  private messages: LiveMessage[] = [];
+  private messageCount = 0;
+  private sharing: string | null = null;
+  private asked: string | null = null;
+  private colours = 0;
+  private grace: ReturnType<typeof setTimeout> | null = null;
+  private roomTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly rates = new WeakMap<LiveConnection, { second: number; count: number; saidAt: number }>();
+
+  constructor(options: LiveRoomOptions) {
+    this.options = options;
+    this.now = options.now ?? Date.now;
+    this.id = options.id;
+    this.title = options.title;
+    this.author = options.author;
+    this.startedAt = this.now();
+    // The instructor's browser has as long to arrive as it has to come back.
+    this.waitForHost();
+  }
+
+  get isOpen(): boolean {
+    return this.opened && !this.ended;
+  }
+
+  get viewers(): number {
+    return this.visitors.size + [...this.members.values()].filter(member => member.connection).length;
+  }
+
+  // ------------------------------------------------------------ Coming and going
+
+  join(connection: LiveConnection, asHost = false): void {
+    if (this.ended) return this.dismiss(connection, 'finished');
+    const user = connection.user;
+    if (asHost && user?.id === this.author.id) {
+      if (this.host) this.dismiss(this.host, 'replaced');
+      this.host = connection;
+      if (this.grace) clearTimeout(this.grace);
+      this.grace = null;
+      this.hello(connection, true);
+      this.roomChanged();
+      return;
+    }
+    if (user && this.expelled.has(user.id)) return this.dismiss(connection, 'expelled');
+    const known = user ? this.members.get(user.id) : undefined;
+    if (!known?.connection && this.viewers >= MAX_PEOPLE) {
+      this.send(connection, { m: 'error', code: 'full' });
+      connection.close();
+      return;
+    }
+    if (!user) {
+      this.visitors.add(connection);
+    } else if (known) {
+      // One browser per account: two would send the same person's changes twice.
+      const before = known.connection;
+      known.connection = connection;
+      known.user = user;
+      if (before) {
+        this.release(known);
+        this.dismiss(before, 'replaced');
+      }
+    } else {
+      this.members.set(user.id, { id: user.id, user, hand: false, control: false, n: 0, connection });
+    }
+    this.peak = Math.max(this.peak, this.viewers);
+    this.hello(connection, false);
+    this.roomChanged();
+  }
+
+  leave(connection: LiveConnection): void {
+    if (connection === this.host) {
+      this.host = null;
+      if (!this.ended) {
+        if (this.sharing || this.asked) this.stopSharing();
+        this.waitForHost();
+      }
+    } else if (!this.visitors.delete(connection)) {
+      const member = connection.user && this.members.get(connection.user.id);
+      if (!member || member.connection !== connection) return;
+      member.connection = null;
+      member.hand = false;
+      this.release(member);
+    }
+    if (!this.ended) this.roomChanged();
+  }
+
+  end(reason: 'finished' | 'stopped'): void {
+    if (this.ended) return;
+    this.ended = true;
+    if (this.grace) clearTimeout(this.grace);
+    if (this.roomTimer) clearTimeout(this.roomTimer);
+    for (const connection of this.everyone()) this.dismiss(connection, reason);
+    this.host = null;
+    this.visitors.clear();
+    this.members.clear();
+    this.options.onEnd?.(reason, this.peak);
+  }
+
+  // ------------------------------------------------------------------- Messages
+
+  receive(connection: LiveConnection, data: string | Uint8Array): void {
+    if (this.ended) return;
+    const isHost = connection === this.host;
+    if (typeof data !== 'string') {
+      if (isHost && !this.paused && data.byteLength === VOICE_BYTES) this.toViewers(data);
+      return;
+    }
+    if (data.length > (isHost ? MAX_HOST_BYTES : MAX_GUEST_BYTES)) return;
+    let message: any;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!message || typeof message !== 'object') return;
+    if (isHost) return this.fromHost(message);
+    const member = connection.user && this.members.get(connection.user.id);
+    // A visitor without an account only watches.
+    if (!member || member.connection !== connection) return;
+    if (!this.withinRate(connection)) return;
+    this.fromMember(member, connection, message);
+  }
+
+  private fromHost(message: any): void {
+    switch (message.m) {
+      case 'open': {
+        const stage = checkStage(message.stage);
+        if (!stage) return;
+        this.stage = stage;
+        this.toViewers({ m: 'open', stage });
+        if (!this.opened) {
+          this.opened = true;
+          this.options.onOpen?.();
+        }
+        this.roomChanged();
+        break;
+      }
+      case 'ev': {
+        if (!this.stage || !checkEvents(message.events)) return;
+        const events = message.events as CourseEvent[];
+        try {
+          for (const event of events) {
+            applyEvent(this.stage.state, event);
+            if (event.a === 'code') this.stage.rev++;
+          }
+        } catch {
+          return;
+        }
+        this.toViewers({ m: 'ev', events, ...(typeof message.ack === 'string' ? { ack: message.ack } : {}) });
+        break;
+      }
+      case 'prog': {
+        const program = checkProgram(message);
+        if (!this.stage || !program) return;
+        const { programs } = this.stage;
+        programs[message.id] = program;
+        // Only the last ones can still be named by an event to come.
+        const ids = Object.keys(programs);
+        if (ids.length > MAX_PROGRAMS) Reflect.deleteProperty(programs, ids[0]!);
+        this.toViewers({ m: 'prog', id: message.id, program });
+        break;
+      }
+      case 'op': {
+        const op = checkOp(message.op);
+        const target = this.sharing && this.members.get(this.sharing);
+        if (op && target) this.send(target.connection, { m: 'op', from: this.author.id, op });
+        break;
+      }
+      case 'say':
+        this.say(this.author, true, message.text);
+        break;
+      case 'unsay':
+        this.messages = this.messages.filter(known => known.id !== message.id);
+        this.toAll({ m: 'unsay', id: String(message.id) });
+        break;
+      case 'control': {
+        const member = this.members.get(message.to);
+        if (!member?.connection) return;
+        if (message.on === true) {
+          if (member.control || this.sharing === member.id) return;
+          if ([...this.members.values()].filter(other => other.control).length >= MAX_CONTROL) {
+            this.send(this.host, { m: 'error', code: 'full' });
+            return;
+          }
+          this.takesPart(member);
+          member.control = true;
+          member.hand = false;
+        } else {
+          member.control = false;
+        }
+        this.roomChanged(true);
+        break;
+      }
+      case 'ask-share': {
+        const member = this.members.get(message.to);
+        if (!member?.connection || this.sharing) return;
+        this.asked = member.id;
+        this.roomChanged(true);
+        break;
+      }
+      case 'share-stop':
+        this.stopSharing();
+        break;
+      case 'expel': {
+        const member = this.members.get(message.to);
+        if (!member) return;
+        this.expelled.add(member.id);
+        this.members.delete(member.id);
+        this.release(member);
+        for (const sent of this.messages.filter(known => known.from.id === member.id)) this.toAll({ m: 'unsay', id: sent.id });
+        this.messages = this.messages.filter(known => known.from.id !== member.id);
+        if (member.connection) this.dismiss(member.connection, 'expelled');
+        this.roomChanged(true);
+        break;
+      }
+      case 'pause':
+        this.paused = message.on === true;
+        this.roomChanged(true);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private fromMember(member: Member, connection: LiveConnection, message: any): void {
+    const sharing = this.sharing === member.id;
+    switch (message.m) {
+      case 'op': {
+        const op = checkOp(message.op);
+        // While a learner's montage is shown, the instructor's waits: nobody changes it.
+        if (op && member.control && !this.sharing) this.send(this.host, { m: 'op', from: member.id, op });
+        break;
+      }
+      case 'touch': {
+        const touch = checkTouch(message.touch);
+        if (touch && (member.control || sharing)) this.send(this.host, { m: 'touch', from: member.id, name: member.user.username, n: member.n, touch });
+        break;
+      }
+      case 'ev':
+        if (sharing && checkEvents(message.events)) {
+          this.send(this.host, { m: 'share-ev', events: message.events, ...(typeof message.ack === 'string' ? { ack: message.ack } : {}) });
+        }
+        break;
+      case 'prog': {
+        const program = checkProgram(message);
+        if (sharing && program) this.send(this.host, { m: 'share-prog', id: message.id, program });
+        break;
+      }
+      case 'share': {
+        const stage = checkStage(message.stage);
+        if (!stage || !this.host || (this.asked !== member.id && !sharing)) return;
+        this.asked = null;
+        this.sharing = member.id;
+        member.control = false;
+        member.hand = false;
+        this.takesPart(member);
+        this.send(this.host, { m: 'share', from: member.id, stage });
+        this.roomChanged(true);
+        break;
+      }
+      case 'share-no':
+        if (this.asked !== member.id) return;
+        this.asked = null;
+        this.roomChanged(true);
+        break;
+      case 'share-stop':
+        if (sharing) this.stopSharing();
+        break;
+      case 'say': {
+        const rate = this.rates.get(connection)!;
+        if (this.now() - rate.saidAt < SAY_INTERVAL_MS) return this.send(connection, { m: 'error', code: 'too-fast' });
+        if (this.say(member.user, false, message.text)) rate.saidAt = this.now();
+        break;
+      }
+      case 'hand':
+        member.hand = message.up === true && !member.control;
+        this.roomChanged(true);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------- Internal
+
+  private takesPart(member: Member): void {
+    if (member.n === 0) member.n = 1 + (this.colours++ % COLOURS);
+  }
+
+  /** They no longer take part: gone, expelled, or here from another browser. */
+  private release(member: Member): void {
+    member.control = false;
+    if (this.sharing === member.id || this.asked === member.id) this.stopSharing();
+  }
+
+  private stopSharing(): void {
+    if (!this.sharing && !this.asked) return;
+    this.sharing = null;
+    this.asked = null;
+    this.roomChanged(true);
+  }
+
+  private waitForHost(): void {
+    if (this.grace) clearTimeout(this.grace);
+    this.grace = setTimeout(() => this.end('finished'), HOST_GRACE_MS);
+    // It must not keep the server from stopping.
+    (this.grace as { unref?: () => void }).unref?.();
+  }
+
+  private say(from: PublicUser, host: boolean, text: unknown): boolean {
+    const clean = typeof text === 'string' ? text.trim().slice(0, MAX_MESSAGE_CHARS) : '';
+    if (!clean) return false;
+    const message: LiveMessage = { id: String(++this.messageCount), from, host, text: clean, at: this.now() };
+    this.messages.push(message);
+    if (this.messages.length > KEPT_MESSAGES) this.messages.shift();
+    this.toAll({ m: 'say', message });
+    return true;
+  }
+
+  private withinRate(connection: LiveConnection): boolean {
+    const second = Math.floor(this.now() / 1000);
+    const rate = this.rates.get(connection) ?? { second, count: 0, saidAt: -Infinity };
+    if (rate.second !== second) {
+      rate.second = second;
+      rate.count = 0;
+    }
+    rate.count++;
+    this.rates.set(connection, rate);
+    if (rate.count <= GUEST_PER_SECOND) return true;
+    // A step that never gets its answer would block this learner: start their connection again.
+    if (rate.count === GUEST_PER_SECOND + 1) connection.close();
+    return false;
+  }
+
+  view(): LiveRoomView {
+    return {
+      people: [...this.members.values()].filter(member => member.connection).map(({ connection: _connection, ...person }) => person),
+      viewers: this.viewers,
+      sharing: this.sharing,
+      asked: this.asked,
+      paused: this.paused,
+      hostAway: this.host === null,
+    };
+  }
+
+  /** Tells everyone, at most twice a second for comings and goings, at once for the rest. */
+  private roomChanged(now = false): void {
+    if (this.ended) return;
+    if (now) {
+      if (this.roomTimer) clearTimeout(this.roomTimer);
+      this.roomTimer = null;
+      this.toAll({ m: 'room', room: this.view() });
+      return;
+    }
+    this.roomTimer ??= setTimeout(() => {
+      this.roomTimer = null;
+      this.toAll({ m: 'room', room: this.view() });
+    }, 500);
+  }
+
+  private hello(connection: LiveConnection, host: boolean): void {
+    this.send(connection, {
+      m: 'hello', you: connection.user?.id ?? null, host, title: this.title, author: this.author,
+      messages: this.messages, room: this.view(), stage: host ? null : this.stage,
+    });
+  }
+
+  private dismiss(connection: LiveConnection, reason: EndReason): void {
+    this.send(connection, { m: 'end', reason });
+    connection.close();
+  }
+
+  private send(connection: LiveConnection | null | undefined, message: FromServer): void {
+    connection?.send(JSON.stringify(message));
+  }
+
+  private viewerConnections(): LiveConnection[] {
+    return [...this.visitors, ...[...this.members.values()].flatMap(member => member.connection ?? [])];
+  }
+
+  private everyone(): LiveConnection[] {
+    return this.host ? [this.host, ...this.viewerConnections()] : this.viewerConnections();
+  }
+
+  private toViewers(message: FromServer | Uint8Array): void {
+    const data = message instanceof Uint8Array ? message : JSON.stringify(message);
+    for (const connection of this.viewerConnections()) connection.send(data);
+  }
+
+  private toAll(message: FromServer): void {
+    const data = JSON.stringify(message);
+    for (const connection of this.everyone()) connection.send(data);
+  }
+}
+
+function checkProgram(message: any): CourseProgram | null {
+  const { id, program } = message;
+  if (typeof id !== 'string' || !/^\w{1,20}$/.test(id) || !program || typeof program.hex !== 'string' || program.hex.length > MAX_PROGRAM_CHARS) return null;
+  const memory = (value: any) => ({ used: Number(value?.used) || 0, max: Number(value?.max) || 0 });
+  return { hex: program.hex, flash: memory(program.flash), ram: memory(program.ram) };
+}

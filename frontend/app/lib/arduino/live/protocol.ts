@@ -1,0 +1,97 @@
+import type { PublicUser } from '#shared/types/school';
+import type { CourseEvent, CoursePointer, CourseProgram, CourseState } from '../course/types';
+import type { MontageStep } from './merge';
+
+/**
+ * What the browsers and the server say to each other during a live
+ * (`/api/live/<id>/socket`). Every message is JSON, except the instructor's
+ * voice, sent as binary (voice.ts).
+ */
+
+/** Something done to someone else's workshop. Its owner applies it. */
+export type LiveOp =
+  | { k: 'step'; step: MontageStep }
+  | { k: 'run' } | { k: 'stop' } | { k: 'resume' } | { k: 'reset' } | { k: 'serial-clear' }
+  | { k: 'press'; id: string; down: boolean }
+  | { k: 'sensor'; id: string; patch: Record<string, number> }
+  | { k: 'serial'; text: string };
+
+/** The pointer and the selection in the program of someone who takes part. */
+export interface LiveTouch { pointer: CoursePointer | null; sel: [number, number] | null }
+
+export interface LiveStage { state: CourseState; programs: Record<string, CourseProgram>; rev: number }
+
+export interface LivePerson {
+  id: string;
+  user: PublicUser;
+  /** They asked for the floor. */
+  hand: boolean;
+  /** They may change the instructor's montage. */
+  control: boolean;
+  /** The colour of their pointer, from 1; 0 until they take part. */
+  n: number;
+}
+
+export interface LiveMessage { id: string; from: PublicUser; host: boolean; text: string; at: number }
+
+/** The room as everyone sees it. */
+export interface LiveRoomView {
+  /** Signed-in learners. Visitors are only counted. */
+  people: LivePerson[];
+  viewers: number;
+  /** The learner whose montage is shown, and the one who was asked for theirs. */
+  sharing: string | null;
+  asked: string | null;
+  paused: boolean;
+  /** The instructor's connection was lost: the room waits for them. */
+  hostAway: boolean;
+}
+
+export type ToServer =
+  /** Instructor: the workshop as it is, when the live starts or after a lost connection. */
+  | { m: 'open'; stage: LiveStage }
+  /** Owner of a montage: what happened; `ack` says whose step it comes from. */
+  | { m: 'ev'; events: CourseEvent[]; ack?: string }
+  | { m: 'prog'; id: string; program: CourseProgram }
+  /** A learner's montage, once they agreed to share it. */
+  | { m: 'share'; stage: LiveStage }
+  | { m: 'share-no' }
+  | { m: 'op'; op: LiveOp }
+  | { m: 'touch'; touch: LiveTouch }
+  | { m: 'say'; text: string }
+  | { m: 'hand'; up: boolean }
+  /** Instructor only. */
+  | { m: 'control'; to: string; on: boolean }
+  | { m: 'ask-share'; to: string }
+  | { m: 'share-stop' }
+  | { m: 'unsay'; id: string }
+  | { m: 'expel'; to: string }
+  | { m: 'pause'; on: boolean };
+
+export type FromServer =
+  | { m: 'hello'; you: string | null; host: boolean; title: string; author: PublicUser; messages: LiveMessage[]; room: LiveRoomView; stage: LiveStage | null }
+  | { m: 'open'; stage: LiveStage }
+  | { m: 'ev'; events: CourseEvent[]; ack?: string }
+  | { m: 'prog'; id: string; program: CourseProgram }
+  | { m: 'room'; room: LiveRoomView }
+  | { m: 'say'; message: LiveMessage }
+  | { m: 'unsay'; id: string }
+  | { m: 'op'; from: string; op: LiveOp }
+  | { m: 'touch'; from: string; name: string; n: number; touch: LiveTouch }
+  /** To the instructor: the montage a learner shares, then what happens to it. */
+  | { m: 'share'; from: string; stage: LiveStage }
+  | { m: 'share-ev'; events: CourseEvent[]; ack?: string }
+  | { m: 'share-prog'; id: string; program: CourseProgram }
+  | { m: 'error'; code: 'too-fast' | 'full' | 'refused' }
+  | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' };
+
+/** How many learners may have control at once, and people in a room. */
+export const MAX_CONTROL = 3;
+export const MAX_PEOPLE = 200;
+export const MAX_MESSAGE_CHARS = 500;
+/** The instructor may come back this long after losing the connection; the live then ends. */
+export const HOST_GRACE_MS = 60_000;
+/** Samples in a packet of the voice. */
+export const VOICE_PACKET = 640;
+/** Bytes in a packet: first sample (2), step (1), always zero (1), then two samples a byte. */
+export const VOICE_BYTES = 4 + VOICE_PACKET / 2;

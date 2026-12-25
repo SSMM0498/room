@@ -230,12 +230,14 @@
       "resolve": "Mark as handled",
       "dismiss": "Dismiss",
       "target": {
+        "live": "Live",
         "course": "Course",
         "montage": "Montage",
         "comment": "Comment",
         "user": "Account"
       },
       "remove": {
+        "live": "Stop the live",
         "course": "Remove the course",
         "montage": "Remove the montage",
         "comment": "Hide the comment",

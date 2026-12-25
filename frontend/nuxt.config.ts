@@ -87,6 +87,8 @@ export default defineNuxtConfig({
       },
     }
   },
+  // The WebSocket of the lives (server/api/live/[id]/socket.ts).
+  nitro: { experimental: { websocket: true } },
   devServer: {
     host: '0.0.0.0',
     port: Number(process.env.NUXT_PORT) || 5555,

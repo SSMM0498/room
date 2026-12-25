@@ -105,6 +105,7 @@
       "comment": "{who} a commenté {title}",
       "reply": "{who} vous a répondu sur {title}",
       "course": "{who} a publié {title}",
+      "live": "{who} est en direct : {title}",
       "follow": "{who} vous suit",
       "published": "{title} est en ligne",
       "refused": "{title} vous a été renvoyé : voyez pourquoi",

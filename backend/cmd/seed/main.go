@@ -41,7 +41,7 @@ type sampleCourse struct {
 }
 
 var sampleCourses = []sampleCourse{
-	{"blink-an-led", "Blink an LED", "The classic first step: make an LED turn on and off on pin 13, and learn the setup/loop rhythm of every sketch.", "alice", "led-display", "course", "cursus", "free", "beginner", 5, true, "2026-12-20"},
+	{"blink-an-led", "Blink an LED", "The classic first step: make an LED turn on and off on pin 13, and learn the setup/loop rhythm of every sketch.", "alice", "led-display", "course", "single", "free", "beginner", 5, true, "2026-12-20"},
 	{"fade-an-rgb-led", "Fade an RGB LED", "Mix red, green and blue with analogWrite to cross-fade a common-cathode RGB LED through the whole colour wheel.", "alice", "led-display", "course", "single", "free", "beginner", 7, false, "2026-12-18"},
 	{"play-tones-on-a-buzzer", "Play tones on a buzzer", "Turn a passive buzzer into a tiny instrument: play notes, a scale, and a short melody with tone().", "alice", "sound", "tutorial", "live", "free", "beginner", 4, false, "2026-12-12"},
 	{"read-a-temperature-sensor", "Read a temperature sensor", "Wire a TMP36 to an analog pin, convert the reading to degrees, and print it to the serial monitor.", "noah", "sensors", "course", "single", "free", "intermediate", 10, true, "2026-12-19"},
@@ -49,7 +49,7 @@ var sampleCourses = []sampleCourse{
 	{"hello-world-i2c-lcd", "Hello world on an I2C LCD", "Hook up a 16x2 LCD over just two wires and print your first characters with the LiquidCrystal_I2C library.", "noah", "lcd-oled", "course", "single", "free", "beginner", 5, true, "2026-12-16"},
 	{"drive-a-servo-motor", "Drive a servo motor", "Sweep a hobby servo from 0 to 180 degrees with the Servo library and a single control pin.", "sofia", "motors", "course", "single", "free", "beginner", 6, false, "2026-12-17"},
 	{"spin-dc-motor-l293d", "Spin a DC motor with an L293D", "Use an H-bridge to run a DC motor both ways and control its speed with PWM, safely isolated from the board.", "sofia", "motors", "tutorial", "live", "premium", "advanced", 8, false, "2026-12-10"},
-	{"robot-car-obstacle-avoidance", "Robot car obstacle avoidance", "Combine motors and an ultrasonic sensor to build a little car that drives forward and steers around walls.", "sofia", "robotics", "course", "cursus", "premium", "advanced", 15, true, "2026-12-21"},
+	{"robot-car-obstacle-avoidance", "Robot car obstacle avoidance", "Combine motors and an ultrasonic sensor to build a little car that drives forward and steers around walls.", "sofia", "robotics", "course", "single", "premium", "advanced", 15, true, "2026-12-21"},
 }
 
 var sampleComments = []struct{ author, course, content string }{

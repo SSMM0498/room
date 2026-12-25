@@ -61,6 +61,18 @@ export type CourseDraft =
   | { kind: 'wire'; color: string; pts: [number, number][] }
   | { kind: 'part'; type: ArduinoPartType; x: number; y: number };
 
+/**
+ * Someone who takes part in a live besides its instructor: a learner who was given
+ * control, or who shares their montage. `n` picks their colour.
+ */
+export interface CoursePeer {
+  name: string;
+  n: number;
+  pointer: CoursePointer | null;
+  /** Their selection in the program. */
+  sel?: [number, number] | null;
+}
+
 export interface CourseUiState {
   tab: 'problems' | 'serial';
   /** Selected components and wires. */
@@ -75,6 +87,8 @@ export interface CourseUiState {
   sel: [number, number] | null;
   /** First visible line of the program. */
   top: number;
+  /** In a live, and in its replay: the other people taking part, by id. */
+  peers?: Record<string, CoursePeer>;
 }
 
 /** What the simulation shows at one instant. Numbers are rounded: this is a picture, not a measure. */
@@ -165,6 +179,8 @@ export type CourseEvent =
   | { t: number; a: 'ui:click' }
   /** The name of what the instructor just did, when its result does not tell. Shown, and kept nowhere. */
   | { t: number; a: 'ui:intent'; p: { k: CourseIntent } }
+  /** In a live: someone else's pointer or caret moved; null when they stop taking part. */
+  | { t: number; a: 'ui:peer'; p: { id: string; peer: CoursePeer | null } }
   | { t: number; a: 'ui:serial-clear' }
   /** Null empties the list of problems, as when a chapter recorded again meets the next one. */
   | { t: number; a: 'compile'; p: CourseCompileState | null }

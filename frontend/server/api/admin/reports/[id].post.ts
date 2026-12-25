@@ -26,6 +26,10 @@ export default defineEventHandler(async (event) => {
       else if (report.target_type === 'user') {
         if (report.target_id === admin.id) throw createError({ statusCode: 403, statusMessage: 'You cannot suspend yourself' });
         await pb.collection('users').update(report.target_id, { suspended: true });
+        stopLiveOf(report.target_id);
+      } else if (report.target_type === 'live') {
+        // Over already: its replay, if there is one, is a course and is reported as such.
+        getLive(report.target_id)?.end('stopped');
       }
       removed = true;
     } catch (error) {

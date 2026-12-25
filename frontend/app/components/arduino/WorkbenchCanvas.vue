@@ -417,6 +417,18 @@
           <arduino-ghost-click v-if="ghostClick" :click="ghostClick" />
           <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" fill="#155dfc" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
         </g>
+        <!-- Live: the pointers of those who take part, each in their colour -->
+        <g
+          v-for="peer in peersHere"
+          :key="peer.id"
+          :transform="`translate(${peer.pointer!.x}, ${peer.pointer!.y}) scale(${1 / zoom})`"
+          pointer-events="none"
+          class="arduino-ghost-pointer"
+          data-testid="peer-pointer"
+        >
+          <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.6 L13.2 11.4 Z" :fill="peerColour(peer.n)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+          <arduino-pointer-name :name="peer.name" :colour="peerColour(peer.n)" />
+        </g>
       </g>
     </svg>
 
@@ -792,7 +804,8 @@ import {
   GRID_PX,
   WIRE_PALETTE,
 } from '~/lib/arduino/parts';
-import type { CourseDraft } from '~/lib/arduino/course/types';
+import type { CourseDraft, CoursePeer } from '~/lib/arduino/course/types';
+import { peerColour } from '~/lib/arduino/live/colours';
 import {
   buildCircuitTopology,
   getPartPinPlacementPreview,
@@ -820,6 +833,8 @@ const props = defineProps<{
   ghostPointer?: { x: number; y: number } | null;
   /** Replay of a course: changes at each click of the instructor's, 0 for none. */
   ghostClick?: number;
+  /** Live and its replay: the other people taking part, by id. */
+  peers?: Record<string, CoursePeer>;
   /** Replay of a course: what the instructor is placing. */
   ghostDraft?: CourseDraft | null;
   /** Replay of a course: the push buttons shown held down. */
@@ -857,6 +872,7 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+const peersHere = computed(() => Object.entries(props.peers ?? {}).map(([id, peer]) => ({ id, ...peer })).filter(peer => peer.pointer && !peer.pointer.on));
 const svgRef = ref<SVGSVGElement | null>(null);
 const zoom = ref(1);
 const pan = ref({ x: 180, y: 490 });

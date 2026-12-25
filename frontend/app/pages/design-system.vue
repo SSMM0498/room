@@ -230,7 +230,7 @@ function make(over: Partial<CourseCard>): CourseCard {
 const samples: CourseCard[] = [
   make({ title: 'Blink an LED', themes: [theme('leds', 'LEDs & displays')], level: 'beginner', access: 'free', duration: 900000 }),
   make({ title: 'Read a temperature sensor', themes: [theme('sensors', 'Sensors')], level: 'intermediate', access: 'premium', duration: 1320000, published_at: '2023-02-04' }),
-  make({ title: 'Robot car obstacle avoidance', themes: [theme('robotics', 'Robotics')], level: 'advanced', access: 'premium', type: 'cursus', duration: 2400000, published_at: '2023-01-29' }),
+  make({ title: 'Robot car obstacle avoidance', themes: [theme('robotics', 'Robotics')], level: 'advanced', access: 'premium', duration: 2400000, published_at: '2023-01-29' }),
 ];
 </script>
 

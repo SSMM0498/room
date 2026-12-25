@@ -71,6 +71,14 @@
             {{ uiLocale === 'fr' ? 'Chapitre' : 'Chapter' }}
             <span v-if="course.recChapters.length > 0" class="opacity-60">({{ course.recChapters.length }})</span>
           </DsButton>
+          <template v-if="course.live.role === 'host'">
+            <span class="px-1.5 rounded bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ uiLocale === 'fr' ? 'EN DIRECT' : 'LIVE' }}</span>
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-users" data-testid="live-panel-toggle" @click="showLivePanel = !showLivePanel">
+              {{ course.live.connected ? (course.live.room?.viewers ?? 0) : '…' }}
+              <span v-if="raisedHands > 0" class="px-1 rounded-full bg-amber-500 text-white">{{ raisedHands }}</span>
+            </DsButton>
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-link" :title="uiLocale === 'fr' ? 'Copier le lien du live' : 'Copy the link of the live'" @click="copyLiveLink" />
+          </template>
           <DsButton size="xs" color="error" variant="solid" icon="i-heroicons-stop" data-testid="course-rec-finish" @click="course.finishRecording()">
             {{ uiLocale === 'fr' ? 'Terminer' : 'Finish' }}
           </DsButton>
@@ -165,7 +173,7 @@
           variant="soft"
           icon="i-heroicons-stop"
           :disabled="course.recPaused"
-          @click="stopSimulation"
+          @click="askStop"
         >
           {{ uiLocale === 'fr' ? 'Arrêter' : 'Stop' }}
         </DsButton>
@@ -183,7 +191,9 @@
       </div>
       <div v-else class="max-lg:hidden text-xs text-gray-500 flex items-center gap-1.5">
         <Icon name="i-heroicons-eye" class="size-4" />
-        {{ uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control' }}
+        {{ course.live.role
+          ? (uiLocale === 'fr' ? 'Vous suivez l’instructeur en direct' : 'You are following the instructor live')
+          : (uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control') }}
       </div>
 
       <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
@@ -238,15 +248,19 @@
       @dragover.passive="reportPointer"
       @pointerleave="course.onPointer(null)"
     >
-      <arduino-ghost-pointer v-if="course.mode === 'watch'" :pointer="course.ghostPointer" :click="course.ghostClick" :container="workspaceRef" />
+      <arduino-ghost-pointer v-if="course.withOthers" :still="course.mode !== 'watch'" :pointer="course.ghostPointer" :click="course.ghostClick" :container="workspaceRef" />
+      <arduino-ghost-pointer
+        v-for="(peer, id) in course.peers" :key="id" still :pointer="peer.pointer" :click="0" :container="workspaceRef" :name="peer.name" :colour="peerColour(peer.n)"
+      />
       <arduino-intent-badge v-if="course.mode === 'watch'" :intent="course.ghostIntent" :locale="uiLocale" />
       <!-- A course is replayed: the workshop shows it and cannot be changed. A click is play / pause. -->
       <div
         v-if="course.mode === 'watch'"
-        class="absolute inset-0 z-30 cursor-pointer"
+        class="absolute inset-0 z-30"
+        :class="{ 'cursor-pointer': !course.live.role }"
         data-testid="course-watch-shield"
-        :title="uiLocale === 'fr' ? 'Cliquez pour lire ou mettre en pause' : 'Click to play or pause'"
-        @click="course.togglePlay()"
+        :title="course.live.role ? undefined : uiLocale === 'fr' ? 'Cliquez pour lire ou mettre en pause' : 'Click to play or pause'"
+        @click="course.live.role ? course.live.unblockSound() : course.togglePlay()"
       />
       <!-- The recording is paused: nothing may change until it goes on. -->
       <div
@@ -361,10 +375,11 @@
           :pin-overload="simSnap.pinOverload"
           :problems="allProblems"
           :locale="uiLocale"
-          :ghost-pointer="course.mode === 'watch' && !course.ghostPointer?.on ? course.ghostPointer : null"
+          :peers="course.peers"
+          :ghost-pointer="course.withOthers && !course.ghostPointer?.on ? course.ghostPointer : null"
           :ghost-click="course.ghostClick"
-          :ghost-draft="course.mode === 'watch' ? course.ghostDraft : null"
-          :pressed-parts="course.mode === 'watch' ? course.pressedParts : null"
+          :ghost-draft="course.withOthers ? course.ghostDraft : null"
+          :pressed-parts="course.withOthers || course.live.remote ? course.pressedParts : null"
           :bare="smallScreen"
           @view-change="course.onViewChange"
           @pointer-world="course.onPointer"
@@ -458,6 +473,24 @@
         <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
       </aside>
 
+      <!-- A live: the questions and who is there -->
+      <arduino-live-panel
+        v-if="course.live.role && showLivePanel"
+        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 border-l border-gray-200 dark:border-gray-800"
+        :messages="course.live.messages"
+        :room="course.live.room"
+        :is-host="course.live.role === 'host'"
+        :signed-in="course.live.me !== null"
+        :locale="uiLocale"
+        @close="showLivePanel = false"
+        @say="course.live.say"
+        @unsay="course.live.unsay"
+        @control="course.live.giveControl"
+        @ask-share="course.live.askShare"
+        @stop-share="course.live.stopShare()"
+        @expel="course.live.expel"
+      />
+
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
       <section class="max-lg:flex-1 lg:w-[460px] xl:w-[520px] min-w-0 lg:shrink-0 max-lg:portrait:border-t border-l max-lg:portrait:border-l-0 border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
@@ -544,8 +577,54 @@
     </div>
 
     <!-- Course player: timeline, chapters, attempts, taking control -->
+    <arduino-live-bar
+      v-if="course.live.role === 'guest'"
+      :title="course.live.title"
+      :author="course.live.author?.username ?? ''"
+      :stance="course.live.stance"
+      :hand="course.live.room?.people.find(person => person.id === course.live.me)?.hand ?? false"
+      :connected="course.live.connected"
+      :paused="course.live.room?.paused ?? false"
+      :host-away="course.live.room?.hostAway ?? false"
+      :sharing="course.live.room?.people.find(person => person.id === course.live.room?.sharing)?.user.username ?? ''"
+      :sound-blocked="course.live.soundBlocked"
+      :signed-in="course.live.me !== null"
+      :watch-only="smallScreen"
+      :has-copy="course.live.copy !== null"
+      :can-end="canEndLive"
+      :locale="uiLocale"
+      @sound="course.live.unblockSound()"
+      @try="course.live.tryAlone"
+      @back="course.live.backToLive()"
+      @keep="keepMontageCopy(montage, 0)"
+      @stop-sharing="course.live.stopSharing()"
+      @hand="course.live.raiseHand"
+      @panel="showLivePanel = !showLivePanel"
+      @leave="leaveLive"
+      @report="reportingLive = true"
+      @end="endLive"
+    />
+    <CatalogReportModal v-if="course.live.liveId" v-model:open="reportingLive" target-type="live" :target-id="course.live.liveId" />
+
+    <!-- The instructor asks to show this learner's montage -->
+    <DsModal :open="askedToShare" :dismissible="false" :title="uiLocale === 'fr' ? 'Partager votre montage ?' : 'Share your circuit?'">
+      <template #body>
+        <div class="space-y-4 text-sm">
+          <p>
+            {{ uiLocale === 'fr'
+              ? 'L’instructeur aimerait montrer votre montage à tous et pouvoir le modifier avec vous. Votre nom et votre pointeur seront visibles, dans le live et dans sa rediffusion.'
+              : 'The instructor would like to show your circuit to everyone and change it with you. Your name and pointer will be visible, in the live and in its replay.' }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <DsButton variant="ghost" color="neutral" data-testid="live-share-no" @click="course.live.refuseShare()">{{ uiLocale === 'fr' ? 'Non merci' : 'No thanks' }}</DsButton>
+            <DsButton data-testid="live-share-yes" @click="course.live.acceptShare(course.ownMontage())">{{ uiLocale === 'fr' ? 'Partager' : 'Share' }}</DsButton>
+          </div>
+        </div>
+      </template>
+    </DsModal>
+
     <arduino-course-player-bar
-      v-if="inCourse"
+      v-if="inCourse && !course.live.role"
       :title="course.courseTitle"
       :time="course.time"
       :duration="course.duration"
@@ -624,6 +703,22 @@
               </DsButton>
             </div>
           </div>
+
+          <form v-if="canCreate" class="space-y-2" @submit.prevent="beginLive">
+            <h4 class="font-semibold">{{ uiLocale === 'fr' ? 'Enseigner en direct' : 'Teach live' }}</h4>
+            <p class="text-gray-500">
+              {{ uiLocale === 'fr'
+                ? 'Votre atelier et votre voix sont diffusés à tous ceux qui ouvrent le live. À la fin, vous pourrez le publier comme un cours.'
+                : 'Your workshop and your voice are broadcast to everyone who opens the live. At the end you can publish it as a course.' }}
+            </p>
+            <div class="flex items-center gap-2">
+              <DsInput v-model="liveTitle" size="xs" class="flex-1 min-w-0" :maxlength="80" :placeholder="uiLocale === 'fr' ? 'Titre du live' : 'Title of the live'" data-testid="live-title" />
+              <DsButton type="submit" size="xs" color="error" icon="i-heroicons-signal" :disabled="!liveTitle.trim()" data-testid="live-start">
+                {{ uiLocale === 'fr' ? 'Passer en direct' : 'Go live' }}
+              </DsButton>
+            </div>
+            <DsCheckbox v-model="liveVoice" :label="uiLocale === 'fr' ? 'Avec ma voix' : 'With my voice'" data-testid="live-voice" />
+          </form>
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
@@ -977,6 +1072,8 @@ import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
 import { loadBlocks } from '~/lib/arduino/load-blocks';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
+import { applyCircuitPatch } from '~/lib/arduino/course/state';
+import { peerColour } from '~/lib/arduino/live/colours';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
 
 definePageMeta({
@@ -1149,6 +1246,26 @@ const course = reactive(useArduinoCourse({
     undoStack.value = [];
     redoStack.value = [];
   },
+  patchHistory: (patch) => {
+    // The snapshots are shaped like a montage as far as a patch is concerned.
+    for (const snapshot of [...undoStack.value, ...redoStack.value]) applyCircuitPatch(snapshot as unknown as ArduinoMontage, patch);
+  },
+  reserveIds: (from) => {
+    nextPartNum.value = Math.max(nextPartNum.value, from);
+    nextWireNum.value = Math.max(nextWireNum.value, from);
+  },
+  act: (op) => {
+    switch (op.k) {
+      case 'run': void handleLaunchOrRestart(); break;
+      case 'stop': stopSimulation(); break;
+      case 'resume': resumeSimulation(); break;
+      case 'reset': onUnoReset(); break;
+      case 'serial-clear': onClearSerial(); break;
+      case 'press': onSimButtonState(op.id, op.down); break;
+      case 'sensor': onSimSensorChange(op.id, op.patch); break;
+      case 'serial': onSendSerial(op.text); break;
+    }
+  },
   editor: () => editorRef.value,
   workbench: () => workbenchRef.value,
   notify: (title, description, color = 'success') => toast.add({ title, description, color }),
@@ -1166,6 +1283,51 @@ const activeCheckpointState = computed(() =>
 
 const showCourses = ref(false);
 const showComments = ref(false);
+
+// Lives: teaching one, following one (see useArduinoLive).
+const showLivePanel = ref(false);
+const liveTitle = ref('');
+const liveVoice = ref(true);
+const canEndLive = ref(false);
+const reportingLive = ref(false);
+const raisedHands = computed(() => course.live.room?.people.filter(person => person.hand).length ?? 0);
+const askedToShare = computed(() => course.live.role === 'guest' && !smallScreen.value && course.live.me !== null && course.live.room?.asked === course.live.me);
+
+async function beginLive() {
+  if (!liveTitle.value.trim()) return;
+  showCourses.value = false;
+  showLivePanel.value = true;
+  await course.live.start(liveTitle.value.trim(), liveVoice.value);
+}
+
+async function openLive(id: string) {
+  try {
+    const live = await $fetch<{ canEnd: boolean }>(`/api/live/${encodeURIComponent(id)}`);
+    canEndLive.value = live.canEnd;
+    course.live.join(id);
+  } catch {
+    toast.add({
+      title: uiLocale.value === 'fr' ? 'Ce live est terminé' : 'This live is over',
+      description: uiLocale.value === 'fr' ? 'S’il est publié, sa rediffusion est dans le catalogue.' : 'If it is published, its replay is in the catalog.',
+      color: 'warning',
+    });
+  }
+}
+
+function leaveLive() {
+  course.live.leave();
+  if (smallScreen.value) void navigateTo(localePath('/catalog'));
+}
+
+async function endLive() {
+  await $fetch(`/api/live/${course.live.liveId}/end`, { method: 'POST' }).catch(() => { /* over already */ });
+}
+
+async function copyLiveLink() {
+  const link = new URL(localePath({ path: '/arduino', query: { live: course.live.liveId } }), window.location.origin).href;
+  const copied = await navigator.clipboard.writeText(link).then(() => true, () => false);
+  toast.add({ title: copied ? (uiLocale.value === 'fr' ? 'Lien copié' : 'Link copied') : link, color: 'success' });
+}
 /** A course linked in the address is being loaded. */
 const openingCourse = ref(false);
 const workspaceRef = ref<HTMLElement | null>(null);
@@ -1173,7 +1335,7 @@ const workspaceRef = ref<HTMLElement | null>(null);
 const trail = computed(() => {
   if (course.mode === 'recording') return [];
   const workshop = { label: uiLocale.value === 'fr' ? 'atelier' : 'workshop' };
-  return course.mode === 'edit' ? [workshop] : [workshop, { label: course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course') }];
+  return course.mode === 'edit' ? [workshop] : [workshop, { label: course.live.title || course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course') }];
 });
 /** The pointer outside the workbench, for the recording: on which element, and where in it. */
 function reportPointer(ev: PointerEvent | DragEvent) {
@@ -1185,7 +1347,7 @@ function reportPress(ev: PointerEvent) {
   if (point) course.onClick(point);
 }
 function pointIn(ev: PointerEvent | DragEvent) {
-  if (course.mode !== 'recording') return null;
+  if (course.mode !== 'recording' && !course.live.role) return null;
   const target = (ev.target as Element | null)?.closest<HTMLElement>('[data-pointer]');
   if (!target) return null;
   const box = target.getBoundingClientRect();
@@ -1222,7 +1384,7 @@ const draftsMade = new Map<string, string>();
 watch(() => course.pending, (pending) => {
   if (!pending || pending.retake) return;
   const day = new Date().toLocaleDateString(uiLocale.value === 'fr' ? 'fr-FR' : 'en-US');
-  pendingTitle.value = uiLocale.value === 'fr' ? `Cours du ${day}` : `Course of ${day}`;
+  pendingTitle.value = course.live.ended?.title ?? (uiLocale.value === 'fr' ? `Cours du ${day}` : `Course of ${day}`);
   pendingChapterTitles.value = pending.recording.chapters.map(chapter => chapter.title);
   pendingTarget.value = 'none';
   void loadMyCourses().then(() => {
@@ -1331,8 +1493,8 @@ async function sendRecording(id: string, target: string): Promise<boolean> {
     if (target === 'new') {
       courseId = draftsMade.get(id) ?? '';
       if (!courseId) {
-        const title = course.courses.find(saved => saved.id === id)?.title ?? pendingTitle.value;
-        courseId = (await authorApi.create({ kind: 'tutorial', title })).id;
+        const saved = course.courses.find(one => one.id === id);
+        courseId = (await authorApi.create({ kind: 'tutorial', title: saved?.title ?? pendingTitle.value, type: saved?.live ? 'live' : 'single' })).id;
         draftsMade.set(id, courseId);
       }
     }
@@ -1423,6 +1585,7 @@ function onBlocksCode(text: string) {
 }
 
 function onClearSerial() {
+  if (course.live.forward({ k: 'serial-clear' })) return;
   serialLines.value = [];
   course.onSerialCleared();
 }
@@ -2103,7 +2266,7 @@ function loadExample(exampleId: string) {
 // Launch / Compilation / Simulation
 async function handleLaunchOrRestart() {
   // A replayed course launches the simulation itself; a paused recording changes nothing.
-  if (compiling.value || course.mode === 'watch' || course.recPaused) return;
+  if (compiling.value || course.mode === 'watch' || course.recPaused || course.live.forward({ k: 'run' })) return;
   compilerProblems.value = [];
 
   // Blocking pre-launch checks (5V-GND short, empty or >100KB code)
@@ -2286,11 +2449,18 @@ function stopSimulation() {
   };
 }
 
+/** The Stop button. */
+function askStop() {
+  if (!course.live.forward({ k: 'stop' })) stopSimulation();
+}
+
 function resumeSimulation() {
+  if (course.live.forward({ k: 'resume' })) return;
   runtime?.resume();
 }
 
 function onSimButtonState(partId: string, pressed: boolean) {
+  if (course.live.forward({ k: 'press', id: partId, down: pressed })) return;
   runtime?.setButtonPressed(partId, pressed);
 }
 
@@ -2298,10 +2468,11 @@ function onSimSensorChange(partId: string, patch: Record<string, number>) {
   // Update montage live props too so visual readout updates immediately
   const p = montage.value.parts.find(x => x.id === partId);
   if (p) p.props = { ...(p.props ?? {}), ...patch };
-  runtime?.updateSensorOrDial(partId, patch);
+  if (!course.live.forward({ k: 'sensor', id: partId, patch })) runtime?.updateSensorOrDial(partId, patch);
 }
 
 function onUnoReset() {
+  if (course.live.forward({ k: 'reset' })) return;
   if (isRunning.value) {
     serialLines.value = [];
     runtime?.resetBoard();
@@ -2309,6 +2480,7 @@ function onUnoReset() {
 }
 
 function onSendSerial(text: string) {
+  if (course.live.forward({ k: 'serial', text })) return;
   runtime?.sendSerialInput(text);
 }
 
@@ -2374,7 +2546,7 @@ function importJson() {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 watch(montage, () => {
   // A course shows its own montage, and an attempt is kept with the course: neither replaces the visitor's work.
-  if (inCourse.value || course.retake) return;
+  if (inCourse.value || course.retake || course.live.showingShare) return;
   autoSaving.value = true;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -2535,6 +2707,8 @@ onMounted(() => {
     void course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined)
       .finally(() => { openingCourse.value = false; });
   }
+  // A live in progress: /arduino?live=<id>
+  if (typeof route.query.live === 'string' && route.query.live) void openLive(route.query.live);
   // Coming from the publication wizard: record the course here, then send it to that course.
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
   window.addEventListener('keydown', onGlobalKeyDown);

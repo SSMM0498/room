@@ -5,6 +5,7 @@
        then the themes with only their matching courses. -->
   <div class="catalog-page">
     <CatalogFilterPanel />
+    <CatalogLiveStrip />
     <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections, 'has-pinned': sections?.featured.length && !openColumnId }">
       <template v-if="pending && !sections">
         <section v-for="n in 4" :key="n" class="board-col-skeleton">

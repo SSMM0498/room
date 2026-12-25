@@ -305,6 +305,15 @@ export function applyEvent(state: CourseState, event: CourseEvent): void {
       if (event.p) state.ui.draft = clone(event.p);
       else delete state.ui.draft;
       break;
+    case 'ui:peer': {
+      // A new object: whoever displays it sees that it changed.
+      const peers = { ...state.ui.peers };
+      if (event.p.peer) peers[event.p.id] = clone(event.p.peer);
+      else Reflect.deleteProperty(peers, event.p.id);
+      if (Object.keys(peers).length > 0) state.ui.peers = peers;
+      else delete state.ui.peers;
+      break;
+    }
     case 'compile':
       state.compile = clone(event.p);
       break;

@@ -47,6 +47,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Checkpoints: circuit, program, behaviour, quiz, hints, skip
 * [x] Record a single chapter again; the next ones are marked when the new one ends otherwise
 * [x] Watch a course on a tablet or a phone (building and taking control stay on a computer)
+* [x] Live session: learners follow the instructor in the workshop while it happens, ask questions, take part with their own pointer; the live becomes a course to publish
 * [ ] Check a course with its voice on a real iPhone and a real Android phone
 
 #### **3. Catalog and progress**
@@ -109,10 +110,11 @@ A box is ticked when the feature exists in the code. Last checked against the co
 
 ### **Decisions to make**
 
-* [ ] Course types "cursus" and "live": the specification removes them, but the catalog shows them. Keep or remove?
-* [ ] Voice of the courses: recorded, or read by a synthetic voice?
+* [x] Cursus: dropped, a series of courses is a path (2026-12-25)
+* [x] Live: kept and built for real, see phase 1 (2026-12-25)
+* [x] Voice of the courses: recorded by the instructor, no synthetic voice (2026-12-25)
+* [x] On a phone: watching courses is enough, no touch workshop (2026-12-25)
 * [ ] Subject of the first free course and of the first premium path
-* [ ] On a phone: is watching enough for the beta, or is a touch workshop expected?
 
 ### **History**
 

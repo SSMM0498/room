@@ -230,12 +230,14 @@
       "resolve": "Marquer comme traité",
       "dismiss": "Écarter",
       "target": {
+        "live": "Live",
         "course": "Cours",
         "montage": "Montage",
         "comment": "Commentaire",
         "user": "Compte"
       },
       "remove": {
+        "live": "Arrêter le live",
         "course": "Retirer le cours",
         "montage": "Retirer le montage",
         "comment": "Masquer le commentaire",

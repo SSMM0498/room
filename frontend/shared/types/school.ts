@@ -12,11 +12,11 @@ export type Level = 'beginner' | 'intermediate' | 'advanced';
 export type Access = 'free' | 'premium';
 /** course: the official catalog (rOOm courses). tutorial: the Community. */
 export type CourseKind = 'course' | 'tutorial';
-/** The format of a course: a single course, a cursus (a series), or a live session. */
-export type CourseType = 'single' | 'cursus' | 'live';
+/** The format of a course: recorded in the workshop, or the replay of a live. */
+export type CourseType = 'single' | 'live';
 export type ContentStatus = 'draft' | 'review' | 'public' | 'unlisted' | 'archived' | 'removed';
 export type PathStatus = 'draft' | 'public' | 'archived';
-export type ReportTarget = 'course' | 'montage' | 'comment' | 'user';
+export type ReportTarget = 'course' | 'montage' | 'comment' | 'user' | 'live';
 
 export const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
 export const LANGUAGES: Language[] = ['en', 'fr'];
@@ -94,7 +94,7 @@ export interface CourseCard {
   title: string;
   description: string;
   kind: CourseKind;
-  /** Format: single course, cursus (series), or live session. */
+  /** Format: recorded course, or replay of a live. */
   type: CourseType;
   access: Access;
   status: ContentStatus;
