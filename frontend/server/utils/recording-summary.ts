@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import type { ChapterSummary, CheckpointSummary, PartLine, Workshop } from '#shared/types/school';
 import { checkModel } from '../../app/lib/design/model';
-import { MAX_DESIGN_ITEMS } from '../../app/types/design';
-import { designEventOk, designUiOk } from '../../app/lib/design/course/check';
+import { checkDesignRecording } from '../../app/lib/design/course/check';
 import { TEMPLATE_REFS } from '../../app/lib/design/templates';
 
 /**
@@ -12,8 +11,6 @@ import { TEMPLATE_REFS } from '../../app/lib/design/templates';
 
 export const RECORDING_KIND = 'room-arduino-course';
 export const DESIGN_RECORDING_KIND = 'room-design-course';
-/** A 3D course holds no more events than this: about ten hours of an instructor who never stops. */
-export const MAX_DESIGN_EVENTS = 400_000;
 /** Types that are the base of every circuit, not something a course "uses". */
 const BASE_PARTS = new Set(['arduino-uno', 'breadboard']);
 export const MAX_MONTAGE_BYTES = 2 * 1024 * 1024;
@@ -63,47 +60,17 @@ function marksOf(json: Record<string, any>): { chapters: ChapterSummary[]; check
  * is stored here is played in other people's browsers.
  */
 function summarizeDesignRecording(json: Record<string, any>, duration: number): RecordingSummary {
-  if (json.format !== 1) throw new RecordingError('unsupported-format');
-  const stateOk = (state: unknown) => isObject(state) && designUiOk(state.ui) && !('problem' in checkModel(state.model, TEMPLATE_REFS));
-  if (!stateOk(json.initial)) throw new RecordingError('bad-state');
-  const events: any[] = Array.isArray(json.events) ? json.events : [];
-  if (events.length > MAX_DESIGN_EVENTS) throw new RecordingError('too-many-events');
-
-  // The model is followed from one event to the next: it never grows past what a
-  // model may hold, and what the course ends on is read here, not from a state
-  // the browser says it kept. Every name ever given goes to the pre-sort.
-  const items = new Map<string, any>(json.initial.model.items.map((item: any) => [item.id, item]));
-  const names = new Set<string>(designTexts(json.initial.model));
-  let last = 0;
-  for (const event of events) {
-    const t = isObject(event) ? event.t : NaN;
-    if (!Number.isFinite(t) || t < last || t > duration || !designEventOk(event)) throw new RecordingError('bad-event');
-    last = t;
-    if (event.a !== 'model') continue;
-    for (const id of event.p.d ?? []) items.delete(id);
-    for (const item of event.p.s ?? []) {
-      items.set(item.id, item);
-      if (typeof item.name === 'string' && item.name) names.add(item.name);
-    }
-    if (items.size > MAX_DESIGN_ITEMS) throw new RecordingError('too-many-items');
-  }
-  const ended = checkModel({ format: 1, unit: 'mm', items: [...items.values()] }, TEMPLATE_REFS);
-  if ('problem' in ended) throw new RecordingError('bad-event');
-  const snapshots: any[] = Array.isArray(json.snapshots) ? json.snapshots : [];
-  if (snapshots.length > 20_000) throw new RecordingError('too-many-snapshots');
-  for (const snapshot of snapshots) {
-    if (!isObject(snapshot) || !Number.isFinite(snapshot.t) || !Number.isInteger(snapshot.i) || snapshot.i < 0 || snapshot.i > events.length
-      || !stateOk(snapshot.state)) throw new RecordingError('bad-state');
-  }
+  const read = checkDesignRecording(json, duration);
+  if ('problem' in read) throw new RecordingError(read.problem);
   const { chapters, checkpoints } = marksOf(json);
   return {
     workshop: 'design',
     duration: Math.round(duration),
     chapters,
     checkpoints,
-    parts: designLines(ended.model),
-    eventCount: events.length,
-    texts: [...chapters.map(c => c.title), ...checkpoints.map(c => c.title), ...names],
+    parts: designLines(read.ended),
+    eventCount: read.eventCount,
+    texts: [...chapters.map(c => c.title), ...checkpoints.map(c => c.title), ...read.names],
   };
 }
 
@@ -195,8 +162,9 @@ export function designLines(model: unknown): PartLine[] {
   return [...counts].map(([type, count]) => ({ type, label: type, count }));
 }
 
-/** The names given to the objects of a 3D model: the only free text in it. */
+/** The names given to the objects of a 3D model, and what is written on them: all the free text in it. */
 export function designTexts(model: unknown): string[] {
   const items = isObject(model) && Array.isArray(model.items) ? model.items : [];
-  return items.map(item => (isObject(item) && typeof item.name === 'string' ? item.name : '')).filter(Boolean);
+  return items.flatMap(item => (isObject(item) ? [item.name, isObject(item.props) ? item.props.text : ''] : []))
+    .filter((text): text is string => typeof text === 'string' && text !== '');
 }

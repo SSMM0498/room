@@ -40,8 +40,11 @@ const circuit = { format: 1, board: 'uno', parts: [{ id: 'uno', type: 'arduino-u
 
 /** [file of server/api, who may call it, body sent]. `:name` in the address is an id of `ids`, below. */
 const ROUTES: Array<[route: string, level: Level, address: string, body?: unknown]> = [
+  ['admin/audience.get', 'admin', 'admin/audience'],
   ['admin/audit.get', 'admin', 'admin/audit'],
   ['admin/courses.get', 'admin', 'admin/courses'],
+  ['admin/errors/[id].post', 'admin', 'admin/errors/:error', { resolved: true }],
+  ['admin/errors/index.get', 'admin', 'admin/errors'],
   ['admin/featured.post', 'admin', 'admin/featured', { collection: 'courses', id: ':public', featured: true }],
   ['admin/metrics.get', 'admin', 'admin/metrics'],
   ['admin/orders/[id].post', 'admin', 'admin/orders/:order', { status: 'confirmed' }],
@@ -106,6 +109,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['courses/index.get', 'anyone', 'courses'],
   ['courses/index.post', 'verified', 'courses', { kind: 'tutorial', title: 'Tutoriel' }],
   ['courses/slug/[slug].get', 'anyone', 'courses/slug/public'],
+  ['errors.post', 'anyone', 'errors', { message: 'Test' }],
   ['files/[collection]/[recordId]/[filename].get', 'anyone', 'files/courses/:public/none.png'],
   ['health.get', 'anyone', 'health'],
   ['live/[id].get', 'anyone', 'live/:live'],
@@ -142,6 +146,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['users/[username].get', 'anyone', 'users/author'],
   ['users/[username]/follow.delete', 'account', 'users/author/follow'],
   ['users/[username]/follow.post', 'account', 'users/author/follow', {}],
+  ['visits.post', 'anyone', 'visits', { page: '/' }],
 ];
 
 /** Not called as the others: a WebSocket, whose rights are tested in tests/live and below. */
@@ -275,6 +280,7 @@ beforeAll(async () => {
   ids.montage = (await pb.collection('montages').create({ title: 'Montage', owner: users.author.id, circuit, status: 'public' })).id;
   ids.attempt = (await pb.collection('attempts').create({ owner: users.author.id, course: ids.public, at: 1, montage: circuit })).id;
   ids.comment = (await pb.collection('comments').create({ author: users.author.id, course: ids.public, content: 'Bonjour' })).id;
+  ids.error = (await pb.collection('errors').create({ fingerprint: 'test', source: 'server', message: 'Test', count: 1 })).id;
   ids.report = (await pb.collection('reports').create({ reporter: users.other.id, target_type: 'course', target_id: ids.public, reason: 'Test', status: 'open' })).id;
   ids.theme = (await pb.collection('themes').getList(1, 1)).items[0]!.id;
   ids.path = (await pb.collection('paths').create({ title: 'Public', slug: 'public', status: 'public', courses: [ids.public, ids.draft] })).id;
@@ -697,6 +703,22 @@ describe('the end of an account', () => {
     expect(await stock()).toBe(60);
     expect(await pb.collection('orders').getOne(first!.id)).toMatchObject({ user: '', status: 'confirmed' });
     expect((await call('admin', 'get', 'admin/orders')).status).toBe(200);
+  });
+});
+
+describe('the figures of the site', () => {
+  it('count visits and gather errors, without who', async () => {
+    const send = (route: string, body: object) => fetch(`${SITE}/api/${route}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 Firefox/140.0' }, body: JSON.stringify(body),
+    }).then(answer => answer.status);
+    expect(await send('visits', { page: '/fr/shop', from: 'https://example.com/a?b=c' })).toBe(204);
+    expect(await send('errors', { message: 'Boom of eve@test.dev', place: '/shop?x=1' })).toBe(204);
+    expect(await send('errors', { message: 'Boom of adam@test.dev', place: '/shop?x=1' })).toBe(204);
+    // Written every 30 seconds.
+    await expect.poll(async () => (await pb.collection('errors').getFullList({ filter: 'message ~ "Boom"' })).map(row => [row.message, row.place, row.count]), { timeout: 45_000, interval: 500 })
+      .toEqual([['Boom of <email>', '/shop', 2]]);
+    await expect.poll(async () => (await pb.collection('visits').getFullList({ sort: 'kind' })).map(row => [row.kind, row.name, row.views, row.visitors]), { timeout: 10_000, interval: 300 })
+      .toEqual([['from', 'example.com', 1, 1], ['page', '/shop', 1, 1], ['site', '', 1, 1]]);
   });
 });
 

@@ -187,6 +187,27 @@ package "Shop" {
   }
 }
 
+package "Figures" {
+  entity visits {
+    * day : text
+    * kind : select
+    name : text
+    views : number
+    visitors : number
+  }
+  entity errors {
+    * fingerprint : text
+    * source : select
+    * message : text
+    stack : text
+    place : text
+    browser : text
+    count : number
+    last_seen : date
+    resolved : bool
+  }
+}
+
 followers }o--|| users : user
 followers }o--|| users : following
 notifications }o--|| users : user

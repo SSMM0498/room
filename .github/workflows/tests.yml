@@ -1,0 +1,88 @@
+# Runs at each push and on each pull request. The same commands as on a computer:
+# see "Tests" in CLAUDE.md.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NUXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  quality:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: yarn, cache-dependency-path: frontend/yarn.lock }
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint
+      - run: yarn typecheck
+
+  unit:
+    name: Simulator, 3D workshop and rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: yarn, cache-dependency-path: frontend/yarn.lock }
+      - uses: docker/setup-buildx-action@v3
+      # The sketches of the tests are compiled by the real service.
+      - uses: docker/build-push-action@v6
+        with:
+          context: docker/arduino-compiler
+          load: true
+          tags: mrsedok/arduino-compiler
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the compilation service
+        run: |
+          make dev-compiler > compiler.log 2>&1 &
+          for _ in $(seq 60); do curl -fsS -o /dev/null http://127.0.0.1:8200/healthz 2>/dev/null && exit 0; sleep 1; done
+          cat compiler.log; exit 1
+      - run: yarn install --frozen-lockfile
+        working-directory: frontend
+      - run: yarn test
+        working-directory: frontend
+
+  access:
+    name: Who may call each route
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: yarn, cache-dependency-path: frontend/yarn.lock }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: yarn install --frozen-lockfile
+        working-directory: frontend
+      - run: yarn test:access
+        working-directory: frontend
+
+  go:
+    name: Database and compilation service
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: make test-backend
+      - run: go vet ./... && go test ./...
+        working-directory: docker/arduino-compiler

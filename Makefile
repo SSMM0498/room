@@ -2,6 +2,7 @@
 	       dev dev-frontend dev-backend dev-compiler seed-backend seed-products \
 	       test test-frontend test-backend \
 	       deploy deploy-server deploy-pages deploy-setup smtp oauth promote backup-copy \
+	       deploy-staging deploy-staging-setup staging-password \
 	       clean clean-frontend clean-backend \
 	       help
 
@@ -73,6 +74,19 @@ deploy-pages:
 deploy-setup:
 		deploy/deploy.sh setup
 
+# The staging copy: a version is tried there before `make deploy`.
+deploy-staging:
+		deploy/deploy.sh staging
+
+deploy-staging-setup:
+		deploy/deploy.sh staging-setup
+
+staging-password:
+		deploy/deploy.sh staging-password
+
+# The commands below act on production; add INSTANCE=room-staging for the staging copy.
+INSTANCE ?= room
+
 # Brings the last nightly backup to this computer, encrypted with a passphrase it asks for.
 backup-copy:
 		deploy/deploy.sh backup
@@ -80,16 +94,16 @@ backup-copy:
 # Gives the administrator role to an account. The database is stopped meanwhile:
 # a second process on its files can detach the write-ahead log of the first.
 promote:
-		ssh $(or $(ROOM_SERVER),mokkal-vps) 'systemctl stop room-site room-db; runuser -u room-db -- /opt/room/bin/room-backend promote $(MAIL) --dir /var/lib/room-db/pb_data; systemctl start room-db room-site'
+		ssh $(or $(ROOM_SERVER),mokkal-vps) 'systemctl stop $(INSTANCE)-site $(INSTANCE)-db; runuser -u $(INSTANCE)-db -- /opt/$(INSTANCE)/bin/room-backend promote $(MAIL) --dir /var/lib/$(INSTANCE)-db/pb_data; systemctl start $(INSTANCE)-db $(INSTANCE)-site'
 
 # Sign-in with Google or GitHub: asks for the client secret.
 #   make oauth PROVIDER=github CLIENT_ID=...
 oauth:
-		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/room/site.env; /opt/room/node/bin/node /opt/room/bin/oauth.mjs $(PROVIDER) $(CLIENT_ID)'
+		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/$(INSTANCE)/site.env; /opt/$(INSTANCE)/node/bin/node /opt/$(INSTANCE)/bin/oauth.mjs $(PROVIDER) $(CLIENT_ID)'
 
 # The Gmail account that sends the e-mails: asks for its app password.
 smtp:
-		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/room/site.env; /opt/room/node/bin/node /opt/room/bin/smtp.mjs $(or $(MAIL),$(error MAIL=<gmail address> is missing))'
+		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/$(INSTANCE)/site.env; /opt/$(INSTANCE)/node/bin/node /opt/$(INSTANCE)/bin/smtp.mjs $(or $(MAIL),$(error MAIL=<gmail address> is missing))'
 
 clean: clean-frontend
 
@@ -114,5 +128,6 @@ help:
 	   @echo " + test: Run tests for all components"
 	   @echo " + test-<component>: Run tests for a specific component"
 	   @echo " + deploy: Deploy the server (VPS) and the pages (Vercel), see deploy/README.md"
+	   @echo " + deploy-staging: Deploy the staging copy, to try a version first"
 	   @echo " + clean: Clean up build artifacts"
 	   @echo " + help: Display this help message"

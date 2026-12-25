@@ -113,7 +113,8 @@
       "removed": "{title} was taken down",
       "order": "Order {title}: {status}",
       "review": "{who} submitted {title} for review",
-      "new_order": "{who} placed the order {title}"
+      "new_order": "{who} placed the order {title}",
+      "error": "The server met an error: {title}"
     }
   }
 }

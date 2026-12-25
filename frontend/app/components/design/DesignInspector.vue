@@ -59,6 +59,13 @@
           </div>
         </div>
 
+        <label v-if="item.kind === 'text'" class="block">
+          <span class="block mb-1 font-semibold text-gray-500">{{ fr ? 'Ce qui est écrit' : 'What is written' }}</span>
+          <DsInput
+            :model-value="item.props?.text ?? ''" size="xs" class="w-full" :maxlength="MAX_DESIGN_TEXT" :disabled="locked" data-testid="design-text"
+            @change="(event: Event) => write((event.target as HTMLInputElement).value)"
+          />
+        </label>
         <label v-if="item.kind === 'cylinder' || item.kind === 'cone' || item.kind === 'tube'" class="flex items-center justify-between gap-2">
           <span class="text-gray-500">{{ fr ? 'Côtés (0 = rond)' : 'Sides (0 = round)' }}</span>
           <DsNumberInput
@@ -112,9 +119,10 @@
 
 <script setup lang="ts">
 import type { DesignItem, Vec3 } from '~/types/design';
-import { DESIGN_COLORS, MAX_DESIGN_SIZE, MIN_DESIGN_SIZE } from '~/types/design';
+import { DESIGN_COLORS, MAX_DESIGN_SIZE, MAX_DESIGN_TEXT, MIN_DESIGN_SIZE } from '~/types/design';
 import { shapeOf } from '~/lib/design/model';
 import { templateOf } from '~/lib/design/templates';
+import { setText } from '~/lib/design/text';
 
 /** The panel of the picked object: its name, what it is, its size, place and angles. */
 const props = defineProps<{ item: DesignItem | null; count: number; locale: 'fr' | 'en'; readonly?: boolean }>();
@@ -149,6 +157,11 @@ function set(field: Field, axis: number, value: number | undefined) {
     next[axis] = value;
     item[field] = next;
   });
+}
+
+/** An empty text would leave nothing to pick: the one before stays. */
+function write(text: string) {
+  if (props.item && text.trim()) emit('edit', props.item.id, item => setText(item, text.trim()));
 }
 
 function prop(name: 'sides' | 'wall' | 'top', value: number) {

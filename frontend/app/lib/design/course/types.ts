@@ -69,6 +69,8 @@ export interface ModelPatch {
   d?: string[];
   /** Order of all items, given only when it changed. */
   o?: string[];
+  /** Triangles that were not there yet, by name (see `meshes` of the model). */
+  m?: Record<string, string>;
 }
 
 export type DesignEvent =
@@ -93,6 +95,7 @@ export interface DesignSnapshot {
   t: number;
   /** Number of events already applied when the snapshot was taken. */
   i: number;
+  /** Without the triangles brought from files: they are read from the events (`designStateAt`). */
   state: DesignCourseState;
 }
 

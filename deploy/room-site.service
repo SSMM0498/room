@@ -1,21 +1,21 @@
 [Unit]
-Description=rOOm site server: /api and the lives (single instance only)
-After=network.target room-db.service
-Wants=room-db.service
+Description=@INSTANCE@: rOOm site server: /api and the lives (single instance only)
+After=network.target @INSTANCE@-db.service
+Wants=@INSTANCE@-db.service
 
 [Service]
-User=room
-EnvironmentFile=/etc/room/site.env
-ExecStart=/opt/room/node/bin/node /opt/room/site/server/index.mjs
-WorkingDirectory=/var/lib/room/site
+User=@INSTANCE@
+EnvironmentFile=/etc/@INSTANCE@/site.env
+ExecStart=/opt/@INSTANCE@/node/bin/node /opt/@INSTANCE@/site/server/index.mjs
+WorkingDirectory=/var/lib/@INSTANCE@/site
 Restart=always
 RestartSec=3
-MemoryMax=1500M
+MemoryMax=@SITE_MEMORY@
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/var/lib/room/site
+ReadWritePaths=/var/lib/@INSTANCE@/site
 UMask=0077
 
 [Install]

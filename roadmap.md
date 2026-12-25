@@ -71,9 +71,10 @@ A box is ticked when the feature exists in the code. Last checked against the co
 
 #### **6. Going live**
 * [x] Deployment: pages on Vercel, API, database and compiler on a VPS (`make deploy`, [`deploy/README.md`](./deploy/README.md))
-* [ ] Staging environment, and automatic tests on every change
+* [x] Automatic tests on every change (`.github/workflows/tests.yml`)
+* [ ] Staging environment (scripts written, `make deploy-staging`; to do: the DNS record and the first installation)
 * [ ] Daily backups, with a restore test (every night on the server's own disk; to do: a copy elsewhere, the restore test)
-* [ ] Tracking of browser and server errors, and audience figures
+* [x] Tracking of browser and server errors, and audience figures (in the administration)
 * [x] Automated tests of access rights on the server routes (`make test-access`) and of the backend (`make test-backend`)
 
 ### **Phase 2: Premium**
@@ -113,7 +114,9 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Lives in the 3D workshop
 * [x] Filter of the catalog by workshop, theme "Enclosures & brackets"
 * [ ] Check the dimensions of the templates against real parts (the unconfirmed ones are marked in `lib/design/templates.ts`), and print a first enclosure
-* [ ] Text on a part, sketch and extrusion, import of an STL, fillets and chamfers
+* [x] Text on a part, sketch and extrusion, import of an STL
+* [x] Import and export of 3D courses as a file
+* [ ] Fillets and chamfers
 
 ### **Decisions to make**
 

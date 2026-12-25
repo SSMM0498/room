@@ -6,6 +6,8 @@
       <DsSelect v-model="tab" :items="tabs" class="md:hidden w-full" />
       <div class="flex-1 min-w-0">
         <AdminMetrics v-if="tab === 'metrics'" />
+        <AdminAudience v-else-if="tab === 'audience'" />
+        <AdminErrors v-else-if="tab === 'errors'" />
         <AdminQueue v-else-if="tab === 'queue'" />
         <AdminReports v-else-if="tab === 'reports'" />
         <AdminUsers v-else-if="tab === 'users'" />
@@ -28,6 +30,8 @@ useHead({ title: t('admin.title') });
 
 const icons: Record<string, string> = {
   metrics: 'i-lucide-chart-column',
+  audience: 'i-lucide-activity',
+  errors: 'i-lucide-bug',
   queue: 'i-lucide-inbox',
   reports: 'i-lucide-flag',
   users: 'i-lucide-users',

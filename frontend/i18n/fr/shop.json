@@ -113,7 +113,8 @@
       "removed": "{title} a été retiré",
       "order": "Commande {title} : {status}",
       "review": "{who} a proposé {title} à la relecture",
-      "new_order": "{who} a passé la commande {title}"
+      "new_order": "{who} a passé la commande {title}",
+      "error": "Le serveur a rencontré une erreur : {title}"
     }
   }
 }

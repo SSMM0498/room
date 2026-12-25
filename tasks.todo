@@ -4,7 +4,7 @@ Goal: a maker models a printable part around their electronics, and an author te
 General tasks are in `roadmap.md`. When this one is finished, replace this file with the details of the next one.
 
 Decided on 2026-12-25:
-* Modelling with shapes and holes, in millimetres; no sketch nor extrusion in this version.
+* Modelling with shapes and holes, in millimetres; then text, sketch with extrusion and import of an STL.
 * Export to STL and 3MF, electronic parts as templates, start from a circuit.
 * The same course mode as Arduino, lives included.
 
@@ -14,16 +14,18 @@ Decided on 2026-12-25:
 * [x] Task 1.3: Courses: recording, replay, taking control, checkpoints, a chapter again, publishing.
 * [x] Task 1.4: Lives, with the part common to both workshops in `useLiveRoom.ts`.
 * [x] Task 1.5: Filter of the catalog, theme, documentation.
+* [x] Task 1.6: Text, sketch and extrusion, import of an STL.
+* [x] Task 1.7: Import and export of 3D courses as a file, as in the Arduino workshop.
 
 #### **2. Left**
 * [ ] Task 2.1: Measure the real parts and confirm the templates marked `not confirmed` in `lib/design/templates.ts`.
 * [ ] Task 2.2: Print a first enclosure and check that the parts fit.
 * [ ] Task 2.3: Record a 3D course with a real microphone, and try a 3D live between two computers.
-* [ ] Task 2.4: Import and export of 3D courses as a file, as in the Arduino workshop.
+* [ ] Task 2.4: Install the staging copy (see `deploy/README.md`).
 
 #### **3. Left from the previous tasks**
 * [ ] Try an Arduino live between two real computers, with a real microphone.
-* [ ] Remove the replaced voice of a chapter from the file (today it is no longer heard, but still in it).
+* [x] Remove the replaced voice of a chapter from the file.
 * [ ] Check a course on a real iPhone and a real Android phone, with the voice.
 * [ ] Test a real compilation with the compilation service running.
 * [ ] Replace the sample prices and stocks of the shop with the real ones.

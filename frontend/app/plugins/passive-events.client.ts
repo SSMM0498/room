@@ -15,7 +15,6 @@ export default defineNuxtPlugin(() => {
             }
         }
 
-        // @ts-ignore
         return originalAddEventListener.call(this, type, listener, options)
     }
 })

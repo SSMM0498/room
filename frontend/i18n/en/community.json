@@ -186,7 +186,7 @@
       "report": "Report"
     },
     "more": "More actions",
-    "shapes": { "box": "Box", "cylinder": "Cylinder", "sphere": "Sphere", "cone": "Cone", "wedge": "Wedge", "tube": "Tube", "group": "Group" },
+    "shapes": { "box": "Box", "cylinder": "Cylinder", "sphere": "Sphere", "cone": "Cone", "wedge": "Wedge", "tube": "Tube", "text": "Text", "sketch": "Sketch", "mesh": "Imported object", "group": "Group" },
     "colors": {
       "peach": "Peach",
       "yellow": "Yellow",
@@ -206,6 +206,8 @@
     "loading": "Loading...",
     "tabs": {
       "metrics": "Overview",
+      "audience": "Audience",
+      "errors": "Errors",
       "queue": "Review queue",
       "reports": "Reports",
       "users": "Users",
@@ -224,6 +226,34 @@
       "started": "Courses started",
       "completed": "Courses completed",
       "contentByStatus": "Content by status"
+    },
+    "audience": {
+      "days": "{n} days",
+      "visitors": "Visitors",
+      "views": "Pages opened",
+      "perDay": "Pages opened per day",
+      "pages": "Pages",
+      "from": "Where they come from",
+      "page": "Page",
+      "site": "Site",
+      "empty": "No visit counted yet.",
+      "note": "Counted without a cookie. Someone who comes on several days counts once a day; those who ask not to be followed are not counted."
+    },
+    "errors": {
+      "empty": "No error.",
+      "open": "To fix",
+      "resolved": "Fixed",
+      "resolve": "Mark as fixed",
+      "reopen": "Open again",
+      "times": "once | {n} times",
+      "last": "last on {date}",
+      "since": "since {date}",
+      "stack": "Details",
+      "source": {
+        "browser": "Browser",
+        "server": "Server",
+        "pages": "Pages"
+      }
     },
     "queue": {
       "empty": "Nothing is waiting for review.",

@@ -837,6 +837,186 @@
         "system": false
     },
     {
+        "id": "pbc_188886611",
+        "listRule": null,
+        "viewRule": null,
+        "createRule": null,
+        "updateRule": null,
+        "deleteRule": null,
+        "name": "errors",
+        "type": "base",
+        "fields": [
+            {
+                "autogeneratePattern": "[a-z0-9]{15}",
+                "help": "",
+                "hidden": false,
+                "id": "text3208210256",
+                "max": 15,
+                "min": 15,
+                "name": "id",
+                "pattern": "^[a-z0-9]+$",
+                "presentable": false,
+                "primaryKey": true,
+                "required": true,
+                "system": true,
+                "type": "text"
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text4228609354",
+                "max": 64,
+                "min": 0,
+                "name": "fingerprint",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": true,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select1602912115",
+                "maxSelect": 1,
+                "name": "source",
+                "presentable": false,
+                "required": true,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "browser",
+                    "server",
+                    "pages"
+                ]
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text3065852031",
+                "max": 500,
+                "min": 0,
+                "name": "message",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": true,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text1101560682",
+                "max": 4000,
+                "min": 0,
+                "name": "stack",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": false,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text1948079053",
+                "max": 200,
+                "min": 0,
+                "name": "place",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": false,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text3658682170",
+                "max": 60,
+                "min": 0,
+                "name": "browser",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": false,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "number2245608546",
+                "max": null,
+                "min": 0,
+                "name": "count",
+                "onlyInt": true,
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "number"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "date846843460",
+                "max": "",
+                "min": "",
+                "name": "last_seen",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "date"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "bool3084178383",
+                "name": "resolved",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "bool"
+            },
+            {
+                "hidden": false,
+                "id": "autodate2990389176",
+                "name": "created",
+                "onCreate": true,
+                "onUpdate": false,
+                "presentable": false,
+                "system": false,
+                "type": "autodate"
+            },
+            {
+                "hidden": false,
+                "id": "autodate3332085495",
+                "name": "updated",
+                "onCreate": true,
+                "onUpdate": true,
+                "presentable": false,
+                "system": false,
+                "type": "autodate"
+            }
+        ],
+        "indexes": [
+            "CREATE UNIQUE INDEX `idx_errors_fingerprint` ON `errors` (fingerprint)",
+            "CREATE INDEX `idx_errors_open` ON `errors` (resolved, last_seen)"
+        ],
+        "created": "2026-12-25 19:20:23.222Z",
+        "updated": "2026-12-25 19:20:23.222Z",
+        "system": false
+    },
+    {
         "id": "pbc_3760397119",
         "listRule": null,
         "viewRule": null,
@@ -2766,5 +2946,110 @@
             "subject": "Confirm your {APP_NAME} new email address",
             "body": "<p>Hello,</p>\n<p>Click on the button below to confirm your new email address.</p>\n<p>\n  <a class=\"btn\" href=\"{APP_URL}/_/#/auth/confirm-email-change/{TOKEN}\" target=\"_blank\" rel=\"noopener\">Confirm new email</a>\n</p>\n<p><i>If you didn't ask to change your email address, you can ignore this email.</i></p>\n<p>\n  Thanks,<br/>\n  {APP_NAME} team\n</p>"
         }
+    },
+    {
+        "id": "pbc_1935361188",
+        "listRule": null,
+        "viewRule": null,
+        "createRule": null,
+        "updateRule": null,
+        "deleteRule": null,
+        "name": "visits",
+        "type": "base",
+        "fields": [
+            {
+                "autogeneratePattern": "[a-z0-9]{15}",
+                "help": "",
+                "hidden": false,
+                "id": "text3208210256",
+                "max": 15,
+                "min": 15,
+                "name": "id",
+                "pattern": "^[a-z0-9]+$",
+                "presentable": false,
+                "primaryKey": true,
+                "required": true,
+                "system": true,
+                "type": "text"
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text3852478864",
+                "max": 10,
+                "min": 0,
+                "name": "day",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "presentable": false,
+                "primaryKey": false,
+                "required": true,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select1002749145",
+                "maxSelect": 1,
+                "name": "kind",
+                "presentable": false,
+                "required": true,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "site",
+                    "page",
+                    "from"
+                ]
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text1579384326",
+                "max": 200,
+                "min": 0,
+                "name": "name",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": false,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "number300981383",
+                "max": null,
+                "min": 0,
+                "name": "views",
+                "onlyInt": true,
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "number"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "number2071241791",
+                "max": null,
+                "min": 0,
+                "name": "visitors",
+                "onlyInt": true,
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "number"
+            }
+        ],
+        "indexes": [
+            "CREATE UNIQUE INDEX `idx_visits_day` ON `visits` (day, kind, name)"
+        ],
+        "created": "2026-12-25 19:20:23.220Z",
+        "updated": "2026-12-25 19:20:23.220Z",
+        "system": false
     }
 ]

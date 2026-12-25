@@ -1,8 +1,11 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { DesignBox, DesignItem, DesignModel, Vec3 } from '~/types/design';
-import { MIN_DESIGN_SIZE } from '~/types/design';
+import { MAX_DESIGN_SIZE, MAX_MESH_TRIANGLES, MIN_DESIGN_SIZE } from '~/types/design';
+import { decodeMesh, encodeMesh, weld } from './mesh';
 import { childrenOf, topLevel } from './model';
+import { flatBox, flatten, type Flat } from './outline';
 import { templateOf } from './templates';
+import { textOutlines } from './text';
 
 /**
  * The geometry of a model: turns its items into solids, adds and digs them, and
@@ -49,7 +52,7 @@ export class DesignKernel {
   private readonly cache = new Map<string, Cached>();
   private sweeps = 0;
   /** Solids made on the way to an answer, freed once it is given. */
-  private scrap: Manifold[] = [];
+  private scrap: Array<{ delete: () => void }> = [];
 
   constructor(private readonly wasm: ManifoldToplevel) {}
 
@@ -58,6 +61,10 @@ export class DesignKernel {
   /** What the geometry of an item depends on, its own place left out. */
   keyOf(model: DesignModel, item: DesignItem): string {
     if (item.kind === 'template') return JSON.stringify(['template', item.props?.ref ?? '']);
+    if (item.kind === 'text') return JSON.stringify(['text', item.size, item.props?.text ?? '']);
+    if (item.kind === 'sketch') return JSON.stringify(['sketch', item.size, item.props?.points ?? []]);
+    // During a live, an object may arrive before its triangles.
+    if (item.kind === 'mesh') return JSON.stringify(['mesh', item.size, item.props?.mesh ?? '', !!model.meshes?.[item.props?.mesh ?? '']]);
     if (item.kind !== 'group') return JSON.stringify([item.kind, item.size, item.props?.sides ?? 0, item.props?.wall ?? 0, item.props?.top ?? 0]);
     return JSON.stringify(['group', item.size, item.props?.base ?? item.size,
       childrenOf(model, item.id).map(child => [this.keyOf(model, child), child.pos, child.rot, !!child.hole])]);
@@ -65,7 +72,7 @@ export class DesignKernel {
 
   // ---------------------------------------------------------------- Solids
 
-  private keep<T extends Manifold>(solid: T): T {
+  private keep<T extends { delete: () => void }>(solid: T): T {
     this.scrap.push(solid);
     return solid;
   }
@@ -74,6 +81,38 @@ export class DesignKernel {
     for (const solid of this.scrap) solid.delete();
     this.scrap = [];
     return answer;
+  }
+
+  /** A solid without any volume. `cube(0)` is refused. */
+  private get nothing(): Manifold {
+    return this.wasm.Manifold.union([]);
+  }
+
+  /** A flat outline given a height, brought to the size of the item. */
+  private raised(lines: Flat[][], item: DesignItem, anyTurn: boolean): Manifold {
+    const { CrossSection, Manifold } = this.wasm;
+    const box = flatBox(lines);
+    if (!box) return this.nothing;
+    const [w, h] = [box.max[0] - box.min[0], box.max[1] - box.min[1]];
+    const placed = lines.map(line => line.map(([x, y]): Flat => [
+      ((x - box.min[0]) / w - 0.5) * item.size[0], ((y - box.min[1]) / h - 0.5) * item.size[1],
+    ]));
+    let flat = this.keep(new CrossSection(placed));
+    // Only what turns left is filled. A line drawn the other way, or that crosses itself, is filled too.
+    if (anyTurn) flat = this.keep(flat.add(this.keep(new CrossSection(placed.map(line => line.slice().reverse())))));
+    return flat.isEmpty() ? this.nothing : Manifold.extrude(flat, item.size[2], 0, 0, 1, true);
+  }
+
+  private brought(model: DesignModel, item: DesignItem): Manifold {
+    const found = decodeMesh(model.meshes?.[item.props?.mesh ?? '']);
+    if (!found) return this.nothing;
+    try {
+      const mesh = new this.wasm.Mesh({ numProp: 3, vertProperties: found.positions, triVerts: found.index });
+      return this.keep(new this.wasm.Manifold(mesh)).scale(item.size);
+    } catch {
+      // Triangles that do not close a volume: made up by someone, an import never keeps them.
+      return this.nothing;
+    }
   }
 
   private shape(item: DesignItem): Manifold {
@@ -101,6 +140,10 @@ export class DesignKernel {
         const bore = this.keep(this.keep(Manifold.cylinder(1, 0.5, 0.5, round, true)).scale(inside));
         return this.keep(outer).subtract(bore);
       }
+      case 'text':
+        return this.raised(textOutlines(item.props?.text ?? ''), item, false);
+      case 'sketch':
+        return this.raised([flatten(item.props?.points ?? [])], item, true);
       default:
         return Manifold.cube([sx, sy, sz], true);
     }
@@ -111,7 +154,7 @@ export class DesignKernel {
     const { Manifold } = this.wasm;
     const solids = children.filter(child => !child.hole).map(child => child.solid);
     const holes = children.filter(child => child.hole).map(child => child.solid);
-    if (solids.length === 0) return Manifold.union(holes.length ? holes : [this.keep(Manifold.cube(0))]);
+    if (solids.length === 0) return Manifold.union(holes);
     const body = Manifold.union(solids);
     if (holes.length === 0) return body;
     return this.keep(body).subtract(this.keep(Manifold.union(holes)));
@@ -123,6 +166,7 @@ export class DesignKernel {
       const inside: DesignModel = { format: 1, unit: 'mm', items: parts };
       return this.assemble(parts.filter(part => !part.parent).map(part => ({ solid: this.placed(inside, part), hole: !!part.hole })));
     }
+    if (item.kind === 'mesh') return this.brought(model, item);
     if (item.kind !== 'group') return this.shape(item);
     // The group before it is stretched is kept apart: pulling on a group does not add and dig again.
     const children = childrenOf(model, item.id);
@@ -226,6 +270,50 @@ export class DesignKernel {
   overlap(model: DesignModel, a: DesignItem, b: DesignItem): number {
     const shared = this.keep(this.placed(model, a).intersect(this.placed(model, b)));
     return this.done(shared.isEmpty() ? 0 : shared.volume());
+  }
+
+  /**
+   * Makes a shape of the triangles of a file, given corner by corner. It is made
+   * lighter when it has too many; `off` is then how far from the file it may be (mm).
+   */
+  bring(corners: Float32Array): { data: string; size: Vec3; off: number } | { problem: 'open' | 'too-large' | 'too-fine' } {
+    const { Manifold, Mesh } = this.wasm;
+    let solid: Manifold;
+    try {
+      const { positions, index } = weld(corners);
+      // `merge`: corners that should be at the same place, and are not quite.
+      solid = this.keep(new Manifold(new Mesh({ numProp: 3, vertProperties: positions, triVerts: index }).merge()));
+      if (solid.isEmpty()) return this.done({ problem: 'open' });
+      // A file whose triangles are inside out.
+      if (solid.volume() <= 0) return this.done({ problem: 'open' });
+    } catch {
+      return this.done({ problem: 'open' });
+    }
+    const box = DesignKernel.boxOf(solid)!;
+    const extent = [0, 1, 2].map(axis => box.max[axis]! - box.min[axis]!) as Vec3;
+    if (extent.some(side => side > MAX_DESIGN_SIZE)) return this.done({ problem: 'too-large' });
+    let off = 0;
+    for (let tolerance = Math.max(...extent) / 20_000; solid.numTri() > MAX_MESH_TRIANGLES; tolerance *= 1.6) {
+      if (tolerance > Math.max(...extent) / 50) return this.done({ problem: 'too-fine' });
+      solid = this.keep(solid.simplify(tolerance));
+      off = tolerance;
+    }
+    const lighter = DesignKernel.boxOf(solid);
+    if (!lighter) return this.done({ problem: 'too-fine' });
+    const size = [0, 1, 2].map(axis => Math.max(MIN_DESIGN_SIZE, lighter.max[axis]! - lighter.min[axis]!)) as Vec3;
+    const middle = [0, 1, 2].map(axis => (lighter.max[axis]! + lighter.min[axis]!) / 2);
+    const made = DesignKernel.meshOf(solid);
+    const data = encodeMesh(made.positions.map((value, i) => (value - middle[i % 3]!) / size[i % 3]!), made.index);
+    // Rounded to be kept: it must still close a volume.
+    try {
+      const kept = decodeMesh(data);
+      if (!kept) return this.done({ problem: 'too-fine' });
+      const again = this.keep(new Manifold(new Mesh({ numProp: 3, vertProperties: kept.positions, triVerts: kept.index })));
+      if (again.isEmpty()) return this.done({ problem: 'too-fine' });
+    } catch {
+      return this.done({ problem: 'too-fine' });
+    }
+    return this.done({ data, size, off });
   }
 
   /**

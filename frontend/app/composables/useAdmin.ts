@@ -1,4 +1,5 @@
 import type { AdminOrder, AdminProduct, OrderStatus } from '#shared/types/shop';
+import type { Audience, SiteErrorView } from '#shared/types/figures';
 import type {
   AdminMetrics, AdminQueueItem, AdminReportRow, AdminUserRow, AuditEntry, CourseCard, Page, PathCard, Theme,
 } from '#shared/types/school';
@@ -20,6 +21,9 @@ export function useAdmin() {
   const patch = <T>(url: string, body: Record<string, unknown>) => $fetch<T>(url, { method: 'PATCH', body });
   return {
     metrics: () => $fetch<AdminMetrics>('/api/admin/metrics'),
+    audience: (days: number) => $fetch<Audience>('/api/admin/audience', { query: { days } }),
+    errors: (page: number, resolved: boolean) => $fetch<Page<SiteErrorView>>('/api/admin/errors', { query: { page, resolved: resolved ? 1 : undefined } }),
+    resolveError: (id: string, resolved: boolean) => post(`/api/admin/errors/${id}`, { resolved }),
     queue: () => $fetch<{ contents: AdminQueueItem[]; reports: AdminReportRow[] }>('/api/admin/queue'),
     moveContent: (item: Pick<AdminQueueItem, 'type' | 'id'>, status: string, note?: string) =>
       post(`/api/${item.type === 'course' ? 'courses' : 'montages'}/${item.id}/status`, { status, note }),

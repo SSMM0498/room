@@ -186,7 +186,7 @@
       "report": "Signaler"
     },
     "more": "Autres actions",
-    "shapes": { "box": "Boîte", "cylinder": "Cylindre", "sphere": "Sphère", "cone": "Cône", "wedge": "Rampe", "tube": "Tube", "group": "Groupe" },
+    "shapes": { "box": "Boîte", "cylinder": "Cylindre", "sphere": "Sphère", "cone": "Cône", "wedge": "Rampe", "tube": "Tube", "text": "Texte", "sketch": "Esquisse", "mesh": "Objet importé", "group": "Groupe" },
     "colors": {
       "peach": "Pêche",
       "yellow": "Jaune",
@@ -206,6 +206,8 @@
     "loading": "Chargement...",
     "tabs": {
       "metrics": "Vue d'ensemble",
+      "audience": "Audience",
+      "errors": "Erreurs",
       "queue": "File de relecture",
       "reports": "Signalements",
       "users": "Utilisateurs",
@@ -224,6 +226,34 @@
       "started": "Cours commencés",
       "completed": "Cours terminés",
       "contentByStatus": "Contenus par statut"
+    },
+    "audience": {
+      "days": "{n} jours",
+      "visitors": "Visiteurs",
+      "views": "Pages ouvertes",
+      "perDay": "Pages ouvertes par jour",
+      "pages": "Pages",
+      "from": "D'où ils viennent",
+      "page": "Page",
+      "site": "Site",
+      "empty": "Aucune visite comptée pour l'instant.",
+      "note": "Compté sans cookie. Une personne qui vient plusieurs jours compte une fois par jour ; celles qui demandent à ne pas être suivies ne sont pas comptées."
+    },
+    "errors": {
+      "empty": "Aucune erreur.",
+      "open": "À corriger",
+      "resolved": "Corrigées",
+      "resolve": "Marquer comme corrigée",
+      "reopen": "Rouvrir",
+      "times": "une fois | {n} fois",
+      "last": "la dernière le {date}",
+      "since": "depuis le {date}",
+      "stack": "Détails",
+      "source": {
+        "browser": "Navigateur",
+        "server": "Serveur",
+        "pages": "Pages"
+      }
     },
     "queue": {
       "empty": "Rien n'attend de relecture.",

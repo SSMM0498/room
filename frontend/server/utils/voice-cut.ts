@@ -1,3 +1,5 @@
+import { EBML, readElement, uint, vintLength } from '#shared/utils/ebml';
+
 /**
  * Where to cut the voice of a course so that nothing said after an instant leaves
  * the server. Nothing is encoded again: a WebM or Ogg file stays readable when it
@@ -14,26 +16,8 @@ export interface VoiceCut {
   pieces: Piece[];
 }
 
-const EBML_HEADER = 0x1A45DFA3;
-const SEGMENT = 0x18538067;
-const INFO = 0x1549A966;
-const CLUSTER = 0x1F43B675;
-const TIMECODE_SCALE = 0x2AD7B1;
-const TIMECODE = 0xE7;
-const SIMPLE_BLOCK = 0xA3;
-const BLOCK_GROUP = 0xA0;
-const BLOCK = 0xA1;
 /** Read element by element; the others are stepped over. */
-const OPENED = new Set([SEGMENT, INFO, CLUSTER, BLOCK_GROUP]);
-
-const uint = (bytes: Uint8Array, at: number, length: number): number => {
-  let value = 0;
-  for (let i = 0; i < length; i++) value = value * 256 + bytes[at + i]!;
-  return value;
-};
-
-/** Length in bytes of the variable-size number that starts here, 0 when there is none. */
-const vintLength = (first: number | undefined): number => (first ? Math.clz32(first) - 23 : 0);
+const OPENED = new Set<number>([EBML.SEGMENT, EBML.INFO, EBML.CLUSTER, EBML.BLOCK_GROUP]);
 
 /** The offset of the first block at or after `until` ms, or null when the file is not understood. */
 function cutWebm(bytes: Uint8Array, until: number): number | null {
@@ -43,26 +27,22 @@ function cutWebm(bytes: Uint8Array, until: number): number | null {
   let group = 0;
   let blocks = 0;
   while (at < bytes.length) {
-    const idLength = vintLength(bytes[at]);
-    if (!idLength || idLength > 4) return null;
-    const sizeLength = vintLength(bytes[at + idLength]);
-    const body = at + idLength + sizeLength;
-    if (!sizeLength || body > bytes.length) return blocks ? at : null;
-    const id = uint(bytes, at, idLength);
-    if (at === 0 && id !== EBML_HEADER) return null;
-    // Without the bit that marks its length, taken off first: with it, a long number would be rounded.
-    // Ones only means "unknown", which is only said of what is opened anyway.
-    const marker = 0x80 >> (sizeLength - 1);
-    const size = (bytes[at + idLength]! - marker) * 2 ** (8 * (sizeLength - 1)) + uint(bytes, at + idLength + 1, sizeLength - 1);
-
-    if (id === TIMECODE_SCALE && body + size <= bytes.length) scale = uint(bytes, body, size);
-    else if (id === TIMECODE && body + size <= bytes.length) cluster = uint(bytes, body, size);
-    else if (id === BLOCK_GROUP) group = at;
-    else if (id === SIMPLE_BLOCK || id === BLOCK) {
+    const element = readElement(bytes, at);
+    if (!element) {
+      const idLength = vintLength(bytes[at]);
+      return idLength && idLength <= 4 && blocks ? at : null;
+    }
+    const { id, body, size } = element;
+    if (at === 0 && id !== EBML.HEADER) return null;
+    if (size === Infinity && !OPENED.has(id)) return null;
+    if (id === EBML.TIMECODE_SCALE && body + size <= bytes.length) scale = uint(bytes, body, size);
+    else if (id === EBML.TIMECODE && body + size <= bytes.length) cluster = uint(bytes, body, size);
+    else if (id === EBML.BLOCK_GROUP) group = at;
+    else if (id === EBML.SIMPLE_BLOCK || id === EBML.BLOCK) {
       const track = vintLength(bytes[body]);
       if (!track || body + track + 2 > bytes.length) return at;
       const relative = (uint(bytes, body + track, 2) << 16) >> 16;
-      if ((cluster + relative) * scale / 1e6 >= until) return id === BLOCK ? group : at;
+      if ((cluster + relative) * scale / 1e6 >= until) return id === EBML.BLOCK ? group : at;
       blocks++;
     }
     at = OPENED.has(id) ? body : body + size;

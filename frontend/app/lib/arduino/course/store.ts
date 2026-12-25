@@ -117,7 +117,7 @@ interface CourseFile extends CourseRecording {
   audio?: { type: string; data: string } | null;
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
+export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
@@ -126,11 +126,18 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-function base64ToBlob(data: string, type: string): Blob {
+export function base64ToBlob(data: string, type: string): Blob {
   const binary = atob(data);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return new Blob([bytes], { type });
+}
+
+/** The voice held in a course file. Its type is written by whoever made the file: only sound is taken. */
+export function voiceFromFile(audio: { type?: unknown; data?: unknown } | null | undefined): Blob | null {
+  if (typeof audio?.data !== 'string' || !audio.data) return null;
+  const type = typeof audio.type === 'string' && /^audio\/[\w.+-]+(;[\w=.+ -]*)?$/.test(audio.type) ? audio.type : 'audio/webm';
+  return base64ToBlob(audio.data, type);
 }
 
 /** Writes a course as a single file, to keep or to hand to someone. */
@@ -153,6 +160,6 @@ export async function courseFromFile(file: Blob, fallbackTitle: string): Promise
     title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : fallbackTitle,
     createdAt: Date.now(),
     recording: recording as CourseRecording,
-    audio: audio?.data ? base64ToBlob(audio.data, audio.type || 'audio/webm') : null,
+    audio: voiceFromFile(audio),
   };
 }

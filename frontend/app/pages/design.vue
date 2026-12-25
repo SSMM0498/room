@@ -87,8 +87,14 @@
                 </div>
                 <DsCheckbox v-model="liveVoice" :label="fr ? 'Avec ma voix' : 'With my voice'" data-testid="live-voice" />
               </form>
-              <div v-if="course.courses.length" class="space-y-1 border-t border-gray-200 dark:border-gray-700 pt-2">
-                <p class="font-semibold">{{ fr ? 'Dans ce navigateur' : 'In this browser' }}</p>
+              <div class="space-y-1 border-t border-gray-200 dark:border-gray-700 pt-2">
+                <div class="flex items-center justify-between">
+                  <p class="font-semibold">{{ fr ? 'Dans ce navigateur' : 'In this browser' }}</p>
+                  <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-up-tray" data-testid="design-course-import" @click="courseFileInput?.click()">
+                    {{ fr ? 'Importer un fichier' : 'Import a file' }}
+                  </DsButton>
+                  <input ref="courseFileInput" type="file" accept=".json,application/json" class="hidden" @change="onCourseFileChosen">
+                </div>
                 <div v-for="saved in course.courses" :key="saved.id" class="flex items-center gap-1" :data-testid="`design-course-${saved.id}`">
                   <button type="button" class="flex-1 min-w-0 text-left px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" @click="openSavedCourse(saved.id)">
                     <span class="block truncate font-medium">{{ saved.title }}</span>
@@ -100,6 +106,10 @@
                   <DsButton
                     size="xs" variant="ghost" color="neutral" icon="i-heroicons-cloud-arrow-up" :loading="publishing === saved.id" :disabled="publishing !== null"
                     :title="fr ? 'Publier : l’envoyer sur rOOm' : 'Publish: send it to rOOm'" data-testid="design-course-publish" @click="publish(saved.id)"
+                  />
+                  <DsButton
+                    size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" :title="fr ? 'Exporter en fichier' : 'Export as a file'"
+                    data-testid="design-course-export" @click="course.exportCourse(saved.id)"
                   />
                   <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer' : 'Delete'" @click="removeSavedCourse(saved.id, saved.title)" />
                 </div>
@@ -186,6 +196,15 @@
             <Icon :name="shape.icon" class="size-6" :class="asHole ? 'text-gray-400' : 'text-primary'" />
             {{ fr ? shape.nameFr : shape.nameEn }}
           </button>
+        </div>
+        <div class="px-2 pb-2">
+          <DsButton
+            size="xs" variant="soft" color="neutral" icon="i-heroicons-arrow-up-tray" class="w-full justify-center" :loading="bringing" data-pointer="bring-stl" data-testid="design-import-stl"
+            :title="fr ? 'Un fichier STL, en millimètres' : 'An STL file, in millimetres'" @click="stlInput?.click()"
+          >
+            {{ fr ? 'Importer un STL' : 'Import an STL' }}
+          </DsButton>
+          <input ref="stlInput" type="file" accept=".stl,model/stl" class="hidden" @change="onStlChosen">
         </div>
         <template v-if="TEMPLATES.length">
           <p class="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500" :title="fr ? 'Des pièces électroniques à leur vraie taille, pour concevoir autour. Elles ne sont pas imprimées.' : 'Electronic parts at their real size, to design around. They are not printed.'">
@@ -276,6 +295,12 @@
             <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="did('delete', editor.remove)" />
           </div>
         </div>
+
+        <DesignSketchPanel
+          v-if="editor.single?.kind === 'sketch' && !watching && !course.frozen()" :key="editor.single.id"
+          :item="editor.single" :snap="snap" :locale="uiLocale" class="absolute bottom-2 left-2 z-20 max-lg:hidden"
+          :apply="points => editor.sketch(editor.single!.id, points)"
+        />
 
         <!-- What the instructor just did, when the change alone does not tell. -->
         <div
@@ -581,10 +606,12 @@ import type { DsMenuItem, DsOption } from '~/utils/ds';
 import { checkModel, rowOfTemplates, SHAPES, shapeOf, topLevel } from '~/lib/design/model';
 import { TEMPLATE_REFS, TEMPLATES, templateOf } from '~/lib/design/templates';
 import { to3mf, toStl } from '~/lib/design/export';
+import { MAX_STL_BYTES, readStl } from '~/lib/design/mesh';
 import type { DesignDraft, DesignTool } from '~/components/design/DesignViewport.vue';
 import { peerColour } from '~/lib/arduino/live/colours';
 import type { DesignCheck } from '~/lib/design/course/checkpoints';
 import type { DesignIntent } from '~/lib/design/course/types';
+import DesignSketchPanel from '~/components/design/DesignSketchPanel.vue';
 import DesignViewport from '~/components/design/DesignViewport.vue';
 
 /** The 3D workshop: a part to print is built from shapes that add up or dig into one another. */
@@ -617,6 +644,8 @@ const editor = useDesignEditor(kernel, () => course.frozen(), (reason) => {
       ? (fr.value ? 'Trop de groupes les uns dans les autres' : 'Too many groups inside one another')
       : reason === 'too-large'
         ? (fr.value ? 'Ces objets sont trop éloignés pour former un groupe (1 m au plus)' : 'These objects are too far apart to make a group (1 m at most)')
+        : reason === 'too-heavy'
+          ? (fr.value ? 'Trop d’objets importés dans ce modèle' : 'Too many imported objects in this model')
         : (fr.value ? 'Limite atteinte (500 objets)' : 'Limit reached (500 objects)'),
     color: 'warning',
   });
@@ -656,6 +685,7 @@ const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try'
 /** The workshop shows the course: nothing is the viewer's to change. */
 const watching = computed(() => course.mode === 'watch');
 const showCourses = ref(false);
+const courseFileInput = ref<HTMLInputElement | null>(null);
 const showComments = ref(false);
 const retakeAsked = ref<number | null>(null);
 const pendingTitle = ref('');
@@ -778,6 +808,15 @@ function closeCourse() {
   showComments.value = false;
   const { course: _course, t: _t, ...rest } = route.query;
   void router.replace({ query: rest });
+}
+
+function onCourseFileChosen(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  showCourses.value = false;
+  void course.importCourse(file);
 }
 
 async function startRetake(withVoice: boolean) {
@@ -978,6 +1017,48 @@ function onPlacingEnd(event: PointerEvent) {
   if (was.kind === 'template') editor.addPart(was.ref ?? '', at, was.moved);
   else editor.add(was.kind, at, asHole.value, was.moved);
   course.onIntent('add');
+}
+
+// ------------------------------------------------------------------ Bringing a file
+
+const stlInput = ref<HTMLInputElement | null>(null);
+const bringing = ref(false);
+
+const STL_PROBLEMS: Record<string, [string, string]> = {
+  unreadable: ['Ce n’est pas un fichier STL lisible.', 'This is not an STL file that can be read.'],
+  heavy: ['Le fichier dépasse 50 Mo.', 'The file is over 50 MB.'],
+  open: ['Sa surface n’est pas fermée : réparez-le dans un slicer, puis exportez-le à nouveau.', 'Its surface is not closed: repair it in a slicer, then export it again.'],
+  'too-large': ['Il dépasse 1 m : vérifiez que son unité est le millimètre.', 'It is over 1 m: check that its unit is the millimetre.'],
+  'too-fine': ['Il est trop détaillé pour être allégé sans le déformer.', 'It has too many details to be made lighter without spoiling it.'],
+};
+
+async function onStlChosen(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !kernel.value || course.frozen()) return;
+  bringing.value = true;
+  try {
+    // Lets the button show that it works: a large file takes a second or two.
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const corners = file.size > MAX_STL_BYTES ? null : readStl(new Uint8Array(await file.arrayBuffer()));
+    const made = corners ? kernel.value.bring(corners) : { problem: file.size > MAX_STL_BYTES ? 'heavy' : 'unreadable' };
+    if ('problem' in made) {
+      toast.add({ title: fr.value ? 'Import impossible' : 'Could not import', description: STL_PROBLEMS[made.problem]?.[fr.value ? 0 : 1], color: 'error' });
+      return;
+    }
+    if (course.frozen() || !editor.bring(made, file.name.replace(/\.stl$/i, ''), viewport.value?.centre() ?? [0, 0], asHole.value)) return;
+    course.onIntent('add');
+    if (made.off > 0.05) {
+      toast.add({
+        title: fr.value ? 'Objet allégé' : 'Object made lighter',
+        description: fr.value ? `Il avait trop de triangles : il s’écarte du fichier de ${short(made.off)} mm au plus.` : `It had too many triangles: it is within ${short(made.off)} mm of the file.`,
+        color: 'warning',
+      });
+    }
+  } finally {
+    bringing.value = false;
+  }
 }
 
 // ------------------------------------------------------------------ Files

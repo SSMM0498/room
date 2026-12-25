@@ -136,6 +136,7 @@ export default defineNuxtConfig({
           routes: [{
             src: '^/api/(.*)$',
             dest: `${API_ORIGIN}/api/$1`,
+            // @ts-expect-error `transforms` is read by Vercel, and missing from the types of Nitro.
             // Proves to the server that the visitor's address was given by Vercel.
             transforms: [{ type: 'request.headers', op: 'set', target: { key: 'x-room-proxy' }, args: '$ROOM_PROXY_SECRET', env: ['ROOM_PROXY_SECRET'] }],
           }],

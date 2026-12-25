@@ -1,7 +1,7 @@
 import type { DesignModel } from '../../../types/design';
 import { spliceVoice, type VoiceSource } from '../../arduino/course/retake';
 import { SNAPSHOT_INTERVAL_MS } from './recorder';
-import { applyDesignEvent, clone, designStateAt, diffModel, eventIndexAfter } from './state';
+import { applyDesignEvent, clone, designStateAt, diffModel, eventIndexAfter, snapshotOf } from './state';
 import type { DesignCourseState, DesignEvent, DesignRecording, DesignSnapshot } from './types';
 
 /**
@@ -86,7 +86,7 @@ export function buildDesignSnapshots(initial: DesignCourseState, events: DesignE
   const take = (t: number, i: number) => {
     lastT = t;
     if (snapshots[snapshots.length - 1]?.i === i) return;
-    snapshots.push({ t, i, state: clone(state) });
+    snapshots.push({ t, i, state: snapshotOf(state) });
   };
   events.forEach((event, index) => {
     // Every event of an instant is applied before its state is kept.

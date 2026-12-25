@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
-import { DESIGN_KINDS, MAX_DESIGN_ITEMS } from '../../../types/design';
-import { checkItem } from '../model';
+import { DESIGN_KINDS, MAX_DESIGN_ITEMS, type DesignModel } from '../../../types/design';
+import { checkItem, checkMeshes, checkModel } from '../model';
 import { TEMPLATE_REFS } from '../templates';
 import { DESIGN_INTENTS } from './types';
 
 /**
  * Whether what a browser sent of a 3D course (a recording, or the events of a
- * live) is something the player knows how to show. Run by the server.
+ * live) is something the player knows how to show. Run by the server, and by the
+ * workshop on a file someone gives it.
  */
 
 const isObject = (value: unknown): value is Record<string, any> =>
@@ -49,6 +50,7 @@ export function designEventOk(event: unknown): boolean {
       return isObject(p)
         && (p.s === undefined || (Array.isArray(p.s) && p.s.length <= MAX_DESIGN_ITEMS && p.s.every((item: unknown) => checkItem(item, TEMPLATE_REFS) !== null)))
         && (p.d === undefined || isIds(p.d, MAX_DESIGN_ITEMS))
+        && (p.m === undefined || checkMeshes(p.m) !== null)
         && (p.o === undefined || (isIds(p.o, MAX_DESIGN_ITEMS) && new Set(p.o).size === p.o.length));
     case 'ui:select':
       return isObject(p) && isIds(p.ids, MAX_DESIGN_ITEMS);
@@ -71,4 +73,47 @@ export function designEventOk(event: unknown): boolean {
     default:
       return false;
   }
+}
+
+/** A 3D course holds no more events than this: about ten hours of an instructor who never stops. */
+export const MAX_DESIGN_EVENTS = 400_000;
+
+/** Checks a whole recording. Gives the model it ends on, and every name ever given to an object. */
+export function checkDesignRecording(json: Record<string, any>, duration: number): { problem: string } | { ended: DesignModel; names: string[]; eventCount: number } {
+  if (json.format !== 1) return { problem: 'unsupported-format' };
+  const stateOk = (state: unknown) => isObject(state) && designUiOk(state.ui) && !('problem' in checkModel(state.model, TEMPLATE_REFS));
+  if (!stateOk(json.initial)) return { problem: 'bad-state' };
+  const events: any[] = Array.isArray(json.events) ? json.events : [];
+  if (events.length > MAX_DESIGN_EVENTS) return { problem: 'too-many-events' };
+
+  // The model is followed from one event to the next: it never grows past what a
+  // model may hold, and what the course ends on is read here, not from a state
+  // the browser says it kept. Every name ever given goes to the pre-sort.
+  const items = new Map<string, any>(json.initial.model.items.map((item: any) => [item.id, item]));
+  const names = new Set<string>();
+  // What is written on a part is read by everyone, as its name is.
+  const name = (item: any) => { for (const text of [item.name, item.props?.text]) if (typeof text === 'string' && text) names.add(text); };
+  items.forEach(name);
+  let last = 0;
+  for (const event of events) {
+    const t = isObject(event) ? event.t : NaN;
+    if (!Number.isFinite(t) || t < last || t > duration || !designEventOk(event)) return { problem: 'bad-event' };
+    last = t;
+    if (event.a !== 'model') continue;
+    for (const id of event.p.d ?? []) items.delete(id);
+    for (const item of event.p.s ?? []) {
+      items.set(item.id, item);
+      name(item);
+    }
+    if (items.size > MAX_DESIGN_ITEMS) return { problem: 'too-many-items' };
+  }
+  const ended = checkModel({ format: 1, unit: 'mm', items: [...items.values()] }, TEMPLATE_REFS);
+  if ('problem' in ended) return { problem: 'bad-event' };
+  const snapshots: any[] = Array.isArray(json.snapshots) ? json.snapshots : [];
+  if (snapshots.length > 20_000) return { problem: 'too-many-snapshots' };
+  for (const snapshot of snapshots) {
+    if (!isObject(snapshot) || !Number.isFinite(snapshot.t) || !Number.isInteger(snapshot.i) || snapshot.i < 0 || snapshot.i > events.length
+      || !stateOk(snapshot.state)) return { problem: 'bad-state' };
+  }
+  return { ended: ended.model, names: [...names], eventCount: events.length };
 }

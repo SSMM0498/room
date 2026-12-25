@@ -1,6 +1,6 @@
 import type { DesignModel } from '../../../types/design';
 import type { CourseChapter } from '../../arduino/course/types';
-import { applyDesignEvent, clone, diffModel, initialDesignState } from './state';
+import { applyDesignEvent, clone, diffModel, initialDesignState, snapshotOf } from './state';
 import type {
   DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPointer, DesignRecording,
   DesignSnapshot, DesignTool, DesignUiState,
@@ -272,6 +272,6 @@ export class DesignRecorder {
     const last = this.snapshots[this.snapshots.length - 1];
     // Nothing happened since the previous snapshot: it is still exact.
     if (last && last.i === this.events.length) return;
-    this.snapshots.push({ t, i: this.events.length, state: clone(this.state) });
+    this.snapshots.push({ t, i: this.events.length, state: snapshotOf(this.state) });
   }
 }

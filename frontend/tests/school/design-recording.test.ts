@@ -5,7 +5,8 @@ import { TEMPLATES } from '../../app/lib/design/templates';
 import { DesignRecorder } from '../../app/lib/design/course/recorder';
 import type { DesignRecording } from '../../app/lib/design/course/types';
 import { cutRecording } from '../../server/utils/catalog';
-import { MAX_DESIGN_EVENTS, parseRecording, RecordingError, summarizeRecording } from '../../server/utils/recording-summary';
+import { MAX_DESIGN_EVENTS } from '../../app/lib/design/course/check';
+import { parseRecording, RecordingError, summarizeRecording } from '../../server/utils/recording-summary';
 
 type Loose = Record<string, unknown>;
 

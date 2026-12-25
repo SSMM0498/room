@@ -1,4 +1,10 @@
 import type { DesignModel } from '~/types/design';
+import type { VoicePiece } from '../../arduino/course/types';
+import { blobToBase64, voiceFromFile } from '../../arduino/course/store';
+import { checkDesignRecording } from './check';
+import { sanitizeDesignCheckpoints } from './checkpoints';
+import { buildDesignSnapshots } from './retake';
+import { isDesignRecording } from './state';
 import type { DesignRecording } from './types';
 
 /**
@@ -102,4 +108,45 @@ export async function deleteDesignAttempt(id: string): Promise<void> {
 
 export function newDesignCourseId(): string {
   return `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// --------------------------------------------------------------------- Files
+
+/** A 3D course as one file: the recording, its title and the voice, as for an Arduino course. */
+export async function designCourseToFile(course: StoredDesignCourse): Promise<Blob> {
+  const audio = course.audio ? { type: course.audio.type, data: await blobToBase64(course.audio) } : null;
+  return new Blob([JSON.stringify({ ...course.recording, title: course.title, live: course.live, audio })], { type: 'application/json' });
+}
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** Reads a file written by `designCourseToFile`. Throws when it is not a 3D course this version can play. */
+export async function designCourseFromFile(file: Blob, fallbackTitle: string): Promise<StoredDesignCourse> {
+  const parsed = JSON.parse(await file.text()) as DesignRecording & { title?: unknown; live?: unknown; audio?: { type?: unknown; data?: unknown } | null };
+  if (!isDesignRecording(parsed) || !isCount(parsed.duration)) throw new Error('Not a rOOm 3D course');
+  // The file may come from anyone: every state and every event is checked, as when a course is published.
+  const checked = checkDesignRecording(parsed, parsed.duration);
+  if ('problem' in checked) throw new Error(checked.problem);
+  const { duration, initial, events } = parsed;
+  const chapters = parsed.chapters
+    .filter(chapter => isCount(chapter?.t) && chapter.t <= duration && typeof chapter.title === 'string')
+    .map(chapter => ({ t: chapter.t, title: chapter.title.slice(0, 200), ...(chapter.stale === true ? { stale: true } : {}) }))
+    .sort((a, b) => a.t - b.t);
+  const checkpoints = sanitizeDesignCheckpoints(parsed.checkpoints, duration);
+  const audio = voiceFromFile(parsed.audio);
+  const voice = Array.isArray(parsed.voice) && parsed.voice.every((piece: VoicePiece | null) => piece && [piece.o, piece.l, piece.from, piece.at, piece.d].every(isCount))
+    ? parsed.voice.map(({ o, l, from, at, d }) => ({ o, l, from, at, d })) : undefined;
+  return {
+    id: newDesignCourseId(),
+    title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim().slice(0, 80) : fallbackTitle,
+    createdAt: Date.now(),
+    recording: {
+      kind: parsed.kind, format: parsed.format, duration, locale: parsed.locale === 'en' ? 'en' : 'fr', initial, events,
+      // Worked out again: those of the file could show something else than its events.
+      snapshots: buildDesignSnapshots(initial, events, [...chapters, ...checkpoints].map(mark => mark.t)),
+      chapters, checkpoints, ...(voice ? { voice } : {}),
+    },
+    audio,
+    ...(parsed.live === true ? { live: true } : {}),
+  };
 }

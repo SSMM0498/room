@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   'order', // my order moved on
   'review', // administrators: a publication waits for a decision
   'new_order', // administrators: an order came in
+  'error', // administrators: the server met an error it had not met before
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -1,5 +1,9 @@
-import type { DesignBox, DesignItem, DesignItemKind, DesignModel, DesignShapeKind, Vec3 } from '../../types/design';
-import { DESIGN_COLORS, DESIGN_KINDS, MAX_DESIGN_DEPTH, MAX_DESIGN_DISTANCE, MAX_DESIGN_ITEMS, MAX_DESIGN_SIZE, MIN_DESIGN_SIZE } from '../../types/design';
+import type { DesignBox, DesignItem, DesignItemKind, DesignModel, DesignShapeKind, SketchPoint, Vec3 } from '../../types/design';
+import {
+  DESIGN_COLORS, DESIGN_KINDS, MAX_DESIGN_DEPTH, MAX_DESIGN_DISTANCE, MAX_DESIGN_ITEMS, MAX_DESIGN_SIZE, MAX_DESIGN_TEXT, MAX_MESHES_CHARS, MAX_SKETCH_POINTS,
+  MIN_DESIGN_SIZE,
+} from '../../types/design';
+import { isMesh, meshName } from './mesh';
 
 /**
  * The rules of a 3D model, without a screen and without geometry: what adding,
@@ -169,10 +173,17 @@ export const SHAPES: ShapeDefinition[] = [
   { kind: 'cone', nameFr: 'Cône', nameEn: 'Cone', icon: 'i-ri-triangle-line', size: [20, 20, 20], props: { top: 0 } },
   { kind: 'wedge', nameFr: 'Rampe', nameEn: 'Wedge', icon: 'i-ri-shape-line', size: [20, 20, 20] },
   { kind: 'tube', nameFr: 'Tube', nameEn: 'Tube', icon: 'i-ri-donut-chart-line', size: [20, 20, 20], props: { wall: 2 } },
+  { kind: 'text', nameFr: 'Texte', nameEn: 'Text', icon: 'i-ri-text', size: [30.3, 10, 2], props: { text: 'rOOm' } },
+  // An angle bracket, to change point by point.
+  { kind: 'sketch', nameFr: 'Esquisse', nameEn: 'Sketch', icon: 'i-ri-pen-nib-line', size: [30, 30, 10], props: { points: [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.3], [-0.3, -0.3], [-0.3, 0.5], [-0.5, 0.5]] } },
 ];
 
-export function shapeOf(kind: DesignItemKind): ShapeDefinition | undefined {
-  return SHAPES.find(shape => shape.kind === kind);
+/** What is brought from a file. Not in the list: it has no shape of its own. */
+const MESH = { nameFr: 'Objet importé', nameEn: 'Imported object', icon: 'i-ri-shapes-line' };
+
+/** The names and the picture of a kind of shape. */
+export function shapeOf(kind: DesignItemKind): Pick<ShapeDefinition, 'nameFr' | 'nameEn' | 'icon'> & Partial<ShapeDefinition> | undefined {
+  return kind === 'mesh' ? MESH : SHAPES.find(shape => shape.kind === kind);
 }
 
 // ------------------------------------------------------------------ Changing
@@ -200,7 +211,7 @@ function assertRoom(model: DesignModel, more: number): void {
 /** Adds a shape of the list, standing on the workplane at `at` (x, y). A solid takes the next colour. */
 export function addShape(model: DesignModel, kind: DesignShapeKind, at: [number, number] = [0, 0], hole = false): DesignItem {
   assertRoom(model, 1);
-  const shape = shapeOf(kind)!;
+  const shape = SHAPES.find(one => one.kind === kind)!;
   const solids = model.items.filter(item => !item.hole && item.kind !== 'template').length;
   const item: DesignItem = {
     id: newId(model, kind),
@@ -209,11 +220,49 @@ export function addShape(model: DesignModel, kind: DesignShapeKind, at: [number,
     pos: [at[0], at[1], shape.size[2] / 2],
     rot: [0, 0, 0],
     ...(hole ? { hole: true } : { color: DESIGN_COLORS[solids % 7] }),
-    ...(shape.props ? { props: { ...shape.props } } : {}),
+    ...(shape.props ? { props: clone(shape.props) } : {}),
   };
   tidyItem(item);
   model.items.push(item);
   return item;
+}
+
+/** Adds a shape brought from a file (`readStl`, then the kernel), standing on the workplane at `at`. */
+export function addMesh(model: DesignModel, mesh: { data: string; size: Vec3 }, name: string, at: [number, number] = [0, 0], hole = false): DesignItem {
+  assertRoom(model, 1);
+  const key = meshName(mesh.data);
+  const meshes = { ...model.meshes, [key]: mesh.data };
+  if (meshesSize(meshes) > MAX_MESHES_CHARS) throw new DesignLimitError('too-heavy');
+  model.meshes = meshes;
+  const item: DesignItem = {
+    id: newId(model, 'mesh'),
+    kind: 'mesh',
+    ...(name.trim() ? { name: name.trim().slice(0, 60) } : {}),
+    size: [...mesh.size],
+    pos: [at[0], at[1], mesh.size[2] / 2],
+    rot: [0, 0, 0],
+    ...(hole ? { hole: true } : { color: DESIGN_COLORS[7] }),
+    props: { mesh: key },
+  };
+  tidyItem(item);
+  model.items.push(item);
+  return item;
+}
+
+const meshesSize = (meshes: Record<string, string>): number => Object.values(meshes).reduce((sum, text) => sum + text.length, 0);
+
+/** The triangles that at least one object uses. */
+export function usedMeshes(model: Pick<DesignModel, 'items' | 'meshes'>): Record<string, string> {
+  const used = new Set(model.items.map(item => item.props?.mesh));
+  return Object.fromEntries(Object.entries(model.meshes ?? {}).filter(([name]) => used.has(name)));
+}
+
+/** Forgets the triangles that no object uses any more. */
+export function dropUnusedMeshes(model: DesignModel): void {
+  if (!model.meshes) return;
+  const used = usedMeshes(model);
+  if (Object.keys(used).length === 0) delete model.meshes;
+  else if (Object.keys(used).length !== Object.keys(model.meshes).length) model.meshes = used;
 }
 
 /** What these rules need to know of a template (see `templates.ts`). */
@@ -283,6 +332,7 @@ export function removeItems(model: DesignModel, ids: string[]): void {
   const free = ids.filter(id => !itemOf(model, id)?.locked);
   const gone = withDescendants(model, free);
   model.items = model.items.filter(item => !gone.has(item.id));
+  dropUnusedMeshes(model);
 }
 
 /** Copies items and what they hold, moved by `offset`. Returns the ids of the copies, in the same order. */
@@ -420,6 +470,27 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isVec = (value: unknown, min: number, max: number): value is Vec3 =>
   Array.isArray(value) && value.length === 3 && value.every(v => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max);
 
+/** The points that pull a curve may be out of the object, not far. */
+const isSketchPoint = (value: unknown): value is SketchPoint =>
+  Array.isArray(value) && (value.length === 2 || (value.length === 3 && value[2] === 1))
+  && [value[0], value[1]].every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 20);
+
+/** Reads triangles that cannot be trusted, by name. Null when one is not right, or when they weigh too much together. */
+export function checkMeshes(value: unknown): Record<string, string> | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_DESIGN_ITEMS || !entries.every(([, text]) => typeof text === 'string')) return null;
+  if (meshesSize(value as Record<string, string>) > MAX_MESHES_CHARS) return null;
+  // Their name is made from their content: nobody can give the name of others to something else.
+  return entries.every(([name, text]) => isMesh(text) && meshName(text) === name) ? Object.fromEntries(entries) as Record<string, string> : null;
+}
+
+/** Why a model cannot be kept, or null when it can: its list of items, and the weight of its triangles. */
+export function modelProblem(model: DesignModel): string | null {
+  if (model.meshes && meshesSize(model.meshes) > MAX_MESHES_CHARS) return 'too-heavy';
+  return itemsProblem(model.items);
+}
+
 /**
  * Reads one item of a document that cannot be trusted. Returns a clean copy
  * with only the known fields, or null. `refs` are the templates that exist.
@@ -474,9 +545,26 @@ export function checkItem(value: unknown, refs?: ReadonlySet<string>): DesignIte
       if (!isVec(props.base, MIN_DESIGN_SIZE, MAX_DESIGN_SIZE)) return null;
       clean.base = [...props.base];
     }
+    if (props.text !== undefined) {
+      // eslint-disable-next-line no-control-regex -- control characters are what is refused
+      if (typeof props.text !== 'string' || !props.text.trim() || props.text.length > MAX_DESIGN_TEXT || /[\u0000-\u001f\u007f]/.test(props.text)) return null;
+      clean.text = props.text;
+    }
+    if (props.points !== undefined) {
+      const { points } = props;
+      if (!Array.isArray(points) || points.length < 3 || points.length > MAX_SKETCH_POINTS || !points.every(isSketchPoint)) return null;
+      clean.points = points.map(point => [...point] as SketchPoint);
+    }
+    if (props.mesh !== undefined) {
+      if (typeof props.mesh !== 'string' || !/^m[a-z0-9]{1,20}$/.test(props.mesh)) return null;
+      clean.mesh = props.mesh;
+    }
     if (Object.keys(clean).length) item.props = clean;
   }
   if (item.kind === 'template' && !item.props?.ref) return null;
+  if (item.kind === 'text' && !item.props?.text) return null;
+  if (item.kind === 'sketch' && !item.props?.points) return null;
+  if (item.kind === 'mesh' && !item.props?.mesh) return null;
   return item;
 }
 
@@ -515,5 +603,13 @@ export function checkModel(value: unknown, refs?: ReadonlySet<string>): { model:
     items.push(item);
   }
   const problem = itemsProblem(items);
-  return problem ? { problem } : { model: { format: 1, unit: 'mm', items } };
+  if (problem) return { problem };
+  const model: DesignModel = { format: 1, unit: 'mm', items };
+  if (value.meshes !== undefined) {
+    const meshes = checkMeshes(value.meshes);
+    if (!meshes) return { problem: 'bad-mesh' };
+    model.meshes = meshes;
+    dropUnusedMeshes(model);
+  }
+  return { model };
 }

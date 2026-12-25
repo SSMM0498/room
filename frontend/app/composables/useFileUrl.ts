@@ -1,5 +1,3 @@
-import type { RecordModel } from 'pocketbase';
-
 /**
  * A composable to generate a URL to our server-side file proxy.
  * This is the new, safe way to display files in the client.
@@ -10,6 +8,7 @@ import type { RecordModel } from 'pocketbase';
  * @returns A URL string pointing to our local file proxy.
  */
 export const useFileUrl = (
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the records come in many shapes
   record: any,
   filename: string,
   thumb?: string,

@@ -1,7 +1,7 @@
 import type { DesignItem, DesignModel } from '../../../types/design';
 import { applyModelPatch, clone, diffModel } from '../course/state';
 import type { DesignEvent, ModelPatch } from '../course/types';
-import { itemsProblem } from '../model';
+import { modelProblem } from '../model';
 
 /**
  * Several people changing one 3D model at the same time.
@@ -36,9 +36,9 @@ export function dropLooseItems(model: DesignModel): void {
 /** The model once a step is applied, or null when the result would not be a model (too many objects, a group inside itself). */
 export function withStep(model: DesignModel, step: ModelPatch): DesignModel | null {
   const next = clone(model);
-  applyModelPatch(next, { s: step.s, d: step.d });
+  applyModelPatch(next, { s: step.s, d: step.d, m: step.m });
   dropLooseItems(next);
-  return itemsProblem(next.items) ? null : next;
+  return modelProblem(next) ? null : next;
 }
 
 /** A guest's side: what the owner has, what was sent, and what is on screen. */

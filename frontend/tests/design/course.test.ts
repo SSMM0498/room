@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DesignModel } from '../../app/types/design';
 import { addShape, clone, emptyModel, groupItems, itemOf, removeItems } from '../../app/lib/design/model';
 import { DesignPlayer, type DesignPlayerHost } from '../../app/lib/design/course/player';
 import { DesignRecorder } from '../../app/lib/design/course/recorder';
 import { buildDesignSnapshots, replaceDesignChapter, sameModel } from '../../app/lib/design/course/retake';
+import { designCourseFromFile, designCourseToFile } from '../../app/lib/design/course/store';
 import { applyDesignEvent, designStateAt, diffModel, isDesignRecording } from '../../app/lib/design/course/state';
 import type { DesignCourseState, DesignEvent, DesignRecording } from '../../app/lib/design/course/types';
 
@@ -250,5 +251,49 @@ describe('comparing models', () => {
     expect(sameModel(one, two)).toBe(true);
     two.items[1]!.pos[0] += 1;
     expect(sameModel(one, two)).toBe(false);
+  });
+});
+
+describe('a 3D course as a file', () => {
+  // The part of the browser the export needs.
+  class Reader {
+    result = '';
+    onload: () => void = () => undefined;
+    onerror: () => void = () => undefined;
+    readAsDataURL(blob: Blob) {
+      void blob.arrayBuffer().then((bytes) => {
+        this.result = `data:;base64,${Buffer.from(bytes).toString('base64')}`;
+        this.onload();
+      });
+    }
+  }
+  beforeAll(() => { vi.stubGlobal('FileReader', Reader); });
+  afterAll(() => { vi.unstubAllGlobals(); });
+  const file = (value: unknown) => new Blob([JSON.stringify(value)]);
+
+  it('comes back as it was, with its voice', async () => {
+    const { recording } = lesson();
+    const course = { id: 'd_1', title: 'Mon boîtier', createdAt: 1, recording, audio: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm;codecs=opus' }), remote: { courseId: 'x', publishedAt: 1 } };
+    const back = await designCourseFromFile(await designCourseToFile(course), 'Other');
+    expect(back.title).toBe('Mon boîtier');
+    expect(back.id).not.toBe(course.id);
+    // It is another course: publishing it does not replace the first one.
+    expect(back.remote).toBeUndefined();
+    expect(back.recording.events).toEqual(JSON.parse(JSON.stringify(recording.events)));
+    expect(back.recording.chapters).toEqual(recording.chapters);
+    for (const t of [0, 12_000, 27_000, recording.duration]) {
+      expect(designStateAt(back.recording, t).state.model).toEqual(designStateAt(recording, t).state.model);
+    }
+    expect(back.audio?.type).toBe('audio/webm;codecs=opus');
+    expect([...new Uint8Array(await back.audio!.arrayBuffer())]).toEqual([1, 2, 3]);
+  });
+
+  it('refuses a file that is not one, or that was tampered with', async () => {
+    const { recording } = lesson();
+    const bad = [{}, null, { ...recording, kind: 'room-arduino-course' }, { ...recording, duration: -1 }, { ...recording, events: [{ t: 0, a: 'model', p: { s: [{ id: '<b>' }] } }] }, { ...recording, events: [{ t: 0, a: 'nothing' }] }];
+    for (const value of bad) await expect(designCourseFromFile(file(value), 'x')).rejects.toThrow();
+    // A voice that says it is a page is read as sound.
+    const odd = await designCourseFromFile(file({ ...recording, audio: { type: 'text/html', data: 'AAAA' } }), 'x');
+    expect(odd.audio?.type).toBe('audio/webm');
   });
 });

@@ -1,14 +1,15 @@
 import type { ShallowRef } from 'vue';
-import type { DesignBox, DesignItem, DesignModel, DesignShapeKind, Vec3 } from '~/types/design';
+import type { DesignBox, DesignItem, DesignModel, DesignShapeKind, SketchPoint, Vec3 } from '~/types/design';
 import type { DesignKernel } from '~/lib/design/kernel';
 import type { ItemChange } from '~/components/design/DesignViewport.vue';
 import type { AlignMode } from '~/lib/design/model';
 import { templateOf } from '~/lib/design/templates';
 import { applyModelPatch, diffModel } from '~/lib/design/course/state';
 import type { ModelPatch } from '~/lib/design/course/types';
+import { type Flat, setSketch } from '~/lib/design/outline';
 import { withStep } from '~/lib/design/live/merge';
 import {
-  addOpening, addShape, addTemplate, alignItems, clone, DesignLimitError, dropItems, duplicateItems, emptyModel, groupItems, itemOf, moveItems,
+  addMesh, addOpening, addShape, addTemplate, alignItems, clone, DesignLimitError, dropItems, duplicateItems, emptyModel, groupItems, itemOf, moveItems,
   removeItems, round, tidyItem, topLevel, ungroupItems, unionBox,
 } from '~/lib/design/model';
 
@@ -157,6 +158,26 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
     return made;
   }
 
+  /** Brings a shape read from a file. */
+  function bring(mesh: { data: string; size: Vec3 }, name: string, at: [number, number], hole: boolean): DesignItem | null {
+    let made: DesignItem | null = null;
+    act(() => {
+      made = addMesh(model.value, mesh, name, freeSpot(at), hole);
+    });
+    if (made) selection.value = [(made as DesignItem).id];
+    return made;
+  }
+
+  /** Gives a sketch another outline (mm, from its centre). Returns where its new centre is, or null when nothing could be made of it. */
+  function sketch(id: string, points: SketchPoint[]): Flat | null {
+    let centre: Flat | null = null;
+    act(() => {
+      const item = itemOf(model.value, id);
+      if (item?.kind === 'sketch' && !item.locked) centre = setSketch(item, points);
+    });
+    return centre;
+  }
+
   /** Brings an electronic part at its real size. */
   function addPart(ref: string, at: [number, number], exact = false): DesignItem | null {
     const template = templateOf(ref);
@@ -258,6 +279,6 @@ export function useDesignEditor(kernel: ShallowRef<DesignKernel | null>, frozen:
   return reactive({
     model, selection, selected, single, undoStack, redoStack,
     undo, redo, open, merge, patchHistory, boxes, applyChanges, select,
-    add, addPart, addOpenings, remove, duplicate, group, ungroup, align, drop, nudge, selectAll, edit,
+    add, bring, sketch, addPart, addOpenings, remove, duplicate, group, ungroup, align, drop, nudge, selectAll, edit,
   });
 }

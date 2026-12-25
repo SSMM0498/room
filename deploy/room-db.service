@@ -1,12 +1,12 @@
 [Unit]
-Description=rOOm database (PocketBase), reachable from this machine only
+Description=@INSTANCE@: rOOm database (PocketBase), reachable from this machine only
 After=network.target
 
 [Service]
-User=room-db
-EnvironmentFile=/etc/room/db.env
-ExecStart=/opt/room/bin/room-backend serve --http=127.0.0.1:8190 --dir=/var/lib/room-db/pb_data
-WorkingDirectory=/var/lib/room-db
+User=@INSTANCE@-db
+EnvironmentFile=/etc/@INSTANCE@/db.env
+ExecStart=/opt/@INSTANCE@/bin/room-backend serve --http=127.0.0.1:@DB_PORT@ --dir=/var/lib/@INSTANCE@-db/pb_data
+WorkingDirectory=/var/lib/@INSTANCE@-db
 Restart=always
 RestartSec=3
 LimitNOFILE=4096
@@ -14,7 +14,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/var/lib/room-db
+ReadWritePaths=/var/lib/@INSTANCE@-db
 UMask=0077
 
 [Install]

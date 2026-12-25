@@ -3,7 +3,7 @@ import type { DesignItem } from '../../../types/design';
 import { MAX_DESIGN_ITEMS } from '../../../types/design';
 import { designEventOk, designUiOk, isPointer } from '../course/check';
 import type { DesignPointer, DesignUiState, ModelPatch } from '../course/types';
-import { checkItem, checkModel } from '../model';
+import { checkItem, checkMeshes, checkModel } from '../model';
 import { TEMPLATE_REFS } from '../templates';
 import type { DesignLiveOp, DesignLiveStage, DesignLiveTouch } from './protocol';
 
@@ -21,7 +21,9 @@ export function checkDesignOp(op: unknown): DesignLiveOp | null {
   if (!Array.isArray(s) || !Array.isArray(d) || s.length > MAX_DESIGN_ITEMS || d.length > MAX_DESIGN_ITEMS || !d.every(isId)) return null;
   const items = s.map(item => checkItem(item, TEMPLATE_REFS));
   if (items.includes(null)) return null;
-  const step: ModelPatch = { ...(s.length ? { s: items as DesignItem[] } : {}), ...(d.length ? { d } : {}) };
+  const meshes = op.step.m === undefined ? {} : checkMeshes(op.step.m);
+  if (!meshes) return null;
+  const step: ModelPatch = { ...(Object.keys(meshes).length ? { m: meshes } : {}), ...(s.length ? { s: items as DesignItem[] } : {}), ...(d.length ? { d } : {}) };
   return { k: 'step', step };
 }
 

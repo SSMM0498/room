@@ -37,6 +37,7 @@ import {
   type CourseCheckpoint,
 } from '~/lib/arduino/course/checkpoints';
 import { chapterSpan, replaceChapter, voicePieces } from '~/lib/arduino/course/retake';
+import { tidyVoice } from '~/lib/arduino/course/voice-trim';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
 import type { LiveOp } from '~/lib/arduino/live/protocol';
@@ -380,7 +381,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
       });
       const type = stored.audio?.type || waiting.audio?.type || 'audio/webm';
       const bytes = result.audio.map(({ source, o, l }) => (source === 'course' ? stored.audio! : waiting.audio!).slice(o, o + l));
-      await putCourse({ ...stored, recording: result.recording, audio: bytes.length > 0 ? new Blob(bytes, { type }) : null });
+      // Only what is still heard stays in the file: it can be downloaded with the course.
+      const voice = bytes.length > 0 ? await tidyVoice(new Blob(bytes, { type }), result.recording.voice ?? []) : null;
+      const recording = voice ? { ...result.recording, voice: voice.pieces } : result.recording;
+      await putCourse({ ...stored, recording, audio: voice?.audio ?? null });
       pending.value = null;
       await refreshCourses();
       await openLocalCourse(stored.id, waiting.retake.start);
@@ -391,6 +395,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
         ...(result.movedCheckpoints === 0 ? [] : [fr()
           ? 'Des points de contrôle ont été déplacés avant sa nouvelle fin : vérifiez-les.'
           : 'Some checkpoints were moved before its new end: check them.']),
+        ...(voice?.clean === false ? [fr()
+          ? 'L’ancienne voix ne s’entend plus, mais elle n’a pas pu être retirée du fichier.'
+          : 'The old voice is no longer heard, but it could not be taken out of the file.'] : []),
         ...(stored.remote ? [fr() ? 'Publiez à nouveau le cours pour le mettre en ligne.' : 'Publish the course again to put it online.'] : []),
       ];
       w.notify(fr() ? 'Chapitre remplacé' : 'Chapter replaced', notes.join(' ') || undefined, result.sameEnd ? 'success' : 'warning');
@@ -1691,6 +1698,12 @@ export function useArduinoCourse(w: CourseWorkshop) {
   async function publishCourse(id: string, courseId: string): Promise<boolean> {
     const stored = await getCourse(id);
     if (!stored) return false;
+    if (stored.audio && stored.recording.voice) {
+      // A chapter recorded again before the workshop took the old voice out of the file.
+      const voice = await tidyVoice(stored.audio, stored.recording.voice);
+      stored.audio = voice.audio;
+      stored.recording = { ...stored.recording, voice: voice.pieces };
+    }
     const recordingBlob = new Blob([JSON.stringify(stored.recording)], { type: 'application/json' });
     const total = recordingBlob.size + (stored.audio?.size ?? 0);
     uploadProgress.value = 0;

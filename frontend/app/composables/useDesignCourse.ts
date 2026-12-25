@@ -6,6 +6,7 @@ import { TEMPLATE_REFS } from '~/lib/design/templates';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
 import { voicePieces } from '~/lib/arduino/course/retake';
+import { tidyVoice } from '~/lib/arduino/course/voice-trim';
 import type { CourseChapter } from '~/lib/arduino/course/types';
 import {
   newDesignCheckpoint, sanitizeDesignCheckpoints, verifyDesignCheckpoint, type DesignCheckpoint, type DesignCheckpointResult,
@@ -13,9 +14,10 @@ import {
 import { DesignPlayer, SKIP_MS, type DesignPlayerHost, type DesignPlayerStatus } from '~/lib/design/course/player';
 import { DesignRecorder } from '~/lib/design/course/recorder';
 import { designChapterSpan, replaceDesignChapter } from '~/lib/design/course/retake';
-import { applyModelPatch, clone, designStateAt, isDesignRecording, normalizeDesignState } from '~/lib/design/course/state';
+import { applyModelPatch, clone, designStateAt, isDesignRecording, normalizeDesignState, snapshotOf } from '~/lib/design/course/state';
 import {
   deleteDesignAttempt, deleteDesignCourse, getDesignCourse, listDesignAttempts, listDesignCourses, newDesignCourseId, putDesignAttempt,
+  designCourseFromFile, designCourseToFile,
   putDesignCourse, type StoredDesignAttempt, type StoredDesignCourse,
 } from '~/lib/design/course/store';
 import type {
@@ -356,7 +358,10 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       const result = replaceDesignChapter(stored.recording, waiting.retake.index, waiting.recording, { course: stored.audio, take: waiting.audio });
       const type = stored.audio?.type || waiting.audio?.type || 'audio/webm';
       const bytes = result.audio.map(({ source, o, l }) => (source === 'course' ? stored.audio! : waiting.audio!).slice(o, o + l));
-      await putDesignCourse({ ...stored, recording: result.recording, audio: bytes.length > 0 ? new Blob(bytes, { type }) : null });
+      // Only what is still heard stays in the file: it can be downloaded with the course.
+      const voice = bytes.length > 0 ? await tidyVoice(new Blob(bytes, { type }), result.recording.voice ?? []) : null;
+      const recording = voice ? { ...result.recording, voice: voice.pieces } : result.recording;
+      await putDesignCourse({ ...stored, recording, audio: voice?.audio ?? null });
       pending.value = null;
       await refreshCourses();
       await openLocalCourse(stored.id, waiting.retake.start);
@@ -367,6 +372,9 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
         ...(result.movedCheckpoints === 0 ? [] : [fr()
           ? 'Des points de contrôle ont été déplacés avant sa nouvelle fin : vérifiez-les.'
           : 'Some checkpoints were moved before its new end: check them.']),
+        ...(voice?.clean === false ? [fr()
+          ? 'L’ancienne voix ne s’entend plus, mais elle n’a pas pu être retirée du fichier.'
+          : 'The old voice is no longer heard, but it could not be taken out of the file.'] : []),
         ...(stored.remote ? [fr() ? 'Publiez à nouveau le cours pour le mettre en ligne.' : 'Publish the course again to put it online.'] : []),
       ];
       w.notify(fr() ? 'Chapitre remplacé' : 'Chapter replaced', notes.join(' ') || undefined, result.sameEnd ? 'success' : 'warning');
@@ -800,7 +808,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (!opened) return;
     const recording = opened.recording;
     const { state, index } = designStateAt(recording, t);
-    recording.snapshots.push({ t, i: index, state });
+    recording.snapshots.push({ t, i: index, state: snapshotOf(state) });
     recording.snapshots.sort((a, b) => a.t - b.t || a.i - b.i);
   }
 
@@ -1085,6 +1093,33 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     await refreshCourses();
   }
 
+  async function exportCourse(id: string) {
+    const stored = await getDesignCourse(id);
+    if (!stored) return;
+    const url = URL.createObjectURL(await designCourseToFile(stored));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${stored.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'cours'}.room-3d-course.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importCourse(file: File) {
+    try {
+      const course = await designCourseFromFile(file, file.name.replace(/\.room-3d-course\.json$|\.json$/i, '').slice(0, 80));
+      await putDesignCourse(course);
+      await refreshCourses();
+      await openLocalCourse(course.id);
+    } catch (error) {
+      console.error('[Design Course] Could not import the file', error);
+      w.notify(
+        fr() ? 'Fichier illisible' : 'Unreadable file',
+        fr() ? 'Ce fichier n’est pas un cours rOOm pour l’atelier 3D.' : 'This file is not a rOOm course for the 3D workshop.',
+        'error',
+      );
+    }
+  }
+
   /** Progress of the upload in progress, 0 to 1, or null. */
   const uploadProgress = ref<number | null>(null);
 
@@ -1096,6 +1131,12 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   async function publishCourse(id: string, courseId: string): Promise<boolean> {
     const stored = await getDesignCourse(id);
     if (!stored) return false;
+    if (stored.audio && stored.recording.voice) {
+      // A chapter recorded again before the workshop took the old voice out of the file.
+      const voice = await tidyVoice(stored.audio, stored.recording.voice);
+      stored.audio = voice.audio;
+      stored.recording = { ...stored.recording, voice: voice.pieces };
+    }
     const recordingBlob = new Blob([JSON.stringify(stored.recording)], { type: 'application/json' });
     const total = recordingBlob.size + (stored.audio?.size ?? 0);
     uploadProgress.value = 0;
@@ -1186,7 +1227,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     // Live
     live, peers, ownModel,
     // Library
-    courses, refreshCourses, renameCourse, removeCourse, publishCourse, uploadProgress,
+    courses, refreshCourses, renameCourse, removeCourse, exportCourse, importCourse, publishCourse, uploadProgress,
     // Recording
     recTime, recPaused, recHasVoice, recChapters, pending, retake, retakeReady,
     startRecording, pauseRecording, resumeRecording, addRecordingChapter, finishRecording, savePending, discardPending,

@@ -7,6 +7,7 @@ import { applyDesignEvent } from '../../app/lib/design/course/state';
 import type { DesignEvent } from '../../app/lib/design/course/types';
 import { checkDesignEvents, checkDesignOp, checkDesignStage, checkDesignTouch } from '../../app/lib/design/live/check';
 import type { DesignLiveStage } from '../../app/lib/design/live/protocol';
+import { modelProblem } from '../../app/lib/design/model';
 import { MAX_DESIGN_ITEMS } from '../../app/types/design';
 
 /**
@@ -58,7 +59,7 @@ const design: LiveBench = {
     const { state } = stage as DesignLiveStage;
     for (const event of events as DesignEvent[]) {
       applyDesignEvent(state, event);
-      if (state.model.items.length > MAX_DESIGN_ITEMS) return false;
+      if (state.model.items.length > MAX_DESIGN_ITEMS || (event.a === 'model' && event.p.m && modelProblem(state.model) === 'too-heavy')) return false;
     }
     return true;
   },
