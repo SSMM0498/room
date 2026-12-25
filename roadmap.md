@@ -107,7 +107,13 @@ A box is ticked when the feature exists in the code. Last checked against the co
 
 ### **Phase 5: 3D design**
 
-* [ ] To be defined
+* [x] 3D workshop (`/design`): shapes and holes in millimetres, groups, alignment, ruler, export to STL and 3MF
+* [x] Electronic parts at their real size as templates, with their openings, and an enclosure started from a circuit
+* [x] Replayable 3D courses: recording with the voice, taking control, checkpoints (dimensions, volume, a part fits), publishing
+* [x] Lives in the 3D workshop
+* [x] Filter of the catalog by workshop, theme "Enclosures & brackets"
+* [ ] Check the dimensions of the templates against real parts (the unconfirmed ones are marked in `lib/design/templates.ts`), and print a first enclosure
+* [ ] Text on a part, sketch and extrusion, import of an STL, fillets and chamfers
 
 ### **Decisions to make**
 

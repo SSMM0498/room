@@ -810,6 +810,21 @@
                 "required": false,
                 "system": false,
                 "type": "bool"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select2607743684",
+                "maxSelect": 1,
+                "name": "workshop",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "arduino",
+                    "design"
+                ]
             }
         ],
         "indexes": [
@@ -1007,6 +1022,21 @@
                 "presentable": false,
                 "system": false,
                 "type": "autodate"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select2607743684",
+                "maxSelect": 1,
+                "name": "workshop",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "arduino",
+                    "design"
+                ]
             }
         ],
         "indexes": [
@@ -1202,6 +1232,21 @@
                 "presentable": false,
                 "system": false,
                 "type": "autodate"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select2607743684",
+                "maxSelect": 1,
+                "name": "workshop",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "arduino",
+                    "design"
+                ]
             }
         ],
         "indexes": [

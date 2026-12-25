@@ -33,12 +33,12 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
   const search = str('q').slice(0, 100);
   const theme = str('theme');
   const sort = str('sort');
-  const filtered = ['q', 'shelf', 'level', 'theme', 'language', 'access', 'duration', 'sort'].some(key => str(key));
+  const filtered = ['q', 'shelf', 'workshop', 'level', 'theme', 'language', 'access', 'duration', 'sort'].some(key => str(key));
 
   // Paths and montages have fewer fields than courses: they leave the board when
   // it is filtered by one they do not have, or by the shelf they are not on.
   const common = ['status = "public"', search && courseSearchFilter(pb, search), theme && pb.filter('themes.slug ?= {:theme}', { theme })];
-  const withPaths = str('shelf') !== 'community' && !str('language') && !str('duration');
+  const withPaths = str('shelf') !== 'community' && !['workshop', 'language', 'duration'].some(key => str(key));
   const withMontages = str('shelf') !== 'official' && !['level', 'language', 'access', 'duration'].some(key => str(key));
   const pathFilter = [
     ...common,
@@ -59,7 +59,7 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
       expand: PATH_EXPAND,
     }),
     !withMontages ? null : pb.collection('montages').getList(1, MONTAGES_PER_PAGE, {
-      filter: common.filter(Boolean).join(' && '),
+      filter: [...common, workshopFilter(str('workshop'))].filter(Boolean).join(' && '),
       sort: MONTAGE_SORT,
       expand: MONTAGE_EXPAND,
     }),

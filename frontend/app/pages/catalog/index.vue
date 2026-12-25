@@ -87,6 +87,7 @@ const board = useTemplateRef<HTMLElement>('board');
 const query = computed(() => ({
   q: search.value || undefined,
   shelf: filters.value.boardShelf || undefined,
+  workshop: filters.value.workshop || undefined,
   level: filters.value.level || undefined,
   theme: filters.value.theme || undefined,
   language: filters.value.language || undefined,
@@ -106,7 +107,7 @@ async function loadMontages() {
   loadingMontages.value = true;
   try {
     const page = 2 + Math.floor(moreMontages.value.length / MONTAGES_PER_PAGE);
-    const next = await useMontages().community({ q: asked.q, theme: asked.theme, page });
+    const next = await useMontages().community({ q: asked.q, theme: asked.theme, workshop: asked.workshop, page });
     if (asked === query.value) moreMontages.value.push(...next.items);
   } catch {
     toast.add({ title: t('catalog.error'), color: 'error' });

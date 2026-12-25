@@ -92,6 +92,12 @@ export function cutRecording<T extends CuttableRecording>(recording: T, until: n
   return cut as T;
 }
 
+/** Filter fragment for the workshop a content was made in. What was made before the 3D workshop has no value: it is Arduino. */
+export function workshopFilter(workshop: string): string | null {
+  if (workshop === 'design') return 'workshop = "design"';
+  return workshop === 'arduino' ? 'workshop != "design"' : null;
+}
+
 /** Filter fragment for the duration bands of the catalog. */
 export function durationFilter(band: string): string | null {
   switch (band) {
@@ -143,6 +149,8 @@ export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string
   // A course saved without an access value is a free one.
   if (str(q.access) === 'premium') where.push('access = "premium"');
   else if (str(q.access) === 'free') where.push('access != "premium"');
+  const workshop = workshopFilter(str(q.workshop));
+  if (workshop) where.push(workshop);
   const band = durationFilter(str(q.duration));
   if (band) where.push(`(${band})`);
 

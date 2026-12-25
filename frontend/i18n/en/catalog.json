@@ -35,6 +35,8 @@
       "seeAll": "See all"
     },
     "filters": {
+      "workshop": "Workshop",
+      "anyWorkshop": "Any workshop",
       "title": "Filters",
       "level": "Level",
       "theme": "Theme",
@@ -57,6 +59,10 @@
       "beginner": "Beginner",
       "intermediate": "Intermediate",
       "advanced": "Advanced"
+    },
+    "workshop": {
+      "arduino": "Arduino",
+      "design": "3D modelling"
     },
     "duration": {
       "short": "Under 5 min",

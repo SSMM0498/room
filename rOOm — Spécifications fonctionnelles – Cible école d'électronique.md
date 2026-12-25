@@ -25,7 +25,7 @@ Un tuteur IA accompagne l'apprenant dans l'atelier et dans le lecteur.
 | 2 · Premium | Tuteur IA, paiement, premier parcours avancé, certificats |
 | 3 · Classes | Compte enseignant, classes, devoirs |
 | 4 · ESP32 et auteurs invités | Simulation ESP32 et WiFi, projets privés, auteurs invités, lecteur intégrable |
-| 5 · Conception 3D | À cadrer |
+| 5 · Conception 3D | Atelier 3D pour pièces imprimables (formes et trous, gabarits électroniques, export STL et 3MF), cours rejouables et lives dans cet atelier |
 
 Dans les tableaux qui suivent, la colonne Phase dit quand la fonction arrive. Les phases 0 à 2 sont détaillées ; les phases 3 à 5 ne figurent qu'à grands traits.
 

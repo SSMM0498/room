@@ -4,7 +4,7 @@ import type { MontageCard, MontageDetail, Page, PreSortResponse } from '#shared/
 export function useMontages() {
   return {
     mine: () => $fetch<MontageCard[]>('/api/montages', { query: { scope: 'mine' } }),
-    community: (query: { q?: string; theme?: string; page?: number } = {}) =>
+    community: (query: { q?: string; theme?: string; workshop?: string; page?: number } = {}) =>
       $fetch<Page<MontageCard>>('/api/montages', { query: { scope: 'community', ...query } }),
     get: (id: string) => $fetch<MontageDetail>(`/api/montages/${id}`),
     rename: (id: string, title: string) => $fetch<MontageDetail>(`/api/montages/${id}`, { method: 'PATCH', body: { title } }),

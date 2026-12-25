@@ -10,8 +10,7 @@ export default defineEventHandler(async (event): Promise<MontageCard[] | Page<Mo
   const query = getQuery(event);
   const pb = await adminPb();
 
-  // The montages made before the 3D workshop have no workshop: they are Arduino ones.
-  const ofWorkshop = query.workshop === 'design' ? 'workshop = "design"' : query.workshop === 'arduino' ? 'workshop != "design"' : '';
+  const ofWorkshop = workshopFilter(String(query.workshop ?? '')) ?? '';
 
   if (query.scope === 'mine') {
     const user = await requireUser(event);

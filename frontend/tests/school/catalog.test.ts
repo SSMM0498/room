@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit, searchTerms } from '../../server/utils/catalog';
+import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit, searchTerms, workshopFilter } from '../../server/utils/catalog';
 
 const chapters = [{ title: 'One', at: 0 }, { title: 'Two', at: 60_000 }, { title: 'Three', at: 120_000 }];
 
@@ -52,6 +52,14 @@ describe('stored JSON', () => {
     ]);
     expect(parseChapters(null)).toEqual([]);
     expect(parseCheckpoints([{ id: 'x', title: 'T', at: 3 }, { title: 'no id', at: 1 }])).toEqual([{ id: 'x', title: 'T', at: 3 }]);
+  });
+});
+
+describe('workshopFilter', () => {
+  it('counts what has no workshop as Arduino, and ignores anything else', () => {
+    expect(workshopFilter('design')).toBe('workshop = "design"');
+    expect(workshopFilter('arduino')).toBe('workshop != "design"');
+    expect(workshopFilter('" || id != "')).toBeNull();
   });
 });
 

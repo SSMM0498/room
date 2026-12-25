@@ -1,4 +1,4 @@
-type FilterKey = 'q' | 'level' | 'theme' | 'board' | 'language' | 'access' | 'duration' | 'sort' | 'page' | 'shelf' | 'content';
+type FilterKey = 'q' | 'level' | 'theme' | 'board' | 'language' | 'access' | 'duration' | 'sort' | 'page' | 'shelf' | 'content' | 'workshop';
 
 /**
  * The filters of the catalog live in the URL query, so that a filtered list can
@@ -20,6 +20,7 @@ export const useCourseFilters = () => {
     // Inside the Community shelf: its tutorials, or its montages.
     content: read('shelf') === 'community' && read('content') === 'montages' ? 'montages' as const : 'courses' as const,
     q: read('q'),
+    workshop: ['arduino', 'design'].includes(read('workshop')) ? read('workshop') : '',
     level: read('level'),
     theme: read('theme'),
     board: read('board'),
@@ -50,7 +51,7 @@ export const useCourseFilters = () => {
   };
 
   /** The filters set on the board, the search apart: it has its own field. */
-  const BOARD_KEYS = ['shelf', 'level', 'theme', 'language', 'access', 'duration', 'sort'] as const;
+  const BOARD_KEYS = ['shelf', 'workshop', 'level', 'theme', 'language', 'access', 'duration', 'sort'] as const;
   const activeCount = computed(() => BOARD_KEYS.filter(key => read(key)).length);
   const resetBoard = () => setFilters(Object.fromEntries(BOARD_KEYS.map(key => [key, null])));
 
@@ -60,7 +61,7 @@ export const useCourseFilters = () => {
     set: (value: string) => { void setFilters({ q: value }); },
   });
 
-  const hasFilters = computed(() => ['q', 'level', 'theme', 'board', 'language', 'access', 'duration'].some(k => read(k as FilterKey)));
+  const hasFilters = computed(() => ['q', 'workshop', 'level', 'theme', 'board', 'language', 'access', 'duration'].some(k => read(k as FilterKey)));
 
   return { filters, setFilters, resetFilters, resetBoard, activeCount, search, hasFilters };
 };
