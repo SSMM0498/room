@@ -33,14 +33,14 @@ if [ -d /var/lib/room/pb_data ]; then
 fi
 install -d -m 700 /var/lib/room-db/pb_data
 chown -R room-db:room-db /var/lib/room-db
-install -m 644 "$here/deploy/room-db.service" "$here/deploy/room-site.service" "$here/deploy/room-backup.service" "$here/deploy/room-backup.timer" /etc/systemd/system/
+install -m 644 "$here/deploy/room-db.service" "$here/deploy/room-site.service" /etc/systemd/system/
 systemctl daemon-reload
 
 install -m 755 "$here/room-backend" /opt/room/bin/room-backend
-install -m 644 "$here/deploy/smtp.mjs" "$here/deploy/oauth.mjs" "$here/deploy/drive.mjs" /opt/room/bin/
+install -m 644 "$here/deploy/smtp.mjs" "$here/deploy/oauth.mjs" /opt/room/bin/
 set -a; . /etc/room/site.env; set +a
 runuser -u room-db -- /opt/room/bin/room-backend site-account --dir /var/lib/room-db/pb_data >/dev/null
-systemctl enable -q --now room-db room-backup.timer
+systemctl enable -q --now room-db
 
 rm -rf /opt/room/site.old
 [ -d /opt/room/site ] && mv /opt/room/site /opt/room/site.old

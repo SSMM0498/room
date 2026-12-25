@@ -1,7 +1,7 @@
 .PHONY: build build-frontend build-backend build-compiler \
 	       dev dev-frontend dev-backend dev-compiler seed-backend seed-products \
 	       test test-frontend test-backend \
-	       deploy deploy-server deploy-pages deploy-setup smtp oauth promote backup-copy backup-drive \
+	       deploy deploy-server deploy-pages deploy-setup smtp oauth promote backup-copy \
 	       clean clean-frontend clean-backend \
 	       help
 
@@ -76,10 +76,6 @@ deploy-setup:
 # Brings the last nightly backup to this computer, encrypted with a passphrase it asks for.
 backup-copy:
 		deploy/deploy.sh backup
-
-# Connects the Google Drive that receives each nightly backup, encrypted (once).
-backup-drive:
-		deploy/deploy.sh drive
 
 # Gives the administrator role to an account. The database is stopped meanwhile:
 # a second process on its files can detach the write-ahead log of the first.
