@@ -1,7 +1,7 @@
 .PHONY: build build-frontend build-backend build-compiler \
 	       dev dev-frontend dev-backend dev-compiler seed-backend seed-products \
 	       test test-frontend test-backend \
-	       deploy deploy-server deploy-pages deploy-setup smtp promote \
+	       deploy deploy-server deploy-pages deploy-setup smtp oauth promote \
 	       clean clean-frontend clean-backend \
 	       help
 
@@ -77,6 +77,11 @@ deploy-setup:
 # a second process on its files can detach the write-ahead log of the first.
 promote:
 		ssh $(or $(ROOM_SERVER),mokkal-vps) 'systemctl stop room-site room-db; runuser -u room -- /opt/room/bin/room-backend promote $(MAIL) --dir /var/lib/room/pb_data; systemctl start room-db room-site'
+
+# Sign-in with Google or GitHub: asks for the client secret.
+#   make oauth PROVIDER=github CLIENT_ID=...
+oauth:
+		ssh -t $(or $(ROOM_SERVER),mokkal-vps) 'set -a; . /etc/room/site.env; /opt/room/node/bin/node /opt/room/bin/oauth.mjs $(PROVIDER) $(CLIENT_ID)'
 
 # The Gmail account that sends the e-mails: asks for its app password.
 smtp:

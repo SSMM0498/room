@@ -24,7 +24,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] That password, still in the public Git history, replaced on the local PocketBase by a random one
 * [ ] **Security:** replace it too on any server online, and on any other service where it was used
 * [x] Sample data script (`make seed-backend`) rewritten for the school, local only
-* [ ] Set up a real e-mail sending service (SMTP)
+* [x] E-mails sent through a Gmail account (`make smtp`)
 * [ ] Bring the docs up to date: `README.md`, `CLAUDE.md`, `schema.puml` and `backend/schema/collections.json` still describe the old product
 
 ### **Phase 1: Free beta**
@@ -61,7 +61,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Publishing in steps, pre-sort, three publications a day, dashboard of one's contents
 * [x] Administration: review queue, reports, users, themes, official catalog and paths, figures, log
 * [x] Google and GitHub sign-in, data export (code ready)
-* [ ] Create the Google and GitHub applications and enter their keys
+* [x] Google and GitHub applications created, keys entered on the server (`make oauth`)
 
 #### **5. Content**
 * [ ] Record the first introductory course (no course has a recording yet, only test data)

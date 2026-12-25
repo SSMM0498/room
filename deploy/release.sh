@@ -25,7 +25,7 @@ docker run -d --name room-arduino-compiler --restart unless-stopped \
 systemctl stop room-site 2>/dev/null || true
 systemctl stop room-db 2>/dev/null || true
 install -m 755 "$here/room-backend" /opt/room/bin/room-backend
-install -m 644 "$here/deploy/smtp.mjs" /opt/room/bin/smtp.mjs
+install -m 644 "$here/deploy/smtp.mjs" "$here/deploy/oauth.mjs" /opt/room/bin/
 set -a; . /etc/room/site.env; set +a
 runuser -u room -- /opt/room/bin/room-backend superuser upsert "$NUXT_POCKETBASE_ADMIN_EMAIL" "$NUXT_POCKETBASE_ADMIN_PASSWORD" --dir /var/lib/room/pb_data >/dev/null
 systemctl enable -q --now room-db
