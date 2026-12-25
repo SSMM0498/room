@@ -20,8 +20,9 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Accounts: sign-up, sign-in, e-mail verification, forgotten password, settings, deletion, all inside the app
 * [x] Account e-mails written in English and French
 * [x] Schools, multi-language IDE, terminals and Kubernetes workspaces removed
-* [ ] **Security:** remove the administrator password written in `backend/cmd/seed/main.go`, and change it wherever it is used (it is in the Git history)
-* [ ] Repair the sample data script `backend/cmd/seed`: it fails on a new database (it still fills the old `tags` collection)
+* [x] Administrator password removed from `backend/cmd/seed`, which now reads it from the environment
+* [ ] **Security:** change that password wherever it is used (PocketBase, object storage): it stays in the public Git history
+* [x] Sample data script (`make seed-backend`) rewritten for the school, local only
 * [ ] Set up a real e-mail sending service (SMTP)
 * [ ] Bring the docs up to date: `README.md`, `CLAUDE.md`, `schema.puml` and `backend/schema/collections.json` still describe the old product
 

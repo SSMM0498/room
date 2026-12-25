@@ -40,8 +40,9 @@ dev-frontend:
 dev-backend:
 		cd backend && go run . serve
 
+# Signs in with the PocketBase administrator of frontend/.env.
 seed-backend:
-		cd backend && go run ./cmd/seed
+		set -a && . ./frontend/.env && set +a && cd backend && go run ./cmd/seed
 
 test: test-frontend test-backend
 
@@ -79,7 +80,7 @@ help:
 	   @echo " + dev-<component>: Start development server for a specific component"
 	   @echo " + build-compiler: Build the compilation service of the Arduino workshop"
 	   @echo " + dev-compiler: Run that service on http://127.0.0.1:8200 (needed by /arduino)"
-	   @echo " + seed-backend: Seed the running PocketBase with mock users, courses, and tags"
+	   @echo " + seed-backend: Seed the running PocketBase with sample accounts and courses (local only)"
 	   @echo " + test: Run tests for all components"
 	   @echo " + test-<component>: Run tests for a specific component"
 	   @echo " + deploy: Deploy the backend and the compilation service"

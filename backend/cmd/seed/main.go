@@ -1,12 +1,17 @@
+// Command seed fills a local PocketBase with sample accounts, courses, comments
+// and progress. It can be run again: it updates what it created.
+//
+// The administrator comes from the environment (`make seed-backend` reads
+// frontend/.env); it is never written here.
 package main
 
 import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,403 +19,255 @@ import (
 	"time"
 )
 
-const (
-	defaultURL = "http://127.0.0.1:8090"
-)
+const defaultURL = "http://127.0.0.1:8090"
 
-type adminAuthResponse struct {
-	Token  string `json:"token"`
-	Record struct {
-		ID string `json:"id"`
-	} `json:"record"`
+// The sample accounts have public passwords: they must only exist locally.
+var sampleUsers = []record{
+	{"username": "alice", "name": "Alice Martin", "email": "alice@room.dev", "password": "alice123"},
+	{"username": "noah", "name": "Noah Patel", "email": "noah@room.dev", "password": "noah1234"},
+	{"username": "sofia", "name": "Sofia Nguyen", "email": "sofia@room.dev", "password": "sofia123"},
 }
 
-type apiError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	Data    any    `json:"data"`
+type sampleCourse struct {
+	slug, title, description string
+	author, theme            string
+	kind, format, access     string
+	level                    string
+	minutes                  int
+	featured                 bool
+	published                string
 }
 
-type listResponse struct {
-	Items []map[string]any `json:"items"`
+var sampleCourses = []sampleCourse{
+	{"blink-an-led", "Blink an LED", "The classic first step: make an LED turn on and off on pin 13, and learn the setup/loop rhythm of every sketch.", "alice", "led-display", "course", "cursus", "free", "beginner", 5, true, "2026-12-20"},
+	{"fade-an-rgb-led", "Fade an RGB LED", "Mix red, green and blue with analogWrite to cross-fade a common-cathode RGB LED through the whole colour wheel.", "alice", "led-display", "course", "single", "free", "beginner", 7, false, "2026-12-18"},
+	{"play-tones-on-a-buzzer", "Play tones on a buzzer", "Turn a passive buzzer into a tiny instrument: play notes, a scale, and a short melody with tone().", "alice", "sound", "tutorial", "live", "free", "beginner", 4, false, "2026-12-12"},
+	{"read-a-temperature-sensor", "Read a temperature sensor", "Wire a TMP36 to an analog pin, convert the reading to degrees, and print it to the serial monitor.", "noah", "sensors", "course", "single", "free", "intermediate", 10, true, "2026-12-19"},
+	{"measure-distance-hc-sr04", "Measure distance with HC-SR04", "Fire an ultrasonic ping, time the echo, and turn microseconds into centimetres for a working range finder.", "noah", "sensors", "course", "single", "premium", "intermediate", 9, false, "2026-12-15"},
+	{"hello-world-i2c-lcd", "Hello world on an I2C LCD", "Hook up a 16x2 LCD over just two wires and print your first characters with the LiquidCrystal_I2C library.", "noah", "lcd-oled", "course", "single", "free", "beginner", 5, true, "2026-12-16"},
+	{"drive-a-servo-motor", "Drive a servo motor", "Sweep a hobby servo from 0 to 180 degrees with the Servo library and a single control pin.", "sofia", "motors", "course", "single", "free", "beginner", 6, false, "2026-12-17"},
+	{"spin-dc-motor-l293d", "Spin a DC motor with an L293D", "Use an H-bridge to run a DC motor both ways and control its speed with PWM, safely isolated from the board.", "sofia", "motors", "tutorial", "live", "premium", "advanced", 8, false, "2026-12-10"},
+	{"robot-car-obstacle-avoidance", "Robot car obstacle avoidance", "Combine motors and an ultrasonic sensor to build a little car that drives forward and steers around walls.", "sofia", "robotics", "course", "cursus", "premium", "advanced", 15, true, "2026-12-21"},
 }
+
+var sampleComments = []struct{ author, course, content string }{
+	{"noah", "blink-an-led", "Very clear. My first LED blinked in five minutes."},
+	{"sofia", "read-a-temperature-sensor", "The part about converting the voltage to degrees finally made sense to me."},
+	{"alice", "robot-car-obstacle-avoidance", "Great project to put the motors and the sensor together."},
+}
+
+var sampleProgress = []struct {
+	user, course string
+	percent      int
+}{
+	{"alice", "read-a-temperature-sensor", 60},
+	{"noah", "drive-a-servo-motor", 35},
+	{"sofia", "blink-an-led", 100},
+}
+
+type record map[string]any
 
 func main() {
-	baseURL := strings.TrimRight(os.Getenv("POCKETBASE_URL"), "/")
-	if baseURL == "" {
-		baseURL = defaultURL
-	}
-
-	email := os.Getenv("POCKETBASE_ADMIN_EMAIL")
-	if email == "" {
-		email = "ssmm0498@gmail.com"
-	}
-	password := os.Getenv("POCKETBASE_ADMIN_PASSWORD")
-	if password == "" {
-		password = "P@sser7410"
-	}
-
-	fmt.Printf("Connecting to %s as admin %s\n", baseURL, email)
-
-	token, err := loginAsAdmin(baseURL, email, password)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "admin login failed: %v\n", err)
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
 	}
-
-	if err := seedMocks(baseURL, token); err != nil {
-		fmt.Fprintf(os.Stderr, "mock seeding failed: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Println("Mock data seeded successfully: 100 courses, 12 tags.")
+	fmt.Printf("Sample data ready: %d accounts, %d courses.\n", len(sampleUsers), len(sampleCourses))
 }
 
-func loginAsAdmin(baseURL, email, password string) (string, error) {
-	endpoint := fmt.Sprintf("%s/api/collections/_superusers/auth-with-password", baseURL)
-
-	body, status, err := doJSONRequest(http.MethodPost, endpoint, "", map[string]string{
-		"identity": email,
-		"password": password,
-	})
-	if err != nil {
-		return "", err
+func run() error {
+	base := strings.TrimRight(os.Getenv("POCKETBASE_URL"), "/")
+	if base == "" {
+		base = defaultURL
 	}
-	if status != http.StatusOK {
-		return "", fmt.Errorf("superuser auth returned unexpected status %d: %s", status, string(body))
+	if !isLocal(base) {
+		return fmt.Errorf("%s is not on this computer: the sample accounts have public passwords, so they are only created locally", base)
 	}
-
-	var auth adminAuthResponse
-	if err := json.Unmarshal(body, &auth); err != nil {
-		return "", fmt.Errorf("parse auth response: %w", err)
-	}
-	if auth.Token == "" {
-		return "", fmt.Errorf("empty token in superuser auth response")
-	}
-	return auth.Token, nil
-}
-
-func seedMocks(baseURL, token string) error {
-	users := []map[string]any{
-		{"email": "alice@room.dev", "password": "alice123", "passwordConfirm": "alice123", "name": "Alice Martin", "username": "alice"},
-		{"email": "noah@room.dev", "password": "noah1234", "passwordConfirm": "noah1234", "name": "Noah Patel", "username": "noah"},
-		{"email": "sofia@room.dev", "password": "sofia123", "passwordConfirm": "sofia123", "name": "Sofia Nguyen", "username": "sofia"},
+	email, password := os.Getenv("POCKETBASE_ADMIN_EMAIL"), os.Getenv("POCKETBASE_ADMIN_PASSWORD")
+	if email == "" || password == "" {
+		return errors.New("set POCKETBASE_ADMIN_EMAIL and POCKETBASE_ADMIN_PASSWORD (`make seed-backend` reads them from frontend/.env)")
 	}
 
-	userIDs := map[string]string{}
-	for _, user := range users {
-		id, err := upsertRecord(baseURL, token, "users", "email", user["email"].(string), user)
+	pb := &client{base: base, http: &http.Client{Timeout: 30 * time.Second}}
+	if err := pb.login(email, password); err != nil {
+		return err
+	}
+
+	users := map[string]string{}
+	for _, user := range sampleUsers {
+		payload := record{"passwordConfirm": user["password"], "tokenKey": rand.Text() + rand.Text()}
+		for key, value := range user {
+			payload[key] = value
+		}
+		id, err := pb.upsert("users", record{"email": user["email"]}, payload)
 		if err != nil {
 			return err
 		}
-		userIDs[user["email"].(string)] = id
+		users[user["username"].(string)] = id
 	}
 
-	tags := []map[string]any{
-		{"name": "javascript", "short": "JS"},
-		{"name": "vue", "short": "Vue"},
-		{"name": "react", "short": "React"},
-		{"name": "design", "short": "UX"},
-		{"name": "ai", "short": "AI"},
-		{"name": "backend", "short": "Back"},
-		{"name": "typescript", "short": "TS"},
-		{"name": "python", "short": "Py"},
-		{"name": "go", "short": "Go"},
-		{"name": "databases", "short": "DB"},
-		{"name": "devops", "short": "Ops"},
-		{"name": "testing", "short": "QA"},
-	}
-
-	tagIDs := map[string]string{}
-	for _, tag := range tags {
-		id, err := upsertRecord(baseURL, token, "tags", "name", tag["name"].(string), tag)
-		if err != nil {
-			return err
-		}
-		tagIDs[tag["name"].(string)] = id
-	}
-
-	schools := []map[string]any{
-		{"name": "Northstar Academy", "description": "Learn product design, engineering, and experimentation through small cohorts and guided projects.", "owner": userIDs["alice@room.dev"], "topics": []string{tagIDs["design"], tagIDs["vue"]}},
-		{"name": "Pixel Forge Lab", "description": "Hands-on software engineering studio for frontend craft, AI workflows, and full-stack product delivery.", "owner": userIDs["noah@room.dev"], "topics": []string{tagIDs["ai"], tagIDs["react"], tagIDs["backend"]}},
-	}
-
-	schoolIDs := map[string]string{}
-	for _, school := range schools {
-		id, err := upsertRecord(baseURL, token, "schools", "name", school["name"].(string), school)
-		if err != nil {
-			return err
-		}
-		schoolIDs[school["name"].(string)] = id
-	}
-
-	courses := []map[string]any{
-		{"title": "Build a SaaS Dashboard with Nuxt 4", "slug": "build-a-saas-dashboard-with-nuxt-4", "description": "Ship a polished admin dashboard with typed data models, responsive layouts, and a reusable product workflow.", "author": userIDs["alice@room.dev"], "school": schoolIDs["Northstar Academy"], "tags": []string{tagIDs["javascript"], tagIDs["vue"], tagIDs["design"]}, "status": "public", "type": "single", "duration": 5400, "price": 49.0},
-		{"title": "AI for Product Builders", "slug": "ai-for-product-builders", "description": "Use AI tools and practical prompt patterns to prototype faster, analyze feedback, and move from idea to launch.", "author": userIDs["noah@room.dev"], "school": schoolIDs["Pixel Forge Lab"], "tags": []string{tagIDs["ai"], tagIDs["javascript"], tagIDs["react"]}, "status": "public", "type": "cursus", "duration": 7200, "price": 79.0},
-		{"title": "Go & PocketBase API Foundations", "slug": "go-and-pocketbase-api-foundations", "description": "Create a secure backend with data modeling, authentication, and CRUD endpoints for a modern learning platform.", "author": userIDs["sofia@room.dev"], "school": schoolIDs["Pixel Forge Lab"], "tags": []string{tagIDs["backend"], tagIDs["javascript"], tagIDs["ai"]}, "status": "student", "type": "single", "duration": 6600, "price": 59.0},
-	}
-
-	generatedTopics := []string{"javascript", "vue", "react", "design", "ai", "backend", "typescript", "python", "go", "databases", "devops", "testing"}
-	generatedFormats := []string{"Foundations", "Practical Patterns", "Project Workshop", "Advanced Techniques"}
-	for courseNumber := 4; courseNumber <= 100; courseNumber++ {
-		topic := generatedTopics[(courseNumber-4)%len(generatedTopics)]
-		secondTopic := generatedTopics[(courseNumber-3)%len(generatedTopics)]
-		thirdTopic := generatedTopics[(courseNumber-2)%len(generatedTopics)]
-		format := generatedFormats[(courseNumber-4)%len(generatedFormats)]
-		author := userIDs["alice@room.dev"]
-		school := schoolIDs["Northstar Academy"]
-		if courseNumber%3 == 1 {
-			author = userIDs["noah@room.dev"]
-			school = schoolIDs["Pixel Forge Lab"]
-		} else if courseNumber%3 == 2 {
-			author = userIDs["sofia@room.dev"]
-			school = schoolIDs["Pixel Forge Lab"]
-		}
-		title := fmt.Sprintf("%s: %s %02d", strings.Title(topic), format, courseNumber)
-		slug := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(title, ":", ""), " ", "-"))
-		courses = append(courses, map[string]any{
-			"title":       title,
-			"slug":        slug,
-			"description": fmt.Sprintf("Build production-ready skills in %s through guided lessons, practical exercises, and a focused project.", topic),
-			"author":      author,
-			"school":      school,
-			"tags":        []string{tagIDs[topic], tagIDs[secondTopic], tagIDs[thirdTopic]},
-			"status":      "public",
-			"type":        []string{"single", "cursus", "live"}[courseNumber%3],
-			"duration":    2400 + courseNumber*90,
-			"price":       float64(19 + (courseNumber%8)*10),
-		})
-	}
-
-	courseIDs := map[string]string{}
-	for _, course := range courses {
-		id, err := upsertRecord(baseURL, token, "courses", "slug", course["slug"].(string), course)
-		if err != nil {
-			return err
-		}
-		courseIDs[course["title"].(string)] = id
-	}
-
-	for _, course := range courses {
-		if course["type"] != "cursus" {
-			continue
-		}
-
-		cursusID := courseIDs[course["title"].(string)]
-		for childIndex := 1; childIndex <= 3; childIndex++ {
-			childTitle := fmt.Sprintf("%s - Module %d", course["title"].(string), childIndex)
-			childSlug := fmt.Sprintf("%s-module-%d", course["slug"].(string), childIndex)
-			childTags, _ := course["tags"].([]string)
-			childPayload := map[string]any{
-				"title":       childTitle,
-				"slug":        childSlug,
-				"description": fmt.Sprintf("Lesson %d of %s: a focused step-by-step module for this cursus.", childIndex, course["title"].(string)),
-				"author":      course["author"],
-				"school":      course["school"],
-				"tags":        childTags,
-				"status":      "public",
-				"type":        "single",
-				"duration":    float64(1400 + childIndex*300),
-				"price":       0.0,
-			}
-
-			childID, err := upsertRecord(baseURL, token, "courses", "slug", childSlug, childPayload)
+	// The themes come from the migrations.
+	themes := map[string]string{}
+	courses := map[string]string{}
+	durations := map[string]int{}
+	for _, course := range sampleCourses {
+		if themes[course.theme] == "" {
+			id, err := pb.find("themes", record{"slug": course.theme})
 			if err != nil {
-				return fmt.Errorf("create child course for cursus %q: %w", course["title"].(string), err)
+				return err
 			}
-
-			if err := upsertCourseItem(baseURL, token, cursusID, childID, childIndex-1); err != nil {
-				return fmt.Errorf("link child course %q to cursus %q: %w", childTitle, course["title"].(string), err)
+			if id == "" {
+				return fmt.Errorf("theme %q not found: start the backend once so that its migrations run", course.theme)
 			}
+			themes[course.theme] = id
 		}
-	}
-
-	comments := []map[string]any{
-		{"content": "This course is exceptionally practical. I followed the dashboard steps and learned a lot.", "author": userIDs["noah@room.dev"], "course": courseIDs["Build a SaaS Dashboard with Nuxt 4"]},
-		{"content": "The AI examples were easy to apply in a real product workflow. Great pacing.", "author": userIDs["sofia@room.dev"], "course": courseIDs["AI for Product Builders"]},
-		{"content": "I love the focus on secure backend patterns and user flows.", "author": userIDs["alice@room.dev"], "course": courseIDs["Go & PocketBase API Foundations"]},
-	}
-
-	for _, comment := range comments {
-		if _, err := upsertRecord(baseURL, token, "comments", "content", comment["content"].(string), comment); err != nil {
-			return err
-		}
-	}
-
-	progressEntries := []map[string]any{
-		{"user": userIDs["alice@room.dev"], "course": courseIDs["Build a SaaS Dashboard with Nuxt 4"], "current_time": 3240, "completed": false},
-		{"user": userIDs["sofia@room.dev"], "course": courseIDs["AI for Product Builders"], "current_time": 7200, "completed": true},
-		{"user": userIDs["noah@room.dev"], "course": courseIDs["Go & PocketBase API Foundations"], "current_time": 4200, "completed": false},
-	}
-
-	for _, progress := range progressEntries {
-		if _, err := upsertRecord(baseURL, token, "progress", "user", progress["user"].(string), progress); err != nil {
-			return err
-		}
-	}
-
-	workspaces := []map[string]any{
-		{"name": "dashboard-lab", "owner": userIDs["alice@room.dev"], "language": tagIDs["vue"], "course": courseIDs["Build a SaaS Dashboard with Nuxt 4"], "status": "running"},
-		{"name": "ai-product-lab", "owner": userIDs["noah@room.dev"], "language": tagIDs["ai"], "course": courseIDs["AI for Product Builders"], "status": "sleeping"},
-		{"name": "backend-playground", "owner": userIDs["sofia@room.dev"], "language": tagIDs["backend"], "course": courseIDs["Go & PocketBase API Foundations"], "status": "running"},
-	}
-
-	for _, workspace := range workspaces {
-		if _, err := upsertRecord(baseURL, token, "workspaces", "name", workspace["name"].(string), workspace); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func upsertRecord(baseURL, token, collection, fieldName, fieldValue string, payload map[string]any) (string, error) {
-	findURL := fmt.Sprintf("%s/api/collections/%s/records?filter=%s=%s&page=1&perPage=1", baseURL, collection, fieldName, url.QueryEscape("\""+fieldValue+"\""))
-	body, status, err := doJSONRequest(http.MethodGet, findURL, token, nil)
-	if err != nil {
-		return "", err
-	}
-	if status == http.StatusOK {
-		var list listResponse
-		if err := json.Unmarshal(body, &list); err != nil {
-			return "", fmt.Errorf("parse list response for %s: %w", collection, err)
-		}
-		if len(list.Items) > 0 {
-			if id, ok := list.Items[0]["id"].(string); ok {
-				updatePayload := payload
-				if collection == "users" {
-					// Rows inserted straight into SQLite can hold a plaintext password and
-					// a tokenKey too short to pass validation, which blocks every update.
-					// Resending both lets PocketBase hash the password and makes the
-					// record writable again.
-					updatePayload = make(map[string]any, len(payload)+1)
-					for key, value := range payload {
-						updatePayload[key] = value
-					}
-					updatePayload["tokenKey"] = randomTokenKey()
-				}
-
-				updateURL := fmt.Sprintf("%s/api/collections/%s/records/%s", baseURL, collection, id)
-				updateBody, status, err := doJSONRequest(http.MethodPatch, updateURL, token, updatePayload)
-				if err != nil {
-					return "", err
-				}
-				if status != http.StatusOK {
-					return "", fmt.Errorf("update %s status %d: %s", collection, status, string(updateBody))
-				}
-				return id, nil
-			}
-		}
-	}
-
-	createURL := fmt.Sprintf("%s/api/collections/%s/records", baseURL, collection)
-	body, status, err = doJSONRequest(http.MethodPost, createURL, token, payload)
-	if err != nil {
-		return "", err
-	}
-	if status != http.StatusOK && status != http.StatusCreated {
-		return "", fmt.Errorf("create %s returned status %d: %s", collection, status, string(body))
-	}
-
-	var created map[string]any
-	if err := json.Unmarshal(body, &created); err != nil {
-		return "", fmt.Errorf("parse create response for %s: %w", collection, err)
-	}
-	id, ok := created["id"].(string)
-	if !ok {
-		return "", fmt.Errorf("missing id in %s create response", collection)
-	}
-	return id, nil
-}
-
-const tokenKeyAlphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-
-func randomTokenKey() string {
-	key := make([]byte, 50)
-	for i := range key {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(tokenKeyAlphabet))))
+		durations[course.slug] = course.minutes * 60_000
+		id, err := pb.upsert("courses", record{"slug": course.slug}, record{
+			"title":        course.title,
+			"slug":         course.slug,
+			"description":  course.description,
+			"author":       users[course.author],
+			"themes":       []string{themes[course.theme]},
+			"kind":         course.kind,
+			"type":         course.format,
+			"access":       course.access,
+			"level":        course.level,
+			"status":       "public",
+			"board":        "uno",
+			"language":     "en",
+			"duration":     durations[course.slug],
+			"featured":     course.featured,
+			"published_at": course.published + " 10:00:00.000Z",
+		})
 		if err != nil {
-			panic(fmt.Sprintf("generate tokenKey: %v", err))
+			return err
 		}
-		key[i] = tokenKeyAlphabet[n.Int64()]
+		courses[course.slug] = id
 	}
-	return string(key)
-}
 
-func upsertCourseItem(baseURL, token, cursusID, courseID string, order int) error {
-	filter := fmt.Sprintf("cursus = \"%s\" && course = \"%s\"", cursusID, courseID)
-	findURL := fmt.Sprintf("%s/api/collections/course_items/records?filter=%s&page=1&perPage=1", baseURL, url.QueryEscape(filter))
-	body, status, err := doJSONRequest(http.MethodGet, findURL, token, nil)
-	if err != nil {
-		return err
-	}
-	if status == http.StatusOK {
-		var list listResponse
-		if err := json.Unmarshal(body, &list); err != nil {
-			return fmt.Errorf("parse course_items response: %w", err)
-		}
-		if len(list.Items) > 0 {
-			if id, ok := list.Items[0]["id"].(string); ok {
-				updateURL := fmt.Sprintf("%s/api/collections/course_items/records/%s", baseURL, id)
-				_, status, err = doJSONRequest(http.MethodPatch, updateURL, token, map[string]any{"order": order})
-				if err != nil {
-					return err
-				}
-				if status != http.StatusOK {
-					return fmt.Errorf("update course_items status %d: %s", status, string(body))
-				}
-				return nil
-			}
+	for _, comment := range sampleComments {
+		key := record{"author": users[comment.author], "course": courses[comment.course], "content": comment.content}
+		if _, err := pb.upsert("comments", key, key); err != nil {
+			return err
 		}
 	}
 
-	payload := map[string]any{
-		"cursus": cursusID,
-		"course": courseID,
-		"order":  order,
-	}
-	createURL := fmt.Sprintf("%s/api/collections/course_items/records", baseURL)
-	respBody, status, err := doJSONRequest(http.MethodPost, createURL, token, payload)
-	if err != nil {
-		return err
-	}
-	if status != http.StatusOK && status != http.StatusCreated {
-		return fmt.Errorf("create course_items returned status %d: %s", status, string(respBody))
+	for _, progress := range sampleProgress {
+		key := record{"user": users[progress.user], "course": courses[progress.course]}
+		position := durations[progress.course] * progress.percent / 100
+		payload := record{"user": key["user"], "course": key["course"], "position": position, "furthest": position, "completed": progress.percent == 100}
+		if progress.percent == 100 {
+			payload["completed_at"] = "2026-12-22 10:00:00.000Z"
+		}
+		if _, err := pb.upsert("progress", key, payload); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func doJSONRequest(method, endpoint, token string, payload any) ([]byte, int, error) {
+func isLocal(base string) bool {
+	parsed, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	switch parsed.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	return false
+}
+
+type client struct {
+	base, token string
+	http        *http.Client
+}
+
+func (c *client) login(email, password string) error {
+	var auth struct {
+		Token string `json:"token"`
+	}
+	err := c.call(http.MethodPost, "_superusers/auth-with-password", record{"identity": email, "password": password}, &auth)
+	if err != nil {
+		return fmt.Errorf("administrator sign-in: %w", err)
+	}
+	c.token = auth.Token
+	return nil
+}
+
+// find returns the id of the record whose fields equal those of key, or "".
+func (c *client) find(collection string, key record) (string, error) {
+	var conditions []string
+	for field, value := range key {
+		quoted, err := json.Marshal(value)
+		if err != nil {
+			return "", err
+		}
+		conditions = append(conditions, field+"="+string(quoted))
+	}
+	var list struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	query := url.Values{"perPage": {"1"}, "filter": {strings.Join(conditions, " && ")}}
+	if err := c.call(http.MethodGet, collection+"/records?"+query.Encode(), nil, &list); err != nil {
+		return "", err
+	}
+	if len(list.Items) == 0 {
+		return "", nil
+	}
+	return list.Items[0].ID, nil
+}
+
+// upsert updates the record found with key, or creates it.
+func (c *client) upsert(collection string, key, payload record) (string, error) {
+	id, err := c.find(collection, key)
+	if err != nil {
+		return "", err
+	}
+	if id != "" {
+		return id, c.call(http.MethodPatch, collection+"/records/"+id, payload, nil)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	err = c.call(http.MethodPost, collection+"/records", payload, &created)
+	return created.ID, err
+}
+
+func (c *client) call(method, path string, payload, result any) error {
 	var body io.Reader
 	if payload != nil {
 		data, err := json.Marshal(payload)
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		body = bytes.NewReader(data)
 	}
-
-	req, err := http.NewRequest(method, endpoint, body)
+	req, err := http.NewRequest(method, c.base+"/api/collections/"+path, body)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
-	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	if c.token != "" {
+		req.Header.Set("Authorization", c.token)
 	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
 	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
-	return respBody, resp.StatusCode, nil
+	if resp.StatusCode >= 300 {
+		name, _, _ := strings.Cut(path, "?")
+		return fmt.Errorf("%s %s: status %d: %s", method, name, resp.StatusCode, data)
+	}
+	if result == nil {
+		return nil
+	}
+	return json.Unmarshal(data, result)
 }
