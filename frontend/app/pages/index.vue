@@ -158,7 +158,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
       </div>
 
       <!-- SHOP -->
-      <section v-if="products.length" class="mt-6 mb-16">
+      <section class="mt-6 mb-16">
         <div class="rounded-card bg-primary text-white relative overflow-hidden md:min-h-[380px] md:flex md:items-center">
           <div class="relative z-10 p-8 md:p-12 md:w-1/2">
             <p class="text-white/85 text-sm font-bold uppercase tracking-wide">{{ $t('shop.home.eyebrow') }}</p>
