@@ -17,11 +17,6 @@ const [{ data: sections }, { data: products }] = await Promise.all([
 ]);
 const kits = computed(() => products.value.filter(product => product.category === 'kit').slice(0, 3));
 
-// The featured card at the top-right of the hero.
-const hero = computed<CourseCard | null>(() => sections.value?.featured[0] ?? sections.value?.latest[0] ?? null);
-const heroTheme = computed(() => hero.value ? courseStyle(hero.value) : themeStyle(''));
-const watchHref = computed(() => (hero.value ? localePath(`/catalog/course/${hero.value.slug}`) : localePath('/catalog')));
-
 // A few author avatars for the promo card.
 const avatars = computed(() => (sections.value?.featured ?? []).slice(0, 3).map(c => c.author));
 
@@ -65,13 +60,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
 </script>
 
 <template>
-  <!-- Home — an editorial landing (hero with two cards, one row of sections with
+  <!-- Home — an editorial landing (hero with a card over a drawing, one row of sections with
        two course cards each, a community band and a call-to-action), on the design system. -->
-  <div class="home-ds w-full">
-    <div class="mx-auto max-w-[1200px] w-full px-5 md:px-8 py-10">
+  <div class="home-ds w-full relative overflow-x-clip">
+    <!-- A breadboard, in blue, wired to an Arduino, in black: behind the page, cut by its edges.
+         Not on a small screen, which has no room for it. -->
+    <LandingCircuitArt scene="hero" class="hidden lg:block absolute top-0 right-0 w-[43vw] xl:w-[min(52vw,1100px)] aspect-[10/13] pointer-events-none" />
+    <div class="relative mx-auto max-w-[1200px] w-full px-5 md:px-8 py-10">
 
       <!-- HERO -->
-      <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight max-w-3xl leading-[1.05]">
+      <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight max-w-3xl lg:max-xl:max-w-xl leading-[1.05]">
         {{ $t('home.ds.headlineA') }}<span class="text-primary">{{ $t('home.ds.headlineB') }}</span>{{ $t('home.ds.headlineC') }}
       </h1>
       <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-muted">
@@ -89,7 +87,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
           <div class="relative">
             <p class="text-white/70 text-sm font-semibold">{{ $t('home.ds.brand') }}</p>
             <p class="text-3xl font-extrabold leading-snug mt-4 max-w-sm">{{ $t('home.ds.promo') }}</p>
-            <p class="text-white/85 mt-3 max-w-sm">{{ $t('home.ds.promoText') }}</p>
             <div class="flex flex-wrap gap-3 mt-6">
               <DsButton :to="localePath('/catalog')" class="bg-white text-ink">{{ $t('home.ds.startBuilding') }}</DsButton>
               <DsButton :to="localePath('/about')" variant="outline" class="border-white/60 text-white hover:bg-white/10">{{ $t('home.ds.learnMore') }}</DsButton>
@@ -110,32 +107,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
           </div>
         </div>
 
-        <!-- Right: featured course, as a player card -->
-        <NuxtLink
-          v-if="hero"
-          :to="watchHref"
-          class="rounded-card bg-ink dark:bg-elevated text-white p-6 flex flex-col gap-5 min-h-[360px] group"
-        >
-          <p class="text-white/50 text-sm font-semibold">{{ $t('home.ds.featuredEyebrow') }}</p>
-          <div class="flex-1 rounded-2xl grid place-items-center relative overflow-hidden" :style="{ backgroundColor: heroTheme.bg }">
-            <span class="relative grid place-items-center size-20 rounded-full bg-white/80 group-hover:scale-105 transition">
-              <Icon :name="heroTheme.icon" class="size-10" :style="{ color: heroTheme.ink }" />
-            </span>
-          </div>
-          <div class="flex items-center gap-4 rounded-2xl bg-white/10 px-4 py-3">
-            <span class="grid place-items-center size-11 rounded-full bg-white text-ink shrink-0">
-              <Icon name="i-ri-play-fill" class="size-5" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="font-bold truncate">{{ hero.title }}</p>
-              <p class="text-white/50 text-sm truncate">
-                {{ hero.author.name || hero.author.username }} · {{ formatDuration(hero.duration) }}
-              </p>
-            </div>
-            <Icon name="i-ri-skip-back-mini-fill" class="size-5 text-white/60 shrink-0" />
-            <Icon name="i-ri-skip-forward-mini-fill" class="size-5 text-white/60 shrink-0" />
-          </div>
-        </NuxtLink>
       </div>
 
       <!-- COURSES -->
@@ -187,13 +158,17 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
       </div>
 
       <!-- SHOP -->
-      <section v-if="kits.length" class="mt-6 mb-16">
-        <p class="text-primary text-sm font-bold uppercase tracking-wide">{{ $t('shop.home.eyebrow') }}</p>
-        <div class="mt-2 flex items-end justify-between flex-wrap gap-4">
-          <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight max-w-md leading-tight">{{ $t('shop.home.title') }}</h2>
-          <DsButton :to="localePath('/shop')" variant="outline" color="neutral">{{ $t('shop.home.all') }}</DsButton>
+      <section v-if="products.length" class="mt-6 mb-16">
+        <div class="rounded-card bg-primary text-white relative overflow-hidden md:min-h-[380px] md:flex md:items-center">
+          <div class="relative z-10 p-8 md:p-12 md:w-1/2">
+            <p class="text-white/85 text-sm font-bold uppercase tracking-wide">{{ $t('shop.home.eyebrow') }}</p>
+            <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 max-w-md leading-tight">{{ $t('shop.home.title') }}</h2>
+            <p class="text-white/85 mt-3 max-w-sm md:max-xl:max-w-xs">{{ $t('shop.home.text') }}</p>
+            <DsButton :to="localePath('/shop')" size="xl" class="mt-6 bg-white text-ink">{{ $t('shop.home.all') }}</DsButton>
+          </div>
+          <LandingCircuitArt scene="corner" class="block w-full h-64 md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[60%]" />
         </div>
-        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-if="kits.length" class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <ShopProductCard v-for="product in kits" :key="product.id" :product="product" />
         </div>
       </section>

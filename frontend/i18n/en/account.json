@@ -25,7 +25,6 @@
       "title": "Create your account",
       "subtitle": "Free, and you are signed in right away.",
       "username": "Username",
-      "username_hint": "3 to 30 characters: letters, digits, \"_\", \".\" and \"-\".",
       "submit": "Create my account",
       "have_account": "Already have an account?",
       "terms": "By creating an account you accept the {terms} and the {privacy}.",

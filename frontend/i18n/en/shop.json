@@ -18,7 +18,8 @@
     },
     "home": {
       "eyebrow": "The shop",
-      "title": "The parts of the courses, at your place",
+      "title": "Every build deserves real parts.",
+      "text": "The kits and components of the courses, to build on your own table what you made on screen.",
       "all": "See the whole shop"
     },
     "course": {

@@ -25,7 +25,6 @@
       "title": "Créez votre compte",
       "subtitle": "C'est gratuit et vous êtes connecté tout de suite.",
       "username": "Nom d'utilisateur",
-      "username_hint": "3 à 30 caractères : lettres, chiffres, « _ », « . » et « - ».",
       "submit": "Créer mon compte",
       "have_account": "Vous avez déjà un compte ?",
       "terms": "En créant un compte, vous acceptez les {terms} et la {privacy}.",

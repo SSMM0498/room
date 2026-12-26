@@ -25,7 +25,7 @@ v-model="profileState.name" :placeholder="$t('settings.profile.name_placeholder'
                   size="xl" />
               </DsField>
               <DsField
-:label="$t('settings.profile.username')" :hint="$t('auth.register.username_hint')"
+:label="$t('settings.profile.username')"
                 name="username">
                 <DsInput v-model="profileState.username" autocomplete="username" class="w-full" size="xl" />
               </DsField>

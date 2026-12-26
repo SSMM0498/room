@@ -22,7 +22,7 @@ v-model="state.email" class="w-full" placeholder="you@example.com" autocomplete=
             </DsField>
 
             <DsField
-:label="$t('auth.register.username')" :hint="$t('auth.register.username_hint')" required
+:label="$t('auth.register.username')" required
               name="username">
               <DsInput
 v-model="state.username" class="w-full" autocomplete="username" size="xl"
