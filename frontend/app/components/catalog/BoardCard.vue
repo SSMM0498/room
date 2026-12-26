@@ -1,9 +1,9 @@
 <template>
   <!-- Design-system card used inside the board columns. A pastel header keyed to
-       the course theme (date pill, author, title, theme glyph, tags) over a white
-       footer with the duration and an action. Clicking it opens the card in place:
-       the column widens and the same header is reused (the pill switches to the
-       duration, the tags to the watch button) above the full course page, with
+       the course theme (date pill, title, duration, theme glyph, tags) over a white
+       footer with the author and an action. Clicking it opens the card in place:
+       the column widens and the same header is reused (the tags switch to the
+       author and the watch button) above the full course page, with
        neither border nor shadow. -->
   <article
     class="board-card group relative w-full transition"
@@ -21,10 +21,10 @@
       @keydown.space.self.prevent="onBanner"
     >
       <div class="flex items-center justify-between">
-        <DsTag v-if="pillLabel" class="bg-white text-ink" :icon="expanded ? 'i-ri-time-line' : undefined">{{ pillLabel }}</DsTag>
+        <DsTag v-if="dateLabel" class="bg-white text-ink">{{ dateLabel }}</DsTag>
 
         <div class="flex items-center gap-2 ml-auto">
-          <DsTag v-if="!expanded && course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
+          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
           <CatalogBookmarkButton :course="course" />
           <DsButton
             v-if="expanded"
@@ -40,16 +40,15 @@
 
       <div class="flex items-start justify-between gap-3 mt-4">
         <div class="min-w-0">
-          <p class="flex items-center gap-2 text-sm font-semibold" :style="{ color: ts.ink }">
-            <DsAvatar :face="course.author.face" :alt="course.author.username" size="3xs" />
-            {{ authorName }}
-          </p>
           <component
             :is="expanded ? 'h2' : 'button'"
             type="button"
             class="title mt-1 block text-left text-2xl font-extrabold leading-tight text-ink"
             @click.stop="!expanded && open(course.id, columnId)"
           >{{ course.title }}</component>
+          <p v-if="course.duration" class="flex items-center gap-1.5 mt-1.5 text-sm font-semibold" :style="{ color: ts.ink }">
+            <Icon name="i-ri-time-line" class="size-4" />{{ formatDuration(course.duration) }}
+          </p>
         </div>
         <span class="grid place-items-center size-12 rounded-full bg-white shrink-0">
           <Icon :name="ts.icon" class="size-6" :style="{ color: ts.ink }" />
@@ -57,16 +56,16 @@
       </div>
 
       <CatalogCardTags v-if="!expanded" :course="course" class="mt-4" />
-      <div v-else class="mt-5 w-fit" @click.stop><CatalogWatchButton :course="detail" /></div>
+      <div v-else class="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <CatalogCourseAuthor :course="course" opened @click.stop />
+        <div @click.stop><CatalogWatchButton :course="detail" /></div>
+      </div>
     </div>
 
-    <!-- Compact footer: duration + action that opens the card. -->
-    <div v-if="!expanded" class="flex items-center justify-between p-5">
-      <div class="min-w-0">
-        <p class="text-base font-extrabold">{{ formatDuration(course.duration) }}</p>
-        <p class="text-sm text-muted truncate">{{ subtitle }}</p>
-      </div>
-      <DsButton color="neutral" variant="solid" @click="open(course.id, columnId)">
+    <!-- Compact footer: author + action that opens the card. -->
+    <div v-if="!expanded" class="flex items-center justify-between gap-3 p-5">
+      <CatalogCourseAuthor :course="course" />
+      <DsButton color="neutral" variant="solid" class="shrink-0" @click="open(course.id, columnId)">
         {{ $t('catalog.course.details') }}
       </DsButton>
     </div>
@@ -90,11 +89,10 @@ const props = defineProps<{
   columnId?: string;
 }>();
 
-const { t, locale } = useI18n();
+const { locale } = useI18n();
 const { openCourseId, openColumnId, open, close } = useCatalogBoard();
 
 const ts = computed(() => courseStyle(props.course));
-const authorName = computed(() => props.course.author.name || props.course.author.username);
 
 // Scoped to this column: a course may also sit in Featured/Latest, and only the
 // instance in the opened column should expand.
@@ -120,15 +118,6 @@ const dateLabel = computed(() => {
   const iso = props.course.published_at ?? props.course.created;
   if (!iso) return '';
   return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' });
-});
-
-// The header pill: the publication date when compact, the course duration when open.
-const pillLabel = computed(() =>
-  expanded.value ? (props.course.duration ? formatDuration(props.course.duration) : '') : dateLabel.value);
-
-const subtitle = computed(() => {
-  if (props.course.type === 'live') return t('catalog.type.live');
-  return t('catalog.meta.students', props.course.stats.learners);
 });
 
 const { watchUrl } = useCourseWatch(detail);
@@ -165,7 +154,7 @@ article.is-open .banner {
   border-radius: var(--radius-card);
 }
 .detail {
-  @apply flex-1 min-h-0 overflow-y-auto p-5 sm:p-6;
+  @apply flex-1 min-h-0 overflow-y-auto p-5 pb-8 sm:p-6 sm:pb-9;
   animation: detail-in 0.35s ease both;
 }
 @keyframes detail-in {

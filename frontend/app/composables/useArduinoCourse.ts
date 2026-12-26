@@ -2071,7 +2071,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       stored.audio = voice.audio;
       stored.recording = { ...stored.recording, voice: voice.pieces };
     }
-    const recordingBlob = new Blob([JSON.stringify(stored.recording)], { type: 'application/json' });
+    const recordingBlob = new Blob([JSON.stringify({ ...stored.recording, live: stored.live })], { type: 'application/json' });
     const total = recordingBlob.size + (stored.audio?.size ?? 0);
     uploadProgress.value = 0;
     try {

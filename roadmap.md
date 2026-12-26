@@ -49,6 +49,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Record a single chapter again; the next ones are marked when the new one ends otherwise
 * [x] Watch a course on a tablet or a phone (building and taking control stay on a computer)
 * [x] Live session: learners follow the instructor in the workshop while it happens, ask questions, take part with their own pointer; the live becomes a course to publish
+* [x] Lives announced for a later date, shown in the catalog
 * [ ] Check a course with its voice on a real iPhone and a real Android phone
 
 #### **3. Catalog and progress**

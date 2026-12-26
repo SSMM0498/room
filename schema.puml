@@ -153,6 +153,7 @@ package "Community" {
     * author : users
     * title : text
     * status : select
+    starts : date
     ended : date
     peak : number
     workshop : select

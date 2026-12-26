@@ -134,6 +134,7 @@ export function newCourseId(): string {
 /** A course as one file: the recording, its title and the voice. */
 interface CourseFile extends CourseRecording {
   title?: string;
+  live?: boolean;
   audio?: { type: string; data: string } | null;
 }
 
@@ -165,6 +166,7 @@ export async function courseToFile(course: StoredCourse): Promise<Blob> {
   const file: CourseFile = {
     ...course.recording,
     title: course.title,
+    live: course.live,
     audio: course.audio ? { type: course.audio.type, data: await blobToBase64(course.audio) } : null,
   };
   return new Blob([JSON.stringify(file)], { type: 'application/json' });
@@ -175,12 +177,13 @@ export async function courseFromFile(file: Blob, fallbackTitle: string): Promise
   const parsed = JSON.parse(await file.text()) as CourseFile;
   const problem = recordingProblem(parsed);
   if (problem) throw new Error(`Not a course this workshop can play: ${problem}`);
-  const { title, audio, ...recording } = parsed;
+  const { title, live, audio, ...recording } = parsed;
   return {
     id: newCourseId(),
     title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : fallbackTitle,
     createdAt: Date.now(),
     recording: cleanMarks(recording as CourseRecording),
     audio: voiceFromFile(audio),
+    ...(live === true ? { live: true } : {}),
   };
 }

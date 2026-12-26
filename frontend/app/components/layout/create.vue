@@ -19,6 +19,8 @@ const items = computed<DsMenuItem[][]>(() => {
     { label: t('header.create.montage'), icon: 'i-ri-cpu-line', to: localePath('/arduino') },
     { label: t('header.create.model'), icon: 'i-ri-box-3-line', to: localePath('/design') },
     { label: t('header.create.tutorial'), icon: 'i-ri-slideshow-line', to: localePath('/publish') },
+    { label: t('header.create.liveArduino'), icon: 'i-ri-live-line', to: localePath({ path: '/arduino', query: { teach: '1' } }) },
+    { label: t('header.create.liveDesign'), icon: 'i-ri-live-line', to: localePath({ path: '/design', query: { teach: '1' } }) },
   ];
   if (user.value?.role !== 'admin') return [everyone];
   return [everyone, [

@@ -726,21 +726,7 @@
             </div>
           </div>
 
-          <form v-if="canCreate" class="space-y-2" @submit.prevent="beginLive">
-            <h4 class="font-semibold">{{ uiLocale === 'fr' ? 'Enseigner en direct' : 'Teach live' }}</h4>
-            <p class="text-gray-500">
-              {{ uiLocale === 'fr'
-                ? 'Votre atelier et votre voix sont diffusés à tous ceux qui ouvrent le live. À la fin, vous pourrez le publier comme un cours.'
-                : 'Your workshop and your voice are broadcast to everyone who opens the live. At the end you can publish it as a course.' }}
-            </p>
-            <div class="flex items-center gap-2">
-              <DsInput v-model="liveTitle" size="xs" class="flex-1 min-w-0" :maxlength="80" :placeholder="uiLocale === 'fr' ? 'Titre du live' : 'Title of the live'" data-testid="live-title" />
-              <DsButton type="submit" size="xs" color="error" icon="i-heroicons-signal" :disabled="!liveTitle.trim()" data-testid="live-start">
-                {{ uiLocale === 'fr' ? 'Passer en direct' : 'Go live' }}
-              </DsButton>
-            </div>
-            <DsCheckbox v-model="liveVoice" :label="uiLocale === 'fr' ? 'Avec ma voix' : 'With my voice'" data-testid="live-voice" />
-          </form>
+          <workshop-live-form workshop="arduino" :locale="uiLocale" @start="beginLive" />
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
@@ -1068,6 +1054,7 @@
 </template>
 
 <script setup lang="ts">
+import type { LiveCard } from '#shared/types/live';
 import type { DsMenuItem } from '~/utils/ds';
 import type {
   ActionLogEntry,
@@ -1349,27 +1336,48 @@ const showComments = ref(false);
 
 // Lives: teaching one, following one (see useArduinoLive).
 const showLivePanel = ref(false);
-const liveTitle = ref('');
-const liveVoice = ref(true);
 const canEndLive = ref(false);
 const reportingLive = ref(false);
 const raisedHands = computed(() => course.live.room?.people.filter(person => person.hand).length ?? 0);
 const askedToShare = computed(() => course.live.role === 'guest' && !smallScreen.value && course.live.me !== null && course.live.room?.asked === course.live.me);
 
-async function beginLive() {
-  if (!liveTitle.value.trim()) return;
+async function beginLive(title: string, withVoice: boolean, planned?: string) {
   showCourses.value = false;
   showLivePanel.value = true;
-  await course.live.start(liveTitle.value.trim(), liveVoice.value);
+  await course.live.start(title, withVoice, planned);
+}
+
+/** From the menu "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
+function openTeaching() {
+  const { teach: _teach, live: _live, ...rest } = route.query;
+  void router.replace({ query: rest });
+  if (smallScreen.value) {
+    toast.add({ title: uiLocale.value === 'fr' ? 'Un live se fait depuis un ordinateur' : 'A live is made from a computer', color: 'warning' });
+  } else if (course.mode === 'edit') {
+    showCourses.value = true;
+  }
+}
+watch(() => route.query.teach, (teach) => { if (teach) openTeaching(); });
+
+/** A live that has not begun: its author may start it, the others are told when to come back. */
+function tellPlanned(live: { title: string; starts: string; author: { id: string } }) {
+  if (live.author.id === account.value?.id) return openTeaching();
+  const date = liveDate(live.starts, uiLocale.value);
+  toast.add({
+    title: live.title,
+    description: uiLocale.value === 'fr' ? `Ce live est prévu ${date}. Revenez à ce moment-là avec le même lien.` : `This live is planned for ${date}. Come back then with the same link.`,
+    color: 'info',
+  });
 }
 
 async function openLive(id: string) {
   try {
-    const live = await $fetch<{ canEnd: boolean; workshop: string }>(`/api/live/${encodeURIComponent(id)}`);
+    const live = await $fetch<LiveCard & { canEnd: boolean }>(`/api/live/${encodeURIComponent(id)}`);
     if (live.workshop === 'design') {
       await navigateTo(localePath({ path: '/design', query: { live: id } }), { replace: true });
       return;
     }
+    if (live.starts) return tellPlanned({ ...live, starts: live.starts });
     canEndLive.value = live.canEnd;
     course.live.join(id);
   } catch {
@@ -2816,6 +2824,7 @@ onMounted(() => {
   else course.live.kept.offer();
   // Coming from the publication wizard: record the course here, then send it to that course.
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
+  if (route.query.teach) openTeaching();
   window.addEventListener('keydown', onGlobalKeyDown);
   document.addEventListener('visibilitychange', onVisibilityChange);
 });

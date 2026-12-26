@@ -5,7 +5,7 @@
     <section class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-medium">{{ $t('admin.catalog.courses') }}</h2>
-        <DsButton size="sm" icon="i-ri-add-line" :to="localePath('/publish')">{{ $t('admin.catalog.newCourse') }}</DsButton>
+        <DsButton size="sm" icon="i-ri-add-line" :to="localePath({ path: '/publish', query: { kind: 'course' } })">{{ $t('admin.catalog.newCourse') }}</DsButton>
       </div>
       <p v-if="courses && !courses.length" class="text-muted">{{ $t('admin.catalog.noCourses') }}</p>
       <div v-else class="flex flex-col divide-y divide-default border border-default rounded-lg">

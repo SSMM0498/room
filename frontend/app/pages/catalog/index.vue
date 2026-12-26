@@ -3,7 +3,7 @@
        the montages of the Community, then one column per theme. Each column scrolls vertically on its own. A search
        (?q=, from the header) or a filter keeps the layout: one column with every result,
        then the themes with only their matching courses. -->
-  <div class="catalog-page">
+  <div class="catalog-page board-page">
     <CatalogFilterPanel />
     <CatalogLiveStrip />
     <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections, 'has-pinned': sections?.featured.length && !openColumnId }">
@@ -144,7 +144,6 @@ const hasAnything = computed(() =>
 
 .catalog-page {
   @apply flex flex-col w-full;
-  height: calc(100vh - 85px);
 }
 
 .catalog-board {

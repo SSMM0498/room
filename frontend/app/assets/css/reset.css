@@ -61,6 +61,12 @@ body::-webkit-scrollbar-thumb {
     @apply bg-transparent;
 }
 
+/* A board fills the window and scrolls inside: it takes back the space left at the end of the pages. */
+.board-page {
+    height: calc(100vh - 85px);
+    margin-bottom: calc(-1 * var(--page-end, 0px));
+}
+
 .base-height {
     height: calc(100vh - 85px);
     min-height: calc(100vh - 85px);

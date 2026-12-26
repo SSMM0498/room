@@ -18,6 +18,8 @@ export const MAX_MONTAGE_BYTES = 2 * 1024 * 1024;
 export interface RecordingSummary {
   /** The workshop the recording was made in: its `kind` says it. */
   workshop: Workshop;
+  /** It was taught live: the course is labelled as a replay. */
+  live: boolean;
   duration: number;
   chapters: ChapterSummary[];
   checkpoints: CheckpointSummary[];
@@ -65,6 +67,7 @@ function summarizeDesignRecording(json: Record<string, any>, duration: number): 
   const { chapters, checkpoints } = marksOf(json);
   return {
     workshop: 'design',
+    live: json.live === true,
     duration: Math.round(duration),
     chapters,
     checkpoints,
@@ -92,6 +95,7 @@ export function summarizeRecording(json: unknown): RecordingSummary {
 
   return {
     workshop: 'arduino',
+    live: json.live === true,
     duration: Math.round(duration),
     chapters,
     checkpoints,

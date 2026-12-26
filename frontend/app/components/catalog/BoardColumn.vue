@@ -55,11 +55,11 @@ const dimmed = computed(() => !!openColumnId.value && openColumnId.value !== pro
   width: clamp(300px, 27.5vw, 440px);
   height: 100%;
   transition: width 0.4s ease;
-  @apply flex flex-col items-stretch gap-5 px-4 pt-2 pb-10 border-r overflow-y-auto overflow-x-hidden;
+  @apply flex flex-col items-stretch gap-5 px-4 pt-2 pb-6 border-r overflow-y-auto overflow-x-hidden;
   border-color: var(--ds-border);
 }
 .board-col.expanded {
-  width: 80vw;
+  width: 75vw;
   /* One card fills the column and scrolls inside: the same margin all around it. */
   @apply p-4 border-r-0 overflow-hidden;
 }

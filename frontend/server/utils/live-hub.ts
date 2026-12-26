@@ -15,11 +15,60 @@ export const getLive = (id: string): LiveRoom | null => rooms.get(id) ?? null;
 export const liveOf = (userId: string): LiveRoom | null => [...rooms.values()].find(room => room.author.id === userId) ?? null;
 
 export const toLiveCard = (room: LiveRoom): LiveCard => ({
-  id: room.id, title: room.title, author: room.author, started: new Date(room.startedAt).toISOString(), viewers: room.viewers, workshop: room.workshop,
+  id: room.id, title: room.title, author: room.author, started: new Date(room.startedAt).toISOString(), starts: null, viewers: room.viewers, workshop: room.workshop,
 });
 
 export const openLives = (): LiveCard[] =>
   [...rooms.values()].filter(room => room.isOpen).sort((a, b) => b.viewers - a.viewers || b.startedAt - a.startedAt).map(toLiveCard);
+
+/** Lives one account may have announced at once, and how far ahead. */
+export const MAX_PLANNED_LIVES = 10;
+const PLANNED_AHEAD_MS = 90 * 24 * 3600_000;
+/** An instructor may be late: an announced live is listed this long after its time. */
+const PLANNED_LATE_MS = 3600_000;
+
+/** The date of a live to announce, or null when it is not one to come. */
+export function plannedDate(value: unknown, now = Date.now()): Date | null {
+  const at = typeof value === 'string' ? Date.parse(value) : NaN;
+  return at > now && at <= now + PLANNED_AHEAD_MS ? new Date(at) : null;
+}
+
+const PLANNED = 'status = "planned" && starts > {:since} && author.suspended != true';
+const plannedSince = () => new Date(Date.now() - PLANNED_LATE_MS);
+
+const toPlannedCard = (record: RecordModel): LiveCard => ({
+  id: record.id, title: record.title, author: toPublicUser(record.expand?.author), started: null,
+  starts: new Date(record.starts).toISOString(), viewers: 0, workshop: workshopOf(record),
+});
+
+/** Whose announced lives are asked for: `{:account}`'s own, or also those of the authors it follows. */
+const WHOSE = {
+  own: 'author = {:account}',
+  followed: '(author = {:account} || author.followers_via_following.user ?= {:account})',
+};
+
+/** The lives announced, the next one first: everyone's, or those that concern one account. */
+export async function plannedLives(account?: string, whose: keyof typeof WHOSE = 'own'): Promise<LiveCard[]> {
+  const pb = await adminPb();
+  const { items } = await pb.collection('lives').getList(1, 20, {
+    filter: pb.filter(account ? `${PLANNED} && ${WHOSE[whose]}` : PLANNED, { since: plannedSince(), account: account ?? '' }),
+    sort: 'starts',
+    expand: 'author',
+  });
+  return items.map(toPlannedCard);
+}
+
+export async function plannedLive(id: string): Promise<LiveCard | null> {
+  const pb = await adminPb();
+  const { items } = await pb.collection('lives').getList(1, 1, {
+    filter: pb.filter(`${PLANNED} && id = {:id}`, { since: plannedSince(), id }), expand: 'author',
+  });
+  return items[0] ? toPlannedCard(items[0]) : null;
+}
+
+export async function cancelPlannedLive(id: string, status: 'ended' | 'stopped') {
+  await (await adminPb()).collection('lives').update(id, { status, ended: new Date().toISOString() });
+}
 
 export function openLive(record: RecordModel, author: RecordModel): LiveRoom {
   const room = new LiveRoom({

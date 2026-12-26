@@ -494,6 +494,68 @@ describe('a live', () => {
     expect(await hello(null, `?host=1&ticket=${old}`)).toMatchObject({ you: null, host: false });
   });
 
+  it('is announced, then started by its author or cancelled', async () => {
+    const plan = (who: Who, starts: unknown) => call(who, 'post', 'live', { title: 'Plus tard', workshop: 'design', starts });
+    const soon = new Date(Date.now() + 3600_000).toISOString();
+    for (const wrong of [new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() + 100 * 86400_000).toISOString(), 'demain', null, 5]) {
+      expect((await plan('author', wrong)).status, String(wrong)).toBe(400);
+    }
+    const { id } = JSON.parse((await plan('author', soon)).text);
+    const listed = async (who: Who, query = '') => (await json(who, `live${query}`) as Array<{ id: string }>).find(live => live.id === id);
+    expect(await listed('visitor')).toMatchObject({ title: 'Plus tard', starts: soon, started: null, workshop: 'design' });
+    expect(await listed('author', '?mine=1')).toBeTruthy();
+    expect(await listed('learner', '?mine=1')).toBeUndefined();
+    expect((await call('visitor', 'get', 'live?mine=1')).status).toBe(401);
+    expect(await json('learner', `live/${id}`)).toMatchObject({ starts: soon, canEnd: false });
+
+    // A signed-in account sees its own and those of the authors it follows.
+    expect(await listed('author')).toBeTruthy();
+    await call('learner', 'delete', 'users/author/follow');
+    expect(await listed('learner')).toBeUndefined();
+    await call('learner', 'post', 'users/author/follow', {});
+    expect(await listed('learner')).toMatchObject({ starts: soon });
+    await call('learner', 'delete', 'users/author/follow');
+
+    // Nobody else starts it nor cancels it.
+    expect((await call('learner', 'post', 'live', { title: 'Volé', planned: id })).status).toBe(404);
+    expect((await call('learner', 'post', `live/${id}/end`, {})).status).toBe(403);
+    // That of a suspended account is not shown.
+    await pb.collection('users').update(users.author.id, { suspended: true });
+    expect(await listed('visitor')).toBeUndefined();
+    await pb.collection('users').update(users.author.id, { suspended: false });
+
+    // Started, it keeps its link, and cannot be started again.
+    expect(JSON.parse((await call('author', 'post', 'live', { title: 'Plus tard', workshop: 'design', planned: id })).text).id).toBe(id);
+    expect(await json('visitor', `live/${id}`)).toMatchObject({ starts: null, workshop: 'design' });
+    expect((await call('author', 'post', 'live', { title: 'Encore', planned: id })).status).toBe(404);
+
+    const other = JSON.parse((await plan('author', soon)).text).id;
+    expect((await call('author', 'post', `live/${other}/end`, {})).status).toBe(200);
+    expect((await call('visitor', 'get', `live/${other}`)).status).toBe(404);
+
+    const answers = [];
+    for (let i = 0; i < 11; i++) answers.push((await plan('author', soon)).status);
+    expect(answers).toEqual([...Array(10).fill(201), 429]);
+    for (const live of await pb.collection('lives').getFullList({ filter: 'status = "planned"' })) await pb.collection('lives').delete(live.id);
+    await startLive();
+  });
+
+  it('gives its label to the course its recording is sent to', async () => {
+    const target = await course('replay', { status: 'draft', kind: 'course', type: 'single' });
+    for (const live of [true, false]) {
+      const text = JSON.stringify({ ...JSON.parse(await recording().text()), live });
+      const start = await call('author', 'post', `courses/${target}/upload/start`, { file: 'recording', size: text.length, name: 'course.json', type: 'application/json' });
+      expect(start.status, start.text).toBeLessThan(300);
+      const { uploadId } = JSON.parse(start.text);
+      const put = await fetch(`${SITE}/api/courses/${target}/upload/${uploadId}?offset=0`, { method: 'PUT', headers: { cookie: cookies.author!, 'content-type': 'application/octet-stream' }, body: text });
+      expect(put.status).toBeLessThan(300);
+      const end = await call('author', 'post', `courses/${target}/upload/${uploadId}/finish`, {});
+      expect(end.status, end.text).toBeLessThan(300);
+      expect((await pb.collection('courses').getOne(target)).type).toBe(live ? 'live' : 'single');
+    }
+    await pb.collection('courses').delete(target);
+  });
+
   it('does not believe a cookie made by hand', async () => {
     const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ id: users.author.id, type: 'auth', collectionId: users.author.collectionId, exp: 4102444800 })}.${part({})}`;

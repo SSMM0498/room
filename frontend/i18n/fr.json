@@ -44,6 +44,8 @@
       "montage": "Un montage",
       "model": "Un modèle 3D",
       "tutorial": "Un tutoriel",
+      "liveArduino": "Un live Arduino",
+      "liveDesign": "Un live 3D",
       "course": "Un cours officiel",
       "product": "Un produit"
     }

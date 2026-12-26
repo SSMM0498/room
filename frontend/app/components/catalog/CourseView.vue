@@ -5,15 +5,12 @@
     <article>
       <CatalogBanner v-if="!embedded" :title="course.title" :themes="course.themes" :color="course.color">
         <template #label>
-          <DsTag v-if="course.duration" class="bg-white text-ink" icon="i-ri-time-line">{{ formatDuration(course.duration) }}</DsTag>
+          <DsTag class="bg-white text-ink">{{ dateLabel }}</DsTag>
           <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
         </template>
         <template #actions><CatalogBookmarkButton :course="course" /></template>
-        <template #author>
-          <NuxtLink :to="localePath(`/profile/${course.author.username}`)" class="flex items-center gap-2 hover:underline">
-            <DsAvatar :face="course.author.face" :alt="course.author.username" size="3xs" />
-            {{ course.author.name || course.author.username }}
-          </NuxtLink>
+        <template v-if="course.duration" #meta>
+          <Icon name="i-ri-time-line" class="size-5" />{{ formatDuration(course.duration) }}
         </template>
         <template #tags>
           <CatalogKindTag :kind="course.kind" />
@@ -23,7 +20,8 @@
           </NuxtLink>
           <DsTag variant="outline" class="text-ink">{{ $t(`catalog.access.${course.access}`) }}</DsTag>
         </template>
-        <CatalogWatchButton :course="course" />
+        <CatalogCourseAuthor :course="course" opened />
+        <CatalogWatchButton :course="course" class="sm:ml-auto" />
       </CatalogBanner>
 
       <div :class="embedded ? '' : 'w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-16 grid gap-10 lg:grid-cols-[1fr_300px]'">
@@ -35,7 +33,6 @@
             <span class="font-semibold">{{ ratingLabel }}</span>
             <span class="text-muted">({{ $t('catalog.meta.reviews', reviewsTotal) }})</span>
           </span>
-          <span class="flex items-center gap-1.5 text-muted"><Icon name="i-ri-group-line" /> {{ $t('catalog.meta.students', course.stats.learners) }}</span>
           <DsButton
             v-if="course.author.id !== user?.id" class="ml-auto" size="sm" color="neutral"
             :variant="following ? 'soft' : 'outline'" :loading="followBusy" @click="toggleFollow"
@@ -160,6 +157,9 @@ const tabItems = computed(() => [
   { label: t('catalog.tabs.tools'), slot: 'tools' as const },
   { label: t('catalog.tabs.review'), slot: 'review' as const },
 ]);
+
+const dateLabel = computed(() => new Date(props.course.published_at ?? props.course.created)
+  .toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' }));
 
 const chaptersCount = computed(() => props.course.chapters.length);
 

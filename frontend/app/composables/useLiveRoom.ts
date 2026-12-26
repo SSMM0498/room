@@ -271,9 +271,9 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
     o.onOver(role.value);
   }
 
-  /** Announces a live, whose workshop is already being recorded, and enters its room. */
-  async function open(name: string, stream: MediaStream | null, speaking: () => boolean) {
-    const { id } = await $fetch<{ id: string }>('/api/live', { method: 'POST', body: { title: name, workshop: o.workshop } });
+  /** Opens a live, whose workshop is already being recorded, and enters its room. `planned`: the one announced before. */
+  async function open(name: string, stream: MediaStream | null, speaking: () => boolean, planned?: string) {
+    const { id } = await $fetch<{ id: string }>('/api/live', { method: 'POST', body: { title: name, workshop: o.workshop, planned } });
     title.value = name;
     enter(id, 'host');
     if (!stream) return;

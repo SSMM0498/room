@@ -1,7 +1,7 @@
 <template>
   <!-- The top of a page about one thing (course, path, montage): the pastel of its
-       theme over the whole width, with the way back, pills and actions, author and
-       title beside the theme glyph, then the tags and what one can do (the slot). -->
+       theme over the whole width, with the way back, pills and actions, author,
+       title and details (meta) beside the theme glyph, then the tags and what one can do (the slot). -->
   <header :style="{ backgroundColor: ts.bg }">
     <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-8 sm:pb-10 flex flex-col gap-5">
     <CatalogBackLink ink />
@@ -11,8 +11,9 @@
     </div>
     <div class="flex items-start justify-between gap-4">
       <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2 text-sm font-semibold" :style="{ color: ts.ink }"><slot name="author" /></div>
+        <div v-if="$slots.author" class="flex flex-wrap items-center gap-2 text-sm font-semibold" :style="{ color: ts.ink }"><slot name="author" /></div>
         <h1 class="mt-1 text-3xl sm:text-4xl font-extrabold leading-tight text-ink break-words">{{ title }}</h1>
+        <div v-if="$slots.meta" class="flex flex-wrap items-center gap-1.5 mt-2 font-semibold" :style="{ color: ts.ink }"><slot name="meta" /></div>
       </div>
       <span class="grid place-items-center size-12 sm:size-16 rounded-full bg-white shrink-0">
         <Icon :name="icon ?? ts.icon" class="size-6 sm:size-8" :style="{ color: ts.ink }" />

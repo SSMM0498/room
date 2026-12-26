@@ -74,8 +74,10 @@
       "premium": "Premium"
     },
     "live": {
-      "title": "En direct maintenant",
+      "title": "Lives en cours et à venir",
       "now": "En direct",
+      "cancel": "Annuler ce live",
+      "cancelConfirm": "Annuler le live « {title} » ?",
       "viewers": "Personne pour l'instant | 1 personne | {count} personnes"
     },
     "type": {
@@ -125,7 +127,7 @@
     },
     "course": {
       "details": "Détails",
-      "watch": "Regarder le cours",
+      "watch": "Regarder",
       "watchAgain": "Revoir",
       "resume": "Reprendre",
       "resumeAt": "Vous vous êtes arrêté à {time}.",

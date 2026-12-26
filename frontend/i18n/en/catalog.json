@@ -74,8 +74,10 @@
       "premium": "Premium"
     },
     "live": {
-      "title": "Live now",
+      "title": "Lives, on now and to come",
       "now": "Live",
+      "cancel": "Cancel this live",
+      "cancelConfirm": "Cancel the live “{title}”?",
       "viewers": "Nobody yet | 1 person | {count} people"
     },
     "type": {
@@ -125,7 +127,7 @@
     },
     "course": {
       "details": "Details",
-      "watch": "Watch the course",
+      "watch": "Watch",
       "watchAgain": "Watch again",
       "resume": "Resume",
       "resumeAt": "You stopped at {time}.",

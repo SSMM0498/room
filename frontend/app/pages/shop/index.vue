@@ -2,7 +2,7 @@
   <!-- The shop is a board like the catalog: the kits stay on the left, then one column
        of components per theme. The header shows the columns as tags. -->
   <div
-    class="flex items-stretch w-full h-[calc(100vh-85px)] overflow-x-auto no-scrollbar"
+    class="flex items-stretch w-full board-page overflow-x-auto no-scrollbar"
     :class="{ 'md:scroll-pl-[clamp(300px,27.5vw,440px)]': kits.length }">
     <template v-if="status === 'pending' && !products.length">
       <section v-for="n in 4" :key="n" class="flex-none w-[clamp(300px,27.5vw,440px)] flex flex-col gap-5 px-4 pt-5 border-r border-default">

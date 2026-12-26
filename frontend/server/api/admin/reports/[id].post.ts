@@ -29,7 +29,9 @@ export default defineEventHandler(async (event) => {
         stopLiveOf(report.target_id);
       } else if (report.target_type === 'live') {
         // Over already: its replay, if there is one, is a course and is reported as such.
-        getLive(report.target_id)?.end('stopped');
+        const room = getLive(report.target_id);
+        if (room) room.end('stopped');
+        else if (await plannedLive(report.target_id)) await cancelPlannedLive(report.target_id, 'stopped');
       }
       removed = true;
     } catch (error) {

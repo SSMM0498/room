@@ -13,3 +13,7 @@ export function workshopIcon(workshop: Workshop): string {
 export function workshopPath(workshop: Workshop | undefined): string {
   return workshop === 'design' ? '/design' : '/arduino';
 }
+
+/** When an announced live begins, in the time of the reader. */
+export const liveDate = (iso: string, locale: string): string =>
+  new Date(iso).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

@@ -1155,6 +1155,7 @@
                 "system": false,
                 "type": "select",
                 "values": [
+                    "planned",
                     "live",
                     "ended",
                     "stopped"
@@ -1217,6 +1218,17 @@
                     "arduino",
                     "design"
                 ]
+            },
+            {
+                "hidden": false,
+                "id": "date1721116911",
+                "max": "",
+                "min": "",
+                "name": "starts",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "date"
             }
         ],
         "indexes": [

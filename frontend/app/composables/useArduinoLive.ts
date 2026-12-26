@@ -251,7 +251,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
 
   // ------------------------------------------------------------- Instructor
 
-  async function start(name: string, withVoice: boolean) {
+  async function start(name: string, withVoice: boolean, planned?: string) {
     if (role.value || starting.value || course.mode.value !== 'edit') return;
     starting.value = true;
     ended.value = null;
@@ -259,7 +259,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       // The microphone first: a live is not announced before its author can speak.
       await course.startRecording(withVoice);
       if ((course.mode.value as CourseMode) !== 'recording') return;
-      await link.open(name, course.stream(), () => course.mode.value === 'recording' && !course.recPaused.value);
+      await link.open(name, course.stream(), () => course.mode.value === 'recording' && !course.recPaused.value, planned);
     } catch (error) {
       link.couldNotStart(error);
     } finally {

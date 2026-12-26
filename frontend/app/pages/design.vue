@@ -75,19 +75,7 @@
                   <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-video-camera" data-testid="design-record-silent" @click="record(false)">{{ fr ? 'Sans la voix' : 'Without the voice' }}</DsButton>
                 </div>
               </div>
-              <form class="border-t border-gray-200 dark:border-gray-700 pt-2 space-y-2" @submit.prevent="beginLive">
-                <p class="font-semibold">{{ fr ? 'Enseigner en direct' : 'Teach live' }}</p>
-                <p class="text-gray-500">
-                  {{ fr
-                    ? 'Votre atelier et votre voix sont diffusés à tous ceux qui ouvrent le live. À la fin, vous pourrez le publier comme un cours.'
-                    : 'Your workshop and your voice are broadcast to everyone who opens the live. At the end you can publish it as a course.' }}
-                </p>
-                <div class="flex gap-1.5">
-                  <DsInput v-model="liveTitle" size="xs" class="flex-1 min-w-0" :maxlength="80" :placeholder="fr ? 'Titre du live' : 'Title of the live'" data-testid="live-title" />
-                  <DsButton type="submit" size="xs" color="error" icon="i-heroicons-signal" :disabled="!liveTitle.trim()" data-testid="live-start">{{ fr ? 'Passer en direct' : 'Go live' }}</DsButton>
-                </div>
-                <DsCheckbox v-model="liveVoice" :label="fr ? 'Avec ma voix' : 'With my voice'" data-testid="live-voice" />
-              </form>
+              <workshop-live-form workshop="design" :locale="uiLocale" class="border-t border-gray-200 dark:border-gray-700 pt-2" @start="beginLive" />
               <div class="space-y-1 border-t border-gray-200 dark:border-gray-700 pt-2">
                 <div class="flex items-center justify-between">
                   <p class="font-semibold">{{ fr ? 'Dans ce navigateur' : 'In this browser' }}</p>
@@ -579,10 +567,15 @@
         <form class="space-y-3 text-sm" @submit.prevent="keepRecording">
           <p class="text-xs text-gray-500">
             {{ clock(course.pending?.recording.duration ?? 0) }} ·
-            {{ fr ? 'Il est gardé dans ce navigateur. Vous le relisez, ajoutez des points de contrôle, puis le publiez.' : 'It is kept in this browser. You review it, add checkpoints, then publish it.' }}
+            {{ pendingTarget === 'none'
+              ? (fr ? 'Il est gardé seulement dans ce navigateur. Vous le relisez, ajoutez des points de contrôle, puis le publiez.' : 'It is kept in this browser only. You review it, add checkpoints, then publish it.')
+              : (fr ? 'Il est envoyé à ce cours et s’ouvre aussitôt, pour que vous le relisiez. Rien n’est mis en ligne sans vous, sauf si ce cours est déjà publié.' : 'It is sent to this course and opens right away, so you can review it. Nothing goes online without you, unless this course is already published.') }}
           </p>
           <DsField :label="fr ? 'Titre du cours' : 'Title of the course'">
             <DsInput v-model="pendingTitle" class="w-full" maxlength="80" autofocus data-testid="design-pending-title" />
+          </DsField>
+          <DsField v-if="myCourses.length || canCreate" :label="fr ? 'Relier au cours' : 'Link to the course'">
+            <DsSelect v-model="pendingTarget" :items="targetItems" class="w-full" data-testid="design-pending-target" />
           </DsField>
           <div class="flex justify-end gap-2">
             <DsButton type="button" variant="ghost" color="error" @click="discardRecording">{{ fr ? 'Jeter' : 'Discard' }}</DsButton>
@@ -629,6 +622,7 @@
 </template>
 
 <script setup lang="ts">
+import type { LiveCard } from '#shared/types/live';
 import type { DesignItem, DesignModel, DesignShapeKind, Vec3 } from '~/types/design';
 import type { DsMenuItem, DsOption } from '~/utils/ds';
 import { checkModel, rowOfTemplates, SHAPES, shapeOf, topLevel } from '~/lib/design/model';
@@ -740,6 +734,18 @@ const retakeAsked = ref<number | null>(null);
 const pendingTitle = ref('');
 const publishing = ref<string | null>(null);
 const authorApi = useAuthorContents();
+const authUser = useAuthUser();
+const canCreate = computed(() => !!authUser.value?.verified);
+const myCourses = ref<Array<{ id: string; title: string }>>([]);
+/** Where a finished recording goes: a course of the author, "new" for a draft made on the spot, or "none". */
+const pendingTarget = ref('none');
+const targetItems = computed(() => [
+  ...(canCreate.value ? [{ value: 'new', label: fr.value ? 'Nouveau cours (brouillon)' : 'New course (draft)' }] : []),
+  ...myCourses.value.map(mine => ({ value: mine.id, label: mine.title })),
+  { value: 'none', label: fr.value ? 'Aucun : garder dans ce navigateur' : 'None: keep in this browser' },
+]);
+/** Drafts made for a recording, so that sending again after a failure does not make a second one. */
+const draftsMade = new Map<string, string>();
 
 const clock = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -748,8 +754,6 @@ const clock = (ms: number) => {
 
 // Lives: teaching one, following one (see useDesignLive).
 const showLivePanel = ref(false);
-const liveTitle = ref('');
-const liveVoice = ref(true);
 const canEndLive = ref(false);
 const reportingLive = ref(false);
 const raisedHands = computed(() => course.live.room?.people.filter(person => person.hand).length ?? 0);
@@ -761,20 +765,43 @@ const scenePeers = computed(() => Object.entries(course.peers).flatMap(([id, pee
 const pagePeers = computed(() => Object.entries(course.peers).flatMap(([id, peer]) =>
   (peer.pointer && 'on' in peer.pointer ? [{ id, name: peer.name, colour: peerColour(peer.n), pointer: peer.pointer }] : [])));
 
-async function beginLive() {
-  if (!liveTitle.value.trim()) return;
+async function beginLive(title: string, withVoice: boolean, planned?: string) {
   showCourses.value = false;
   showLivePanel.value = true;
-  await course.live.start(liveTitle.value.trim(), liveVoice.value);
+  await course.live.start(title, withVoice, planned);
+}
+
+/** From the menu "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
+function openTeaching() {
+  const { teach: _teach, live: _live, ...rest } = route.query;
+  void router.replace({ query: rest });
+  if (smallScreen.value) {
+    toast.add({ title: fr.value ? 'Un live se fait depuis un ordinateur' : 'A live is made from a computer', color: 'warning' });
+  } else if (course.mode === 'edit') {
+    showCourses.value = true;
+  }
+}
+watch(() => route.query.teach, (teach) => { if (teach) openTeaching(); });
+
+/** A live that has not begun: its author may start it, the others are told when to come back. */
+function tellPlanned(live: { title: string; starts: string; author: { id: string } }) {
+  if (live.author.id === authUser.value?.id) return openTeaching();
+  const date = liveDate(live.starts, uiLocale.value);
+  toast.add({
+    title: live.title,
+    description: fr.value ? `Ce live est prévu ${date}. Revenez à ce moment-là avec le même lien.` : `This live is planned for ${date}. Come back then with the same link.`,
+    color: 'info',
+  });
 }
 
 async function openLive(id: string) {
   try {
-    const live = await $fetch<{ canEnd: boolean; workshop: string }>(`/api/live/${encodeURIComponent(id)}`);
+    const live = await $fetch<LiveCard & { canEnd: boolean }>(`/api/live/${encodeURIComponent(id)}`);
     if (live.workshop !== 'design') {
       await router.replace(localePath({ path: '/arduino', query: { live: id } }));
       return;
     }
+    if (live.starts) return tellPlanned({ ...live, starts: live.starts });
     canEndLive.value = live.canEnd;
     course.live.join(id);
   } catch {
@@ -844,10 +871,26 @@ watch(() => course.pending, (pending) => {
   if (!pending || pending.retake) return;
   const day = new Date().toLocaleDateString(fr.value ? 'fr-FR' : 'en-US');
   pendingTitle.value = course.live.ended?.title ?? (fr.value ? `Cours 3D du ${day}` : `3D course of ${day}`);
+  pendingTarget.value = 'none';
+  void loadMyCourses().then(() => {
+    // Opened from the page of a draft: the recording is for it, and takes its name.
+    const wanted = myCourses.value.find(mine => mine.id === route.query.record);
+    if (wanted) pendingTitle.value = wanted.title;
+    pendingTarget.value = wanted?.id ?? (canCreate.value ? 'new' : 'none');
+  }).catch(() => { /* signed out: the recording stays in this browser */ });
 });
 
+/** The courses the author may still change: not withdrawn by the administration. */
+async function loadMyCourses() {
+  myCourses.value = [];
+  const contents = await authorApi.contents();
+  myCourses.value = contents.courses.filter(item => item.status !== 'removed').map(item => ({ id: item.id, title: item.title }));
+}
+
 async function keepRecording() {
-  await course.savePending(pendingTitle.value);
+  const target = pendingTarget.value;
+  const id = await course.savePending(pendingTitle.value);
+  if (id && target !== 'none') await publish(id, target);
 }
 
 function discardRecording() {
@@ -888,17 +931,21 @@ async function startRetake(withVoice: boolean) {
 /**
  * Sends a recording of this browser to rOOm: to the draft named by `?record=`,
  * to the course it was already sent to, or to a new draft of tutorial.
+ * `target`, chosen when the recording ended, comes first: a course, or "new".
  */
-async function publish(id: string) {
+async function publish(id: string, target?: string) {
   const saved = course.courses.find(one => one.id === id);
   if (!saved || publishing.value) return;
   publishing.value = id;
   try {
-    const wanted = typeof route.query.record === 'string' ? route.query.record : '';
-    const mine = (await authorApi.contents()).courses.filter(one => one.status !== 'removed');
-    const courseId = mine.find(one => one.id === wanted)?.id
-      ?? mine.find(one => one.id === saved.remote?.courseId)?.id
-      ?? (await authorApi.create({ kind: 'tutorial', title: saved.title, type: saved.live ? 'live' : 'single' })).id;
+    const wanted = target ?? (typeof route.query.record === 'string' ? route.query.record : '');
+    await loadMyCourses();
+    const known = (one?: string) => myCourses.value.find(mine => mine.id === one)?.id;
+    let courseId = known(wanted) ?? (target === 'new' ? undefined : known(saved.remote?.courseId)) ?? known(draftsMade.get(id));
+    if (!courseId) {
+      courseId = (await authorApi.create({ kind: 'tutorial', title: saved.title, type: saved.live ? 'live' : 'single' })).id;
+      draftsMade.set(id, courseId);
+    }
     if (!await course.publishCourse(id, courseId)) throw new Error('not sent');
     const to = localePath({ path: '/publish', query: { id: courseId } });
     toast.add({
@@ -1396,6 +1443,7 @@ onMounted(async () => {
   }
   course.live.kept.offer();
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
+  if (route.query.teach) openTeaching();
   if (wanted && await openFromAccount(wanted)) {
     await course.reopenCourse();
     return;

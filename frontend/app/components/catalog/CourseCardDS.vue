@@ -1,7 +1,7 @@
 <template>
   <!-- Design-system course card: a pastel header keyed to the course's theme
-       (date pill, author, title, theme glyph, tags) over a white footer with the
-       duration and a Details action. The whole card is the link; the footer
+       (date pill, title, duration, theme glyph, tags) over a white footer with the
+       author and a Details action. The whole card is the link; the footer
        button sits above it. Previewed at /design-system. -->
   <article
     class="group relative shrink-0 flex flex-col rounded-card bg-default dark:bg-elevated shadow-card hover:shadow-card-hover transition overflow-hidden"
@@ -14,10 +14,12 @@
 
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-sm font-semibold" :style="{ color: ts.ink }">{{ authorName }}</p>
-          <h3 class="text-2xl font-extrabold leading-tight mt-0.5 text-ink">
+          <h3 class="text-2xl font-extrabold leading-tight text-ink">
             <NuxtLink :to="detailLink" class="after:absolute after:inset-0">{{ course.title }}</NuxtLink>
           </h3>
+          <p v-if="course.duration" class="flex items-center gap-1.5 mt-1.5 text-sm font-semibold" :style="{ color: ts.ink }">
+            <Icon name="i-ri-time-line" class="size-4" />{{ formatDuration(course.duration) }}
+          </p>
         </div>
         <span class="grid place-items-center size-12 rounded-full bg-white shrink-0">
           <Icon :name="ts.icon" class="size-6" :style="{ color: ts.ink }" />
@@ -27,12 +29,9 @@
       <CatalogCardTags :course="course" />
     </div>
 
-    <div class="flex items-center justify-between p-5">
-      <div>
-        <p class="text-base font-extrabold">{{ formatDuration(course.duration) }}</p>
-        <p class="text-sm text-muted">{{ subtitle }}</p>
-      </div>
-      <DsButton :to="detailLink" color="neutral" variant="solid" class="relative z-10">
+    <div class="flex items-center justify-between gap-3 p-5">
+      <CatalogCourseAuthor :course="course" />
+      <DsButton :to="detailLink" color="neutral" variant="solid" class="relative z-10 shrink-0">
         {{ $t('catalog.course.details') }}
       </DsButton>
     </div>
@@ -45,20 +44,14 @@
 import type { CourseCard } from '#shared/types/school';
 
 const props = defineProps<{ course: CourseCard }>();
-const { t, locale } = useI18n();
+const { locale } = useI18n();
 const localePath = useLocalePath();
 
 const ts = computed(() => courseStyle(props.course));
-const authorName = computed(() => props.course.author.name || props.course.author.username);
 const detailLink = computed(() => localePath(`/catalog/course/${props.course.slug}`));
 
 const dateLabel = computed(() => {
   const iso = props.course.published_at ?? props.course.created;
   return iso ? new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-});
-
-const subtitle = computed(() => {
-  if (props.course.type === 'live') return t('catalog.type.live');
-  return t('catalog.meta.students', props.course.stats.learners);
 });
 </script>
