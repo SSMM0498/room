@@ -106,7 +106,8 @@ const dimmed = computed(() => !!openColumnId.value && openColumnId.value !== pro
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 40;
+  /* Over the title of its column (30), under the pinned column (36) it may slide behind. */
+  z-index: 35;
   pointer-events: none;
   background: #3b82f6;
   animation: col-blink 0.25s ease-in-out infinite alternate;

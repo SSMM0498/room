@@ -81,6 +81,15 @@ useHead({ title: () => t('catalog.title') });
 
 const { filters, search, activeCount } = useCourseFilters();
 const { openColumnId, close } = useCatalogBoard();
+const filtersOpen = useCatalogFiltersOpen();
+// The board starts afresh at each visit: no course left open, the filters put away.
+// Also when leaving, as the shop has the same columns.
+function resetPage() {
+  close();
+  filtersOpen.value = false;
+}
+resetPage();
+onBeforeUnmount(resetPage);
 const tags = useCatalogTags();
 const board = useTemplateRef<HTMLElement>('board');
 
