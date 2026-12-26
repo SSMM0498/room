@@ -186,7 +186,6 @@ Nous partageons des Informations Personnelles avec des fournisseurs et prestatai
 - Outils de support client
 - Réseaux de diffusion de contenu
 - Services de sécurité et de prévention de la fraude
-- Fournisseur d'intelligence artificielle (xAI), pour le tuteur : vos questions et, dans l'atelier, votre circuit et votre programme, sans votre nom ni votre adresse e-mail. rOOm efface ces échanges après 30 jours.
 
 Ces prestataires de services sont autorisés à utiliser vos Informations Personnelles uniquement dans la mesure nécessaire pour nous fournir des services et sont contractuellement tenus de protéger vos informations.
 

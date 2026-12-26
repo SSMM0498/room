@@ -361,7 +361,7 @@
         {
           "title": "5. Destinataires des données",
           "paragraphs": [
-            "Les e-mails sont envoyés par [prestataire d'e-mail]. Si vous vous connectez avec Google ou GitHub, ce fournisseur nous communique votre adresse, votre nom et votre photo. [Hébergeur et autres sous-traitants à lister.]",
+            "Les e-mails sont envoyés par [prestataire d'e-mail]. Si vous vous connectez avec Google ou GitHub, ce fournisseur nous communique votre adresse, votre nom et votre photo. Quand le tuteur utilise une intelligence artificielle, vos questions et, dans l'atelier, votre circuit et votre programme sont envoyés à son fournisseur (xAI), sans votre nom ni votre adresse e-mail. [Hébergeur et autres sous-traitants à lister.]",
             "Les contenus que vous publiez sont visibles des autres utilisateurs."
           ]
         },
@@ -375,7 +375,7 @@
         {
           "title": "7. Durées de conservation",
           "paragraphs": [
-            "Les données du compte sont conservées jusqu'à la suppression du compte. [Autres durées à définir.]"
+            "Les données du compte sont conservées jusqu'à la suppression du compte. Vos échanges avec le tuteur sont effacés après 30 jours. [Autres durées à définir.]"
           ]
         }
       ]

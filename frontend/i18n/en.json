@@ -361,7 +361,7 @@
         {
           "title": "5. Who receives data",
           "paragraphs": [
-            "E-mails are sent through [e-mail provider]. If you sign in with Google or GitHub, that provider tells us your address, name and picture. [Hosting provider and other processors to be listed.]",
+            "E-mails are sent through [e-mail provider]. If you sign in with Google or GitHub, that provider tells us your address, name and picture. When the tutor uses an artificial intelligence, your questions and, in the workshop, your circuit and your program are sent to its provider (xAI), without your name or e-mail address. [Hosting provider and other processors to be listed.]",
             "Content you publish is visible to other users."
           ]
         },
@@ -375,7 +375,7 @@
         {
           "title": "7. Retention",
           "paragraphs": [
-            "Account data is kept until you delete your account. [Other retention periods to be defined.]"
+            "Account data is kept until you delete your account. Your exchanges with the tutor are deleted after 30 days. [Other retention periods to be defined.]"
           ]
         }
       ]

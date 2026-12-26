@@ -73,7 +73,7 @@ Rules worth knowing:
 Types and constants shared with the pages are in `frontend/shared/`.
 
 ### Pages (`frontend/app/`)
-SSR is globally **off** except the home and the public pages listed in `routeRules` (about, contact, terms, privacy, and their `/fr` variants). i18n is `prefix_except_default` with `en` default and `fr`; texts are in `i18n/en.json`, `i18n/fr.json` and one file per area in `i18n/<language>/`. The legal pages are Markdown in `content/`.
+SSR is globally **off** except the home and the public pages listed in `routeRules` (about, contact, terms, privacy, and their `/fr` variants). i18n is `prefix_except_default` with `en` default and `fr`; texts are in `i18n/en.json`, `i18n/fr.json` and one file per area in `i18n/<language>/`. The texts of the legal pages are in `i18n/<language>.json` (`legal`); the Markdown of `content/` is no longer shown.
 
 Main pages: `/` and `/catalog` (course, path, theme), `/arduino` and `/design` (the two workshops, each with its player and lives), `/publish` (publishing in steps), `/me/*` (contents, montages, orders), `/my-courses`, `/montage/:id`, `/profile/:username`, `/shop`, `/admin`, `/settings`. State is managed with **composables** (`app/composables/use*.ts`) rather than a store. Route middleware (`auth`, `guest`, `admin`) is a convenience: the server checks again.
 
