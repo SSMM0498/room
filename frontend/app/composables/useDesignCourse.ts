@@ -7,10 +7,11 @@ import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
 import { CourseChangedError } from '~/lib/arduino/course/changes';
 import { voiceUntil, type DraftRecording } from '~/lib/arduino/course/drafts';
-import { voiceFormat, watchSilence } from '~/lib/arduino/course/microphone';
+import { voiceFormat, voiceRecorder, watchSilence } from '~/lib/arduino/course/microphone';
 import { leaveCourse, takeLeftCourse } from '~/lib/arduino/course/reopen';
 import { isRefused, keepResult, resultSent, unsentResults } from '~/lib/arduino/course/unsent';
 import { voicePieces } from '~/lib/arduino/course/retake';
+import { VoiceDownload } from '~/lib/arduino/course/voice-download';
 import { tidyVoice } from '~/lib/arduino/course/voice-trim';
 import type { CourseChapter } from '~/lib/arduino/course/types';
 import {
@@ -74,7 +75,7 @@ interface OpenCourse {
   key: string;
   title: string;
   recording: DesignRecording;
-  audio: Blob | null;
+  audio: Blob | VoiceDownload | null;
   /** The copy in this browser, when there is one: its author may edit the chapters. */
   local: StoredDesignCourse | null;
   published: boolean;
@@ -220,7 +221,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     mediaChunks = [];
     mediaStream = stream;
     if (stream) {
-      media = new MediaRecorder(stream, { mimeType: voiceFormat() });
+      media = voiceRecorder(stream);
       const current = media;
       current.ondataavailable = (event) => {
         if (event.data.size === 0) return;
@@ -267,7 +268,11 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       recorder.tick();
       draftCopy.tick();
       // The comparison of models misses nothing; this only tells a developer if it ever did.
-      if (import.meta.dev && capturing() && !recorder.holds(w.model.value)) recorder.captureModel(w.model.value);
+      if (import.meta.dev && capturing() && !recorder.holds(w.model.value)) {
+        console.error('[Design Course] The recording missed a change of the model');
+        w.notify('Recorder: a change of the model was not recorded', undefined, 'error');
+        recorder.captureModel(w.model.value);
+      }
     }, 200);
   }
 
@@ -601,6 +606,9 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   let intentTimer: ReturnType<typeof setTimeout> | null = null;
   const canEditChapters = ref(false);
   const hasVoice = ref(false);
+  /** The course is held until the voice of this instant arrives. */
+  const voiceLoading = ref(false);
+  let failureTold = false;
   /** Instant of the course the viewer took control at. */
   const tryAt = ref(0);
   const isPublished = ref(false);
@@ -698,17 +706,30 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     audioPosition() {
       return voice?.position() ?? null;
     },
+    audioReady(atMs) {
+      return voice?.ready(atMs) ?? true;
+    },
+
+    failed(error) {
+      console.error('[Design Course] An event could not be shown', error);
+      // Told once per course: the same event fails for everyone who watches it.
+      if (!failureTold) reportError(error);
+      failureTold = true;
+    },
 
     changed() {
       if (!player) return;
       time.value = player.time;
       status.value = player.status;
+      voiceLoading.value = player.status === 'waiting' && player.voiceMissing;
       rate.value = player.rate;
     },
   };
 
   function loop() {
     if (!player) return;
+    // First: whatever happens below, the course goes on.
+    frame = requestAnimationFrame(loop);
     const wasPlaying = player.status === 'playing';
     player.tick(performance.now());
     if (mode.value === 'watch' && player.status === 'playing') {
@@ -720,7 +741,6 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       stopAtCheckpointOrPreview(lastLoopTime, player.time);
     }
     lastLoopTime = player?.time ?? 0;
-    frame = requestAnimationFrame(loop);
   }
 
   /** Playback that crosses an open checkpoint stops on it; playback that reaches the end of a premium preview stops there. */
@@ -826,9 +846,10 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     publishedId.value = course.remote?.id ?? null;
     localId.value = course.local?.id ?? null;
     hasVoice.value = course.audio !== null;
+    failureTold = false;
     ghostPointer.value = null;
     ghostIntent.value = null;
-    if (course.audio) voice = new CourseVoice(course.audio, voicePieces(course.recording, course.audio.size));
+    if (course.audio) voice = new CourseVoice(course.audio, voicePieces(course.recording, course.audio instanceof Blob ? course.audio.size : Number.MAX_SAFE_INTEGER));
 
     course.recording.initial = normalizeDesignState(course.recording.initial);
     checkpoints.value = sanitizeDesignCheckpoints(course.recording.checkpoints, course.recording.duration);
@@ -881,6 +902,15 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     await openCourse({ key: `local:${stored.id}`, title: stored.title, recording: stored.recording, audio: stored.audio, local: stored, published: false, startAt });
   }
 
+  function voiceLost(error: unknown) {
+    console.error('[Design Course] The voice could not be loaded', error);
+    w.notify(
+      fr() ? 'Voix incomplète' : 'Voice incomplete',
+      fr() ? 'La connexion a coupé. Le cours continue ; rouvrez-le pour entendre la suite.' : 'The connection was cut. The course goes on; open it again to hear the rest.',
+      'warning',
+    );
+  }
+
   /** Opens a course of the school, by its id, at an instant when given (a resume link). */
   async function openPublishedCourse(courseId: string, startAt?: number): Promise<boolean> {
     try {
@@ -892,7 +922,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       if (!info.recording) throw new Error('This course has no recording yet');
       const recording = await $fetch<unknown>(info.recording, { responseType: 'json' });
       if (!isDesignRecording(recording)) throw new Error('Not a 3D course');
-      const audio = info.audio ? await $fetch<Blob>(info.audio, { responseType: 'blob' }) : null;
+      // Played as it arrives: a long course does not wait for its whole voice.
+      const audio = info.audio ? new VoiceDownload(info.audio, voiceLost) : null;
       await openCourse({ key: `course:${courseId}`, title: info.title, recording, audio, local: null, published: true, remote: info, startAt });
       return true;
     } catch (error) {
@@ -1586,7 +1617,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     recordChapterAgain, cancelRetake, saveRetake,
     onCamera, onPointer, onPress, onIntent,
     // Playback
-    courseTitle, time, duration, status, rate, chapters, attempts, hasVoice, tryAt, canEditChapters, canTakeControl,
+    courseTitle, time, duration, status, rate, chapters, attempts, hasVoice, voiceLoading, tryAt, canEditChapters, canTakeControl,
     isPublished, publishedId, localId, previewUntil, previewReached, ghostPointer, ghostClick, ghostIntent,
     openLocalCourse, openPublishedCourse, reopenCourse, closeCourse, togglePlay, seek, skip, setRate, toggleFullscreen,
     addChapterHere, renameChapter, keepChapter, removeChapter,

@@ -13,8 +13,8 @@ const recording = (over: Record<string, unknown> = {}) => ({
   format: 2,
   duration: 61_234.4,
   locale: 'en',
-  initial: { montage: montage('arduino-uno', 'breadboard') },
-  events: [{ t: 10 }, { t: 20 }],
+  initial: { montage: montage('arduino-uno'), ui: {}, compile: null, sim: null },
+  events: [{ t: 10, a: 'ui:click' }, { t: 20, a: 'ui:tab', p: { tab: 'serial' } }],
   snapshots: [],
   chapters: [{ t: 0, title: 'Intro' }, { t: 30_000, title: 'Wiring' }],
   programs: {},
@@ -31,11 +31,11 @@ describe('summarizeRecording', () => {
     expect(s.eventCount).toBe(2);
   });
 
-  it('counts the parts of the last snapshot, without the board and breadboard', () => {
+  it('counts the parts of the last snapshot, without the board', () => {
     const s = summarizeRecording(recording({
       snapshots: [
-        { t: 0, i: 0, state: { montage: montage('arduino-uno') } },
-        { t: 1, i: 1, state: { montage: montage('arduino-uno', 'breadboard', 'led', 'led', 'resistor') } },
+        { t: 0, i: 0, state: { montage: montage('arduino-uno'), ui: { parts: [], wires: [] } } },
+        { t: 1, i: 1, state: { montage: montage('arduino-uno', 'led', 'led', 'resistor'), ui: { parts: [], wires: [] } } },
       ],
     }));
     expect(s.parts).toEqual([
@@ -59,6 +59,15 @@ describe('summarizeRecording', () => {
     expect(() => summarizeRecording(recording({ format: 3 }))).toThrow('unsupported-format');
     expect(() => summarizeRecording(null)).toThrow('not-a-recording');
     expect(() => parseRecording('{nope')).toThrow('not-json');
+  });
+
+  it.each([
+    ['an event the player does not know', { events: [{ t: 10, a: 'nope' }] }],
+    ['a change of the circuit that is not one', { events: [{ t: 10, a: 'circuit', p: { ps: [null] } }] }],
+    ['an event without its content', { events: [{ t: 10, a: 'ui:select' }] }],
+    ['events out of order', { events: [{ t: 20, a: 'ui:click' }, { t: 10, a: 'ui:click' }] }],
+  ])('refuses %s: it would be played in other people\'s browsers', (_, over) => {
+    expect(() => summarizeRecording(recording(over))).toThrow('bad-event');
   });
 });
 

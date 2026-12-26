@@ -93,8 +93,8 @@ export type FromServer<K extends LiveKinds = ArduinoLive> =
   | { m: 'share-prog'; id: string; program: CourseProgram }
   | { m: 'pong' }
   | { m: 'error'; code: 'too-fast' | 'full' }
-  /** What was sent could not be taken: a workshop or a change that is too big, most often. */
-  | { m: 'error'; code: 'refused'; what: 'open' | 'share' | 'op' }
+  /** What was sent could not be taken: a workshop or a change that is too big, most often. After `ev`, the whole workshop is expected again. */
+  | { m: 'error'; code: 'refused'; what: 'open' | 'share' | 'op' | 'ev' }
   | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' | 'suspended' };
 
 /** What one message may weigh, from the instructor and from a learner. */

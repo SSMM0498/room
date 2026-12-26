@@ -137,7 +137,8 @@ describe('a recording of the 3D workshop', () => {
       events: [],
       snapshots: [],
       chapters: [],
-      initial: { montage: { format: 1, parts: [{ type: 'led' }], wires: [], code: { text: 'x' } } },
+      programs: {},
+      initial: { montage: { format: 1, parts: [{ id: 'l', type: 'led', x: 0, y: 0, rot: 0 }], wires: [], code: { text: 'x' } } },
     });
     expect(summary.workshop).toBe('arduino');
     expect(summary.parts).toEqual([{ type: 'led', label: 'led', count: 1 }]);

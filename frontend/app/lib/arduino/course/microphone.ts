@@ -7,6 +7,13 @@ export function voiceFormat(): string | undefined {
     .find(type => MediaRecorder.isTypeSupported(type));
 }
 
+/** Clear for speech; without it browsers take what music needs, three times as much to download. */
+const VOICE_BITS_PER_SECOND = 48_000;
+
+export function voiceRecorder(stream: MediaStream): MediaRecorder {
+  return new MediaRecorder(stream, { mimeType: voiceFormat(), audioBitsPerSecond: VOICE_BITS_PER_SECOND });
+}
+
 const CHECK_EVERY_MS = 250;
 /** Below this peak nobody is speaking, even far from the microphone. */
 const HEARD_FROM = 0.005;

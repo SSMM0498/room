@@ -1,15 +1,11 @@
 import { applyDesignEvent, designStateAt, eventIndexAfter } from './state';
 import type { DesignCourseState, DesignEvent, DesignRecording } from './types';
+import { nextTime, REPAIR_EVERY_MS, voiceStrayed } from '../../arduino/course/player';
 
 export { chapterIndexAt, PLAYBACK_RATES, SKIP_MS } from '../../arduino/course/player';
 
-/** The voice is put back in place when it drifts this far from the course's clock. */
-const AUDIO_DRIFT_MS = 200;
-/** One step of the clock never covers more than this, e.g. after the tab was hidden. */
-const MAX_STEP_MS = 250;
-
-/** `paused`: stopped by the viewer. `playing`: time advances. `ended`: the end was reached. */
-export type DesignPlayerStatus = 'paused' | 'playing' | 'ended';
+/** `paused`: stopped by the viewer. `playing`: time advances. `waiting`: held until the voice arrives. `ended`: the end was reached. */
+export type DesignPlayerStatus = 'paused' | 'playing' | 'waiting' | 'ended';
 
 /** What the player needs from the page: a workshop to show the course in, and a voice. */
 export interface DesignPlayerHost {
@@ -22,6 +18,10 @@ export interface DesignPlayerHost {
   audioPause(): void;
   /** Position of the voice in milliseconds, or null when there is none to follow. */
   audioPosition(): number | null;
+  /** False while the voice of this instant is still on its way: the course waits for it. */
+  audioReady?(atMs: number): boolean;
+  /** An event could not be shown. The course goes on, and the workshop is shown again as it should be. */
+  failed?(error: unknown): void;
   /** The time, the status or the speed changed. */
   changed(): void;
 }
@@ -32,7 +32,7 @@ export interface DesignPlayerHost {
  *
  * The player owns no timer: the page calls `tick` on every frame, with the time,
  * so it can be tested without a browser. Unlike a course of the Arduino
- * workshop there is no simulation to follow: it never waits.
+ * workshop there is no simulation to follow: it only ever waits for the voice.
  */
 export class DesignPlayer {
   private state: DesignCourseState;
@@ -40,9 +40,13 @@ export class DesignPlayer {
   private index = 0;
   private t = 0;
   private wantPlay = false;
+  private waiting = false;
   private ended = false;
   private speed = 1;
   private lastNow: number | null = null;
+  /** An event failed: what is on screen may no longer be the state of the course. */
+  private broken = false;
+  private repairedAt = -Infinity;
 
   constructor(
     readonly recording: DesignRecording,
@@ -66,7 +70,8 @@ export class DesignPlayer {
 
   get status(): DesignPlayerStatus {
     if (this.ended) return 'ended';
-    return this.wantPlay ? 'playing' : 'paused';
+    if (!this.wantPlay) return 'paused';
+    return this.waiting ? 'waiting' : 'playing';
   }
 
   /** The state of the course at the current time. Not to be modified. */
@@ -79,13 +84,14 @@ export class DesignPlayer {
     if (this.wantPlay) return;
     this.wantPlay = true;
     this.lastNow = now;
-    this.host.audioPlay(this.t, this.speed);
+    this.startVoice();
     this.host.changed();
   }
 
   pause(): void {
     if (!this.wantPlay) return;
     this.wantPlay = false;
+    this.waiting = false;
     this.host.audioPause();
     this.host.changed();
   }
@@ -98,8 +104,9 @@ export class DesignPlayer {
     this.index = Math.max(index, eventIndexAfter(this.recording.events, t));
     this.t = t;
     this.ended = false;
+    this.broken = false;
     this.host.showState(state);
-    if (this.wantPlay) this.host.audioPlay(this.t, this.speed);
+    if (this.wantPlay) this.startVoice();
     this.host.changed();
   }
 
@@ -110,19 +117,51 @@ export class DesignPlayer {
   setRate(rate: number): void {
     if (rate === this.speed) return;
     this.speed = rate;
-    if (this.wantPlay) this.host.audioPlay(this.t, rate);
+    if (this.wantPlay && !this.waiting) this.host.audioPlay(this.t, rate);
     this.host.changed();
   }
 
   /** To call on every frame, with a clock in milliseconds. */
   tick(now: number): void {
     if (!this.wantPlay) return;
-    const elapsed = Math.min(MAX_STEP_MS, Math.max(0, now - (this.lastNow ?? now)));
+    if (this.waiting || this.voiceMissing) {
+      this.lastNow = now;
+      const waited = this.waiting;
+      if (waited && this.voiceMissing) return;
+      this.startVoice();
+      this.host.changed();
+      if (!waited) return;
+    }
+    const elapsed = Math.max(0, now - (this.lastNow ?? now));
     this.lastNow = now;
-    this.advance(this.t + elapsed * this.speed);
-    if (this.ended) return;
     const voice = this.host.audioPosition();
-    if (voice !== null && Math.abs(voice - this.t) > AUDIO_DRIFT_MS) this.host.audioPlay(this.t, this.speed);
+    this.advance(nextTime(this.t, elapsed, this.speed, voice));
+    if (this.broken && now - this.repairedAt >= REPAIR_EVERY_MS) this.repair(now);
+    if (!this.ended && voiceStrayed(this.t, voice)) this.host.audioPlay(this.t, this.speed);
+  }
+
+  /** The voice of the current instant has not arrived yet. */
+  get voiceMissing(): boolean {
+    return this.host.audioReady?.(this.t) === false;
+  }
+
+  /** Plays the voice, or holds the course until it has arrived. */
+  private startVoice(): void {
+    this.waiting = this.voiceMissing;
+    if (this.waiting) this.host.audioPause();
+    else this.host.audioPlay(this.t, this.speed);
+  }
+
+  /** Shows the whole state again, after an event that could not be shown. */
+  private repair(now: number): void {
+    this.broken = false;
+    this.repairedAt = now;
+    try {
+      this.state = designStateAt(this.recording, this.t).state;
+      this.host.showState(this.state);
+    } catch (error) {
+      this.host.failed?.(error);
+    }
   }
 
   /** Stops the voice. The player must not be used afterwards. */
@@ -136,8 +175,14 @@ export class DesignPlayer {
     const events = this.recording.events;
     while (this.index < events.length && events[this.index]!.t <= target) {
       const event = events[this.index++]!;
-      applyDesignEvent(this.state, event);
-      this.host.showEvent(event, this.state);
+      // One event that fails must not stop the course, nor leave the voice alone.
+      try {
+        applyDesignEvent(this.state, event);
+        this.host.showEvent(event, this.state);
+      } catch (error) {
+        this.broken = true;
+        this.host.failed?.(error);
+      }
     }
     this.t = target;
     if (target >= this.duration) {

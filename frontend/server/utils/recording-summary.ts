@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import type { ChapterSummary, CheckpointSummary, PartLine, Workshop } from '#shared/types/school';
+import { recordingProblem } from '../../app/lib/arduino/course/check';
 import { checkModel } from '../../app/lib/design/model';
 import { checkDesignRecording } from '../../app/lib/design/course/check';
 import { TEMPLATE_REFS } from '../../app/lib/design/templates';
@@ -83,6 +84,9 @@ export function summarizeRecording(json: unknown): RecordingSummary {
   if (!Number.isFinite(duration) || duration < 0) throw new RecordingError('bad-duration');
   if (json.kind === DESIGN_RECORDING_KIND) return summarizeDesignRecording(json, duration);
   if (json.format !== 1 && json.format !== 2) throw new RecordingError('unsupported-format');
+  // Every event and state: what is stored here is played in other people's browsers.
+  const problem = recordingProblem(json);
+  if (problem) throw new RecordingError(problem);
 
   const { chapters, checkpoints } = marksOf(json);
 

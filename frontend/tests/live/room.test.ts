@@ -96,6 +96,17 @@ describe('the room of a live', () => {
     expect(host.count('op')).toBe(0);
   });
 
+  it('asks for the whole workshop when it cannot take some events, rather than leaving the others behind', () => {
+    const lea = enter('lea');
+    say(host, { m: 'ev', events: [{ t: 1, a: 'code', p: { o: 0, d: 0, s: 'x' } }, { t: 1, a: 'ui:desk', p: { unknown: 1 } }] });
+    expect(lea.count('ev')).toBe(0);
+    expect(host.last('error')).toEqual({ m: 'error', code: 'refused', what: 'ev' });
+    const whole = stage();
+    whole.state.montage.code.text = 'xab';
+    say(host, { m: 'open', stage: whole });
+    expect(lea.last('open')!.stage.state.montage.code.text).toBe('xab');
+  });
+
   it('limits how many have control at once', () => {
     for (let i = 0; i <= MAX_CONTROL; i++) {
       enter(`p${i}`);

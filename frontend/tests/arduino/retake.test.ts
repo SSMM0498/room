@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ArduinoMontage, SimulationSnapshot } from '~/types/arduino';
 import { CoursePlayer, type PlayerHost } from '~/lib/arduino/course/player';
 import { CourseRecorder } from '~/lib/arduino/course/recorder';
-import { chapterSpan, replaceChapter, sameMontage } from '~/lib/arduino/course/retake';
+import { chapterSpan, replaceChapter as replace, sameMontage } from '~/lib/arduino/course/retake';
+import { recordingProblem } from '~/lib/arduino/course/check';
 import { clone, indexSimRuns, isCourseRecording, runAt, simTargetAt, stateAt } from '~/lib/arduino/course/state';
 import type { CourseProgram, CourseRecording } from '~/lib/arduino/course/types';
 import { exampleMontage } from './helpers';
@@ -144,6 +145,13 @@ function expectSnapshotsExact(recording: CourseRecording) {
   for (let t = 0; t <= recording.duration; t += 370) expect(stateAt(recording, t).state).toEqual(stateAt(bare, t).state);
   for (let i = 1; i < recording.events.length; i++) expect(recording.events[i]!.t).toBeGreaterThanOrEqual(recording.events[i - 1]!.t);
 }
+
+/** What an author keeps must also be what the server accepts. */
+const replaceChapter: typeof replace = (...given) => {
+  const result = replace(...given);
+  expect(recordingProblem(result.recording)).toBeNull();
+  return result;
+};
 
 describe('recording a chapter again', () => {
   it('leaves the rest untouched when the new chapter ends as the old one', () => {

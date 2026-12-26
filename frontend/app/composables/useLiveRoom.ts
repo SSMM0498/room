@@ -20,6 +20,8 @@ export interface LiveRoomOptions<K extends LiveKinds> {
   onRoom: (room: LiveRoomView) => void;
   /** The room could not take what was sent. */
   onRefused: (what: 'open' | 'share' | 'op') => void;
+  /** Some events did not reach the others: the whole workshop has to be sent again. */
+  onMissed: () => void;
   /** The screen is too small to change the workshop. */
   small: () => boolean;
   /** The live is over for this browser. */
@@ -190,6 +192,7 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
         break;
       case 'error':
         if (message.code === 'too-fast') asking = false;
+        else if (message.code === 'refused' && message.what === 'ev') missed();
         else if (message.code === 'refused') o.onRefused(message.what);
         else if (message.code === 'full' && role.value === 'host') o.notify(say('Trois personnes ont déjà la main', 'Three people already have control'), undefined, 'warning');
         else if (message.code === 'full') over('full');
@@ -333,6 +336,18 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
   function queue(event: K['event']) {
     batch.push(event);
     flushTimer ??= setTimeout(() => flush(), FLUSH_MS);
+  }
+
+  let missedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Once a second at most: the screen of those who follow is drawn again each time. */
+  function missed() {
+    if (missedTimer) return;
+    console.error('[Live] The room refused some events: the workshop is sent again');
+    missedTimer = setTimeout(() => {
+      missedTimer = null;
+      if (role.value && connected.value) o.onMissed();
+    }, 1000);
   }
 
   /** Forgets what waits: a whole state that already holds it is sent instead. */

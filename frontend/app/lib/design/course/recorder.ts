@@ -59,6 +59,7 @@ export class DesignRecorder {
   private resumedAt = 0;
   private lastSnapshotT = 0;
   private lastPointerT = -Infinity;
+  private pendingPointer: DesignPointer | null = null;
   private lastCameraT = -Infinity;
   private lastDraftT = -Infinity;
   private pendingCamera: DesignCamera | null = null;
@@ -118,16 +119,14 @@ export class DesignRecorder {
   /** Suspends the recording: nothing is captured until `start` is called again. */
   pause(): void {
     if (!this.running) return;
-    this.flushCamera();
-    this.flushDesk();
+    this.flushAll();
     this.elapsed += this.now() - this.resumedAt;
     this.running = false;
   }
 
   /** Ends the recording and returns it. */
   finish(): DesignRecording {
-    this.flushCamera();
-    this.flushDesk();
+    this.flushAll();
     const duration = this.time;
     this.pause();
     this.finished = true;
@@ -146,9 +145,7 @@ export class DesignRecorder {
   /** To call a few times a second: records what was held back, and takes the periodic snapshot. */
   tick(): void {
     if (!this.running) return;
-    this.flushCamera();
-    this.flushDraft();
-    this.flushDesk();
+    this.flushAll();
     if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
 
@@ -202,9 +199,10 @@ export class DesignRecorder {
     if (this.time - this.lastCameraT >= CAMERA_INTERVAL_MS) this.flushCamera();
   }
 
-  /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place. */
+  /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place; where it stops is never lost. */
   setPointer(point: DesignPointer | null): void {
     if (!this.running) return;
+    this.pendingPointer = null;
     const before = this.state.ui.pointer;
     if (point === null) {
       if (before !== null) this.emit({ a: 'ui:pointer', p: null });
@@ -212,7 +210,10 @@ export class DesignRecorder {
     }
     const t = this.time;
     const moved = !before || ('on' in before ? before.on : '') !== ('on' in point ? point.on : '');
-    if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) return;
+    if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) {
+      this.pendingPointer = clone(point);
+      return;
+    }
     if (samePointer(before, point)) return;
     this.lastPointerT = t;
     this.emit({ a: 'ui:pointer', p: clone(point) });
@@ -276,6 +277,17 @@ export class DesignRecorder {
     applyDesignEvent(this.state, dated);
     this.onEvent?.(dated);
     if (dated.t - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
+  }
+
+  /** Records what was held back. */
+  private flushAll(): void {
+    if (this.pendingPointer) {
+      this.lastPointerT = -Infinity;
+      this.setPointer(this.pendingPointer);
+    }
+    this.flushCamera();
+    this.flushDraft();
+    this.flushDesk();
   }
 
   private flushCamera(): void {

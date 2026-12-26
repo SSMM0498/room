@@ -465,6 +465,7 @@
       :status="course.status"
       :rate="course.rate"
       :sim-behind="false"
+      :voice-loading="course.voiceLoading"
       :simulates="false"
       :chapters="course.chapters"
       :attempts="course.attempts"

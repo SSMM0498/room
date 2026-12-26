@@ -113,6 +113,10 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     onMessage: receive,
     onRoom: roomIs,
     onRefused: refused,
+    onMissed() {
+      if (role.value === 'host') sendStage('open');
+      else if (stance.value === 'share') sendStage('share');
+    },
     small: course.small,
     onOver(was) {
       // What was taught is not lost: it is offered as a course.

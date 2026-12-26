@@ -1,3 +1,6 @@
+import { Readable } from 'node:stream';
+import { createGzip } from 'node:zlib';
+
 /**
  * The recording of a course (the JSON document the player replays).
  *
@@ -17,7 +20,17 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Content-Type', 'application/json');
   if (until === null) {
     setResponseHeader(event, 'Cache-Control', course.status === 'public' && course.access !== 'premium' ? 'public, max-age=300' : 'private, max-age=300');
-    return sendStream(event, response.body!);
+    // Eight to twelve times smaller.
+    setResponseHeader(event, 'Vary', 'Accept-Encoding');
+    if (!/\bgzip\b/.test(getRequestHeader(event, 'accept-encoding') ?? '')) return sendStream(event, response.body!);
+    setResponseHeader(event, 'Content-Encoding', 'gzip');
+    const file = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
+    const zipped = createGzip();
+    // A file cut on its way must not look like a whole one.
+    file.on('error', error => zipped.destroy(error));
+    // Whoever leaves before the end does not keep the file open.
+    event.node.res.once('close', () => file.destroy());
+    return sendStream(event, file.pipe(zipped));
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store');
   const cut = cutRecording(await response.json(), until);

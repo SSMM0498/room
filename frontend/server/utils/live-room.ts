@@ -278,12 +278,14 @@ export class LiveRoom {
         break;
       }
       case 'ev': {
-        if (!this.stage || !this.bench.checkEvents(message.events)) return;
+        if (!this.stage) return;
+        // Without these events what follows would apply to another workshop: it is asked for whole.
+        if (!this.bench.checkEvents(message.events)) return this.refuse(this.host, 'ev');
         const { events } = message;
         try {
           if (!this.bench.apply(this.stage, events)) return this.end('finished');
         } catch {
-          return;
+          return this.refuse(this.host, 'ev');
         }
         this.unmeasured += size;
         if (this.unmeasured > MEASURE_EVERY_CHARS && !this.keeps(this.stage)) return this.end('finished');
@@ -381,7 +383,9 @@ export class LiveRoom {
         break;
       }
       case 'ev':
-        if (sharing && this.bench.checkEvents(message.events)) {
+        if (!sharing) return;
+        if (!this.bench.checkEvents(message.events)) this.refuse(connection, 'ev');
+        else {
           this.send(this.host, { m: 'share-ev', events: message.events, ...(typeof message.ack === 'string' ? { ack: message.ack } : {}) });
         }
         break;
@@ -453,7 +457,7 @@ export class LiveRoom {
     member.held.clear();
   }
 
-  private refuse(connection: LiveConnection | null, what: 'open' | 'share' | 'op'): void {
+  private refuse(connection: LiveConnection | null, what: 'open' | 'share' | 'op' | 'ev'): void {
     this.send(connection, { m: 'error', code: 'refused', what });
   }
 

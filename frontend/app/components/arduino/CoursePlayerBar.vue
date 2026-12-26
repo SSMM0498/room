@@ -9,7 +9,7 @@
       ref="trackRef" class="absolute inset-x-5 top-0 h-2.5 cursor-pointer touch-none group" role="slider" tabindex="0"
       :aria-label="fr ? 'Reprendre le cours à un autre moment' : 'Take up the course at another moment'"
       :aria-valuemin="0" :aria-valuemax="Math.round(duration / 1000)" :aria-valuenow="Math.round(shownTime / 1000)" :aria-valuetext="format(shownTime)"
-      data-testid="course-timeline" @pointerdown="startScrub" @keydown.left.prevent.stop="emit('skip', -1)" @keydown.right.prevent.stop="emit('skip', 1)"
+      data-testid="course-timeline" @pointerdown="startScrub" @keydown.left.prevent.stop="emit('skip', -1)" @keydown.right.prevent.stop="emit('skip', 1)" @keydown.home.prevent.stop="emit('seek', 0)" @keydown.end.prevent.stop="emit('seek', duration)"
     >
       <div class="h-1 group-hover:h-1.5 rounded-full overflow-hidden bg-amber-200 dark:bg-amber-900 transition-[height]">
         <div class="h-full bg-primary" :style="{ width: `${percent(shownTime)}%` }" />
@@ -61,6 +61,8 @@
       @pointerdown="startScrub"
       @keydown.left.prevent.stop="emit('skip', -1)"
       @keydown.right.prevent.stop="emit('skip', 1)"
+      @keydown.home.prevent.stop="emit('seek', 0)"
+      @keydown.end.prevent.stop="emit('seek', duration)"
     >
       <div class="absolute inset-x-0 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700" />
       <div class="absolute left-0 h-1.5 rounded-full bg-primary" :style="{ width: `${percent(shownTime)}%` }" />
@@ -144,7 +146,8 @@
           data-testid="course-waiting"
         >
           <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
-          <span>{{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}</span>
+          <span v-if="voiceLoading">{{ fr ? 'Chargement de la voix…' : 'Loading the voice…' }}</span>
+          <span v-else>{{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}</span>
         </span>
       </div>
 
@@ -399,6 +402,8 @@ const props = withDefaults(defineProps<{
   status: PlayerStatus;
   rate: number;
   simBehind: boolean;
+  /** The course is held until the voice of this instant arrives. */
+  voiceLoading: boolean;
   chapters: CourseChapter[];
   attempts: Array<Pick<StoredAttempt, 'id' | 't' | 'savedAt'>>;
   canEditChapters: boolean;

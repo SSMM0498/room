@@ -306,7 +306,7 @@
         <!-- The instructor's pointer while a course is replayed (workbench coordinates) -->
         <g
           v-if="ghostPointer"
-          :transform="`translate(${ghostPointer.x}, ${ghostPointer.y}) scale(${1 / zoom})`"
+          :style="{ transform: `translate(${ghostPointer.x}px, ${ghostPointer.y}px) scale(${1 / zoom})` }"
           pointer-events="none"
           class="arduino-ghost-pointer"
         >
@@ -318,7 +318,7 @@
         <g
           v-for="peer in peersHere"
           :key="peer.id"
-          :transform="`translate(${peer.pointer!.x}, ${peer.pointer!.y}) scale(${1 / zoom})`"
+          :style="{ transform: `translate(${peer.pointer!.x}px, ${peer.pointer!.y}px) scale(${1 / zoom})` }"
           pointer-events="none"
           class="arduino-ghost-pointer"
           data-testid="peer-pointer"
@@ -2491,6 +2491,13 @@ defineExpose({ fitToScreen, getViewportCenterGrid, zoomToSelection, exportSvgMar
 </script>
 
 <style scoped>
+/* A course holds twenty positions a second: the pointer glides from one to the next. */
+.arduino-ghost-pointer {
+  transition: transform 50ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arduino-ghost-pointer { transition: none; }
+}
 .arduino-current-flow {
   animation: arduino-flow 0.55s linear infinite;
 }

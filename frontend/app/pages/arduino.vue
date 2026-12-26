@@ -675,6 +675,7 @@
       :status="course.status"
       :rate="course.rate"
       :sim-behind="course.simBehind"
+      :voice-loading="course.voiceLoading"
       :chapters="course.chapters"
       :attempts="course.attempts"
       :can-edit-chapters="course.canEditChapters && !smallScreen"

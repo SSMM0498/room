@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tidyVoice, trimWebm } from '~/lib/arduino/course/voice-trim';
-import { cutSound } from '~~/server/utils/voice-cut';
+import { cutSound } from '#shared/utils/sound-cut';
 import { EBML, readElement, uint } from '#shared/utils/ebml';
 
 const element = (id: number[], body: number[], unknown = false) => [...id, ...(unknown ? [0xFF] : [0x40 | (body.length >> 8), body.length & 255]), ...body];

@@ -10,8 +10,12 @@ const WAIT_ENTER_MS = 400;
 const WAIT_EXIT_MS = 60;
 /** The voice is put back in place when it drifts this far from the course's clock. */
 const AUDIO_DRIFT_MS = 200;
-/** One step of the clock never covers more than this, e.g. after the tab was hidden. */
+/** One step of the clock never covers more than this, e.g. after the tab was hidden; the voice may take it further. */
 const MAX_STEP_MS = 250;
+/** Below this lead of the voice, the difference is only how precisely it is measured. */
+const VOICE_LEAD_MS = 40;
+/** The workshop is shown again at most this often when events keep failing. */
+export const REPAIR_EVERY_MS = 1000;
 const CYCLES_PER_MILLI = 16_000;
 /** Two waits this close together at a fast speed mean the machine cannot keep up. */
 const SLOW_WINDOW_MS = 10_000;
@@ -19,9 +23,9 @@ const SLOW_WINDOW_MS = 10_000;
 /**
  * - `paused`: stopped by the viewer.
  * - `playing`: time advances.
- * - `waiting`: playing, but held while the simulation is computed up to the
- *   current instant. Only a recording in format 1 can wait: from format 2 on,
- *   what the simulation showed is in the recording.
+ * - `waiting`: playing, but held until the voice of this instant has arrived, or
+ *   while the simulation is computed up to it. Only a recording in format 1
+ *   waits for the simulation: from format 2 on, what it showed is in the recording.
  * - `ended`: the end was reached.
  */
 export type PlayerStatus = 'paused' | 'playing' | 'waiting' | 'ended';
@@ -52,8 +56,27 @@ export interface PlayerHost {
   audioPause(): void;
   /** Position of the voice in milliseconds, or null when there is none to follow. */
   audioPosition(): number | null;
+  /** False while the voice of this instant is still on its way: the course waits for it. */
+  audioReady?(atMs: number): boolean;
+  /** An event could not be shown. The course goes on, and the workshop is shown again as it should be. */
+  failed?(error: unknown): void;
   /** The time, the status or the speed changed. */
   changed(): void;
+}
+
+/**
+ * Where the course is after `real` ms. The voice plays on while the page is
+ * blocked: the course catches up with it, so that nothing is heard twice. A
+ * voice further away than the time that passed is not where it should be: it
+ * is put back in place (`voiceStrayed`).
+ */
+export function nextTime(t: number, real: number, speed: number, voice: number | null): number {
+  const next = t + Math.min(MAX_STEP_MS, real) * speed;
+  return voice !== null && voice > next + VOICE_LEAD_MS && voice - t <= real * speed + AUDIO_DRIFT_MS ? voice : next;
+}
+
+export function voiceStrayed(t: number, voice: number | null): boolean {
+  return voice !== null && Math.abs(voice - t) > AUDIO_DRIFT_MS;
 }
 
 /**
@@ -82,6 +105,9 @@ export class CoursePlayer {
   /** The current wait comes from a jump, not from a machine that is too slow. */
   private waitAfterJump = false;
   private lastSlowWaitAt = -Infinity;
+  /** An event failed: what is on screen may no longer be the state of the course. */
+  private broken = false;
+  private repairedAt = -Infinity;
 
   constructor(
     readonly recording: CourseRecording,
@@ -169,6 +195,7 @@ export class CoursePlayer {
     this.index = Math.max(index, eventIndexAfter(this.recording.events, t));
     this.t = t;
     this.ended = false;
+    this.broken = false;
     this.host.showState(state);
 
     const run = runAt(this.runs, t);
@@ -225,13 +252,24 @@ export class CoursePlayer {
       return;
     }
 
-    const elapsed = Math.min(MAX_STEP_MS, Math.max(0, now - (this.lastNow ?? now)));
+    const elapsed = Math.max(0, now - (this.lastNow ?? now));
     this.lastNow = now;
-    this.advance(this.t + elapsed * this.speed);
-    if (this.ended) return;
-
     const voice = this.host.audioPosition();
-    if (voice !== null && Math.abs(voice - this.t) > AUDIO_DRIFT_MS) this.host.audioPlay(this.t, this.speed);
+    this.advance(nextTime(this.t, elapsed, this.speed, voice));
+    if (this.broken && now - this.repairedAt >= REPAIR_EVERY_MS) this.repair(now);
+    if (!this.ended && voiceStrayed(this.t, voice)) this.host.audioPlay(this.t, this.speed);
+  }
+
+  /** Shows the whole state again, after an event that could not be shown. */
+  private repair(now: number): void {
+    this.broken = false;
+    this.repairedAt = now;
+    try {
+      this.state = stateAt(this.recording, this.t).state;
+      this.host.showState(this.state);
+    } catch (error) {
+      this.host.failed?.(error);
+    }
   }
 
   /**
@@ -267,17 +305,23 @@ export class CoursePlayer {
     while (this.index < events.length && events[this.index]!.t <= target) {
       const event = events[this.index]!;
       const position = this.index++;
-      applyEvent(this.state, event);
-      if (event.a === 'sim:start') {
-        const run = this.runs.find(candidate => candidate.startIndex === position) ?? null;
-        this.run = run;
-        this.lastTarget = null;
-        if (run) this.host.simStart(run, this.program(run));
-      } else if (event.a === 'sim:stop') {
-        if (this.run) this.host.simStop();
-        this.run = null;
+      // One event that fails must not stop the course, nor leave the voice alone.
+      try {
+        applyEvent(this.state, event);
+        if (event.a === 'sim:start') {
+          const run = this.runs.find(candidate => candidate.startIndex === position) ?? null;
+          this.run = run;
+          this.lastTarget = null;
+          if (run) this.host.simStart(run, this.program(run));
+        } else if (event.a === 'sim:stop') {
+          if (this.run) this.host.simStop();
+          this.run = null;
+        }
+        this.host.showEvent(event, this.state);
+      } catch (error) {
+        this.broken = true;
+        this.host.failed?.(error);
       }
-      this.host.showEvent(event, this.state);
     }
     this.t = target;
     this.postTarget();
@@ -302,9 +346,14 @@ export class CoursePlayer {
     this.host.simTarget(target.epoch, target.cycles);
   }
 
-  /** Whether the course must hold for the simulation, when it is more than `limitMs` behind. */
+  /** Whether the course must hold: for the voice, or for the simulation when it is more than `limitMs` behind. */
   private mustWait(limitMs: number): boolean {
-    return !this.tracked && this.simLagMs() > limitMs;
+    return this.voiceMissing || (!this.tracked && this.simLagMs() > limitMs);
+  }
+
+  /** The voice of the current instant has not arrived yet. */
+  get voiceMissing(): boolean {
+    return this.host.audioReady?.(this.t) === false;
   }
 
   /** How far the simulation is behind the current instant, in simulated milliseconds. */
@@ -319,7 +368,7 @@ export class CoursePlayer {
 
   /** A machine that keeps falling behind at a fast speed is given a slower one. */
   private slowDownIfNeeded(now: number): void {
-    if (this.waitAfterJump || this.speed <= 1) return;
+    if (this.waitAfterJump || this.voiceMissing || this.speed <= 1) return;
     if (now - this.lastSlowWaitAt <= SLOW_WINDOW_MS) {
       const slower = [...PLAYBACK_RATES].reverse().find(rate => rate < this.speed);
       if (slower) this.speed = slower;

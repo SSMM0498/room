@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cutSound, cutVoice } from '../../server/utils/voice-cut';
+import { cutSound } from '#shared/utils/sound-cut';
+import { cutVoice } from '../../server/utils/voice-cut';
 
 const element = (id: number[], body: number[], unknown = false) => [...id, ...(unknown ? [0xFF] : [0x40 | (body.length >> 8), body.length & 255]), ...body];
 const block = (ms: number, mark: number) => element([0xA3], [0x81, ms >> 8, ms & 255, 0x80, ...Array<number>(40).fill(mark)]);

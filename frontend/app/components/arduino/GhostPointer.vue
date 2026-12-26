@@ -1,9 +1,10 @@
 <template>
   <!-- The instructor's pointer while a course is replayed, when it is not on the
-       workbench (which draws its own): over the list of components, the program… -->
+       workbench (which draws its own): over the list of components, the program…
+       A course holds twenty positions a second: it glides from one to the next. -->
   <svg
     v-if="place"
-    class="absolute left-0 top-0 z-40 size-8 overflow-visible pointer-events-none"
+    class="absolute left-0 top-0 z-40 size-8 overflow-visible pointer-events-none transition-transform duration-50 ease-linear motion-reduce:transition-none"
     :style="{ transform: `translate(${place.x}px, ${place.y}px)` }"
     data-testid="course-ghost-pointer"
     aria-hidden="true"

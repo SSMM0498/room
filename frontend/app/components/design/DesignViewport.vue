@@ -24,7 +24,7 @@
     <!-- The instructor's pointer while a course is replayed, where it touches the scene. -->
     <svg
       v-if="cursorPlace"
-      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none"
+      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none transition-transform duration-50 ease-linear motion-reduce:transition-none"
       :style="{ transform: `translate(${cursorPlace.x}px, ${cursorPlace.y}px)` }"
       data-testid="design-ghost-pointer" aria-hidden="true"
     >
@@ -35,7 +35,7 @@
     <!-- Those who take part in a live with the instructor. -->
     <svg
       v-for="peer in peerPlaces" :key="peer.id"
-      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none"
+      class="absolute left-0 top-0 z-10 size-8 overflow-visible pointer-events-none transition-transform duration-50 ease-linear motion-reduce:transition-none"
       :style="{ transform: `translate(${peer.x}px, ${peer.y}px)` }"
       data-testid="design-peer-pointer" aria-hidden="true"
     >

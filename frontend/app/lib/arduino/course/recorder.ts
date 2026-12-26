@@ -79,6 +79,7 @@ export class CourseRecorder {
 
   private lastSnapshotT = 0;
   private lastPointerT = -Infinity;
+  private pendingPointer: CoursePointer | null = null;
   private lastViewT = -Infinity;
   private pendingView: ViewRect | null = null;
   private lastDeskT = -Infinity;
@@ -154,14 +155,14 @@ export class CourseRecorder {
   /** Suspends the recording: nothing is captured until `start` is called again. */
   pause(): void {
     if (!this.running) return;
+    this.flushAll();
     this.elapsed += this.now() - this.resumedAt;
     this.running = false;
   }
 
   /** Ends the recording and returns it. */
   finish(): CourseRecording {
-    this.flushView();
-    this.flushDesk();
+    this.flushAll();
     const duration = this.time;
     this.pause();
     this.finished = true;
@@ -181,9 +182,7 @@ export class CourseRecorder {
   /** To call about once a second: takes the periodic snapshot. */
   tick(): void {
     if (!this.running) return;
-    this.flushView();
-    this.flushDesk();
-    this.flushDraft();
+    this.flushAll();
     if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
 
@@ -250,9 +249,10 @@ export class CourseRecorder {
     if (!scrolls || this.time - this.lastDeskT >= VIEW_INTERVAL_MS) this.flushDesk();
   }
 
-  /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place. */
+  /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place; where it stops is never lost. */
   setPointer(point: CoursePointer | null): void {
     if (!this.running) return;
+    this.pendingPointer = null;
     if (point === null) {
       if (this.state.ui.pointer !== null) this.emit({ a: 'ui:pointer', p: null });
       return;
@@ -260,7 +260,10 @@ export class CourseRecorder {
     const t = this.time;
     const before = this.state.ui.pointer;
     const moved = !before || before.on !== point.on;
-    if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) return;
+    if (!moved && t - this.lastPointerT < POINTER_INTERVAL_MS) {
+      this.pendingPointer = { ...point };
+      return;
+    }
     this.lastPointerT = t;
     this.emit({ a: 'ui:pointer', p: { x: Math.round(point.x), y: Math.round(point.y), ...(point.on ? { on: point.on } : {}) } });
   }
@@ -430,6 +433,23 @@ export class CourseRecorder {
     this.onEvent?.(dated);
     if (emptiesOutput(dated)) this.outFrom = this.events.length;
     if (dated.t - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
+  }
+
+  /** Records what was held back. */
+  private flushAll(): void {
+    this.flushPointer();
+    this.flushView();
+    this.flushDesk();
+    this.flushDraft();
+  }
+
+  private flushPointer(): void {
+    const point = this.pendingPointer;
+    if (!point) return;
+    const at = this.state.ui.pointer;
+    this.lastPointerT = -Infinity;
+    if (at && at.on === point.on && at.x === Math.round(point.x) && at.y === Math.round(point.y)) this.pendingPointer = null;
+    else this.setPointer(point);
   }
 
   private flushView(): void {

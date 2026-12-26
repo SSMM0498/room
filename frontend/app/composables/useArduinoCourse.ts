@@ -40,12 +40,13 @@ import {
   type CourseCheckpoint,
 } from '~/lib/arduino/course/checkpoints';
 import { chapterSpan, replaceChapter, voicePieces } from '~/lib/arduino/course/retake';
+import { VoiceDownload } from '~/lib/arduino/course/voice-download';
 import { tidyVoice } from '~/lib/arduino/course/voice-trim';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
 import { CourseChangedError } from '~/lib/arduino/course/changes';
 import { voiceUntil, type DraftRecording } from '~/lib/arduino/course/drafts';
-import { voiceFormat, watchSilence } from '~/lib/arduino/course/microphone';
+import { voiceFormat, voiceRecorder, watchSilence } from '~/lib/arduino/course/microphone';
 import { matchesPattern } from '~/lib/arduino/course/pattern';
 import { leaveCourse, takeLeftCourse } from '~/lib/arduino/course/reopen';
 import { isRefused, keepResult, resultSent, unsentResults } from '~/lib/arduino/course/unsent';
@@ -139,7 +140,7 @@ interface OpenCourse {
   key: string;
   title: string;
   recording: CourseRecording;
-  audio: Blob | null;
+  audio: Blob | VoiceDownload | null;
   /** The copy in this browser, when there is one: its author may edit the chapters. */
   local: StoredCourse | null;
   /** Published courses ask for an account before taking control. */
@@ -335,7 +336,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     mediaChunks = [];
     mediaStream = stream;
     if (stream) {
-      media = new MediaRecorder(stream, { mimeType: voiceFormat() });
+      media = voiceRecorder(stream);
       const current = media;
       current.ondataavailable = (event) => {
         if (event.data.size === 0) return;
@@ -821,6 +822,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
   /** A chapter can be recorded again: the course is the author's and holds what its simulation showed. */
   const canRetake = computed(() => canEditChapters.value && tracked.value);
   const hasVoice = ref(false);
+  /** The course is held until the voice of this instant arrives. */
+  const voiceLoading = ref(false);
+  let failureTold = false;
   /** The instant the viewer took control at. */
   const tryAt = ref(0);
 
@@ -1103,11 +1107,22 @@ export function useArduinoCourse(w: CourseWorkshop) {
     audioPosition() {
       return voice?.position() ?? null;
     },
+    audioReady(atMs) {
+      return voice?.ready(atMs) ?? true;
+    },
+
+    failed(error) {
+      console.error('[Arduino Course] An event could not be shown', error);
+      // Told once per course: the same event fails for everyone who watches it.
+      if (!failureTold) reportError(error);
+      failureTold = true;
+    },
 
     changed() {
       if (!player) return;
       time.value = player.time;
       status.value = player.status;
+      voiceLoading.value = player.status === 'waiting' && player.voiceMissing;
       rate.value = player.rate;
       // A recording that holds the display never makes the viewer wait for the simulation.
       simBehind.value = !player.tracked && player.simulationBehind;
@@ -1158,6 +1173,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   function loop() {
     if (!player) return;
+    // First: whatever happens below, the course goes on.
+    frame = requestAnimationFrame(loop);
     const now = performance.now();
     const wasPlaying = player.status === 'playing';
     player.tick(now);
@@ -1177,7 +1194,6 @@ export function useArduinoCourse(w: CourseWorkshop) {
       }
     }
     lastLoopTime = player?.time ?? 0;
-    frame = requestAnimationFrame(loop);
   }
 
   /**
@@ -1298,6 +1314,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     publishedId.value = course.remote?.id ?? null;
     localId.value = course.local?.id ?? null;
     hasVoice.value = course.audio !== null;
+    failureTold = false;
     tracked.value = course.recording.format >= 2;
     simSkipped = tracked.value && w.watchOnly();
     preparing.value = false;
@@ -1312,7 +1329,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     w.getRuntime().setSoundSource(tracked.value ? 'course' : 'simulation');
 
     if (course.audio) {
-      voice = new CourseVoice(course.audio, voicePieces(course.recording, course.audio.size));
+      voice = new CourseVoice(course.audio, voicePieces(course.recording, course.audio instanceof Blob ? course.audio.size : Number.MAX_SAFE_INTEGER));
     }
 
     course.recording.initial = normalizeInitialState(course.recording.initial);
@@ -1372,6 +1389,15 @@ export function useArduinoCourse(w: CourseWorkshop) {
     });
   }
 
+  function voiceLost(error: unknown) {
+    console.error('[Arduino Course] The voice could not be loaded', error);
+    w.notify(
+      fr() ? 'Voix incomplète' : 'Voice incomplete',
+      fr() ? 'La connexion a coupé. Le cours continue ; rouvrez-le pour entendre la suite.' : 'The connection was cut. The course goes on; open it again to hear the rest.',
+      'warning',
+    );
+  }
+
   /** Opens a course of the school, by its id, at an instant when given (a resume link). */
   async function openPublishedCourse(courseId: string, startAt?: number): Promise<boolean> {
     try {
@@ -1383,7 +1409,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
       if (!info.recording) throw new Error('This course has no recording yet');
       const recording = await $fetch<unknown>(info.recording, { responseType: 'json' });
       if (!isCourseRecording(recording)) throw new Error('Not an Arduino course');
-      const audio = info.audio ? await $fetch<Blob>(info.audio, { responseType: 'blob' }) : null;
+      // Played as it arrives: a long course does not wait for its whole voice.
+      const audio = info.audio ? new VoiceDownload(info.audio, voiceLost) : null;
       await openCourse({
         key: `course:${courseId}`,
         title: info.title,
@@ -2241,6 +2268,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     canEditChapters,
     canRetake,
     hasVoice,
+    voiceLoading,
     ghostPointer,
     ghostDraft,
     ghostClick,
