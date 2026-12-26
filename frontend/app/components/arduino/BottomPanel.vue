@@ -87,6 +87,14 @@
           </div>
         </div>
         <button
+          v-if="tutor"
+          class="ml-auto shrink-0 text-[11px] font-semibold underline text-primary cursor-pointer"
+          data-testid="problem-explain"
+          @click.stop="emit('explain', item)"
+        >
+          {{ $t('tutor.explain') }}
+        </button>
+        <button
           v-if="item.rawMessage"
           class="shrink-0 text-[11px] underline text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
           @click.stop="toggleRaw(item.id)"
@@ -164,6 +172,8 @@ const props = defineProps<{
   replaying?: boolean;
   /** Only the tabs are shown. */
   folded?: boolean;
+  /** The tutor can explain a problem. */
+  tutor?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -172,6 +182,7 @@ const emit = defineEmits<{
   'jump-to-line': [line: number, column?: number];
   'send-serial': [text: string];
   'clear-serial': [];
+  'explain': [item: ProblemItem];
   'desk': [changes: Partial<CourseDesk>];
 }>();
 

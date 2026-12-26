@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -103,7 +104,7 @@ func TestCollectionsAreClosed(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"users", "courses", "montages", "attempts", "progress", "orders", "notifications", "audit_log", "reports"} {
+	for _, name := range []string{"users", "courses", "montages", "attempts", "progress", "orders", "notifications", "audit_log", "reports", "tutor_exchanges"} {
 		if !seen[name] {
 			t.Errorf("the collection %s was not checked", name)
 		}
@@ -128,6 +129,31 @@ func TestAccountsAreReadByTheirOwner(t *testing.T) {
 	for caller, token := range map[string]string{"visitor": "", "someone else": bobToken} {
 		if code := call(handler, "GET", url, token, "").Code; code != http.StatusNotFound {
 			t.Errorf("account read by %s: got %d, want 404", caller, code)
+		}
+	}
+}
+
+func TestOldExchangesWithTheTutorAreForgotten(t *testing.T) {
+	app, _ := newAccessApp(t)
+	alice, _ := newUser(t, app, "alice", "learner")
+	collection, err := app.FindCollectionByNameOrId("tutor_exchanges")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exchange := core.NewRecord(collection)
+	exchange.Load(map[string]any{"user": alice.Id, "thread": "t1", "question": "Pourquoi ?", "level": 1})
+	if err := app.Save(exchange); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		days int
+		want int64
+	}{{29, 1}, {31, 0}} {
+		if err := forgetExchanges(app, time.Now().AddDate(0, 0, step.days)); err != nil {
+			t.Fatal(err)
+		}
+		if count, _ := app.CountRecords("tutor_exchanges"); count != step.want {
+			t.Errorf("after %d days: %d left, want %d", step.days, count, step.want)
 		}
 	}
 }

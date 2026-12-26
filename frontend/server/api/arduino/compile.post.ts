@@ -28,13 +28,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const key = compileCacheKey(board, await compilerToolchain(), code);
-    const cached = await readCompileCache(key);
-    if (cached) return { ...cached, cached: true };
-
-    const result = await callCompilerService(board, code);
-    await writeCompileCache(key, result);
-    return { ...result, cached: false };
+    return await compileSketch(board, code);
   } catch (error) {
     console.error('[arduino] compilation service unreachable:', error);
     throw createError({ statusCode: 503, statusMessage: 'Compilation service unavailable' });

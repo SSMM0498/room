@@ -79,7 +79,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 
 ### **Phase 2: AI tutor and certificates**
 
-* [ ] AI tutor: free questions, circuit diagnosis, error explanations, hints, daily quotas
+* [x] AI tutor: free questions, circuit diagnosis, error explanations, hints, daily quotas (2026-12-26, with answers written in advance)
+* [ ] AI tutor: turn on the real model (Grok key, then try it for real)
 * [ ] First advanced path, with a final project
 * [ ] Certificates, with a public page and a PDF
 * [ ] Subtitles, generated then corrected by the author

@@ -192,3 +192,14 @@ export async function callCompilerService(board: string, code: string): Promise<
     timeout: SERVICE_TIMEOUT_MS,
   });
 }
+
+/** Compiles a sketch, or takes the result of the same one from the cache. Throws when the service cannot be reached. */
+export async function compileSketch(board: string, code: string) {
+  const key = compileCacheKey(board, await compilerToolchain(), code);
+  const cached = await readCompileCache(key);
+  if (cached) return { ...cached, cached: true };
+
+  const result = await callCompilerService(board, code);
+  await writeCompileCache(key, result);
+  return { ...result, cached: false };
+}

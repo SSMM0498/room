@@ -82,6 +82,14 @@
         </DsButton>
       </div>
 
+      <!-- The hints of the author come first; then the tutor. -->
+      <DsButton
+        v-if="tutor && trying && state === 'open' && hintsShown >= checkpoint.hints.length" size="xs" variant="soft" icon="i-ri-sparkling-2-line"
+        data-testid="checkpoint-tutor" @click="emit('tutor')"
+      >
+        {{ $t('tutor.help_step') }}
+      </DsButton>
+
       <p v-if="!trying && state === 'open' && needsWork" class="text-gray-500">
         {{ watchOnly
           ? (fr ? 'Cet exercice se fait dans l’atelier, sur un ordinateur. Vous pouvez le passer et voir la suite.' : 'This exercise is done in the workshop, on a computer. You can skip it and watch on.')
@@ -160,9 +168,12 @@ const props = defineProps<{
   /** Small screen: the exercise cannot be done here. */
   watchOnly: boolean;
   locale: 'fr' | 'en';
+  /** The tutor can help. */
+  tutor?: boolean;
 }>();
 
 const emit = defineEmits<{
+  'tutor': [];
   'verify': [answers: number[]];
   'hint': [];
   'skip': [];

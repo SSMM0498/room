@@ -85,6 +85,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['auth/request-password-reset.post', 'anyone', 'auth/request-password-reset', {}],
   ['auth/request-verification.post', 'account', 'auth/request-verification', {}],
   ['catalog/home.get', 'anyone', 'catalog/home'],
+  ['catalog/suggest.get', 'anyone', 'catalog/suggest?q=led'],
   ['catalog/sections.get', 'anyone', 'catalog/sections'],
   ['comments/[id].delete', 'author', 'comments/:comment'],
   ['comments/[id].patch', 'owner', 'comments/:comment', { content: 'Autre' }],
@@ -143,6 +144,9 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['shop/products/[slug].get', 'anyone', 'shop/products/produit'],
   ['shop/products/index.get', 'anyone', 'shop/products'],
   ['themes.get', 'anyone', 'themes'],
+  ['tutor/[id]/review.put', 'owner', 'tutor/:exchange/review', { useful: true }],
+  ['tutor/index.get', 'anyone', 'tutor'],
+  ['tutor/index.post', 'verified', 'tutor', { question: 'À quoi sert une résistance ?', thread: 't1', locale: 'fr' }],
   ['users/[username].get', 'anyone', 'users/author'],
   ['users/[username]/follow.delete', 'account', 'users/author/follow'],
   ['users/[username]/follow.post', 'account', 'users/author/follow', {}],
@@ -288,6 +292,7 @@ beforeAll(async () => {
   await pb.collection('paths').create({ title: 'Brouillon', slug: 'draft', status: 'draft' });
   ids.product = (await pb.collection('products').create({ name: 'Produit', slug: 'produit', category: 'component', price: 100, stock: 3, status: 'public' })).id;
   await pb.collection('products').create({ name: 'Caché', slug: 'cache', category: 'component', price: 100, stock: 3, status: 'draft' });
+  ids.exchange = (await pb.collection('tutor_exchanges').create({ user: users.author.id, thread: 't0', question: 'Question privée ?', answer: 'Réponse', level: 1 })).id;
   ids.order = (await pb.collection('orders').create({
     number: 'R-1', user: users.author.id, currency: 'EUR', total: 100, status: 'received',
     lines: [{ product: ids.product, name: 'Produit', price: 100, quantity: 1 }], delivery: { name: 'Adresse privée' },

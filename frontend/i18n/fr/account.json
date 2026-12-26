@@ -168,7 +168,7 @@
     },
     "data": {
       "title": "Mes données",
-      "text": "Téléchargez tout ce que rOOm conserve sur votre compte dans un fichier JSON : profil, montages, essais, progression, avis, commentaires et tutoriels. Le mot de passe et les clés de sécurité n'y figurent jamais.",
+      "text": "Téléchargez tout ce que rOOm conserve sur votre compte dans un fichier JSON : profil, montages, essais, progression, avis, commentaires, tutoriels et échanges avec le tuteur. Le mot de passe et les clés de sécurité n'y figurent jamais.",
       "download": "Télécharger mes données"
     },
     "delete": {

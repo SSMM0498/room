@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rOOm · Cas d’usage du tuteur IA</title><link rel="stylesheet" href="tuteur.css"></head>
+<body><main class="accueil">
+  <h1>Le tuteur IA de rOOm, en 10 cas</h1>
+  <p class="muet">Maquette : les réponses viennent d’un faux serveur, pas d’une IA.</p>
+  <h2 style="margin-top:32px">Depuis la barre de recherche</h2><ul class="cas" id="recherche"></ul>
+  <h2>Dans l’atelier</h2><ul class="cas" id="atelier"></ul>
+</main>
+<script type="module">
+import { el, lesCas } from './tuteur.js';
+for (const un of lesCas) document.getElementById(un.page).append(el('li', {}, el('a', { class: 'carte', href: `${un.page}.html?cas=${un.id}` }, el('b', {}, `${un.id}. ${un.titre}`), el('p', { class: 'muet' }, un.resume))));
+</script></body></html>

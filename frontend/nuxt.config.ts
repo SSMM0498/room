@@ -86,13 +86,13 @@ export default defineNuxtConfig({
       iso: 'en-US',
       name: 'English(US)',
       // One file per area of the school, merged at load time.
-      files: ['en.json', 'en/account.json', 'en/catalog.json', 'en/community.json', 'en/shop.json', 'en/workshop.json']
+      files: ['en.json', 'en/account.json', 'en/catalog.json', 'en/community.json', 'en/shop.json', 'en/tutor.json', 'en/workshop.json']
     },
     {
       code: 'fr',
       iso: 'fr-FR',
       name: 'Français',
-      files: ['fr.json', 'fr/account.json', 'fr/catalog.json', 'fr/community.json', 'fr/shop.json', 'fr/workshop.json']
+      files: ['fr.json', 'fr/account.json', 'fr/catalog.json', 'fr/community.json', 'fr/shop.json', 'fr/tutor.json', 'fr/workshop.json']
     }],
     strategy: 'prefix_except_default',
     defaultLocale: 'en',
@@ -159,6 +159,13 @@ export default defineNuxtConfig({
     // Compilation service of the Arduino workshop (docker/arduino-compiler,
     // started locally with `make dev-compiler`). Only this server calls it.
     ARDUINO_COMPILER_URL: process.env.ARDUINO_COMPILER_URL || 'http://127.0.0.1:8200',
+
+    // The tutor (server/utils/tutor.ts). `TUTOR_DEMO=1`: answers written in advance, for
+    // demonstrations. Otherwise the key of Grok is needed: without it there is no tutor.
+    TUTOR_DEMO: process.env.TUTOR_DEMO || '',
+    XAI_API_KEY: process.env.XAI_API_KEY || '',
+    TUTOR_API_URL: process.env.TUTOR_API_URL || 'https://api.grok.com/v1',
+    TUTOR_MODEL: process.env.TUTOR_MODEL || 'grok-4.3',
 
     NODE_ENV: process.env.NODE_ENV || 'DEV',
     COOKIE_NAME: process.env.COOKIE_NAME || "__room_session",

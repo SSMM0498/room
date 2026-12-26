@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rOOm · Barre de recherche et tuteur</title><link rel="stylesheet" href="tuteur.css"></head>
+<body>
+<header class="entete">
+  <a class="logo" href="/">rOOm</a>
+  <form class="recherche" id="forme" role="search">
+    <div class="champ"><span aria-hidden="true">✦</span>
+      <input id="q" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="choix" aria-label="Chercher ou demander" placeholder="Cherche un cours ou pose une question">
+      <button class="fort" aria-label="Envoyer">↑</button></div>
+    <div class="carte sous" id="sous" hidden><div id="choix" role="listbox" aria-label="Propositions"></div><div id="fil" class="fil" style="padding:8px" aria-live="polite"></div></div>
+  </form>
+  <span class="muet" id="compteur">5 sur 5 aujourd’hui</span>
+</header>
+<main class="accueil"><h1 id="titre"></h1><p class="muet" id="resume"></p><div class="contenus" id="resultats" style="margin-top:24px"></div></main>
+<script type="module">
+import { bandeau, carteContenu, cas, demander, el, oublierFil, simpleQuestion } from './recherche.js';
+bandeau();
+oublierFil();
+const $ = id => document.getElementById(id);
+const q = $('q'), choix = $('choix'), fil = $('fil'), sous = $('sous');
+$('titre').textContent = cas?.titre ?? 'Essai libre';
+$('resume').textContent = cas?.resume ?? '';
+let choisi = 0, propositions = [], tour = 0, occupe = false;
+
+const ouvrir = (oui) => { sous.hidden = !oui; q.setAttribute('aria-expanded', oui); };
+function marquer(i) {
+  choisi = (i + propositions.length) % propositions.length;
+  [...choix.querySelectorAll('.choix')].forEach((un, n) => un.setAttribute('aria-selected', n === choisi));
+  q.setAttribute('aria-activedescendant', `choix-${choisi}`);
+}
+async function proposer() {
+  const texte = q.value.trim(), ici = ++tour;
+  if (!texte) { propositions = []; choix.replaceChildren(); ouvrir(fil.childElementCount > 0); return; }
+  const trouves = await fetch(`/api/search?q=${encodeURIComponent(texte)}`).then(r => r.json());
+  if (ici !== tour) return;
+  const tuteur = { icone: '✦', titre: `Demander au tuteur : « ${texte} »`, info: '1 question', faire: poser };
+  const catalogue = { icone: '⌕', titre: `Chercher « ${texte} » dans le catalogue`, info: 'gratuit', faire: chercher };
+  // Une question va d'abord au tuteur, un mot-clé au catalogue : la règle est locale, sans IA.
+  propositions = simpleQuestion(texte) ? [tuteur, catalogue] : [catalogue, tuteur];
+  const lignes = propositions.map((un, i) => el('div', { class: 'choix', role: 'option', id: `choix-${i}`, onclick: un.faire }, el('b', { 'aria-hidden': 'true' }, un.icone), el('span', {}, un.titre), el('small', {}, un.info)));
+  const directs = trouves.slice(0, 3).map(un => el('div', { class: 'choix' }, el('span', {}, un.titre), el('small', {}, un.type)));
+  directs.forEach((un, i) => { un.setAttribute('role', 'option'); un.id = `choix-${i + 2}`; const c = trouves[i]; const faire = () => montrer([c], c.titre); un.addEventListener('click', faire); propositions.push({ faire }); });
+  choix.replaceChildren(...lignes, ...(directs.length ? [el('div', { class: 'groupe', role: 'presentation' }, 'Dans le catalogue')] : []), ...directs);
+  marquer(0);
+  ouvrir(true);
+}
+function fermerChoix() { tour++; propositions = []; choix.replaceChildren(); q.removeAttribute('aria-activedescendant'); }
+function montrer(contenus, texte) {
+  fermerChoix(); ouvrir(false);
+  $('titre').textContent = `Catalogue : ${texte}`;
+  $('resume').textContent = contenus.length ? '' : 'Aucun contenu. Tu peux poser la question au tuteur.';
+  $('resultats').replaceChildren(...contenus.map(carteContenu));
+}
+async function chercher() { const texte = q.value.trim(); montrer(await fetch(`/api/search?q=${encodeURIComponent(texte)}`).then(r => r.json()), texte); }
+async function poser() {
+  const question = q.value.trim();
+  if (!question || occupe) return;
+  occupe = true;
+  fermerChoix(); ouvrir(true);
+  q.value = ''; q.placeholder = 'Continue la conversation…';
+  try { await demander({ fil, question, compteur: $('compteur') }); } finally { occupe = false; }
+}
+q.addEventListener('input', proposer);
+q.addEventListener('focus', () => { if (fil.childElementCount || propositions.length) ouvrir(true); });
+q.addEventListener('keydown', (e) => {
+  if (propositions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); marquer(choisi + (e.key === 'ArrowDown' ? 1 : -1)); }
+  if (e.key === 'Escape') ouvrir(false);
+});
+$('forme').addEventListener('submit', async (e) => { e.preventDefault(); if (!q.value.trim()) return; if (!propositions.length) await proposer(); propositions[choisi]?.faire(); });
+document.addEventListener('click', (e) => { if (!e.target.isConnected || $('forme').contains(e.target)) return; ouvrir(false); });
+if (cas) { q.value = cas.question; await proposer(); q.focus(); }
+</script></body></html>

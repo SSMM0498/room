@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rOOm · Tuteur dans l’atelier</title><link rel="stylesheet" href="tuteur.css"></head>
+<body>
+<header class="entete"><a class="logo" href="/">rOOm</a><span class="muet" style="flex:1">Atelier Arduino</span></header>
+<main class="atelier">
+  <section class="carte circuit"><h2>Circuit</h2><p id="consigne" class="avis" hidden></p><svg id="svg" viewBox="0 0 500 300" role="img" aria-label="Circuit de la maquette"></svg></section>
+  <section class="carte"><h2>Programme</h2><div class="code" id="code"></div><div class="probleme" id="probleme" hidden><span></span><button>Expliquer</button></div></section>
+  <section class="carte panneau">
+    <header><h2>✦ Tuteur</h2><span class="muet" id="compteur">5 sur 5 aujourd’hui</span></header>
+    <div class="fil" id="fil" aria-live="polite"></div>
+    <div class="rang" id="raccourcis"></div>
+    <form class="champ" id="forme"><input id="q" aria-label="Question au tuteur" placeholder="Pose ta question…" maxlength="1000"><button class="fort" aria-label="Envoyer">↑</button></form>
+    <p class="muet">Le tuteur peut se tromper.</p>
+  </section>
+</main>
+<script type="module">
+import { bandeau, cas, demander, el, lireFil, oublierFil, params, rappeler } from './tuteur.js';
+if (!cas?.scene) location.replace('atelier.html?cas=5');
+bandeau();
+const $ = id => document.getElementById(id);
+const { parts, fils, code, consigne, probleme } = cas.scene;
+const svg = (nom, attributs, texte) => { const un = document.createElementNS('http://www.w3.org/2000/svg', nom); for (const [cle, valeur] of Object.entries(attributs)) un.setAttribute(cle, valeur); if (texte) un.textContent = texte; return un; };
+for (const un of fils) { $('svg').append(svg('path', { class: 'lien', d: un.d, 'data-id': un.id })); }
+for (const un of parts) {
+  $('svg').append(svg('rect', { class: `piece ${un.type}`, x: un.x, y: un.y, width: un.l, height: un.h, rx: un.type === 'led' ? 30 : 8, 'data-id': un.id }),
+    svg('text', { x: un.x + un.l / 2, y: un.type === 'led' ? un.y - 10 : un.y + un.h / 2 + 5, 'text-anchor': 'middle', class: un.type === 'resistance' ? 'sombre' : '' }, un.nom));
+}
+for (const un of fils) if (un.nom) $('svg').append(svg('text', { x: un.nx, y: un.ny }, un.nom));
+const lignes = code.map((texte, i) => el('div', {}, el('i', {}, String(i + 1)), el('span', {}, texte)));
+$('code').append(...lignes);
+
+const agir = {
+  montrer({ elements, ligne }) {
+    document.querySelectorAll('.vu').forEach(un => un.classList.remove('vu'));
+    elements.forEach(id => document.querySelector(`[data-id="${id}"]`)?.classList.add('vu'));
+    lignes[ligne - 1]?.classList.add('vu');
+  },
+  changer(ligne, texte) { lignes[ligne - 1].lastChild.textContent = texte; },
+};
+let occupe = false;
+async function poser(question) {
+  if (!question.trim() || occupe) return;
+  occupe = true;
+  $('raccourcis').hidden = true;
+  try { await demander({ fil: $('fil'), question: question.trim(), compteur: $('compteur'), agir }); } finally { occupe = false; }
+}
+if (consigne) { $('consigne').hidden = false; $('consigne').textContent = consigne; }
+if (probleme) {
+  $('probleme').hidden = false;
+  $('probleme').style.color = `var(--${probleme.grave ? 'error' : 'warning'})`;
+  $('probleme').firstChild.textContent = probleme.texte;
+  $('probleme').lastChild.addEventListener('click', () => poser(cas.question));
+} else if (cas.page === 'atelier') {
+  $('raccourcis').append(el('button', { class: 'fort', onclick: () => poser(cas.question) }, cas.question));
+}
+if (params.has('suite') && lireFil().length) rappeler($('fil'));
+else { oublierFil(); $('fil').append(el('p', { class: 'muet' }, probleme ? 'Clique sur « Expliquer », sous le programme.' : 'Je vois ton circuit et ton programme. Que veux-tu savoir ?')); }
+$('forme').addEventListener('submit', (e) => { e.preventDefault(); const texte = $('q').value; $('q').value = ''; poser(texte); });
+</script></body></html>

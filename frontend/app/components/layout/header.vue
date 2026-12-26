@@ -5,21 +5,27 @@
       <LayoutLogo ref="logo" :to="localePath('/')" :trail="trail" />
     </div>
 
-    <!-- Ask for something: for now the catalog looks for it, from ?q=. Later the
-         assistant will answer here. Large on the home, where it is the way in. -->
-    <DsInput
-v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : 'sm'" enterkeyhint="search"
-      class="hidden md:block" :class="isHome ? 'flex-1 max-w-2xl mx-auto' : 'w-48 xl:w-64'"
-      :placeholder="$t(isHome ? 'header.ask' : 'header.search')" :aria-label="$t('header.ask')" @keydown.enter="submitSearch">
-      <template v-if="isHome || searchInput" #trailing>
-        <DsButton
-          v-if="isHome" size="sm" icon="i-ri-arrow-up-line" :disabled="!searchInput.trim()"
-          :aria-label="$t('header.ask_send')" @click="submitSearch" />
-        <DsButton
-          v-else color="neutral" variant="ghost" size="xs" icon="i-ri-close-line" class="size-6"
-          :aria-label="$t('catalog.filters.clearSearch')" @click="clearSearch" />
-      </template>
-    </DsInput>
+    <!-- Ask for something: words open the catalog (?q=), a question goes to the tutor, which
+         answers under the field. Large on the home, where it is the way in. -->
+    <div ref="searchBox" class="relative hidden md:block" :class="isHome ? 'flex-1 max-w-2xl mx-auto' : 'w-48 xl:w-64'" @focusin="openPanel" @keydown.esc="panelOpen = false">
+      <DsInput
+        v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : 'sm'" enterkeyhint="search" class="w-full" autocomplete="off"
+        :placeholder="$t(talking && panelOpen ? 'tutor.keep_talking' : isHome ? 'header.ask' : 'header.search')" :aria-label="$t('header.ask')"
+        role="combobox" aria-autocomplete="list" :aria-controls="panelId" :aria-expanded="panelShown" :aria-activedescendant="panelShown ? panel?.active : undefined"
+        data-testid="search-field" @keydown="onSearchKey" @input="panelOpen = true">
+        <template v-if="isHome || searchInput" #trailing>
+          <DsButton
+            v-if="isHome" size="sm" icon="i-ri-arrow-up-line" :disabled="!searchInput.trim()"
+            :aria-label="$t('header.ask_send')" @click="sendSearch" />
+          <DsButton
+            v-else color="neutral" variant="ghost" size="xs" icon="i-ri-close-line" class="size-6"
+            :aria-label="$t('catalog.filters.clearSearch')" @click="clearSearch" />
+        </template>
+      </DsInput>
+      <TutorSearchPanel
+        v-if="panelShown && !searchOpen" ref="panel" class="absolute top-full mt-2" :class="isHome ? 'inset-x-0' : 'left-0 w-[min(560px,calc(100vw-2rem))]'"
+        :text="searchInput" :list-id="panelId" @search="submitSearch" @asked="searchInput = ''" @opened="leaveSearch" />
+    </div>
 
     <DsButton
       v-if="isCatalogIndex" class="hidden md:inline-flex shrink-0" size="sm" :variant="filtersOpen ? 'solid' : 'soft'" color="neutral"
@@ -96,7 +102,7 @@ v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : '
     <form
       v-if="searchOpen" ref="searchForm" role="search"
       class="md:hidden absolute inset-0 z-10 flex items-center gap-1 bg-default px-3"
-      @submit.prevent="submitSearch" @keydown.esc="closeSearch"
+      @submit.prevent @keydown.esc="closeSearch"
     >
       <DsButton
         color="neutral" variant="ghost" icon="i-ri-arrow-left-line"
@@ -104,13 +110,16 @@ v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : '
       <!-- lg: under 16px, iPhones zoom the page when the field gets the focus. -->
       <DsInput
         v-model="searchInput" icon="i-ri-sparkling-2-line" class="flex-1" pill size="lg" enterkeyhint="search"
-        :placeholder="$t('header.search')" :aria-label="$t('header.ask')">
+        autocomplete="off" :placeholder="$t(talking ? 'tutor.keep_talking' : 'header.search')" :aria-label="$t('header.ask')" @keydown="onSearchKey">
         <template v-if="searchInput" #trailing>
           <DsButton
             color="neutral" variant="ghost" size="sm" icon="i-ri-close-line"
             :aria-label="$t('catalog.filters.clearSearch')" @click="clearMobileSearch" />
         </template>
       </DsInput>
+      <TutorSearchPanel
+        v-if="searchInput.trim() || talking" ref="panel" class="absolute inset-x-2 top-full mt-2" :text="searchInput" :list-id="`${panelId}-small`"
+        @search="submitSearch" @asked="searchInput = ''" @opened="leaveSearch" />
     </form>
   </header>
 </template>
@@ -120,6 +129,7 @@ import type { ComponentPublicInstance } from 'vue';
 import type { DsMenuItem } from '~/utils/ds';
 import type LayoutAccount from './account.vue';
 import type LayoutLogo from './logo.vue';
+import type TutorSearchPanel from '~/components/tutor/SearchPanel.vue';
 
 const { t } = useI18n();
 const colorMode = useColorMode();
@@ -171,6 +181,45 @@ function clearMobileSearch() {
   searchForm.value?.querySelector('input')?.focus();
 }
 
+// What opens under the field: the choices for the text, and the conversation with the tutor.
+const tutor = useTutor();
+onMounted(() => { watch(() => user.value?.id, () => tutor.refresh(), { immediate: true }); });
+const panelOpen = ref(false);
+const panelId = useId();
+const panel = ref<InstanceType<typeof TutorSearchPanel> | null>(null);
+const searchBox = useTemplateRef<HTMLElement>('searchBox');
+const talking = computed(() => tutor.messages.value.length > 0);
+const panelShown = computed(() => panelOpen.value && (searchInput.value.trim() !== '' || talking.value));
+onClickOutside(searchBox, () => { panelOpen.value = false; });
+watch(() => route.fullPath, () => { panelOpen.value = false; });
+
+/** On the catalog, a search on screen fills the field: its list only opens once something is typed. */
+function openPanel() {
+  if (searchInput.value !== activeSearch.value || talking.value) panelOpen.value = true;
+}
+
+function onSearchKey(event: KeyboardEvent) {
+  if (panel.value?.onKey(event)) return;
+  if (event.key === 'Enter' && !event.isComposing) sendSearch();
+}
+
+/** The button of the field, or Enter with its list closed: what the text calls for. */
+function sendSearch() {
+  const text = searchInput.value.trim();
+  if (text && tutor.enabled.value && isQuestion(text)) {
+    if (tutor.busy.value) return;
+    tutor.ask(text);
+    searchInput.value = '';
+    panelOpen.value = true;
+  } else if (text || isCatalogIndex.value) submitSearch();
+}
+
+function leaveSearch() {
+  panelOpen.value = false;
+  searchOpen.value = false;
+  searchInput.value = activeSearch.value;
+}
+
 function goToSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -182,6 +231,7 @@ function goToSection(id: string) {
 
 function submitSearch() {
   searchOpen.value = false;
+  panelOpen.value = false;
   const q = searchInput.value.trim();
   // On the catalog, the filters stay.
   const { q: _, ...kept } = isCatalogIndex.value ? route.query : {};

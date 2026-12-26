@@ -96,6 +96,8 @@ try {
       NUXT_POCKETBASE_URL: db,
       NUXT_POCKETBASE_ADMIN_EMAIL: admin.email,
       NUXT_POCKETBASE_ADMIN_PASSWORD: admin.password,
+      // The prepared answers: no model is called.
+      NUXT_TUTOR_DEMO: '1',
       // Nothing listens there: the tests only look at who may call the route.
       NUXT_ARDUINO_COMPILER_URL: 'http://127.0.0.1:9',
     },

@@ -185,6 +185,7 @@ We share Personal Information with third-party vendors and service providers who
 - Analytics providers (for usage analysis)
 - Customer support tools
 - Content delivery networks
+- An artificial intelligence provider (xAI), for the tutor: your questions and, in the workshop, your circuit and your program, without your name or e-mail address. rOOm deletes these exchanges after 30 days.
 - Security and fraud prevention services
 
 These service providers are authorized to use your Personal Information only as necessary to provide services to us and are contractually obligated to protect your information.

@@ -166,6 +166,12 @@
 
       <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
       <div :class="WORKSHOP_BAR">
+        <DsButton
+          v-if="tutorReady" size="sm" :variant="showTutor ? 'soft' : 'ghost'" :color="showTutor ? 'primary' : 'neutral'" icon="i-ri-sparkling-2-line"
+          :aria-pressed="showTutor" :aria-label="$t('tutor.name')" :title="$t('tutor.name')" data-testid="tutor-toggle" @click="showTutor = !showTutor"
+        >
+          <span class="max-xl:hidden">{{ $t('tutor.name') }}</span>
+        </DsButton>
         <!-- A recording does not capture these windows: they are put away while it runs. -->
         <template v-if="course.mode !== 'recording' && !smallScreen">
           <DsButton
@@ -369,11 +375,13 @@
         :can-take-control="course.canTakeControl"
         :watch-only="smallScreen"
         :locale="uiLocale"
+        :tutor="tutorReady"
         @verify="course.verifyActiveCheckpoint"
         @hint="course.showNextHint()"
         @skip="course.skipActiveCheckpoint()"
         @continue="course.continueAfterCheckpoint()"
         @take-control="course.takeControl()"
+        @tutor="askTutor($t('tutor.help_step'))"
       />
 
       <!-- The free part of a premium course ends here. -->
@@ -495,6 +503,11 @@
         @expel="course.live.expel"
       />
 
+      <tutor-workshop-panel
+        v-if="tutorShown" class="z-40 relative w-80 shrink-0 pointer-events-auto" :class="WORKSHOP_ISLAND"
+        :bench="tutorBench" :exercise="!!tutorCheckpoint" @close="showTutor = false" @show="showTutorPlace" @apply="applyTutorFix"
+      />
+
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
       <section :inert="course.recPaused" class="max-lg:flex-1 lg:w-[420px] xl:w-[480px] min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
@@ -583,7 +596,9 @@
             :locale="uiLocale"
             :desk="desk"
             :replaying="course.mode === 'watch'"
+            :tutor="tutorReady"
             @desk="Object.assign(desk, $event)"
+            @explain="explainProblem"
             @jump-to-line="(l, c) => editorRef?.jumpToLine(l, c)"
             @send-serial="onSendSerial"
             @clear-serial="onClearSerial"
@@ -1084,6 +1099,7 @@ import { ArduinoRuntime } from '~/lib/arduino/runtime';
 import { applyCircuitPatch, clone } from '~/lib/arduino/course/state';
 import { DEFAULT_DESK } from '~/lib/arduino/course/desk';
 import type { CourseDesk, CourseFind } from '~/lib/arduino/course/types';
+import type { TutorBench, TutorMessage } from '~/composables/useTutor';
 import { peerColour } from '~/lib/arduino/live/colours';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
 
@@ -1096,7 +1112,7 @@ useHead({
   title: 'rOOm · Simulateur Arduino Uno (Phase 1 MVP)',
 });
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const localePath = useLocalePath();
@@ -1296,8 +1312,62 @@ const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
   chapters: () => chaptersShown.value,
   tools: () => course.mode !== 'watch',
-  aside: () => !!course.live.role && showLivePanel.value,
+  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value,
 }));
+
+// The tutor, beside the program: for one's own work, not for a course being watched, recorded or taught.
+const tutor = useTutor();
+const showTutor = ref(false);
+const tutorReady = computed(() => tutor.enabled.value && !smallScreen.value && !course.live.role && !course.retake && (course.mode === 'edit' || course.mode === 'try'));
+const tutorShown = computed(() => tutorReady.value && showTutor.value);
+const tutorCheckpoint = computed(() => (course.mode === 'try' && activeCheckpointState.value === 'open' ? course.activeCheckpoint : null));
+
+function tutorBench(): TutorBench {
+  const { format, parts, wires, code } = montage.value;
+  const exercise = tutorCheckpoint.value;
+  return {
+    montage: { format, parts, wires, code: { mode: code.mode, text: code.text } },
+    ...(exercise ? {
+      checkpoint: {
+        title: exercise.title, instruction: exercise.instruction,
+        missing: (course.checkpointResult?.outcomes ?? []).filter(outcome => !outcome.ok).map(outcome => outcome.message),
+      },
+    } : {}),
+  };
+}
+
+function askTutor(question: string, explain = false) {
+  showTutor.value = true;
+  if (!tutor.busy.value) tutor.ask(question, { bench: tutorBench(), explain });
+}
+
+function explainProblem(item: ProblemItem) {
+  askTutor(item.line ? t('tutor.explain_error', { line: item.line, message: item.message }) : t('tutor.explain_problem', { message: item.message }), true);
+}
+
+/** Selects what the tutor talks about, and goes to its line. */
+function showTutorPlace({ show }: TutorMessage) {
+  if (!show) return;
+  selectedPartIds.value = new Set(show.parts.filter(id => montage.value.parts.some(part => part.id === id)));
+  selectedWireIds.value = new Set(show.wires.filter(id => montage.value.wires.some(wire => wire.id === id)));
+  if (!show.line || montage.value.code.mode === 'blocks') return;
+  layout.folded.first = false;
+  nextTick(() => editorRef.value?.jumpToLine(show.line!));
+}
+
+/** Replaces the line, or puts it back; nothing when the learner has changed it in between. */
+function applyTutorFix({ fix }: TutorMessage) {
+  if (!fix) return;
+  const lines = montage.value.code.text.split('\n');
+  const [from, to] = fix.applied ? [fix.after, fix.before] : [fix.before, fix.after];
+  if (montage.value.code.mode === 'blocks' || lines[fix.line - 1] !== from) {
+    toast.add({ title: t('tutor.changed'), color: 'warning' });
+    return;
+  }
+  lines[fix.line - 1] = to;
+  montage.value.code.text = lines.join('\n');
+  fix.applied = !fix.applied;
+}
 
 /** The components of the dock, the most used first; as many as there is room for. */
 const DOCK_PARTS: ArduinoPartType[] = [
@@ -2358,6 +2428,23 @@ function loadExample(exampleId: string) {
   nextTick(() => workbenchRef.value?.fitToScreen());
 }
 
+/** An example of the workshop: /arduino?example=<id>, as the tutor and the search offer them. */
+function openLinkedExample() {
+  const { example, ...query } = route.query;
+  if (typeof example !== 'string') return;
+  // Reloading the page must not put the example back over what was made of it.
+  void router.replace({ query });
+  const content = ({ parts, wires, code }: ArduinoMontage) => JSON.stringify([parts, wires, code.text]);
+  const now = content(montage.value);
+  const kept = accountMontage.current !== null || [STARTER_MONTAGE, ...ARDUINO_EXAMPLES.map(one => one.montage)].some(one => content(one) === now);
+  if (!kept && !window.confirm(uiLocale.value === 'fr'
+    ? 'Ouvrir cet exemple ? Il remplace le montage en cours, qui n’est pas enregistré.'
+    : 'Open this example? It replaces the current circuit, which is not saved.')) return;
+  if (inCourse.value) course.closeCourse();
+  loadExample(example);
+}
+watch(() => route.query.example, (example) => { if (example) openLinkedExample(); });
+
 // Launch / Compilation / Simulation
 async function handleLaunchOrRestart() {
   // A replayed course launches the simulation itself; a paused recording changes nothing.
@@ -2810,6 +2897,10 @@ onMounted(() => {
   void accountMontage.refresh();
   // A montage of the account: /arduino?montage=<id>
   const montageReady = typeof route.query.montage === 'string' && route.query.montage ? openAccountMontage(route.query.montage).catch(() => {}) : Promise.resolve();
+  openLinkedExample();
+  void tutor.refresh();
+  // The conversation begun in the search field goes on here.
+  if (tutor.messages.value.length > 0) showTutor.value = true;
   // A link to a published course: /arduino?course=<id of the rOOm course>
   const linked = route.query.course;
   const startAt = Number(route.query.t);

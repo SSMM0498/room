@@ -5,10 +5,13 @@ import (
 	"log"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/pocketbase/pocketbase/tools/types"
 	"github.com/spf13/cobra"
 
 	_ "room-backend/migrations"
@@ -22,6 +25,13 @@ func main() {
 
 	registerMails(app)
 	registerCodes(app)
+
+	// What was asked to the tutor is kept for 30 days.
+	app.Cron().MustAdd("tutor_exchanges", "20 3 * * *", func() {
+		if err := forgetExchanges(app, time.Now()); err != nil {
+			app.Logger().Error("the old exchanges with the tutor were not deleted", "error", err)
+		}
+	})
 
 	// The first administrator is designated here; the others in the app.
 	app.RootCmd.AddCommand(&cobra.Command{
@@ -64,6 +74,12 @@ func main() {
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func forgetExchanges(app core.App, now time.Time) error {
+	_, err := app.DB().NewQuery("DELETE FROM tutor_exchanges WHERE created < {:before}").
+		Bind(dbx.Params{"before": now.UTC().AddDate(0, 0, -30).Format(types.DefaultDateLayout)}).Execute()
+	return err
 }
 
 func saveSiteAccount(app core.App, email, password string) error {
