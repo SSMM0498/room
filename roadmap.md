@@ -22,7 +22,6 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Schools, multi-language IDE, terminals and Kubernetes workspaces removed
 * [x] Administrator password removed from `backend/cmd/seed`, which now reads it from the environment
 * [x] That password, still in the public Git history, replaced on the local PocketBase by a random one
-* [ ] **Security:** replace it too on any server online, and on any other service where it was used
 * [x] Sample data script (`make seed-backend`) rewritten for the school, local only
 * [x] E-mails sent through a Gmail account (`make smtp`)
 * [x] Docs brought up to date: `README.md`, `CLAUDE.md`, `frontend/README.md`, `schema.puml` and `backend/schema/collections.json` (2026-12-25)
@@ -78,10 +77,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Tracking of browser and server errors, and audience figures (in the administration)
 * [x] Automated tests of access rights on the server routes (`make test-access`) and of the backend (`make test-backend`)
 
-### **Phase 2: Premium**
+### **Phase 2: AI tutor and certificates**
 
-* [x] Premium course: only the first chapter is open to everyone
-* [ ] Payment, activation, cancellation, grace period and refund through a payment provider
 * [ ] AI tutor: free questions, circuit diagnosis, error explanations, hints, daily quotas
 * [ ] First advanced path, with a final project
 * [ ] Certificates, with a public page and a PDF
@@ -92,20 +89,14 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Shop: kits and components, cart, orders, parts of a course added in one click
 * [ ] Shop: online payment, delivery costs, invoices and terms of sale
 
-### **Phase 3: Classes**
-
-* [ ] Teacher account, classes, invitation of students
-* [ ] Assignments made of checkpoints, and follow-up of the students
-* [ ] Seats sold on invoice
-
 ### **Phase 4: ESP32 and guest authors**
 
 * [ ] ESP32 board and simulated WiFi
     * To study: run the ESP32 emulation in server pods (Espressif's version of QEMU, for example) if it is too heavy for the browser. The Uno stays simulated in the browser.
 * [ ] Upload to a real board from the browser
 * [ ] Private montages, embeddable player
-* [ ] Guest authors, with review and payment
-* [ ] Translated subtitles, regional prices
+* [ ] Guest authors, with review
+* [ ] Translated subtitles
 
 ### **Phase 5: 3D design**
 
@@ -125,7 +116,9 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Live: kept and built for real, see phase 1 (2026-12-25)
 * [x] Voice of the courses: recorded by the instructor, no synthetic voice (2026-12-25)
 * [x] On a phone: watching courses is enough, no touch workshop (2026-12-25)
-* [ ] Subject of the first free course and of the first premium path
+* [x] Classes, teacher accounts and seats (the former phase 3): out of the plan for now, the numbers of the other phases are kept (2026-12-26)
+* [x] Premium, its payment, regional prices, affiliate links and paid guest authors: out of the plan for now, only the shop is kept. The code of premium courses stays, unused (2026-12-26)
+* [ ] Subject of the first free course and of the first advanced path
 
 ### **History**
 

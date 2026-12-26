@@ -22,12 +22,11 @@ Un tuteur IA accompagne l'apprenant dans l'atelier et dans le lecteur.
 | --- | --- |
 | 0 · Fondations | Base sécurisée, rôles, fin des schools |
 | 1 · Bêta gratuite | Atelier Arduino Uno, cours rejouables, premier cours d'initiation, tutoriels de la communauté |
-| 2 · Premium | Tuteur IA, paiement, premier parcours avancé, certificats |
-| 3 · Classes | Compte enseignant, classes, devoirs |
+| 2 · Tuteur IA et certificats | Tuteur IA, premier parcours avancé, certificats |
 | 4 · ESP32 et auteurs invités | Simulation ESP32 et WiFi, projets privés, auteurs invités, lecteur intégrable |
 | 5 · Conception 3D | Atelier 3D pour pièces imprimables (formes et trous, gabarits électroniques, export STL et 3MF), cours rejouables et lives dans cet atelier |
 
-Dans les tableaux qui suivent, la colonne Phase dit quand la fonction arrive. Les phases 0 à 2 sont détaillées ; les phases 3 à 5 ne figurent qu'à grands traits.
+Dans les tableaux qui suivent, la colonne Phase dit quand la fonction arrive. Les phases 0 à 2 sont détaillées ; les phases 4 et 5 ne figurent qu'à grands traits.
 
 ## Vue d'ensemble
 
@@ -35,21 +34,18 @@ Le navigateur de l'apprenant fait tourner l'atelier et la simulation. Le serveur
 
 *Diagram: La simulation tourne chez l’apprenant ; le serveur compile, stocke et relaie l’IA (vue d'ensemble · navigateur, serveur, services tiers)*
 
-Deux conséquences. Un apprenant gratuit ne coûte presque rien au serveur. Et chacun travaille sur sa propre copie, jamais dans l'espace de travail d'un autre.
+Deux conséquences. Un apprenant ne coûte presque rien au serveur. Et chacun travaille sur sa propre copie, jamais dans l'espace de travail d'un autre.
 
 L'envoi des e-mails passe aussi par un service tiers, non dessiné.
 
 ## Utilisateurs et rôles
 
-Le compte unique où chacun est à la fois apprenant et instructeur disparaît : chaque compte porte un rôle, et le premium est un droit qui s'y ajoute.
+Le compte unique où chacun est à la fois apprenant et instructeur disparaît : chaque compte porte un rôle.
 
 | Profil | Ce qu'il peut faire | Comment on le devient | Phase |
 | --- | --- | --- | --- |
-| Visiteur | Parcourir le catalogue, lire les cours gratuits et le premier chapitre des cours premium, ouvrir un montage public | Aucun compte | 1 |
-| Apprenant | En plus : reprendre la main, sauvegarder ses essais et ses montages, suivre sa progression, publier dans la Communauté, commenter, interroger le tuteur IA dans la limite du quota gratuit | Inscription. E-mail vérifié pour publier et commenter | 1 |
-| Membre premium | En plus : parcours avancés, tuteur IA étendu, certificats, simulation avancée, projets privés | Paiement mensuel ou annuel | 2 |
-| Enseignant | Créer des classes, donner des devoirs, suivre ses élèves | Offre Classes | 3 |
-| Élève | Les droits d'un membre premium, rattaché à une classe | Invitation par un enseignant | 3 |
+| Visiteur | Parcourir le catalogue, lire les cours, ouvrir un montage public | Aucun compte | 1 |
+| Apprenant | En plus : reprendre la main, sauvegarder ses essais et ses montages, suivre sa progression, publier dans la Communauté, commenter, interroger le tuteur IA dans la limite du quota quotidien | Inscription. E-mail vérifié pour publier et commenter | 1 |
 | Auteur invité | En plus : publier dans le catalogue officiel après relecture, voir l'audience de ses cours | Invitation par un administrateur | 4 |
 | Administrateur | Gérer les rôles, relire et retirer des contenus, publier le catalogue officiel, voir les chiffres | Désigné dans l'application | 0 |
 
@@ -84,7 +80,7 @@ Son premier lot, le simulateur Arduino et l'IDE texte, est détaillé dans Phase
 | Réglages d'un composant | 1 | Couleur d'une LED, valeur d'une résistance. Pendant la simulation : appui sur le bouton, position du potentiomètre, lumière, température, distance |
 | Liste des composants | 1 | Tirée du montage, avec les quantités. Elle sert de liste d'achat pour le kit |
 | Composants supplémentaires | 2 | Afficheur 7 segments, capteur de mouvement, relais, moteur à courant continu avec transistor, anneau de LED adressables |
-| Carte ESP32 et WiFi simulé | 4 | Réservés aux membres premium |
+| Carte ESP32 et WiFi simulé | 4 | Ouverts à tous les comptes |
 
 ### Programme
 
@@ -117,7 +113,7 @@ Son premier lot, le simulateur Arduino et l'IDE texte, est détaillé dans Phase
 | Sauvegarde | 1 | Automatique pour un compte connecté. Un visiteur perd son montage en quittant la page |
 | Mes montages | 1 | Lister, renommer, dupliquer, supprimer |
 | Partage | 1 | Lien public. Un autre compte peut en faire une copie, qui cite l'auteur d'origine |
-| Montages privés | 4 | Réservés aux membres premium |
+| Montages privés | 4 | Ouverts à tous les comptes |
 | Lecteur intégrable | 4 | Un montage ou un cours s'affiche dans une page externe |
 
 Trois briques libres portent l'atelier : [avr8js](https://github.com/wokwi/avr8js) pour le processeur, les [éléments Wokwi](https://www.github.com/wokwi/wokwi-elements) pour le dessin des composants et [Blockly](https://blockly.com/) pour les blocs. Les deux premières sont sous licence MIT, la troisième sous Apache 2.0.
@@ -152,7 +148,7 @@ Un cours est l'enregistrement de ce que l'instructeur fait dans l'atelier, synch
 | Chapitres | 1 | Liste cliquable et repères sur la barre de temps |
 | Fidélité | 1 | Le rendu ne dépend pas de la taille de la fenêtre : les positions sont celles du plan de travail |
 | Reprise | 1 | Un compte connecté retrouve le cours à l'instant où il l'a quitté |
-| Accès | 1 | Sans compte pour les cours gratuits et le premier chapitre des cours premium |
+| Accès | 1 | Sans compte, pour tous les cours |
 | Sous-titres | 2 | Affichables, dans la langue du cours |
 
 ### Reprise en main
@@ -177,7 +173,6 @@ Un cours est l'enregistrement de ce que l'instructeur fait dans l'atelier, synch
 | Résultat | 1 | Réussi, ou la liste en clair de ce qui manque encore |
 | Indices | 1 | Trois niveaux écrits par l'auteur, du plus vague au plus précis. Le tuteur IA prend le relais en phase 2 |
 | Passer | 1 | Toujours possible : la suite du cours montre la solution. Un point passé ne compte pas comme validé |
-| Devoir | 3 | Un enseignant impose à sa classe une liste de points de contrôle |
 
 ## Catalogue, parcours et progression
 
@@ -187,7 +182,7 @@ Le catalogue a deux rayons : les cours rOOm, relus et organisés en parcours, et
 
 | Type | Rayon | Ce que c'est | Phase |
 | --- | --- | --- | --- |
-| Cours | Cours rOOm | Un enregistrement rejouable, avec chapitres et points de contrôle. Gratuit ou premium | 1 |
+| Cours | Cours rOOm | Un enregistrement rejouable, avec chapitres et points de contrôle | 1 |
 | Parcours | Cours rOOm | Une suite ordonnée de cours, conclue par un projet final. Il remplace le cursus | 1 |
 | Tutoriel | Communauté | Un enregistrement rejouable publié par un utilisateur. Toujours gratuit | 1 |
 | Montage | Communauté | Un circuit et son programme, sans enregistrement | 1 |
@@ -198,23 +193,21 @@ Le catalogue a deux rayons : les cours rOOm, relus et organisés en parcours, et
 | --- | --- | --- |
 | Accueil | 1 | Présente l'école, un cours à essayer sans compte et les parcours |
 | Catalogue | 1 | Deux rayons distincts, toujours étiquetés. Pagination |
-| Recherche et filtres | 1 | Par niveau, thème, carte, durée, langue, gratuit ou premium |
+| Recherche et filtres | 1 | Par niveau, thème, carte, durée, langue |
 | Thèmes | 1 | LED et affichage, capteurs, moteurs, son, communication. Ils remplacent les technologies |
 | Fiche de cours | 1 | Auteur, niveau, durée, chapitres, prérequis, liste des composants, accès, progression de l'apprenant |
 | Profil d'auteur | 1 | Présentation, tutoriels, montages, abonnés, bouton pour suivre |
 | Mise en avant | 1 | Un administrateur choisit les contenus de la Communauté mis en avant |
-| Liens d'achat | 2 | La liste des composants d'un cours renvoie vers des revendeurs, en affiliation |
 
 ### Accès et progression
 
 | Fonction | Phase | Règle |
 | --- | --- | --- |
-| Cours gratuits | 1 | Lisibles sans compte |
-| Cours premium | 2 | Premier chapitre libre, la suite pour les membres premium |
+| Lecture des cours | 1 | Lisibles sans compte |
 | Progression | 1 | Par cours : instant atteint et points de contrôle validés. Enregistrée pour les comptes connectés |
 | Cours terminé | 1 | Tous les points de contrôle validés. Sans point de contrôle : 95 % de la durée atteinte |
 | Mes cours | 1 | Cours commencés, avec reprise en un clic, et cours terminés |
-| Certificat | 2 | Délivré aux membres premium à la fin d'un parcours, quand tous ses cours sont terminés et le projet final validé |
+| Certificat | 2 | Délivré à la fin d'un parcours, quand tous ses cours sont terminés et le projet final validé |
 | Page du certificat | 2 | Publique, vérifiable par un identifiant unique, téléchargeable en PDF |
 
 ### Échanges
@@ -239,8 +232,7 @@ Le tuteur répond à partir de ce que l'apprenant a sous les yeux : son montage,
 | « Pourquoi ça ne marche pas ? » | 2 | Un bouton lance le diagnostic du montage et du programme |
 | « Explique cette erreur » | 2 | Un bouton sur chaque erreur de compilation |
 | Aux points de contrôle | 2 | Il guide par indices successifs et ne donne la solution qu'à la demande |
-| Quota gratuit | 2 | 5 questions par jour, remises à zéro à minuit UTC |
-| Quota premium | 2 | Usage étendu. Plafond proposé de 200 questions par jour, contre l'abus |
+| Quota | 2 | 5 questions par jour, remises à zéro à minuit UTC |
 | Choix du modèle | 2 | Un petit modèle par défaut, un modèle plus puissant quand le diagnostic échoue |
 | Retour de l'apprenant | 2 | Pouce levé ou baissé sur chaque réponse, signalement d'une réponse fausse |
 | Limites affichées | 2 | Le tuteur s'en tient à l'électronique et à la programmation, et rappelle qu'il peut se tromper |
@@ -256,9 +248,9 @@ Les questions passent par le serveur : la clé du fournisseur d'IA ne va jamais 
 | Questions à choix | 2 | Proposées à l'auteur à partir du contenu du cours. Il les valide une à une |
 | Aide à la relecture | 4 | Signale à l'auteur les étapes où les apprenants décrochent ou échouent |
 
-## Comptes, premium et paiement
+## Comptes
 
-Le compte est gratuit. Le premium s'achète chez un prestataire qui encaisse à la place de rOOm : aucune donnée de carte ne passe par l'application.
+Le compte est gratuit et donne accès à toutes les fonctions.
 
 ### Compte
 
@@ -272,22 +264,6 @@ Le compte est gratuit. Le premium s'achète chez un prestataire qui encaisse à 
 | Suppression du compte | 0 | Par l'utilisateur lui-même, après confirmation |
 | Connexion Google et GitHub | 1 | En un clic. Les boutons Microsoft sont retirés |
 | Export des données | 1 | L'utilisateur télécharge ses montages, ses essais et sa progression |
-
-### Premium
-
-| Fonction | Phase | Règle |
-| --- | --- | --- |
-| Offres | 2 | 9 € par mois ou 84 € par an. Prix à tester |
-| Achat | 2 | Par carte, sur la page de paiement du prestataire, ouverte depuis rOOm |
-| Activation | 2 | Le prestataire prévient rOOm, qui ouvre les droits premium sans délai |
-| Gestion | 2 | Changer de formule, résilier et retrouver ses factures sur le portail du prestataire |
-| Résiliation | 2 | Les droits restent ouverts jusqu'à la fin de la période payée |
-| Paiement échoué | 2 | 7 jours de grâce avec rappel par e-mail, puis retour au compte gratuit |
-| Remboursement | 2 | Il ferme les droits premium aussitôt |
-| Retour au gratuit | 2 | Rien n'est supprimé. Les contenus premium se ferment, la progression et les certificats obtenus sont gardés |
-| Tarif régional | 4 | Prix ajusté au pays de l'acheteur |
-
-En phase 3, une école achète des places sur facture. L'enseignant invite ses élèves, qui reçoivent les droits premium tant que l'abonnement de la classe court.
 
 ## Communauté, auteurs et modération
 
@@ -312,7 +288,6 @@ Tout compte vérifié publie gratuitement dans la Communauté. Seuls rOOm et les
 | --- | --- | --- |
 | Invitation | 4 | Un administrateur donne le rôle à un compte |
 | Publication | 4 | Dans le catalogue officiel, après relecture par un administrateur |
-| Rémunération | 4 | Forfait ou partage de revenus, à décider |
 
 ### Administration
 
@@ -321,21 +296,21 @@ Tout compte vérifié publie gratuitement dans la Communauté. Seuls rOOm et les
 | Rôles | 0 | Donner et retirer les rôles, suspendre un compte |
 | Thèmes | 0 | Créer et renommer les thèmes |
 | File de relecture | 1 | Contenus à relire et signalements, avec leur motif. Publier, refuser, retirer |
-| Catalogue officiel | 1 | Créer cours et parcours, fixer gratuit ou premium, ordonner, mettre en avant |
-| Chiffres | 1 | Inscriptions, apprenants actifs, cours lancés et terminés. Membres premium en phase 2 |
+| Catalogue officiel | 1 | Créer cours et parcours, ordonner, mettre en avant |
+| Chiffres | 1 | Inscriptions, apprenants actifs, cours lancés et terminés |
 | Journal | 1 | Chaque action d'administration est tracée : qui, quoi, quand |
 
 Les règles de contenu et la licence des contributions restent à écrire. Elles relèvent du juridique.
 
 ## Modèle de données
 
-Dix-huit objets métier, dont onze nouveaux. Chaque objet d'apprentissage relie un compte à un contenu.
+Dix-sept objets métier, dont dix nouveaux. Chaque objet d'apprentissage relie un compte à un contenu.
 
-*Diagram: L’apprentissage est entièrement neuf ; le compte et le contenu s’adaptent (modèle de données cible · 18 objets, 11 nouveaux)*
+*Diagram: L’apprentissage est entièrement neuf ; le compte et le contenu s’adaptent (modèle de données cible · 17 objets, 10 nouveaux)*
 
 Deux objets disparaissent : l'école et l'espace de travail. Le cours live est gardé (décidé le 25/12/2026). Le cursus devient le parcours, et les technologies deviennent les thèmes.
 
-Le prix d'un cours laisse la place à un accès gratuit ou premium. La note en « j'aime » laisse la place à l'avis.
+Le prix d'un cours disparaît. La note en « j'aime » laisse la place à l'avis.
 
 ## Règles métier et droits d'accès
 
@@ -343,18 +318,17 @@ Toutes ces règles s'appliquent sur le serveur, jamais dans le seul navigateur. 
 
 | Sujet | Règle |
 | --- | --- |
-| Lecture d'un cours | Cours gratuit : tout le monde. Cours premium : premier chapitre pour tous, la suite pour les membres premium, les élèves et l'auteur |
+| Lecture d'un cours | Tout le monde, sans compte |
 | Statuts d'un contenu | Brouillon, en relecture, public, non répertorié, archivé, retiré par l'administration |
 | Visibilité | Seul le public apparaît dans le catalogue et les profils. Le non répertorié se lit avec son lien. Un brouillon ne se lit que par son auteur et les administrateurs |
 | Publication officielle | Réservée aux administrateurs et, après relecture, aux auteurs invités |
 | Publication dans la Communauté | E-mail vérifié, pré-tri passé, trois publications par jour au plus |
 | Modification | Seul l'auteur modifie, dépublie, archive ou supprime son contenu. Un administrateur peut le retirer |
-| Montages | Publics pour un compte gratuit, privés possibles pour un membre premium. Une copie cite toujours l'auteur d'origine |
+| Montages | Publics. Montages privés possibles en phase 4. Une copie cite toujours l'auteur d'origine |
 | Essais | Visibles de leur seul auteur |
 | Progression | Enregistrée pour les comptes connectés. Terminé : tous les points de contrôle validés, ou 95 % de la durée sans point de contrôle |
-| Certificat | Parcours terminé, projet final validé, premium actif au moment de la délivrance. Il reste acquis ensuite |
-| Tuteur IA | Compte requis. 5 questions par jour en gratuit, plafond de 200 en premium |
-| Droits premium | Ouverts par le signal du prestataire de paiement, jamais par une valeur envoyée par le navigateur |
+| Certificat | Parcours terminé et projet final validé. Il reste acquis ensuite |
+| Tuteur IA | Compte requis. 5 questions par jour |
 | Commentaires | Compte vérifié, un niveau de réponse. Seul leur auteur les modifie ou les supprime ; un administrateur peut les retirer |
 | Nom d'utilisateur | Unique, de 3 à 30 caractères, modifiable |
 | Adresse d'un contenu | Tirée du titre, garantie unique |
@@ -375,17 +349,16 @@ Le serveur s'allège : plus d'environnement de code par cours, seulement une app
 | Compilation | Un service sans état, isolé et sans accès au réseau. Résultat mis en cache par empreinte du programme. Réponse visée en moins de 5 secondes |
 | Stockage | Comptes, contenus et progression dans la base. Enregistrements et voix dans le stockage de fichiers |
 | Ce qui disparaît | Les espaces de travail Kubernetes, les terminaux, le canal temps réel de l'IDE et les 14 modèles de langage |
-| Sécurité de la base | Des règles d'accès par type de donnée. Aucune écriture sans compte, aucune adresse e-mail lisible, statut, rôle et prix validés par le serveur |
+| Sécurité de la base | Des règles d'accès par type de donnée. Aucune écriture sans compte, aucune adresse e-mail lisible, statut et rôle validés par le serveur |
 | Secrets | Hors du dépôt. Les identifiants d'administration du fichier d'exemple sont changés |
-| IA | Appels faits par le serveur, quota par compte, suivi du coût par membre |
-| Paiement | Signaux du prestataire vérifiés par leur signature. Aucune donnée de carte dans rOOm |
+| IA | Appels faits par le serveur, quota par compte, suivi du coût par compte |
 | E-mails | Un service d'envoi configuré, des modèles en anglais et en français |
 | Langues | Interface en anglais par défaut et en français. Chaque cours déclare sa langue |
 | Accessibilité | Sous-titres, lecteur pilotable au clavier, contrastes suffisants |
 | Sauvegardes | Quotidiennes pour la base et le stockage, avec un essai de restauration avant la bêta |
 | Tests automatisés | Sur le rejeu d'un enregistrement, les vérifications des points de contrôle et les droits d'accès |
 | Préproduction | Un environnement semblable à la production, où chaque version passe avant sa mise en ligne |
-| Mesure | Les erreurs du navigateur et du serveur, et les chiffres d'audience : inscriptions, apprenants actifs, passages au premium |
+| Mesure | Les erreurs du navigateur et du serveur, et les chiffres d'audience : inscriptions, apprenants actifs |
 | Licences | avr8js et éléments Wokwi : MIT. Blockly : Apache 2.0. [arduino-cli](https://github.com/arduino/arduino-cli), pressenti pour la compilation : GPL-3.0, usage sur un serveur commercial à valider |
 
 Une hypothèse reste à confirmer par l'audit du dépôt en phase 0 : l'application web, la base PocketBase et le stockage de fichiers actuels sont conservés.
@@ -394,7 +367,7 @@ Deux briques sont repérées pour la suite. [EEcircuit](https://github.com/eelab
 
 ## Ce qui change par rapport à l'existant
 
-Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE généraliste et ses serveurs s'en vont. L'atelier, les points de contrôle, le tuteur et le paiement sont neufs.
+Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE généraliste et ses serveurs s'en vont. L'atelier, les points de contrôle et le tuteur sont neufs.
 
 | Élément | Devenir | Ce qu'il faut faire |
 | --- | --- | --- |
@@ -407,16 +380,15 @@ Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE gén
 | Lecteur | Gardé, corrigé | Instantanés pour se déplacer, vitesse de lecture, positions indépendantes de la fenêtre |
 | Reprise en main | Refait | Une copie de l'état dans le navigateur de l'apprenant, enregistrée sous son compte, à la place de l'espace partagé de l'instructeur |
 | Cursus | Adapté | Il devient le parcours, réservé au catalogue officiel, avec un projet final |
-| Prix d'un cours | Remplacé | Un cours est gratuit ou premium. Le prix par cours disparaît |
+| Prix d'un cours | Remplacé | Le prix par cours disparaît : les cours sont gratuits |
 | Note d'un cours | Remplacé | Avis « utile » ou « pas utile » |
 | Écoles | Retiré | Chaque école devient le profil d'auteur de son propriétaire : nom, description, logo |
-| Cours live | Fait | Séance suivie en direct dans l'atelier : voix, questions, essai sur une copie, main donnée, montage d'un élève partagé, puis brouillon à publier (25/12/2026) |
+| Cours live | Fait | Séance suivie en direct dans l'atelier : voix, questions, essai sur une copie, main donnée, montage d'un apprenant partagé, puis brouillon à publier (25/12/2026) |
 | IDE multi-langage et terminaux | Retiré | Remplacés par l'atelier : éditeur C++ Arduino, blocs, moniteur série |
 | Espaces de travail Kubernetes | Retiré | Remplacés par la simulation dans le navigateur et le service de compilation |
 | Progression | Nouveau | Voir Catalogue, parcours et progression |
 | Points de contrôle | Nouveau | Voir Cours rejouables |
 | Tuteur IA | Nouveau | Voir Tuteur IA |
-| Premium et paiement | Nouveau | Voir Comptes, premium et paiement |
 | Administration et modération | Nouveau | Dans l'application, et plus dans la console de la base |
 | Accueil, À propos, Contact, conditions d'utilisation | À réécrire | Elles annoncent aujourd'hui des fonctions absentes. Les conditions relèvent du juridique |
 | Cours de programmation déjà publiés | À décider | Ils ne se rejouent pas dans l'atelier : les archiver ou les supprimer |
@@ -426,17 +398,15 @@ Les comptes, le catalogue et le principe de l'enregistrement restent. L'IDE gén
 Ces décisions vous reviennent. Les quatre premières conditionnent la phase 1.
 
 - [x] Voix des cours : enregistrée par l'instructeur, pas de voix de synthèse (décidé le 25/12/2026).
-- [ ] Sujet du premier cours gratuit et du premier parcours premium.
+- [ ] Sujet du premier cours gratuit et du premier parcours avancé.
 - [ ] Électricité à la bêta : avertissements simples, comme décrit ici, ou calcul complet des tensions et des courants dès le départ ?
 - [ ] Plaque d'essai : imposée dans tous les cours, ou câblage direct permis pour les premiers pas ?
 - [ ] Cours de programmation déjà publiés : archiver ou supprimer ?
 - [x] Lecture seule sur téléphone : suffisante, pas d'atelier tactile (décidé le 25/12/2026).
-- [ ] Plafond du tuteur en premium : 200 questions par jour ?
 - [ ] Limite de trois publications par jour dans la Communauté : la bonne mesure ?
 - [ ] Durée de conservation des échanges avec le tuteur IA.
 - [ ] Juridique : âge minimum et comptes de mineurs.
 - [ ] Juridique : licence des contributions et règles de contenu de la Communauté.
-- [ ] Juridique : conditions de remboursement du premium.
 - [ ] Juridique : usage d'arduino-cli, sous GPL-3.0, sur un serveur commercial.
 
 ## Sources
