@@ -1,3 +1,4 @@
+import { DEFAULT_DESIGN_DESK, diffDesignDesk } from './desk';
 import type { DesignModel } from '../../../types/design';
 import { spliceVoice, type VoiceSource } from '../../arduino/course/retake';
 import { SNAPSHOT_INTERVAL_MS } from './recorder';
@@ -73,6 +74,8 @@ function join(from: DesignCourseState, to: DesignCourseState, t: number): Design
   if (ordered(state.ui.pointer) !== ordered(to.ui.pointer)) emit({ a: 'ui:pointer', p: clone(to.ui.pointer) });
   if (ordered(state.ui.draft ?? null) !== ordered(to.ui.draft ?? null)) emit({ a: 'ui:draft', p: clone(to.ui.draft ?? null) });
   if (ordered(state.ui.measure ?? null) !== ordered(to.ui.measure ?? null)) emit({ a: 'ui:measure', p: clone(to.ui.measure ?? null) });
+  const desk = diffDesignDesk(state.ui.desk ?? DEFAULT_DESIGN_DESK, { ...DEFAULT_DESIGN_DESK, ...to.ui.desk });
+  if (desk) emit({ a: 'ui:desk', p: desk });
   return events;
 }
 

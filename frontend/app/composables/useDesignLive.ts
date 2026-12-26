@@ -444,7 +444,7 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
     link.dropQueue();
     const recorder = new DesignRecorder({
       model: w.model.value, locale: w.locale.value, now: () => performance.now(), onEvent,
-      ui: { selection: w.selection.value.slice(), camera: w.camera(), tool: w.tool.value },
+      ui: { selection: w.selection.value.slice(), camera: w.camera(), tool: w.tool.value, desk: clone(w.desk) },
     });
     recorder.start();
     course.attachRecorder(recorder);

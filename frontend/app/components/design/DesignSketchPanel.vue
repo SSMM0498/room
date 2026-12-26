@@ -1,7 +1,7 @@
 <template>
   <section
     class="w-80 rounded-card overflow-hidden border border-default bg-default shadow-pop text-xs"
-    data-testid="design-sketch" @keydown="onKey"
+    :inert="!!shown" data-pointer="sketch" data-testid="design-sketch" @keydown="onKey"
   >
     <header class="flex items-center gap-1 px-2 py-1.5 border-b border-gray-200 dark:border-gray-700">
       <Icon name="i-ri-pen-nib-line" class="size-4 text-primary" />
@@ -72,6 +72,7 @@
 
 <script setup lang="ts">
 import type { DesignItem, SketchPoint } from '~/types/design';
+import type { DesignSketchDesk } from '~/lib/design/course/desk';
 import { MAX_DESIGN_SIZE, MAX_SKETCH_POINTS } from '~/types/design';
 import { type Flat, flatBox, flatten, sketchPoints } from '~/lib/design/outline';
 
@@ -86,7 +87,11 @@ const props = defineProps<{
   locale: 'fr' | 'en';
   /** Gives the object these points, from its centre. Returns where its new centre is, or null when it was refused. */
   apply: (points: SketchPoint[]) => Flat | null;
+  /** Replay of a course: the panel as the instructor had it. */
+  shown?: DesignSketchDesk | null;
 }>();
+/** How the panel stands, for a course; null when it goes. */
+const emit = defineEmits<{ desk: [sketch: DesignSketchDesk | null] }>();
 
 const fr = computed(() => props.locale === 'fr');
 const svg = ref<SVGSVGElement>();
@@ -124,9 +129,25 @@ function fit() {
 }
 const zoom = (by: number) => { view.value = { ...view.value, half: Math.min(1000, Math.max(1, view.value.half * by)) }; };
 
-load();
-fit();
+if (!props.shown) {
+  load();
+  fit();
+}
+watch(() => props.shown, (shown) => {
+  if (!shown) return;
+  points.value = shown.points.map(point => [...point]);
+  picked.value = shown.picked;
+  drawing.value = shown.drawing;
+  refused.value = shown.refused;
+  view.value = { ...shown.view };
+}, { immediate: true });
+watch([points, picked, drawing, refused, view], () => {
+  if (props.shown) return;
+  emit('desk', { points: points.value.map(point => [...point]), picked: picked.value, drawing: drawing.value, refused: refused.value, view: { ...view.value } });
+}, { deep: true, immediate: true });
+onBeforeUnmount(() => { if (!props.shown) emit('desk', null); });
 watch(state, (now) => {
+  if (props.shown) return;
   if (now !== known && !drag && !drawing.value) load();
 });
 

@@ -13,6 +13,9 @@ const CHAPTERS = 224;
 /** A piece of the dock, with the space around it. */
 const PIECE = 56;
 
+/** The panels on the right, from the top. */
+type Side = 'first' | 'second';
+
 /**
  * Where the panels of a workshop are, and what they leave of the workbench: the
  * workbench goes under them, and centres what it shows in the free part.
@@ -21,15 +24,35 @@ export function useWorkshopLayout(page: {
   small: () => boolean;
   /** The list of chapters is beside the dock. */
   chapters: () => boolean;
-  /** The tools of the view are there: not while a course is watched. */
-  tools: () => boolean;
   /** Another panel (the live's) stands beside the two of the workshop. */
   aside: () => boolean;
+  /** A course is watched: its panels are as the instructor has them. */
+  watching: () => boolean;
+  /** The two panels on the right put away, as a course records them. */
+  folds: Record<Side, Ref<boolean>>;
+  /** The one the instructor points at, while a course is watched. */
+  pointed: (side: Side) => boolean;
 }) {
+  /** What the viewer of a course folded or unfolded themself: until the instructor touches that panel. */
+  const own = reactive<Record<Side, boolean | null>>({ first: null, second: null });
+  for (const side of ['first', 'second'] as const) {
+    watch([page.folds[side], () => page.pointed(side), page.watching], () => { own[side] = null; }, { flush: 'sync' });
+  }
+  const panel = (side: Side) => computed<boolean>({
+    // A small screen has no button to unfold them.
+    get: () => !page.small() && ((page.watching() ? own[side] : null) ?? page.folds[side].value),
+    set: (away) => {
+      if (page.watching()) own[side] = away;
+      else page.folds[side].value = away;
+    },
+  });
+  const chaptersAway = ref(false);
   /** The panels put away: the two on the right, and the chapters. */
-  const folded = reactive({ first: false, second: false, chapters: false });
-  // A small screen has no button to unfold them.
-  watch(page.small, (small) => { if (small) folded.first = folded.second = folded.chapters = false; });
+  const folded = reactive({
+    first: panel('first'),
+    second: panel('second'),
+    chapters: computed<boolean>({ get: () => !page.small() && chaptersAway.value, set: (away) => { chaptersAway.value = away; } }),
+  });
   const zone = ref<HTMLElement | null>(null);
   const { width: zoneWidth, height: zoneHeight } = useElementSize(zone, undefined, { box: 'border-box' });
 
@@ -39,7 +62,7 @@ export function useWorkshopLayout(page: {
     return {
       top: TOP,
       right: away ? GAP : Math.round(zoneWidth.value) + 2 * GAP,
-      bottom: page.tools() ? TOOLS + 2 * GAP : GAP,
+      bottom: TOOLS + 2 * GAP,
       left: page.chapters() && !folded.chapters ? BESIDE + CHAPTERS + GAP : BESIDE,
     };
   });

@@ -246,7 +246,7 @@ export class CourseRecorder {
     const changes = diffDesk(this.state.ui.desk ?? {}, desk);
     this.pendingDesk = changes && desk;
     if (!changes) return;
-    const scrolls = Object.keys(changes).every(key => SCROLL_KEYS.has(key as keyof CourseDesk));
+    const scrolls = Object.keys(changes).every(key => SCROLL_KEYS.has(key as keyof CourseDesk) && changes[key as keyof CourseDesk] !== null);
     if (!scrolls || this.time - this.lastDeskT >= VIEW_INTERVAL_MS) this.flushDesk();
   }
 

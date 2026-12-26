@@ -1,5 +1,6 @@
 <template>
-  <div class="blocks-editor flex w-full h-full overflow-hidden bg-gray-50 dark:bg-gray-900">
+  <!-- During a replay it looks the same, toolbox included, and nothing in it answers. -->
+  <div :inert="readonly && !bare" class="blocks-editor flex w-full h-full overflow-hidden bg-gray-50 dark:bg-gray-900">
     <!-- Blockly is injected here; the box is measured by a ResizeObserver -->
     <div class="relative flex-1 min-w-0 min-h-0">
       <div ref="host" class="absolute inset-0" />
@@ -7,14 +8,14 @@
         {{ locale === 'fr' ? 'Chargement des blocs…' : 'Loading blocks…' }}
       </div>
       <DsButton
-        v-if="!showCode"
+        v-if="!desk.cpp"
         class="absolute top-2 right-2 z-10"
         size="xs"
         variant="soft"
         color="neutral"
         icon="i-heroicons-code-bracket"
         :title="locale === 'fr' ? 'Afficher le code C++' : 'Show the C++ code'"
-        @click="showCode = true"
+        @click="emit('desk', { cpp: true })"
       >
         C++
       </DsButton>
@@ -22,7 +23,7 @@
 
     <!-- The generated C++ stays visible, read-only -->
     <aside
-      v-if="showCode"
+      v-if="desk.cpp"
       class="w-80 max-w-[45%] shrink-0 flex flex-col border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
     >
       <div class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 text-xs shrink-0">
@@ -33,22 +34,27 @@
           color="neutral"
           icon="i-heroicons-x-mark"
           :title="locale === 'fr' ? 'Masquer' : 'Hide'"
-          @click="showCode = false"
+          @click="emit('desk', { cpp: false })"
         />
       </div>
-      <pre class="flex-1 min-h-0 overflow-auto p-2 text-[12px] leading-snug font-mono text-gray-800 dark:text-gray-200 select-text">{{ generated }}</pre>
+      <pre ref="codeRef" class="flex-1 min-h-0 overflow-auto p-2 text-[12px] leading-snug font-mono text-gray-800 dark:text-gray-200 select-text" data-testid="blocks-code" @scroll.passive="onCodeScroll">{{ generated }}</pre>
     </aside>
   </div>
 </template>
 
 <script setup lang="ts">
 import type * as BlocklyTypes from 'blockly/core';
+import type { CourseDesk } from '~/lib/arduino/course/types';
 import { loadBlocks } from '~/lib/arduino/load-blocks';
 
 const props = defineProps<{
   /** The program, as Blockly's JSON serialization (null or empty: a fresh program). */
   modelValue: unknown;
   readonly?: boolean;
+  /** A small screen, where courses are only watched: the blocks without their toolbox. */
+  bare?: boolean;
+  /** How the editor is set (C++ beside the blocks, view, category open): a course records it. */
+  desk: CourseDesk;
   locale: 'fr' | 'en';
 }>();
 
@@ -56,6 +62,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: unknown];
   /** The C++ text generated from the blocks, after every change. */
   'code': [value: string];
+  'desk': [changes: Partial<CourseDesk>];
 }>();
 
 const EMIT_DELAY_MS = 300;
@@ -63,7 +70,7 @@ const EMIT_DELAY_MS = 300;
 const colorMode = useColorMode();
 const host = ref<HTMLElement | null>(null);
 const loading = ref(true);
-const showCode = ref(true);
+const codeRef = ref<HTMLElement | null>(null);
 const generated = ref('');
 
 // Blockly is loaded in onMounted only, so it stays out of the server bundle.
@@ -76,6 +83,8 @@ let emitTimer: ReturnType<typeof setTimeout> | null = null;
 // The last state we loaded or emitted, to tell our own echo from a real outside change.
 let lastSerialized = '';
 let disposed = false;
+/** Where the view is when nobody has moved it yet. */
+let firstView: CourseDesk['blocks'] = null;
 
 let themes: { light: BlocklyTypes.Theme; dark: BlocklyTypes.Theme } | null = null;
 
@@ -128,13 +137,55 @@ function flushEmit(): void {
 }
 
 function onWorkspaceEvent(event: BlocklyTypes.Events.Abstract): void {
+  if (!lib.value) return;
+  const { VIEWPORT_CHANGE, TOOLBOX_ITEM_SELECT } = lib.value.Blockly.Events;
+  if (!props.readonly && event.type === VIEWPORT_CHANGE) emit('desk', { blocks: viewNow() });
+  if (!props.readonly && event.type === TOOLBOX_ITEM_SELECT) emit('desk', { blocksTray: openCategory() });
   // Scrolling, selecting and opening the flyout change nothing in the program.
-  if (event.isUiEvent || !lib.value) return;
+  if (event.isUiEvent) return;
   if (event.type === lib.value.Blockly.Events.FINISHED_LOADING) return;
   refreshCode();
   if (props.readonly) return;
   if (emitTimer) clearTimeout(emitTimer);
   emitTimer = setTimeout(flushEmit, EMIT_DELAY_MS);
+}
+
+/** The corner of what is seen and its zoom, in the coordinates of the blocks. */
+function viewNow(): CourseDesk['blocks'] {
+  const ws = workspace.value;
+  if (!ws) return null;
+  const { left, top } = ws.getMetricsManager().getViewMetrics(true);
+  return { x: Math.round(left), y: Math.round(top), s: Math.round(ws.scale * 1000) / 1000 };
+}
+
+function openCategory(): number {
+  const toolbox = workspace.value?.getToolbox() as BlocklyTypes.Toolbox | null | undefined;
+  const item = toolbox?.getSelectedItem();
+  return item ? toolbox!.getToolboxItems().indexOf(item) : -1;
+}
+
+/** Puts the view and the category where the desk says: at the start, and all along a replay. */
+function showDesk(): void {
+  const ws = workspace.value;
+  if (!ws) return;
+  const { blocks, blocksTray } = props.desk;
+  const view = blocks ?? firstView;
+  if (view && JSON.stringify(view) !== JSON.stringify(viewNow())) {
+    ws.setScale(view.s);
+    ws.scroll(-view.x * ws.scale, -view.y * ws.scale);
+  }
+  const toolbox = ws.getToolbox() as BlocklyTypes.Toolbox | null;
+  if (toolbox && openCategory() !== blocksTray) {
+    if (blocksTray < 0) toolbox.clearSelection();
+    else toolbox.selectItemByPosition(blocksTray);
+  }
+}
+
+function onCodeScroll(): void {
+  if (!props.readonly && codeRef.value) emit('desk', { cppTop: Math.round(codeRef.value.scrollTop) });
+}
+function showCodeTop(): void {
+  if (codeRef.value) codeRef.value.scrollTop = props.desk.cppTop;
 }
 
 /** Replaces the workspace content without firing change events (they would echo back). */
@@ -169,12 +220,12 @@ async function build(state: unknown): Promise<void> {
   defineThemes(Blockly);
 
   const ws = Blockly.inject(host.value, {
-    readOnly: props.readonly === true,
-    ...(props.readonly ? {} : { toolbox: L.buildToolbox() }),
+    readOnly: props.bare === true,
+    ...(props.bare ? {} : { toolbox: L.buildToolbox() }),
     theme: currentTheme(),
     renderer: 'zelos',
     sounds: false,
-    trashcan: !props.readonly,
+    trashcan: !props.bare,
     maxInstances: { arduino_program: 1 },
     zoom: { controls: true, wheel: true, startScale: 0.9, minScale: 0.4, maxScale: 1.6 },
     grid: { spacing: 24, length: 2, colour: colorMode.value === 'dark' ? '#374151' : '#d1d5db', snap: true },
@@ -183,8 +234,11 @@ async function build(state: unknown): Promise<void> {
   ws.registerToolboxCategoryCallback('ARDU_VARIABLES', (w) => L.variablesFlyout(w) as never);
   workspace.value = ws;
   loadState(state);
-  ws.addChangeListener(onWorkspaceEvent as (e: BlocklyTypes.Events.Abstract) => void);
   Blockly.svgResize(ws);
+  firstView = viewNow();
+  showDesk();
+  void nextTick(showCodeTop);
+  ws.addChangeListener(onWorkspaceEvent as (e: BlocklyTypes.Events.Abstract) => void);
 }
 
 function destroy(): void {
@@ -193,7 +247,7 @@ function destroy(): void {
   ws?.dispose();
 }
 
-/** Language and read-only mode are fixed at injection: rebuild, keeping the program. */
+/** Language and toolbox are fixed at injection: rebuild, keeping the program. */
 async function rebuild(): Promise<void> {
   if (!workspace.value || !lib.value) return;
   if (emitTimer) flushEmit();
@@ -226,10 +280,13 @@ watch(
       emitTimer = null;
     }
     loadState(value);
+    if (props.readonly) showDesk();
   },
 );
 
-watch(() => [props.locale, props.readonly], rebuild);
+watch(() => [props.locale, props.bare], rebuild);
+watch(() => [props.desk.blocks, props.desk.blocksTray], () => { if (props.readonly) showDesk(); });
+watch(() => [props.desk.cppTop, props.desk.cpp, generated.value], () => { if (props.readonly) showCodeTop(); }, { flush: 'post' });
 
 watch(
   () => colorMode.value,

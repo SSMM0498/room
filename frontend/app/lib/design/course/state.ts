@@ -73,6 +73,9 @@ export function applyDesignEvent(state: DesignCourseState, event: DesignEvent): 
       if (event.p) state.ui.measure = clone(event.p);
       else delete state.ui.measure;
       break;
+    case 'ui:desk':
+      state.ui.desk = { ...state.ui.desk, ...clone(event.p) };
+      break;
     case 'ui:peer': {
       const peers = Object.fromEntries(Object.entries(state.ui.peers ?? {}).filter(([id]) => id !== event.p.id));
       if (event.p.peer) peers[event.p.id] = clone(event.p.peer);

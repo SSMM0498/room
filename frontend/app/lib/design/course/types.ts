@@ -1,6 +1,7 @@
 import type { DesignItem, DesignModel, DesignShapeKind, Vec3 } from '../../../types/design';
 import type { CourseChapter, VoicePiece } from '../../arduino/course/types';
 import type { DesignCheckpoint } from './checkpoints';
+import type { DesignDesk } from './desk';
 
 /**
  * A replayable course of the 3D workshop: what an instructor did to a model,
@@ -51,6 +52,8 @@ export interface DesignUiState {
   pointer: DesignPointer | null;
   draft?: DesignDraft | null;
   measure?: DesignMeasure | null;
+  /** The panels (see desk.ts). Absent in older recordings. */
+  desk?: Partial<DesignDesk>;
   /** In a live, and in its replay: the other people taking part, by id. */
   peers?: Record<string, DesignPeer>;
 }
@@ -81,6 +84,8 @@ export type DesignEvent =
   | { t: number; a: 'ui:pointer'; p: DesignPointer | null }
   | { t: number; a: 'ui:draft'; p: DesignDraft | null }
   | { t: number; a: 'ui:measure'; p: DesignMeasure | null }
+  /** What changed in how the panels are set. */
+  | { t: number; a: 'ui:desk'; p: Partial<DesignDesk> }
   /** A press of the mouse button, where the pointer is. Shown when it happens, and kept nowhere. */
   | { t: number; a: 'ui:click' }
   /** The name of what the instructor just did (group, align…). Shown, and kept nowhere. */

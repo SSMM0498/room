@@ -500,7 +500,9 @@ function placeGizmo() {
   if (!gizmo) return;
   const items = picked();
   const helper = gizmo.getHelper();
-  if (props.readonly || props.tool === 'measure' || items.length === 0 || items.some(item => item.locked) || props.draft) {
+  // While a course is watched the handles are there to be seen.
+  gizmo.enabled = !props.readonly;
+  if (props.tool === 'measure' || items.length === 0 || items.some(item => item.locked) || props.draft) {
     gizmo.detach();
     helper.visible = false;
     return;

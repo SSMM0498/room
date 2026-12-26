@@ -314,6 +314,7 @@
           :ghost-draft="course.withOthers ? course.ghostDraft : null"
           :pressed-parts="course.withOthers || course.live.remote ? course.pressedParts : null"
           :bare="smallScreen"
+          :desk="desk"
           :locked="course.mode === 'watch'"
           :inset="layout.inset"
           @view-change="course.onViewChange"
@@ -337,6 +338,7 @@
           @button-state="onSimButtonState"
           @sensor-change="onSimSensorChange"
           @uno-reset="onUnoReset"
+          @desk="Object.assign(desk, $event)"
         />
 
         <!-- Auto-pause banner -->
@@ -387,7 +389,7 @@
       <!-- The free part of a premium course ends here. -->
       <div
         v-if="course.previewReached && course.mode === 'watch'"
-        class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none"
+        class="absolute inset-x-0 bottom-24 z-40 flex justify-center pointer-events-none"
         :style="{ paddingRight: `${layout.inset.right}px` }"
         data-testid="course-preview-end"
       >
@@ -559,7 +561,10 @@
               <arduino-blocks-editor
                 v-model="montage.code.blocks"
                 :readonly="course.mode === 'watch'"
+                :bare="smallScreen"
+                :desk="desk"
                 :locale="uiLocale"
+                @desk="Object.assign(desk, $event)"
                 @code="onBlocksCode"
               />
             </ClientOnly>
@@ -574,7 +579,9 @@
             :saving="autoSaving || accountMontage.saving"
             :locale="uiLocale"
             :read-only="course.mode === 'watch'"
+            :folds="desk.folds"
             @find="desk.find = $event"
+            @folds="desk.folds = $event"
             @run-shortcut="handleLaunchOrRestart"
             @selection="course.onCodeSelection"
             @top-line="course.onCodeTopLine"
@@ -1241,7 +1248,7 @@ const workbenchRef = ref<(CourseWorkbenchHandle & {
   zoomToSelection: () => void;
   exportSvgMarkup: (dark?: boolean) => string | null;
 }) | null>(null);
-const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void; showFind: (find: CourseFind | null) => void }) | null>(null);
+const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void; showFind: (find: CourseFind | null) => void; showFolds: (lines: number[]) => void }) | null>(null);
 
 /** Too small for the workshop (spec: 1024 px): courses are only watched. */
 const smallScreen = useMediaQuery('(max-width: 1023.98px)');
@@ -1306,13 +1313,18 @@ watch(() => course.ghostPointer?.on, (on) => {
 /** A course is open: being watched, or paused with the viewer in control. */
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
 
+/** A course is watched: what the instructor points at is shown, even if it is put away here. */
+const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?.on ?? '' : ''));
+
 // Where the floating panels are.
 const chaptersShown = computed(() => course.mode === 'watch' && !smallScreen.value && !course.live.role && course.chapters.length > 1);
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
   chapters: () => chaptersShown.value,
-  tools: () => course.mode !== 'watch',
   aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value,
+  watching: () => course.mode === 'watch',
+  folds: { first: toRef(desk, 'foldCode'), second: toRef(desk, 'foldBottom') },
+  pointed: side => pointedAt.value === (side === 'first' ? 'code' : 'bottom'),
 }));
 
 // The tutor, beside the program: for one's own work, not for a course being watched, recorded or taught.
@@ -1374,8 +1386,12 @@ const DOCK_PARTS: ArduinoPartType[] = [
   'breadboard-400', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer', 'servo', 'hc-sr04', 'photoresistor', 'tmp36', 'lcd-1602-i2c', 'led-rgb', 'seg7', 'relay', 'dc-motor',
 ];
 const dockParts = computed(() => DOCK_PARTS.slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
-const trayOpen = ref(false);
-watch(trayOpen, (open) => { if (course.mode !== 'watch') desk.tray = open; });
+/** In a course being watched, the tray opens when the instructor's does (`pointed`). */
+const trayOpen = computed({
+  get: () => course.mode !== 'watch' && desk.tray,
+  set: (open) => { if (course.mode !== 'watch') desk.tray = open; },
+});
+watch(() => desk.folds, lines => editorRef.value?.showFolds(lines));
 watch(() => desk.find, find => editorRef.value?.showFind(find));
 const trayList = ref<HTMLElement | null>(null);
 function onTrayScroll() {
@@ -1388,14 +1404,8 @@ watch(() => [desk.trayTop, desk.tray, desk.palette] as const, ([top]) => {
 /** A component is on its way: put off a little, so that the browser takes its picture before the tray leaves. */
 const carrying = refDebounced(computed(() => draggingPaletteType.value !== null), 20);
 
-/** A course is watched: what the instructor points at is shown, even if it is put away here. */
-const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?.on ?? '' : ''));
 const trayPointed = computed(() => pointedAt.value.startsWith('palette')
   || (pointedAt.value.startsWith('part:') && !dockParts.value.some(item => `part:${item.type}` === pointedAt.value)));
-watch(pointedAt, (on) => {
-  if (on === 'code') layout.folded.first = false;
-  if (on === 'bottom') layout.folded.second = false;
-});
 /** The montage of the account being edited (saved automatically), for a signed-in user. */
 const accountMontage = reactive(useWorkshopMontage(montage, () => inCourse.value || course.mode === 'recording' || course.retake !== null));
 const activeCheckpointState = computed(() =>

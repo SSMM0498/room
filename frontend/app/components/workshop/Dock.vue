@@ -47,7 +47,8 @@ const open = defineModel<boolean>('open', { default: false });
 
 const bar = ref<HTMLElement | null>(null);
 const trayBox = ref<HTMLElement | null>(null);
-onClickOutside(trayBox, () => { open.value = false; }, { ignore: [bar] });
-onKeyStroke('Escape', () => { open.value = false; });
-watch(() => props.locked, (locked) => { if (locked) open.value = false; });
+// While it is locked it stays as it is: the recording is paused, and goes on from there.
+const close = () => { if (!props.locked) open.value = false; };
+onClickOutside(trayBox, close, { ignore: [bar] });
+onKeyStroke('Escape', close);
 </script>

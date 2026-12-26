@@ -1,5 +1,6 @@
 import type { DesignModel } from '../../../types/design';
 import type { CourseChapter } from '../../arduino/course/types';
+import { DESIGN_SCROLL_KEYS, type DesignDesk, diffDesignDesk } from './desk';
 import { applyDesignEvent, clone, diffModel, initialDesignState, snapshotOf } from './state';
 import type {
   DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPointer, DesignRecording,
@@ -62,6 +63,8 @@ export class DesignRecorder {
   private lastDraftT = -Infinity;
   private pendingCamera: DesignCamera | null = null;
   private pendingDraft: DesignDraft | null = null;
+  private lastDeskT = -Infinity;
+  private pendingDesk: DesignDesk | null = null;
 
   constructor(options: DesignRecorderOptions) {
     this.now = options.now;
@@ -116,6 +119,7 @@ export class DesignRecorder {
   pause(): void {
     if (!this.running) return;
     this.flushCamera();
+    this.flushDesk();
     this.elapsed += this.now() - this.resumedAt;
     this.running = false;
   }
@@ -123,6 +127,7 @@ export class DesignRecorder {
   /** Ends the recording and returns it. */
   finish(): DesignRecording {
     this.flushCamera();
+    this.flushDesk();
     const duration = this.time;
     this.pause();
     this.finished = true;
@@ -143,6 +148,7 @@ export class DesignRecorder {
     if (!this.running) return;
     this.flushCamera();
     this.flushDraft();
+    this.flushDesk();
     if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
 
@@ -177,6 +183,16 @@ export class DesignRecorder {
   setMeasure(measure: DesignMeasure | null): void {
     if (!this.running || JSON.stringify(measure ?? null) === JSON.stringify(this.state.ui.measure ?? null)) return;
     this.emit({ a: 'ui:measure', p: measure ? clone(measure) : null });
+  }
+
+  /** How the panels are set. What scrolls or is dragged is recorded at most 15 times a second; the last one is never lost. */
+  setDesk(desk: DesignDesk): void {
+    if (!this.running) return;
+    const changes = diffDesignDesk(this.state.ui.desk ?? {}, desk);
+    this.pendingDesk = changes && desk;
+    if (!changes) return;
+    const often = Object.entries(changes).every(([key, value]) => DESIGN_SCROLL_KEYS.has(key as keyof DesignDesk) && value !== null);
+    if (!often || this.time - this.lastDeskT >= CAMERA_INTERVAL_MS) this.flushDesk();
   }
 
   /** The view, recorded at most 15 times a second; the last one is never lost. */
@@ -269,6 +285,14 @@ export class DesignRecorder {
     if (JSON.stringify(camera) === JSON.stringify(this.state.ui.camera)) return;
     this.lastCameraT = this.time;
     this.emit({ a: 'ui:camera', p: camera });
+  }
+
+  private flushDesk(): void {
+    const changes = this.pendingDesk && diffDesignDesk(this.state.ui.desk ?? {}, this.pendingDesk);
+    this.pendingDesk = null;
+    if (!changes) return;
+    this.lastDeskT = this.time;
+    this.emit({ a: 'ui:desk', p: changes });
   }
 
   private flushDraft(): void {

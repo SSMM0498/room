@@ -96,6 +96,28 @@ export interface CourseDesk {
   trayTop: number;
   /** The search in the program; null when its box is closed. */
   find: CourseFind | null;
+  /** The panels put away: the program, and the problems with the monitor. */
+  foldCode: boolean;
+  foldBottom: boolean;
+  /** Lines of the program whose block is folded. */
+  folds: number[];
+  /** On the workbench: the electrical state of the wires, the names of the pins, the hand. */
+  nets: boolean;
+  names: boolean;
+  hand: boolean;
+  /** The continuity tester and the pins it was put on; null when it is not used. */
+  probe: { a: string | null; b: string | null } | null;
+  /** The menu of a component or a wire, in workbench coordinates. */
+  menu: { x: number; y: number; kind: 'part' | 'wire'; id: string } | null;
+  /** The frame drawn to select, from corner to corner in workbench coordinates. */
+  box: [number, number, number, number] | null;
+  /** What the mouse is over on the workbench: `pin:…`, `wire:…` or `part:…`. */
+  hover: string | null;
+  /** In blocks: the C++ beside them and its scroll, the corner and zoom of the view, the category open (-1 for none). */
+  cpp: boolean;
+  cppTop: number;
+  blocks: { x: number; y: number; s: number } | null;
+  blocksTray: number;
 }
 
 export interface CourseUiState {

@@ -12,7 +12,7 @@ export const WORKSHOP_BAR
 export const WORKSHOP_ISLAND
   = 'bg-default overflow-hidden lg:rounded-card lg:border lg:border-default lg:shadow-card';
 
-/** The bar of a course or of a live, under the workbench. */
+/** The bar of a live, under the workbench. */
 export const WORKSHOP_FOOT = 'max-lg:border-t lg:mx-4 lg:mb-4 lg:rounded-card lg:border lg:shadow-card bg-default';
 
 /** The part of the workbench that the panels leave free, as distances from its sides. */

@@ -16,6 +16,7 @@ import type { CourseChapter } from '~/lib/arduino/course/types';
 import {
   newDesignCheckpoint, sanitizeDesignCheckpoints, verifyDesignCheckpoint, type DesignCheckpoint, type DesignCheckpointResult,
 } from '~/lib/design/course/checkpoints';
+import { cleanDesignDesk, DEFAULT_DESIGN_DESK, type DesignDesk } from '~/lib/design/course/desk';
 import { DesignPlayer, SKIP_MS, type DesignPlayerHost, type DesignPlayerStatus } from '~/lib/design/course/player';
 import { DesignRecorder } from '~/lib/design/course/recorder';
 import { designChapterSpan, replaceDesignChapter } from '~/lib/design/course/retake';
@@ -55,6 +56,8 @@ export interface DesignCourseWorkshop {
   tool: Ref<DesignTool>;
   ruler: Ref<DesignMeasure | null>;
   draft: Ref<DesignDraft | null>;
+  /** How the panels are set. */
+  desk: DesignDesk;
   camera: () => DesignCamera | null;
   setCamera: (camera: DesignCamera) => void;
   fit: () => void;
@@ -155,6 +158,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   /** The workshop is ready for the new take, and the instructor has not started it yet. */
   const retakeReady = ref(false);
   let modelBeforeRetake: DesignModel | null = null;
+  let deskBeforeRetake: DesignDesk | null = null;
 
   /** In a live, a learner who shares their model has it captured too. */
   let sharing = false;
@@ -210,7 +214,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       model: w.model.value,
       locale: w.locale.value,
       now: () => performance.now(),
-      ui: { selection: w.selection.value.slice(), camera: w.camera(), tool: w.tool.value, measure: w.ruler.value },
+      ui: { selection: w.selection.value.slice(), camera: w.camera(), tool: w.tool.value, measure: w.ruler.value, desk: clone(w.desk) },
       onEvent: live.onEvent,
     });
     mediaChunks = [];
@@ -280,6 +284,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (mode.value !== 'recording' || !recorder || !recPaused.value) return;
     if (media?.state === 'paused') media.resume();
     recorder.start();
+    recorder.setDesk(w.desk);
     recPaused.value = false;
     retakeReady.value = false;
   }
@@ -433,10 +438,12 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     const { state } = designStateAt(local.recording, start);
     closeCourse();
     modelBeforeRetake = clone(w.model.value);
+    deskBeforeRetake = clone(w.desk);
     retake.value = { courseId: local.id, index, title: chapter.title, length: end - start, start };
     w.open(state.model);
     w.selection.value = state.ui.selection.slice();
     w.tool.value = state.ui.tool;
+    showDesk(state.ui.desk);
     await nextTick();
     if (state.ui.camera) w.setCamera(state.ui.camera);
     await startRecording(withVoice);
@@ -459,6 +466,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (!current) return;
     if (modelBeforeRetake) w.open(modelBeforeRetake);
     modelBeforeRetake = null;
+    if (deskBeforeRetake) Object.assign(w.desk, deskBeforeRetake);
+    deskBeforeRetake = null;
     retake.value = null;
     retakeReady.value = false;
     await openLocalCourse(current.courseId, current.start);
@@ -534,6 +543,12 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (capturing()) recorder!.setDraft(draft);
   }, { deep: true });
 
+  watch(() => w.desk, (desk) => {
+    if (capturing()) recorder!.setDesk(desk);
+  }, { deep: true });
+  // The viewer takes over: not in the middle of a gesture of the instructor's.
+  watch(mode, (now) => { if (now === 'try') Object.assign(w.desk, AT_REST); }, { flush: 'sync' });
+
   function onCamera(camera: DesignCamera) {
     if (capturing()) recorder!.setCamera(camera);
   }
@@ -565,6 +580,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   let frame = 0;
   /** The model the visitor was working on, given back when the course is closed. */
   let workingModel: DesignModel | null = null;
+  /** Their panels, given back with it. */
+  let ownDesk: DesignDesk | null = null;
   let lastPositionSave = 0;
   let lastLoopTime = 0;
 
@@ -620,6 +637,14 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     return 'model' in checked ? checked.model : { format: 1, unit: 'mm', items: [] };
   }
 
+  /** What only lasts the time of a gesture. */
+  const AT_REST = { align: false, sketch: null } satisfies Partial<DesignDesk>;
+
+  /** The panels as the instructor had them; what the recording does not say is as in a new workshop. */
+  function showDesk(desk: DesignCourseState['ui']['desk']) {
+    Object.assign(w.desk, { ...clone(DEFAULT_DESIGN_DESK), ...cleanDesignDesk(desk) });
+  }
+
   function showUi(state: DesignCourseState) {
     w.selection.value = state.ui.selection.slice();
     w.tool.value = state.ui.tool;
@@ -635,6 +660,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       if (mode.value !== 'watch') return;
       w.model.value = safeModel(state.model);
       showUi(state);
+      showDesk(state.ui.desk);
       if (state.ui.camera) w.setCamera(state.ui.camera);
     },
 
@@ -643,6 +669,9 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       switch (event.a) {
         case 'model':
           applyModelPatch(w.model.value, clone(event.p));
+          break;
+        case 'ui:desk':
+          Object.assign(w.desk, cleanDesignDesk(event.p));
           break;
         case 'ui:camera':
           w.setCamera(event.p);
@@ -786,6 +815,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (mode.value === 'recording') return;
     if (mode.value !== 'edit') closeCourse();
     workingModel = clone(w.model.value);
+    ownDesk = clone({ ...w.desk, ...AT_REST, tray: false });
 
     opened = course;
     courseTitle.value = course.title;
@@ -933,6 +963,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     w.tool.value = 'move';
     w.open(workingModel ?? { format: 1, unit: 'mm', items: [] });
     workingModel = null;
+    if (ownDesk) Object.assign(w.desk, ownDesk);
+    ownDesk = null;
     void nextTick(() => w.fit());
   }
 
@@ -1499,6 +1531,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     openView: () => {
       if (mode.value !== 'edit') closeCourse();
       workingModel = clone(w.model.value);
+      ownDesk = clone({ ...w.desk, ...AT_REST, tray: false });
       mode.value = 'watch';
     },
     closeView: () => {

@@ -68,6 +68,8 @@ const props = defineProps<{
   saving?: boolean;
   locale: 'fr' | 'en';
   fontSize: number;
+  /** Lines whose block is folded. */
+  folds: number[];
   /** A course is being replayed: the viewer cannot type, and the instructor's caret is drawn. */
   readOnly?: boolean;
 }>();
@@ -83,6 +85,8 @@ const emit = defineEmits<{
   'update:fontSize': [size: number];
   /** The search box: what is searched for, or null when it is closed. */
   'find': [find: CourseFind | null];
+  /** The lines whose block is folded. */
+  'folds': [lines: number[]];
   /** The first visible line changed. */
   'top-line': [line: number];
 }>();
@@ -159,6 +163,8 @@ function handleMount(editor: monaco.editor.IStandaloneCodeEditor, monacoInstance
   watchEditorForCourses(editor);
   watchFind();
   showFind(wantedFind);
+  showFolds(props.folds);
+  editor.onDidChangeModel(() => { void applyFolds(); });
 
   if (m) {
     // Ctrl/Cmd + Enter runs the simulator
@@ -252,6 +258,8 @@ function downloadIno() {
 
 let replayCaret: monaco.editor.IEditorDecorationsCollection | null = null;
 let lastTopLine = 0;
+/** Replay: the line last put at the top. */
+let shownTop = 0;
 
 function watchEditorForCourses(ed: monaco.editor.IStandaloneCodeEditor) {
   ed.onDidChangeModelContent((event) => {
@@ -311,6 +319,51 @@ function showFind(find: CourseFind | null) {
   }, { searchString: find.text, isRegex: find.regex, wholeWord: find.word, matchCase: find.case });
 }
 
+/** What is used of Monaco's folding, which has no public API either. */
+interface FoldRegions { length: number; isCollapsed: (index: number) => boolean; getStartLineNumber: (index: number) => number; toRegion: (index: number) => object }
+interface FoldModel { regions: FoldRegions; onDidChange: (changed: () => void) => unknown; toggleCollapseState: (regions: object[]) => void }
+interface FoldController { getFoldingModel: () => Promise<FoldModel | null> | null }
+
+let foldModel: FoldModel | null = null;
+/** The folds asked for. Kept during a replay; elsewhere, until the editor has them and its user takes over. */
+let wantedFolds: number[] | null = null;
+
+function foldedLines({ regions }: FoldModel): number[] {
+  return Array.from({ length: regions.length }, (_, index) => index).filter(index => regions.isCollapsed(index)).map(index => regions.getStartLineNumber(index));
+}
+
+function showFolds(lines: number[]) {
+  if (!wantedFolds && foldModel && JSON.stringify(foldedLines(foldModel)) === JSON.stringify(lines)) return;
+  wantedFolds = [...lines];
+  void applyFolds();
+}
+
+/** The blocks of a program are only known a moment after its text: wait for them. */
+async function applyFolds() {
+  const controller = editorRef.value?.getContribution('editor.contrib.folding') as unknown as FoldController | null;
+  const model = await controller?.getFoldingModel();
+  if (!model) return;
+  if (model !== foldModel) {
+    foldModel = model;
+    model.onDidChange(() => {
+      if (wantedFolds) return matchFolds(model);
+      const lines = foldedLines(model);
+      if (JSON.stringify(lines) !== JSON.stringify(props.folds)) emit('folds', lines);
+    });
+  }
+  matchFolds(model);
+  if (!props.readOnly) wantedFolds = null;
+}
+
+function matchFolds(model: FoldModel) {
+  if (!wantedFolds) return;
+  const { regions } = model;
+  const wrong = Array.from({ length: regions.length }, (_, index) => index).filter(index => regions.isCollapsed(index) !== wantedFolds!.includes(regions.getStartLineNumber(index)));
+  if (wrong.length === 0) return;
+  model.toggleCollapseState(wrong.map(index => regions.toRegion(index)));
+  if (props.readOnly && shownTop) setTopLine(shownTop);
+}
+
 /** Replay: applies one recorded edit where it was made, without moving the view. */
 function applyEdit(offset: number, deleteCount: number, text: string, undoable = false): boolean {
   const model = editorRef.value?.getModel();
@@ -363,6 +416,7 @@ function showSelection(anchor: number | null, head: number | null, reveal = true
 /** Replay: scrolls so that this line is the first visible one. */
 function setTopLine(line: number) {
   const ed = editorRef.value;
+  shownTop = line;
   if (!ed) return;
   ed.setScrollTop(ed.getTopForLineNumber(Math.max(1, line)));
 }
@@ -381,7 +435,9 @@ function getViewState(): { anchor: number; head: number; top: number } | null {
 }
 
 watch(() => props.readOnly, (readOnly) => {
-  if (!readOnly) replayCaret?.clear();
+  if (readOnly) return;
+  replayCaret?.clear();
+  void applyFolds();
 });
 
 function jumpToLine(line: number, column = 1) {
@@ -419,7 +475,7 @@ function showPeers(peers: CoursePeer[]) {
   }));
 }
 
-defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getViewState, showFind });
+defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getViewState, showFind, showFolds });
 </script>
 
 <style>

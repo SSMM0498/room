@@ -11,7 +11,7 @@ import type {
 import { translateCompileError } from '~/lib/arduino/errors';
 import type { ArduinoRuntime } from '~/lib/arduino/runtime';
 import { CoursePlayer, type PlayerHost, type PlayerStatus, SKIP_MS } from '~/lib/arduino/course/player';
-import { cleanDesk, DEFAULT_DESK } from '~/lib/arduino/course/desk';
+import { cleanDesk, DEFAULT_DESK, DESK_AT_REST } from '~/lib/arduino/course/desk';
 import type { CourseIntent } from '~/lib/arduino/course/intents';
 import { base64ToBytes, CourseRecorder, SNAPSHOT_INTERVAL_MS } from '~/lib/arduino/course/recorder';
 import { appendOutput, applyCircuitPatch, clone, isCourseRecording, normalizeInitialState, stateAt } from '~/lib/arduino/course/state';
@@ -668,6 +668,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
   watch(w.desk, () => {
     if (capturing()) recorder!.setDesk(w.desk);
   }, { deep: true });
+  // The viewer takes over: not in the middle of a gesture of the instructor's.
+  watch(mode, (now) => { if (now === 'try') Object.assign(w.desk, DESK_AT_REST); }, { flush: 'sync' });
   watch(w.bottomTab, (tab) => {
     if (capturing()) recorder!.setTab(tab);
   });
@@ -748,13 +750,13 @@ export function useArduinoCourse(w: CourseWorkshop) {
   let ownDesk: { desk: CourseDesk; top: number } | null = null;
 
   function putOwnDeskAside() {
-    ownDesk = { desk: clone({ ...w.desk, tray: false }), top: w.editor()?.getViewState()?.top ?? 1 };
+    ownDesk = { desk: clone({ ...w.desk, ...DESK_AT_REST, tray: false }), top: w.editor()?.getViewState()?.top ?? 1 };
   }
 
   /** The panels as the instructor had them; what the recording does not say is as in a new workshop. */
   function showDesk(desk: CourseState['ui']['desk']) {
     // An older recording says nothing of the letters: the viewer's own size is as good.
-    Object.assign(w.desk, clone(DEFAULT_DESK), { font: ownDesk?.desk.font ?? w.desk.font }, cleanDesk(desk));
+    Object.assign(w.desk, { ...clone(DEFAULT_DESK), font: ownDesk?.desk.font ?? w.desk.font, ...cleanDesk(desk) });
   }
   /** Where the replayed simulation is; null when it is stopped. */
   let simPosition: { epoch: number; cycles: number } | null = null;

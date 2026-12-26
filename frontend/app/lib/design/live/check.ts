@@ -42,11 +42,11 @@ export function checkDesignStage(stage: unknown): DesignLiveStage | null {
   if (!isObject(stage) || !isObject(stage.state) || !designUiOk(stage.state.ui)) return null;
   const checked = checkModel(stage.state.model, TEMPLATE_REFS);
   if ('problem' in checked) return null;
-  const { selection, camera, tool, pointer, draft, measure, peers } = stage.state.ui as DesignUiState;
+  const { selection, camera, tool, pointer, draft, measure, desk, peers } = stage.state.ui as DesignUiState;
   return {
     state: {
       model: checked.model,
-      ui: { selection, camera, tool, pointer, ...(draft ? { draft } : {}), ...(measure ? { measure } : {}), ...(peers ? { peers } : {}) },
+      ui: { selection, camera, tool, pointer, ...(draft ? { draft } : {}), ...(measure ? { measure } : {}), ...(desk ? { desk } : {}), ...(peers ? { peers } : {}) },
     },
   };
 }

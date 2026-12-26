@@ -1,32 +1,51 @@
 <template>
+  <!-- The viewer has the workshop: say so, and offer the way back. Under the workbench, clear of their tools. -->
   <div
-    class="shrink-0 px-3 py-2 flex flex-col gap-1.5"
-    :class="[WORKSHOP_FOOT, 'lg:px-4', trying ? 'border-amber-400 dark:border-amber-500' : 'border-default']"
-    data-testid="course-player"
+    v-if="trying" class="shrink-0 relative z-40 flex items-center justify-between gap-3 h-11 pl-5 pr-2 text-xs rounded-t-card bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-200 shadow-card"
+    data-testid="course-player" data-shown="true"
   >
-    <!-- The viewer has the workshop: say so, and offer the way back. -->
+    <!-- The course can be taken up again anywhere, from its line. -->
     <div
-      v-if="trying"
-      class="flex items-center justify-between gap-3 text-xs pl-3 pr-1.5 py-1.5 rounded-pill bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+      ref="trackRef" class="absolute inset-x-5 top-0 h-2.5 cursor-pointer touch-none group" role="slider" tabindex="0"
+      :aria-label="fr ? 'Reprendre le cours à un autre moment' : 'Take up the course at another moment'"
+      :aria-valuemin="0" :aria-valuemax="Math.round(duration / 1000)" :aria-valuenow="Math.round(shownTime / 1000)" :aria-valuetext="format(shownTime)"
+      data-testid="course-timeline" @pointerdown="startScrub" @keydown.left.prevent.stop="emit('skip', -1)" @keydown.right.prevent.stop="emit('skip', 1)"
     >
-      <span class="flex items-center gap-1.5 min-w-0">
-        <Icon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
-        <span class="truncate">
-          {{ fr
-            ? `Vous avez la main : ${simulates ? 'modifiez et simulez librement' : 'modifiez le modèle librement'}. Le cours est en pause à ${format(tryAt)}.`
-            : `You have control: ${simulates ? 'edit and simulate freely' : 'change the model freely'}. The course is paused at ${format(tryAt)}.` }}
-        </span>
-      </span>
-      <span class="flex items-center gap-1.5 shrink-0">
-        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
-          {{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}
-        </DsButton>
-        <DsButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="emit('return')">
-          {{ fr ? 'Revenir au cours' : 'Back to the course' }}
-        </DsButton>
-      </span>
+      <div class="h-1 group-hover:h-1.5 rounded-full overflow-hidden bg-amber-200 dark:bg-amber-900 transition-[height]">
+        <div class="h-full bg-primary" :style="{ width: `${percent(shownTime)}%` }" />
+      </div>
     </div>
+    <span class="flex items-center gap-1.5 min-w-0">
+      <Icon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
+      <span class="truncate">
+        {{ fr
+          ? `Vous avez la main : ${simulates ? 'modifiez et simulez librement' : 'modifiez le modèle librement'}. Le cours est en pause à ${format(tryAt)}.`
+          : `You have control: ${simulates ? 'edit and simulate freely' : 'change the model freely'}. The course is paused at ${format(tryAt)}.` }}
+      </span>
+    </span>
+    <span class="flex items-center gap-1.5 shrink-0">
+      <DsButton v-if="hasComments" size="xs" variant="ghost" color="neutral" icon="i-ri-chat-3-line" :title="fr ? 'Commentaires' : 'Comments'" @click="emit('comments')" />
+      <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
+        {{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}
+      </DsButton>
+      <DsButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="back">
+        {{ fr ? 'Revenir au cours' : 'Back to the course' }}
+      </DsButton>
+      <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-x-mark" :title="fr ? 'Fermer le cours' : 'Close the course'" data-testid="course-close" @click="emit('close')" />
+    </span>
+  </div>
 
+  <!-- Over the workshop, never beside it: what is watched keeps the place it was recorded in. -->
+  <div v-else class="absolute inset-x-0 bottom-0 z-45 pointer-events-none" data-testid="course-player" :data-shown="shown">
+    <!-- Put away, it leaves the progress of the course at the edge of the screen. -->
+    <div class="absolute inset-x-0 bottom-0 h-1 bg-accented transition-opacity duration-200 motion-reduce:transition-none" :class="shown ? 'opacity-0' : 'opacity-100'" data-testid="course-progress" aria-hidden="true">
+      <div class="h-full bg-primary" :style="{ width: `${percent(time)}%` }" />
+    </div>
+    <div
+      ref="barRef" :inert="!shown"
+      class="px-3 lg:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5 rounded-t-card border-t border-default bg-default shadow-pop transition-[translate,opacity] duration-200 motion-reduce:transition-none"
+      :class="shown ? 'pointer-events-auto' : 'translate-y-full opacity-0'"
+    >
     <!-- Timeline: chapters, checkpoints and attempts are all centred on the bar. -->
     <div
       ref="trackRef"
@@ -102,8 +121,8 @@
           :icon="status === 'playing' || status === 'waiting' ? 'i-heroicons-pause' : status === 'ended' ? 'i-heroicons-arrow-path' : 'i-heroicons-play'"
           :title="fr ? 'Lecture / pause (Espace)' : 'Play / pause (Space)'"
           data-testid="course-play"
-          @click="playOrReturn"
-          @keydown.space.prevent.stop="!$event.repeat && playOrReturn()"
+          @click="emit('toggle')"
+          @keydown.space.prevent.stop="!$event.repeat && emit('toggle')"
           @keyup.space.prevent
         />
         <DsButton
@@ -120,7 +139,7 @@
         <span class="text-xs font-medium truncate ml-2 hidden md:inline">{{ title }}</span>
         <span v-if="currentChapter" class="text-xs text-gray-500 truncate hidden lg:inline">· {{ currentChapter.title }}</span>
         <span
-          v-if="status === 'waiting' || (simBehind && !trying)"
+          v-if="status === 'waiting' || simBehind"
           class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 ml-2 shrink-0"
           data-testid="course-waiting"
         >
@@ -179,7 +198,6 @@
                   variant="ghost"
                   color="neutral"
                   icon="i-heroicons-microphone"
-                  :disabled="trying"
                   :title="fr ? 'Réenregistrer ce chapitre' : 'Record this chapter again'"
                   :data-testid="`course-chapter-retake-${index}`"
                   @click="emit('retake-chapter', index); close()"
@@ -201,7 +219,6 @@
                 color="neutral"
                 icon="i-heroicons-plus"
                 block
-                :disabled="trying"
                 @click="emit('add-chapter')"
               >
                 {{ fr ? `Nouveau chapitre à ${format(shownTime)}` : `New chapter at ${format(shownTime)}` }}
@@ -213,7 +230,6 @@
                 color="info"
                 icon="i-heroicons-flag"
                 block
-                :disabled="trying"
                 data-testid="course-add-checkpoint"
                 @click="emit('add-checkpoint'); close()"
               >
@@ -302,7 +318,7 @@
 
         <!-- The simulation is being computed up to this instant, to hand it over still running -->
         <span
-          v-if="!trying && preparing"
+          v-if="preparing"
           class="flex items-center gap-1 pl-2 rounded-md bg-amber-50 dark:bg-amber-950/40 text-[11px] text-amber-800 dark:text-amber-200"
           data-testid="course-preparing"
         >
@@ -331,7 +347,7 @@
           />
         </span>
         <DsButton
-          v-else-if="!trying && !watchOnly"
+          v-else-if="!watchOnly"
           size="xs"
           variant="soft"
           :color="canTakeControl ? 'primary' : 'neutral'"
@@ -365,6 +381,7 @@
           @click="emit('close')"
         />
       </div>
+    </div>
     </div>
   </div>
 </template>
@@ -454,11 +471,50 @@ const rateItems = computed<DsMenuItem[][]>(() => [
   })),
 ]);
 
-/** The round button: plays or pauses the course, or leads back to it when the viewer has control. */
-function playOrReturn() {
-  if (props.trying) emit('return');
-  else emit('toggle');
+// The bar comes when the viewer does something, and goes once they only watch.
+const IDLE_MS = 2500;
+const barRef = ref<HTMLElement | null>(null);
+const active = ref(true);
+/** The mouse, or the keyboard, is on the bar. */
+const onBar = () => !!barRef.value?.matches(':hover, :focus-within:has(:focus-visible)') || !!barRef.value?.querySelector('[data-state="open"]');
+const shown = computed(() => active.value || scrubbing.value || props.preparing || props.status !== 'playing');
+
+const { start: hideLater } = useTimeoutFn(() => {
+  if (onBar()) hideLater();
+  else active.value = false;
+}, IDLE_MS);
+function show() {
+  active.value = true;
+  hideLater();
 }
+watch(() => [props.status, props.trying, scrubbing.value], show);
+
+/** This button comes where “Take control” was: the second click of a double click is not for it. */
+let triedAt = -Infinity;
+watch(() => props.trying, (trying) => { if (trying) triedAt = performance.now(); });
+function back() {
+  if (performance.now() - triedAt > 500) emit('return');
+}
+
+let lastPlace = '';
+useEventListener(window, 'pointermove', (event: PointerEvent) => {
+  // The browser also says so when it is the page that moved under a still mouse.
+  const place = `${event.screenX},${event.screenY}`;
+  if (place === lastPlace) return;
+  lastPlace = place;
+  show();
+}, { capture: true, passive: true });
+useEventListener(window, 'keydown', show, { capture: true });
+/** A finger gives no sign before it touches: the first touch only brings the bar. */
+let bringing = false;
+useEventListener(window, 'pointerdown', (event: PointerEvent) => {
+  bringing = event.pointerType === 'touch' && !shown.value && !props.trying;
+  show();
+}, { capture: true, passive: true });
+useEventListener(window, 'click', (event: MouseEvent) => {
+  if (bringing && (event.target as Element | null)?.closest('[data-testid="course-watch-shield"]')) event.stopPropagation();
+  bringing = false;
+}, { capture: true });
 
 function percent(t: number): number {
   if (props.duration <= 0) return 0;

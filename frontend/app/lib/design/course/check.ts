@@ -2,6 +2,7 @@
 import { DESIGN_KINDS, MAX_DESIGN_ITEMS, type DesignModel } from '../../../types/design';
 import { checkItem, checkMeshes, checkModel } from '../model';
 import { TEMPLATE_REFS } from '../templates';
+import { designDeskOk } from './desk';
 import { DESIGN_INTENTS } from './types';
 
 /**
@@ -13,7 +14,7 @@ import { DESIGN_INTENTS } from './types';
 const isObject = (value: unknown): value is Record<string, any> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const DESIGN_ACTIONS = new Set(['model', 'ui:select', 'ui:camera', 'ui:tool', 'ui:pointer', 'ui:draft', 'ui:measure', 'ui:click', 'ui:intent', 'ui:peer']);
+const DESIGN_ACTIONS = new Set(['model', 'ui:select', 'ui:camera', 'ui:tool', 'ui:pointer', 'ui:draft', 'ui:measure', 'ui:desk', 'ui:click', 'ui:intent', 'ui:peer']);
 const DESIGN_TOOLS = new Set(['move', 'rotate', 'size', 'measure']);
 const isId = (value: unknown) => typeof value === 'string' && /^[\w-]{1,24}$/.test(value);
 const isPoint = (value: unknown, length = 3) =>
@@ -37,6 +38,7 @@ export function designUiOk(ui: unknown): boolean {
     && isPointer(ui.pointer)
     && (ui.draft === undefined || ui.draft === null || isDraft(ui.draft))
     && (ui.measure === undefined || ui.measure === null || isMeasure(ui.measure))
+    && (ui.desk === undefined || designDeskOk(ui.desk))
     && (ui.peers === undefined || (isObject(ui.peers) && Object.keys(ui.peers).length <= 200
       && Object.entries(ui.peers).every(([id, peer]) => isId(id) && isPeer(peer))));
 }
@@ -64,6 +66,8 @@ export function designEventOk(event: unknown): boolean {
       return p === null || isDraft(p);
     case 'ui:measure':
       return p === null || isMeasure(p);
+    case 'ui:desk':
+      return designDeskOk(p);
     case 'ui:click':
       return true;
     case 'ui:intent':

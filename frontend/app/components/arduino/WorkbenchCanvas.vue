@@ -331,10 +331,10 @@
 
     <!-- The tools of the workbench, in a row under what is shown -->
     <div
-      v-if="!bare && !locked" class="@container absolute bottom-4 z-10 flex justify-center pointer-events-none"
+      v-if="!bare" :inert="locked" class="@container absolute bottom-4 z-10 flex justify-center pointer-events-none"
       :style="{ left: `${room.left}px`, right: `${room.right}px` }"
     >
-      <div :class="WORKSHOP_TOOLS">
+      <div :class="WORKSHOP_TOOLS" data-pointer="bench-tools">
         <DsButton
           size="sm"
           :variant="panToolActive ? 'solid' : 'ghost'"
@@ -506,7 +506,7 @@
 
     <!-- Bottom-left Simulation Gesture Sliders (for Potentiometer, LDR, TMP36, HC-SR04) -->
     <div
-      v-if="interactiveControls.length > 0"
+      v-if="interactiveControls.length > 0" data-pointer="bench-sensors"
       class="absolute bottom-0 left-0 flex flex-wrap gap-2 max-w-full pointer-events-auto"
     >
       <div
@@ -530,7 +530,7 @@
 
     <!-- Bottom-right Inspector Panel (what can be set on the selected part or wire) -->
     <div
-      v-if="!isRunning && hasSettings && !bare"
+      v-if="!isRunning && hasSettings && !bare" data-pointer="bench-settings"
       class="absolute bottom-0 right-0 w-64 bg-default border border-default rounded-card p-4 shadow-card pointer-events-auto text-xs space-y-2.5"
     >
       <!-- Single selected part -->
@@ -678,7 +678,7 @@
 
     <!-- What can be done to the selection, above it -->
     <div
-      v-if="bubble"
+      v-if="bubble" :inert="locked" data-pointer="bench-actions"
       class="absolute z-10 -translate-x-1/2 -translate-y-full flex items-center gap-0.5 p-1 rounded-pill border border-default bg-default shadow-pop"
       :style="{ left: `${bubble.x}px`, top: `${bubble.y}px` }" data-testid="workbench-actions"
     >
@@ -701,10 +701,10 @@
 
     <!-- Right-click context menu -->
     <template v-if="contextMenu">
-      <div class="fixed inset-0 z-30" @pointerdown="contextMenu = null" @contextmenu.prevent="contextMenu = null" />
+      <div v-if="!locked" class="fixed inset-0 z-30" @pointerdown="contextMenu = null" @contextmenu.prevent="contextMenu = null" />
       <div
-        class="absolute z-40 min-w-[176px] bg-default border border-default rounded-2xl shadow-pop overflow-hidden py-1.5 text-xs"
-        :style="{ left: `${Math.min(contextMenu.x, (svgRef?.clientWidth ?? 800) - room.right - 180)}px`, top: `${contextMenu.y}px` }"
+        :inert="locked" data-pointer="bench-menu" data-testid="workbench-menu" class="absolute z-40 min-w-[176px] bg-default border border-default rounded-2xl shadow-pop overflow-hidden py-1.5 text-xs"
+        :style="{ left: `${Math.min(contextMenu.x * zoom + pan.x, (svgRef?.clientWidth ?? 800) - room.right - 180)}px`, top: `${contextMenu.y * zoom + pan.y}px` }"
       >
         <template v-if="contextMenu.kind === 'part'">
           <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxRotate(false)">
@@ -783,7 +783,7 @@ import {
   GRID_PX,
   WIRE_PALETTE,
 } from '~/lib/arduino/parts';
-import type { CourseDraft, CoursePeer } from '~/lib/arduino/course/types';
+import type { CourseDesk, CourseDraft, CoursePeer } from '~/lib/arduino/course/types';
 import type { WorkshopInset } from '~/utils/workshop-ui';
 import { peerColour } from '~/lib/arduino/live/colours';
 import {
@@ -811,7 +811,9 @@ const props = defineProps<{
   locale: 'fr' | 'en';
   /** What the panels floating over the workbench hide of it, on each side. */
   inset?: WorkshopInset;
-  /** Replay of a course: nothing can be changed, and the tools make room for the chapters. */
+  /** How the tools of the workbench are set: a course records it. */
+  desk: CourseDesk;
+  /** Replay of a course: nothing can be changed, the tools are there to be seen. */
   locked?: boolean;
   /** Replay of a course: where the instructor's pointer is on the workbench, in its coordinates. */
   ghostPointer?: { x: number; y: number } | null;
@@ -853,6 +855,8 @@ const emit = defineEmits<{
   'button-state': [partId: string, pressed: boolean];
   'sensor-change': [partId: string, patch: Record<string, number>];
   'uno-reset': [];
+  /** Tools of the workbench that were set another way. */
+  'desk': [changes: Partial<CourseDesk>];
 }>();
 
 const toast = useToast();
@@ -877,13 +881,26 @@ let held: 'all' | { cx: number; cy: number; w: number; h: number } | null = 'all
 
 const emptySet = new Set<string>();
 
-const panToolActive = ref(false);
-const showNetOverlay = ref(false);
-const showPinNames = ref(false);
-const continuityMode = ref(false);
-const continuityFirstPin = ref<string | null>(null);
-const continuityResult = ref<{ a: string; b: string; connected: boolean; netSize: number } | null>(null);
-const contextMenu = ref<{ x: number; y: number; kind: 'part' | 'wire'; id: string } | null>(null);
+/** A setting of the desk, shared with the page so that a course records it. During a replay only the course changes it. */
+function onDesk<K extends keyof CourseDesk>(key: K) {
+  return computed<CourseDesk[K]>({
+    get: () => props.desk[key],
+    set: (value) => { if (!props.locked) emit('desk', { [key]: value }); },
+  });
+}
+const panToolActive = onDesk('hand');
+const showNetOverlay = onDesk('nets');
+const showPinNames = onDesk('names');
+const contextMenu = onDesk('menu');
+const probe = onDesk('probe');
+const continuityMode = computed(() => probe.value !== null);
+const continuityFirstPin = computed(() => (probe.value && probe.value.b === null ? probe.value.a : null));
+const continuityResult = computed(() => {
+  const { a, b } = probe.value ?? {};
+  if (!a || !b) return null;
+  const na = topology.value.pinToNode.get(a);
+  return { a, b, connected: na !== undefined && na === topology.value.pinToNode.get(b), netSize: na !== undefined ? (topology.value.nodeToPins.get(na)?.length ?? 1) : 1 };
+});
 const spaceHeld = ref(false);
 const isPanMode = computed(() => panToolActive.value || spaceHeld.value);
 const isPanning = ref(false);
@@ -892,6 +909,15 @@ const panStart = ref({ x: 0, y: 0 });
 const hoveredPin = ref<string | null>(null);
 const hoveredPartId = ref<string | null>(null);
 const hoveredWireId = ref<string | null>(null);
+/** What the mouse is over, in one word: a course records it, and lights the same thing in its replay. */
+const hover = computed(() => (hoveredPin.value ? `pin:${hoveredPin.value}` : hoveredWireId.value ? `wire:${hoveredWireId.value}` : hoveredPartId.value ? `part:${hoveredPartId.value}` : null));
+watch(hover, (over) => { if (!props.locked) emit('desk', { hover: over }); });
+watch(() => (props.locked ? props.desk.hover ?? '' : null), (over) => {
+  const [, kind, id] = over?.match(/^(pin|wire|part):(.+)$/) ?? [];
+  hoveredPin.value = kind === 'pin' ? id! : null;
+  hoveredWireId.value = kind === 'wire' ? id! : null;
+  hoveredPartId.value = kind === 'part' ? id! : null;
+}, { immediate: true });
 const pointerLocal = ref<{ x: number; y: number }>({ x: 0, y: 0 });
 const wireColorCursor = ref(0);
 
@@ -923,7 +949,15 @@ const draggingEndpoint = ref<{
   snapCandidate: { ref: string; x: number; y: number; valid: boolean } | null;
 } | null>(null);
 const suppressNextPinClick = ref(false);
-const marquee = ref<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+const boxOnDesk = onDesk('box');
+const marquee = computed<{ x1: number; y1: number; x2: number; y2: number } | null>({
+  get: () => {
+    if (!boxOnDesk.value) return null;
+    const [x1, y1, x2, y2] = boxOnDesk.value;
+    return { x1, y1, x2, y2 };
+  },
+  set: (box) => { boxOnDesk.value = box && [Math.round(box.x1), Math.round(box.y1), Math.round(box.x2), Math.round(box.y2)]; },
+});
 
 // Multi-touch pinch-zoom + drag-to-wire state
 const activePointers = new Map<number, { x: number; y: number }>();
@@ -1188,8 +1222,8 @@ const selectionBounds = computed(() => {
 /** Where the actions on the selection stand: above it, inside the free part. Away while something moves. */
 const bubble = computed(() => {
   const bounds = selectionBounds.value;
-  if (!bounds || props.bare || props.locked || props.isRunning || (props.selectedPartIds.size === 0 && !isMultiSelection.value)) return null;
-  if (draggingPart.value?.moved || draggingBend.value || draggingWireBody.value || draggingEndpoint.value || pendingWire.value || marquee.value || continuityMode.value) return null;
+  if (!bounds || props.bare || props.isRunning || (props.selectedPartIds.size === 0 && !isMultiSelection.value)) return null;
+  if (draggingPart.value?.moved || draggingBend.value || draggingWireBody.value || draggingEndpoint.value || pendingWire.value || marquee.value || continuityMode.value || props.ghostDraft) return null;
   const area = freeArea();
   if (!area) return null;
   const within = (value: number, from: number, to: number) => Math.min(Math.max(value, from), Math.max(from, to));
@@ -1286,8 +1320,11 @@ const pendingPinSnap = computed(() => {
 
 const hoverTooltip = computed(() => {
   if (draggingPart.value || draggingEndpoint.value || draggingBend.value || marquee.value) return null;
-  const x = Math.min(pointerLocal.value.x + 14, (svgRef.value?.clientWidth ?? 800) - room.value.right - 240);
-  const y = Math.max(room.value.top + 36, pointerLocal.value.y + 14);
+  const { ghostPointer, locked } = props;
+  if (locked && !ghostPointer) return null;
+  const at = locked && ghostPointer ? { x: ghostPointer.x * zoom.value + pan.value.x, y: ghostPointer.y * zoom.value + pan.value.y } : pointerLocal.value;
+  const x = Math.min(at.x + 14, (svgRef.value?.clientWidth ?? 800) - room.value.right - 240);
+  const y = Math.max(room.value.top + 36, at.y + 14);
 
   if (hoveredPin.value) {
     const pinRef = hoveredPin.value;
@@ -1680,8 +1717,8 @@ function handleCanvasRightClick() {
 }
 
 function menuPos(ev: MouseEvent): { x: number; y: number } {
-  const rect = svgRef.value?.getBoundingClientRect();
-  return { x: ev.clientX - (rect?.left ?? 0), y: ev.clientY - (rect?.top ?? 0) };
+  const { x, y } = clientToWorld(ev.clientX, ev.clientY);
+  return { x: Math.round(x), y: Math.round(y) };
 }
 
 function openPartContextMenu(part: ArduinoPart, ev: MouseEvent) {
@@ -2060,10 +2097,7 @@ function handleCanvasPointerMove(ev: PointerEvent) {
     return;
   }
 
-  if (marquee.value) {
-    marquee.value.x2 = world.x;
-    marquee.value.y2 = world.y;
-  }
+  if (marquee.value) marquee.value = { ...marquee.value, x2: world.x, y2: world.y };
 }
 
 function handleCanvasPointerUp(ev: PointerEvent) {
@@ -2423,32 +2457,14 @@ function exportSvgMarkup(dark = false): string | null {
 
 // ---- Continuity tester (#16) ----
 function toggleContinuityMode() {
-  continuityMode.value = !continuityMode.value;
-  continuityFirstPin.value = null;
-  continuityResult.value = null;
-  if (continuityMode.value) pendingWire.value = null;
+  probe.value = probe.value ? null : { a: null, b: null };
+  if (probe.value) pendingWire.value = null;
 }
 
 function pickContinuityPin(pinRef: string) {
-  if (!continuityFirstPin.value) {
-    continuityFirstPin.value = pinRef;
-    continuityResult.value = null;
-    return;
-  }
-  if (pinRef === continuityFirstPin.value) {
-    continuityFirstPin.value = null;
-    return;
-  }
-  const na = topology.value.pinToNode.get(continuityFirstPin.value);
-  const nb = topology.value.pinToNode.get(pinRef);
-  const connected = na !== undefined && na === nb;
-  continuityResult.value = {
-    a: continuityFirstPin.value,
-    b: pinRef,
-    connected,
-    netSize: na !== undefined ? (topology.value.nodeToPins.get(na)?.length ?? 1) : 1,
-  };
-  continuityFirstPin.value = null;
+  const first = continuityFirstPin.value;
+  if (pinRef === first) probe.value = { a: null, b: null };
+  else probe.value = first ? { a: first, b: pinRef } : { a: pinRef, b: null };
 }
 
 // ---- Auto-route / tidy wires (#18) ----

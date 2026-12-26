@@ -168,43 +168,37 @@
         </div>
 
         <!-- The view: from where, and how close -->
-        <div v-if="!watching && !smallScreen" class="absolute bottom-4 z-10 flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px` }">
-          <div :class="WORKSHOP_TOOLS">
+        <div v-if="!smallScreen" :inert="watching" class="absolute bottom-4 z-10 flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px` }">
+          <div :class="WORKSHOP_TOOLS" data-pointer="view-tools">
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-home-4-line" :title="fr ? 'Vue de départ' : 'Home view'" data-testid="design-view-home" @click="viewport?.lookFrom('home')" />
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-top-2-line" :title="fr ? 'Vue de dessus' : 'Top view'" @click="viewport?.lookFrom('top')" />
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-bottom-2-line" :title="fr ? 'Vue de face' : 'Front view'" @click="viewport?.lookFrom('front')" />
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-right-2-line" :title="fr ? 'Vue de côté' : 'Side view'" @click="viewport?.lookFrom('right')" />
             <span class="w-px h-5 shrink-0 bg-elevated mx-0.5" />
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-arrows-pointing-out" :title="fr ? 'Tout voir, ou la sélection (F)' : 'See everything, or the selection (F)'" data-testid="design-fit" @click="viewport?.fit(editor.selection)" />
-            <DsSelect v-model="snapChoice" :items="SNAPS" size="sm" class="w-24 shrink-0 ml-1" :title="fr ? 'Pas des déplacements et des tailles' : 'Step of the moves and sizes'" data-testid="design-snap" />
+            <DsSelect v-model="desk.snap" :items="SNAPS" size="sm" class="w-24 shrink-0 ml-1" :title="fr ? 'Pas des déplacements et des tailles' : 'Step of the moves and sizes'" data-testid="design-snap" />
           </div>
         </div>
 
         <!-- What can be done to the selection, above the tools of the view -->
         <div class="absolute z-10 flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px`, bottom: `${layout.inset.bottom}px` }">
-          <div v-if="editor.selection.length > 0 && !watching" class="flex items-center gap-0.5 p-1 rounded-pill border border-default bg-default shadow-pop pointer-events-auto" data-testid="design-actions">
+          <div v-if="editor.selection.length > 0 && !smallScreen" :inert="watching" data-pointer="actions" class="flex items-center gap-0.5 p-1 rounded-pill border border-default bg-default shadow-pop pointer-events-auto" data-testid="design-actions">
             <DsButton v-if="canGroup" size="sm" variant="soft" icon="i-ri-stack-line" :title="fr ? 'Grouper : les trous creusent les solides (Ctrl/Cmd+G)' : 'Group: holes dig into solids (Ctrl/Cmd+G)'" data-testid="design-group" @click="did('group', editor.group)">
               {{ fr ? 'Grouper' : 'Group' }}
             </DsButton>
             <DsButton v-if="canUngroup" size="sm" variant="soft" color="neutral" icon="i-ri-stack-fill" :title="fr ? 'Dégrouper (Ctrl/Cmd+Maj+G)' : 'Ungroup (Ctrl/Cmd+Shift+G)'" data-testid="design-ungroup" @click="did('ungroup', editor.ungroup)">
               {{ fr ? 'Dégrouper' : 'Ungroup' }}
             </DsButton>
-            <DsPopover v-if="editor.selection.length > 1">
-              <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-align-left" data-testid="design-align">{{ fr ? 'Aligner' : 'Align' }}</DsButton>
-              <template #content>
-                <div class="p-2 space-y-1.5 text-xs">
-                  <div v-for="(row, axis) in ALIGN" :key="axis" class="flex items-center gap-1">
-                    <span class="w-3 font-mono font-bold">{{ 'XYZ'[axis] }}</span>
-                    <DsButton
-                      v-for="(mode, index) in ALIGN_MODES" :key="mode" size="xs" variant="soft" color="neutral" class="w-20 justify-center"
-                      :data-testid="`design-align-${'xyz'[axis]}-${mode}`" @click="did('align', () => editor.align(axis as 0 | 1 | 2, mode))"
-                    >
-                      {{ fr ? row.fr[index] : row.en[index] }}
-                    </DsButton>
-                  </div>
-                </div>
-              </template>
-            </DsPopover>
+            <div v-if="editor.selection.length > 1" class="relative">
+              <!-- A replay shows the choices without opening them: nothing of the viewer's is taken. -->
+              <DesignAlign v-if="watching && desk.align" :locale="uiLocale" class="absolute left-0 bottom-full mb-3" :class="DS_POPUP" />
+              <DsPopover :open="!watching && desk.align" @update:open="setAlign">
+                <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-align-left" data-testid="design-align">{{ fr ? 'Aligner' : 'Align' }}</DsButton>
+                <template #content>
+                  <DesignAlign :locale="uiLocale" @align="(axis, mode) => did('align', () => editor.align(axis, mode))" />
+                </template>
+              </DsPopover>
+            </div>
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-download-line" :title="fr ? 'Poser sur le plan (D)' : 'Drop on the plane (D)'" data-testid="design-drop" @click="did('drop', editor.drop)" />
             <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="fr ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" data-testid="design-duplicate" @click="did('duplicate', editor.duplicate)" />
             <DsButton size="sm" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="did('delete', editor.remove)" />
@@ -212,10 +206,10 @@
         </div>
 
         <DesignSketchPanel
-          v-if="editor.single?.kind === 'sketch' && !watching && !course.frozen()" :key="editor.single.id"
-          :item="editor.single" :snap="snap" :locale="uiLocale" class="absolute z-20 max-lg:hidden"
+          v-if="editor.single?.kind === 'sketch' && (watching ? desk.sketch : !course.frozen())" :key="`${watching}${editor.single.id}`"
+          :shown="watching ? desk.sketch : null" :item="editor.single" :snap="snap" :locale="uiLocale" class="absolute z-20 max-lg:hidden"
           :style="{ left: `${layout.inset.left}px`, bottom: `${layout.inset.bottom}px` }"
-          :apply="points => editor.sketch(editor.single!.id, points)"
+          :apply="points => editor.sketch(editor.single!.id, points)" @desk="desk.sketch = $event"
         />
 
         <!-- What the instructor just did, when the change alone does not tell. -->
@@ -271,7 +265,7 @@
         @take-control="course.takeControl()"
       />
 
-      <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none" :style="{ paddingRight: `${layout.inset.right}px` }" data-testid="course-preview-end">
+      <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-24 z-40 flex justify-center pointer-events-none" :style="{ paddingRight: `${layout.inset.right}px` }" data-testid="course-preview-end">
         <div class="pointer-events-auto bg-default border border-primary/50 rounded-card shadow-pop px-5 py-3 text-xs text-center space-y-1 max-w-md">
           <p class="font-semibold text-sm">{{ fr ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
           <p class="text-muted">
@@ -289,21 +283,21 @@
       <!-- The shapes at hand and the tools; every shape and template is in the tray beside it -->
       <workshop-dock
         v-model:open="trayOpen" data-pointer="dock"
-        :tray="layout.tray" :right="layout.inset.right" :locked="watching" :pointed="trayPointed" :carrying="carrying"
+        :tray="layout.tray" :right="layout.inset.right" :locked="watching" :pointed="trayPointed || (watching && desk.tray)" :carrying="carrying"
         :more-label="fr ? 'Toutes les formes et les gabarits' : 'All the shapes and templates'" :close-label="fr ? 'Fermer les formes' : 'Close the shapes'"
       >
         <!-- What the next shape does: add matter, or dig. -->
         <div class="w-[52px] shrink-0 flex flex-col p-0.5 rounded-2xl bg-elevated text-[11px] font-semibold" role="group" :aria-label="fr ? 'La prochaine forme' : 'The next shape'">
           <button
-            v-for="choice in [false, true]" :key="String(choice)" type="button" :aria-pressed="asHole === choice" :data-testid="choice ? 'design-add-hole' : 'design-add-solid'"
-            class="h-6 rounded-[14px] cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-primary/35" :class="asHole === choice ? 'bg-inverted text-inverted' : 'text-muted hover:text-default'"
-            @click="asHole = choice"
+            v-for="choice in [false, true]" :key="String(choice)" type="button" :aria-pressed="desk.hole === choice" :data-testid="choice ? 'design-add-hole' : 'design-add-solid'"
+            class="h-6 rounded-[14px] cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-primary/35" :class="desk.hole === choice ? 'bg-inverted text-inverted' : 'text-muted hover:text-default'"
+            @click="desk.hole = choice"
           >
             {{ choice ? (fr ? 'Trou' : 'Hole') : (fr ? 'Solide' : 'Solid') }}
           </button>
         </div>
         <workshop-dock-piece
-          v-for="shape in dockShapes" :key="shape.kind" class="touch-none border-2" :class="asHole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"
+          v-for="shape in dockShapes" :key="shape.kind" class="touch-none border-2" :class="desk.hole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"
           :title="fr ? shape.nameFr : shape.nameEn" :data-pointer="`shape-${shape.kind}`" @pointerdown="startPlacing($event, shape.kind)"
         >
           <Icon :name="shape.icon" class="size-6" />
@@ -320,7 +314,7 @@
         </template>
         <template #tray>
           <div data-pointer="shapes" class="min-h-0 flex flex-col">
-            <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
+            <div :ref="el => { lists.trayTop = el as HTMLElement | null; }" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2" @scroll.passive="onListScroll('trayTop')">
               <div class="flex items-center justify-between pl-2">
                 <h2 class="font-bold text-sm">{{ fr ? 'Formes' : 'Shapes' }}</h2>
                 <DsButton
@@ -336,7 +330,7 @@
                   class="flex items-center gap-2 p-1.5 rounded-2xl text-left text-xs font-semibold touch-none cursor-grab hover:bg-elevated outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35"
                   :data-testid="`design-shape-${shape.kind}`" :data-pointer="`shape-${shape.kind}`" @pointerdown="startPlacing($event, shape.kind)"
                 >
-                  <span class="size-10 shrink-0 grid place-items-center rounded-[14px] border-2" :class="asHole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"><Icon :name="shape.icon" class="size-5" /></span>
+                  <span class="size-10 shrink-0 grid place-items-center rounded-[14px] border-2" :class="desk.hole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"><Icon :name="shape.icon" class="size-5" /></span>
                   <span class="min-w-0">{{ fr ? shape.nameFr : shape.nameEn }}</span>
                 </button>
               </div>
@@ -409,7 +403,7 @@
         <workshop-island
           v-model:folded="layout.folded.first" class="pointer-events-auto max-h-[40%] shrink-0" :title="fr ? 'Objets' : 'Objects'" :count="objects.length"
         >
-          <div class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5" :inert="watching" data-testid="design-objects">
+          <div :ref="el => { lists.objectsTop = el as HTMLElement | null; }" class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5" :inert="watching" data-testid="design-objects" @scroll.passive="onListScroll('objectsTop')">
             <button
               v-for="object in objects" :key="object.id" type="button"
               class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs text-left"
@@ -428,7 +422,7 @@
           </div>
         </workshop-island>
         <workshop-island v-model:folded="layout.folded.second" class="pointer-events-auto" :title="fr ? 'Propriétés' : 'Properties'">
-          <div class="overflow-y-auto" :inert="watching">
+          <div :ref="el => { lists.propsTop = el as HTMLElement | null; }" class="overflow-y-auto" :inert="watching" @scroll.passive="onListScroll('propsTop')">
             <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="did('opening', () => editor.addOpenings(uiLocale, $event))" />
           </div>
         </workshop-island>
@@ -632,6 +626,7 @@ import { MAX_STL_BYTES, readStl } from '~/lib/design/mesh';
 import type { DesignDraft, DesignTool } from '~/components/design/DesignViewport.vue';
 import { peerColour } from '~/lib/arduino/live/colours';
 import type { DesignCheck } from '~/lib/design/course/checkpoints';
+import { DEFAULT_DESIGN_DESK, type DesignDesk } from '~/lib/design/course/desk';
 import type { DesignIntent } from '~/lib/design/course/types';
 import DesignSketchPanel from '~/components/design/DesignSketchPanel.vue';
 import DesignViewport from '~/components/design/DesignViewport.vue';
@@ -682,6 +677,9 @@ const tool = ref<DesignTool>('move');
 const ruler = ref<{ a: Vec3; b?: Vec3 } | null>(null);
 const draft = ref<DesignDraft | null>(null);
 
+/** How the panels are set: recorded in a course, and shown again by its replay (lib/design/course/desk.ts). */
+const desk = reactive<DesignDesk>({ ...DEFAULT_DESIGN_DESK });
+
 // ------------------------------------------------------------------ Courses
 
 const course = useDesignCourse({
@@ -693,6 +691,7 @@ const course = useDesignCourse({
   tool,
   ruler,
   draft,
+  desk,
   camera: () => viewport.value?.cameraNow() ?? null,
   setCamera: view => viewport.value?.setCamera(view),
   fit: () => viewport.value?.fit(),
@@ -707,26 +706,43 @@ const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try'
 /** The workshop shows the course: nothing is the viewer's to change. */
 const watching = computed(() => course.mode === 'watch');
 
+/** A course is watched: what the instructor points at is shown, even if it is put away here. */
+const pointedAt = computed(() => (watching.value && course.ghostPointer && 'on' in course.ghostPointer ? course.ghostPointer.on ?? '' : ''));
+
 // Where the floating panels are.
 const chaptersShown = computed(() => watching.value && !smallScreen.value && !course.live.role && course.chapters.length > 1);
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
   chapters: () => chaptersShown.value,
-  tools: () => !watching.value,
   aside: () => !!course.live.role && showLivePanel.value,
+  watching: () => watching.value,
+  folds: { first: toRef(desk, 'foldObjects'), second: toRef(desk, 'foldProps') },
+  pointed: () => pointedAt.value === 'panel',
 }));
 /** The shapes of the dock: as many as there is room for. */
 const dockShapes = computed(() => SHAPES.slice(0, layout.piecesFor(330)));
-const trayOpen = ref(false);
+/** In a course being watched, the tray opens when the instructor's does (`pointed`). */
+const trayOpen = computed({
+  get: () => !watching.value && desk.tray,
+  set: (open) => { if (!watching.value) desk.tray = open; },
+});
+function setAlign(open: boolean) {
+  if (!watching.value) desk.align = open;
+}
+type ScrolledList = 'trayTop' | 'objectsTop' | 'propsTop';
+const lists: Record<ScrolledList, HTMLElement | null> = { trayTop: null, objectsTop: null, propsTop: null };
+function onListScroll(list: ScrolledList) {
+  // Out of sight, a list has no height and says nothing of where it was.
+  if (!watching.value && lists[list]?.clientHeight) desk[list] = Math.round(lists[list].scrollTop);
+}
+watch(() => [desk.trayTop, desk.objectsTop, desk.propsTop, desk.tray, desk.foldObjects, desk.foldProps, watching.value], () => {
+  if (!watching.value) return;
+  for (const list of ['trayTop', 'objectsTop', 'propsTop'] as const) if (lists[list]) lists[list].scrollTop = desk[list];
+}, { flush: 'post' });
 /** A shape is on its way to the view: the tray leaves it the room. */
 const carrying = ref(false);
-/** A course is watched: what the instructor points at is shown, even if it is put away here. */
-const pointedAt = computed(() => (watching.value && course.ghostPointer && 'on' in course.ghostPointer ? course.ghostPointer.on ?? '' : ''));
 const trayPointed = computed(() => /^(shapes|template-|bring-stl)/.test(pointedAt.value)
   || (pointedAt.value.startsWith('shape-') && !dockShapes.value.some(shape => `shape-${shape.kind}` === pointedAt.value)));
-watch(pointedAt, (on) => {
-  if (on === 'panel') layout.folded.first = layout.folded.second = false;
-});
 const showCourses = ref(false);
 const courseFileInput = ref<HTMLInputElement | null>(null);
 const showComments = ref(false);
@@ -1053,15 +1069,7 @@ const SNAPS: DsOption[] = [
   { label: '0,5 mm', value: '0.5' },
   { label: '0,1 mm', value: '0.1' },
 ];
-const snapChoice = ref('1');
-const snap = computed(() => Number(snapChoice.value));
-
-const ALIGN_MODES = ['min', 'centre', 'max'] as const;
-const ALIGN = [
-  { fr: ['Gauche', 'Centre', 'Droite'], en: ['Left', 'Centre', 'Right'] },
-  { fr: ['Avant', 'Centre', 'Arrière'], en: ['Front', 'Centre', 'Back'] },
-  { fr: ['Bas', 'Centre', 'Haut'], en: ['Bottom', 'Centre', 'Top'] },
-];
+const snap = computed(() => Number(desk.snap));
 
 const canGroup = computed(() => editor.selected.filter(item => item.kind !== 'template' && !item.locked).length > 1);
 const canUngroup = computed(() => editor.selected.some(item => item.kind === 'group' && !item.locked));
@@ -1099,7 +1107,6 @@ function pickFromList(event: MouseEvent, id: string) {
 
 // ------------------------------------------------------------------ Bringing a shape
 
-const asHole = ref(false);
 let placing: { kind: DesignShapeKind | 'template'; ref?: string; x: number; y: number; moved: boolean } | null = null;
 
 function startPlacing(event: PointerEvent, kind: DesignShapeKind | 'template', ref?: string) {
@@ -1116,7 +1123,7 @@ function onPlacingMove(event: PointerEvent) {
   placing.moved = true;
   carrying.value = true;
   const at = viewport.value?.planePoint(event.clientX, event.clientY) ?? null;
-  draft.value = at ? { kind: placing.kind, ref: placing.ref, at, hole: asHole.value } : null;
+  draft.value = at ? { kind: placing.kind, ref: placing.ref, at, hole: desk.hole } : null;
 }
 
 function onPlacingEnd(event: PointerEvent) {
@@ -1130,7 +1137,7 @@ function onPlacingEnd(event: PointerEvent) {
   const at = was.moved ? viewport.value?.planePoint(event.clientX, event.clientY) : viewport.value?.centre() ?? [0, 0];
   if (!at) return;
   if (was.kind === 'template') editor.addPart(was.ref ?? '', at, was.moved);
-  else editor.add(was.kind, at, asHole.value, was.moved);
+  else editor.add(was.kind, at, desk.hole, was.moved);
   course.onIntent('add');
 }
 
@@ -1162,7 +1169,7 @@ async function onStlChosen(event: Event) {
       toast.add({ title: fr.value ? 'Import impossible' : 'Could not import', description: STL_PROBLEMS[made.problem]?.[fr.value ? 0 : 1], color: 'error' });
       return;
     }
-    if (course.frozen() || !editor.bring(made, file.name.replace(/\.stl$/i, ''), viewport.value?.centre() ?? [0, 0], asHole.value)) return;
+    if (course.frozen() || !editor.bring(made, file.name.replace(/\.stl$/i, ''), viewport.value?.centre() ?? [0, 0], desk.hole)) return;
     course.onIntent('add');
     if (made.off > 0.05) {
       toast.add({
