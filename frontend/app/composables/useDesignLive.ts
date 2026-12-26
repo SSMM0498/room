@@ -8,6 +8,8 @@ import type { DesignCourseState, DesignEvent, DesignPeer, DesignPointer, ModelPa
 import { ModelGuest, withStep } from '~/lib/design/live/merge';
 import type { DesignLive, DesignLiveOp, DesignLiveStage } from '~/lib/design/live/protocol';
 import type { DesignCourseMode, DesignCourseWorkshop } from './useDesignCourse';
+import { checkModel } from '~/lib/design/model';
+import { TEMPLATE_REFS } from '~/lib/design/templates';
 import type { LiveStance } from './useLiveRoom';
 
 /** What this composable uses of `useDesignCourse`. */
@@ -26,6 +28,8 @@ export interface DesignLiveCourse {
   showEvent: (event: DesignEvent, state: DesignCourseState) => void;
   /** The instructor's pointer, beside one's own work; null hides it. */
   showPointer: (pointer: DesignPointer | null) => void;
+  /** Which tools there are: none on a small screen. */
+  small: () => boolean;
   /** Puts the visitor's own model aside and shows someone else's workshop. */
   openView: () => void;
   closeView: () => void;
@@ -49,6 +53,8 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
   const starting = ref(false);
   /** The copy a learner worked on, kept while they follow again. */
   const copy = shallowRef<DesignModel | null>(null);
+  /** The same, kept in this browser. */
+  const kept = useLiveCopy<DesignModel>('design', work => 'model' in checkModel(work, TEMPLATE_REFS));
   /** The live its instructor just ended, whose recording waits for a title. */
   const ended = shallowRef<{ title: string } | null>(null);
   /** Instructor: a learner's model is on show. */
@@ -63,18 +69,22 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
         sendStage('open');
         send({ m: 'pause', on: course.recPaused.value });
       } else if (message.stage) {
-        openStage(message.stage);
+        // The account may not have been known yet when the live was opened.
+        if (message.you && liveId.value && stance.value === 'follow') copy.value ??= kept.of(liveId.value, message.you);
+        openStage(message.stage, message.room);
       }
     },
     onMessage: receive,
     onRoom: roomIs,
+    onRefused: refused,
+    small: course.small,
     onOver(was) {
       // What was taught is not lost: it is offered as a course.
       if (was === 'host' && course.mode.value === 'recording') void course.finishRecording();
       else leave();
     },
   });
-  const { role, liveId, title, author, me, messages, room, connected, soundBlocked, send, flush, text } = link;
+  const { role, liveId, title, author, me, messages, room, connected, soundBlocked, waiting, send, flush, text } = link;
 
   function receive(message: FromServer<DesignLive>) {
     switch (message.m) {
@@ -118,6 +128,33 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
     // The state already holds what was waiting.
     link.dropQueue();
     send({ m, stage: { state: recorder.current } });
+  }
+
+  let stageTimer: ReturnType<typeof setTimeout> | null = null;
+  let stageTold = false;
+
+  /** The room could not take what was sent: say it, and do not stay waiting for an answer. */
+  function refused(what: 'open' | 'share' | 'op') {
+    if (what === 'op') {
+      if (!merge) return;
+      const lost = merge.pending(w.model.value);
+      w.merge(merge.refused());
+      if (lost) w.notify(text('Changement refusé', 'Change refused'), text('Il est trop gros pour un live : il a été retiré de votre écran.', 'It is too big for a live: it was taken off your screen.'), 'error');
+      return;
+    }
+    if (what === 'share') {
+      endShare();
+      w.notify(text('Partage impossible', 'Cannot share'), text('Votre modèle est trop gros pour un live.', 'Your model is too big for a live.'), 'error');
+      return;
+    }
+    if (!stageTold) {
+      w.notify(text('Personne ne voit votre live', 'Nobody sees your live'), text('Votre modèle est trop gros. Allégez-le : le live s’ouvrira tout seul.', 'Your model is too big. Make it lighter: the live will open by itself.'), 'error');
+    }
+    stageTold = true;
+    stageTimer ??= setTimeout(() => {
+      stageTimer = null;
+      if (role.value === 'host' && connected.value) sendStage('open');
+    }, 5000);
   }
 
   /** Someone changed this model from their workshop. */
@@ -230,16 +267,43 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
     role.value = 'guest';
     stance.value = 'follow';
     course.openView();
+    copy.value = kept.of(id);
     link.listen();
     link.enter(id, 'guest');
     ticking ??= setInterval(tick, TICK_MS);
   }
 
-  function openStage(stage: DesignLiveStage) {
+  function openStage(stage: DesignLiveStage, people = room.value) {
     state = stage.state;
     delay.clear();
     if (stance.value === 'follow') follow();
-    else if (stance.value === 'control') startControl();
+    else if (stance.value === 'control') {
+      if (merge && people?.people.some(person => person.id === me.value && person.control)) resumeControl();
+      else keepUnsent();
+    }
+  }
+
+  /** The connection came back, theirs or the instructor's: what was done meanwhile is placed on the model as it is now. */
+  function resumeControl() {
+    if (!state || !merge) return;
+    w.merge(merge.rejoin(state.model, w.model.value));
+    course.showPointer(state.ui.pointer);
+    showPeers();
+    sendStep();
+  }
+
+  /** Control is lost with changes the instructor never received: they become the learner's copy. */
+  function keepUnsent() {
+    if (stance.value !== 'control' || !liveId.value || !merge?.pending(w.model.value)) return;
+    merge = null;
+    if (kept.of(liveId.value)) {
+      // Another copy is kept already: it holds more than a few seconds of work.
+      w.notify(text('Vos derniers changements ne sont pas arrivés', 'Your last changes did not arrive'), text('La connexion a été coupée : il faut les refaire.', 'The connection was cut: they have to be made again.'), 'warning');
+      return;
+    }
+    copy.value = clone(w.model.value);
+    kept.keep(liveId.value, title.value, copy.value);
+    w.notify(text('Vos derniers changements ne sont pas arrivés', 'Your last changes did not arrive'), text('Ils sont gardés : « Reprendre ma copie » les rouvre.', 'They are kept: “Back to my copy” opens them.'), 'warning');
   }
 
   function arrived(events: DesignEvent[], ack?: string) {
@@ -327,16 +391,34 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
       return;
     }
     catchUp();
-    workAlone(clone(resume && copy.value ? copy.value : state.model));
+    const back = resume ? copy.value : null;
+    workAlone(clone(back ?? state.model), back !== null);
   }
 
-  function workAlone(model: DesignModel) {
+  /** The copy as it was taken: unchanged, there is nothing to keep. */
+  let copied = '';
+
+  function workAlone(model: DesignModel, resumed = false) {
+    copied = resumed ? '' : JSON.stringify(model);
     course.showPointer(null);
     stance.value = 'try';
     course.mode.value = 'try';
     w.open(model);
     ownTools();
     showPeers();
+  }
+
+  function keepCopy() {
+    if (role.value !== 'guest' || (stance.value !== 'try' && stance.value !== 'share') || !liveId.value) return;
+    if (JSON.stringify(w.model.value) !== copied) kept.keep(liveId.value, title.value, w.model.value);
+  }
+  watchDebounced(w.model, keepCopy, { deep: true, debounce: 400 });
+  useEventListener('pagehide', keepCopy);
+
+  /** The copy on screen was saved elsewhere: only what follows is worth keeping. */
+  function copySaved() {
+    copied = JSON.stringify(w.model.value);
+    if (liveId.value) kept.forget(liveId.value);
   }
 
   /** Puts the learner's copy aside, to find it again. */
@@ -439,6 +521,10 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
 
   function reset() {
     link.reset();
+    if (stageTimer) clearTimeout(stageTimer);
+    stageTimer = null;
+    stageTold = false;
+    copied = '';
     stance.value = 'follow';
     copy.value = null;
     course.peers.value = {};
@@ -453,10 +539,13 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
   function leave() {
     if (role.value !== 'guest') return;
     if (stance.value === 'share') endShare();
+    keepCopy();
+    keepUnsent();
     link.silence();
     link.disconnect();
     reset();
     course.closeView();
+    kept.offer();
   }
 
   function dispose() {
@@ -467,7 +556,7 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
   }
 
   return {
-    role, liveId, title, author, me, messages, room, stance, connected, starting, soundBlocked, copy, showingShare, remote, ended,
+    role, liveId, title, author, me, messages, room, stance, connected, starting, soundBlocked, waiting, copy, kept, showingShare, remote, ended,
     start,
     join,
     leave,
@@ -476,6 +565,7 @@ export function useDesignLive(w: DesignCourseWorkshop, course: DesignLiveCourse)
     stopSharing,
     tryAlone,
     backToLive,
+    copySaved,
     // For useDesignCourse
     onEvent,
     beforeFinish,

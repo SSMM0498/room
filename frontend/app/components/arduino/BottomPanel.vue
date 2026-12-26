@@ -1,14 +1,14 @@
 <template>
-  <div class="flex flex-col w-full h-full bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 overflow-hidden">
+  <div class="flex flex-col w-full h-full bg-default max-lg:border-t border-default overflow-hidden">
     <!-- Tab Header -->
-    <div class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 shrink-0 text-xs">
-      <div class="flex items-center gap-1">
+    <div class="flex items-center justify-between gap-2 h-11 px-1.5 shrink-0 text-xs">
+      <div class="flex items-center gap-0.5 p-0.5 rounded-pill bg-elevated">
         <button
-          class="px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+          class="h-7 px-3 rounded-pill font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors outline-none focus-visible:ring-3 focus-visible:ring-primary/35"
           :class="activeTab === 'problems'
-            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs'
-            : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'"
-          @click="emit('update:activeTab', 'problems')"
+            ? 'bg-inverted text-inverted'
+            : 'text-muted hover:text-default'"
+          @click="show('problems')"
         >
           <Icon name="i-heroicons-exclamation-triangle" class="size-3.5" />
           <span>{{ locale === 'fr' ? 'Problèmes' : 'Problems' }}</span>
@@ -23,41 +23,36 @@
         </button>
 
         <button
-          class="px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+          class="h-7 px-3 rounded-pill font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors outline-none focus-visible:ring-3 focus-visible:ring-primary/35"
           :class="activeTab === 'serial'
-            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs'
-            : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'"
-          @click="emit('update:activeTab', 'serial')"
+            ? 'bg-inverted text-inverted'
+            : 'text-muted hover:text-default'"
+          @click="show('serial')"
         >
           <Icon name="i-ph-terminal-window-duotone" class="size-3.5" />
           <span>{{ locale === 'fr' ? 'Moniteur série' : 'Serial Monitor' }}</span>
-          <span v-if="serialLines.length > 0" class="text-[10px] font-mono text-gray-400">
-            ({{ baudRate }} baud)
-          </span>
         </button>
       </div>
 
       <!-- Tab-specific quick controls -->
-      <div v-if="activeTab === 'serial'" class="flex items-center gap-1.5">
-        <label class="flex items-center gap-1 text-[11px] text-gray-500 cursor-pointer">
-          <input v-model="autoScroll" type="checkbox" class="accent-primary">
+      <div v-if="activeTab === 'serial' && !folded" class="ml-auto flex items-center gap-0.5 min-w-0">
+        <span v-if="serialLines.length > 0" class="max-xl:hidden truncate text-muted">{{ baudRate }} baud</span>
+        <label class="flex items-center gap-1 px-1 text-muted cursor-pointer">
+          <input :checked="desk.auto" type="checkbox" class="accent-primary" :disabled="replaying" data-testid="serial-auto" @change="setAuto(($event.target as HTMLInputElement).checked)">
           <span>{{ locale === 'fr' ? 'Défilement' : 'Autoscroll' }}</span>
         </label>
-        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-clipboard" @click="copySerial">
-          {{ locale === 'fr' ? 'Copier' : 'Copy' }}
-        </DsButton>
-        <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-trash" @click="emit('clear-serial')">
-          {{ locale === 'fr' ? 'Effacer' : 'Clear' }}
-        </DsButton>
+        <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-clipboard" :title="locale === 'fr' ? 'Copier' : 'Copy'" @click="copySerial" />
+        <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-trash" :disabled="replaying" :title="locale === 'fr' ? 'Effacer' : 'Clear'" @click="emit('clear-serial')" />
       </div>
-      <div v-else-if="compileInfo" class="text-[11px] font-mono text-gray-500">
+      <div v-else-if="compileInfo && !folded" class="ml-auto truncate text-[11px] font-mono text-muted">
         Flash: {{ compileInfo.flash.used }}/{{ compileInfo.flash.max }} B · RAM: {{ compileInfo.ram.used }}/{{ compileInfo.ram.max }} B
         <span v-if="compileInfo.cached" class="ml-1 text-emerald-600 dark:text-emerald-400">(cache)</span>
       </div>
+      <workshop-fold class="max-lg:hidden" :model-value="folded" :what="locale === 'fr' ? 'Problèmes et moniteur' : 'Problems and monitor'" @update:model-value="emit('update:folded', $event)" />
     </div>
 
     <!-- Problems Body -->
-    <div v-if="activeTab === 'problems'" class="flex-1 overflow-y-auto p-2 text-xs space-y-1.5">
+    <div v-if="activeTab === 'problems'" v-show="!folded" ref="problemsRef" data-testid="problems-list" class="flex-1 overflow-y-auto p-2 text-xs space-y-1.5" @scroll.passive="onProblemsScroll">
       <div v-if="problems.length === 0" class="h-full flex items-center justify-center text-gray-400">
         {{ locale === 'fr' ? 'Aucun problème détecté.' : 'No problems detected.' }}
       </div>
@@ -84,7 +79,7 @@
               {{ item.message }}
             </p>
             <p
-              v-if="item.rawMessage && showRawIds.has(item.id)"
+              v-if="item.rawMessage && desk.raw.includes(item.id)"
               class="mt-1 font-mono text-[11px] text-gray-600 dark:text-gray-400 break-all"
             >
               {{ item.rawMessage }}
@@ -96,7 +91,7 @@
           class="shrink-0 text-[11px] underline text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
           @click.stop="toggleRaw(item.id)"
         >
-          {{ showRawIds.has(item.id)
+          {{ desk.raw.includes(item.id)
             ? (locale === 'fr' ? 'Masquer brut' : 'Hide raw')
             : (locale === 'fr' ? 'Message brut' : 'Raw error') }}
         </button>
@@ -104,10 +99,12 @@
     </div>
 
     <!-- Serial Monitor Body -->
-    <div v-else class="flex-1 flex flex-col min-h-0">
+    <div v-else v-show="!folded" class="flex-1 flex flex-col min-h-0">
       <div
         ref="serialContainerRef"
-        class="flex-1 overflow-y-auto p-2 font-mono text-xs bg-slate-950 text-emerald-300 whitespace-pre-wrap break-all leading-relaxed"
+        data-testid="serial-output"
+        class="flex-1 overflow-y-auto mx-1.5 rounded-2xl px-3 py-2 font-mono text-xs bg-slate-950 text-emerald-300 whitespace-pre-wrap break-all leading-relaxed"
+        @scroll.passive="onSerialScroll"
       >
         <template v-if="serialLines.length === 0">
           <span class="text-slate-500 italic">
@@ -118,24 +115,30 @@
       </div>
 
       <!-- Serial Send Bar -->
-      <form class="flex items-center gap-1.5 p-1.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 shrink-0" @submit.prevent="sendInput">
+      <form class="flex items-center gap-1.5 p-1.5 shrink-0" @submit.prevent="sendInput">
         <DsInput
-          v-model="serialInput"
+          :model-value="desk.input"
           size="xs"
           class="flex-1 font-mono"
-          :disabled="!isRunning"
+          :disabled="!isRunning && !replaying"
+          :readonly="replaying"
+          data-testid="serial-input"
           :placeholder="locale === 'fr' ? 'Envoyer vers Serial...' : 'Send to Serial...'"
+          @update:model-value="emit('desk', { input: String($event ?? '') })"
         />
         <select
-          v-model="lineEnding"
-          class="text-xs px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900"
+          :value="desk.ending"
+          :disabled="replaying"
+          data-testid="serial-ending"
+          class="max-w-32 h-7 text-xs px-2 rounded-lg border border-field bg-default"
+          @change="emit('desk', { ending: ($event.target as HTMLSelectElement).value as CourseDesk['ending'] })"
         >
           <option value="none">{{ locale === 'fr' ? 'Aucune fin' : 'No line ending' }}</option>
           <option value="nl">{{ locale === 'fr' ? 'Nouvelle ligne (\\n)' : 'Newline (\\n)' }}</option>
           <option value="cr">{{ locale === 'fr' ? 'Retour chariot (\\r)' : 'Carriage return (\\r)' }}</option>
           <option value="both">{{ locale === 'fr' ? 'Les deux (\\r\\n)' : 'Both NL & CR' }}</option>
         </select>
-        <DsButton size="xs" type="submit" :disabled="!isRunning">
+        <DsButton size="xs" type="submit" :disabled="!isRunning || replaying">
           {{ locale === 'fr' ? 'Envoyer' : 'Send' }}
         </DsButton>
       </form>
@@ -145,6 +148,7 @@
 
 <script setup lang="ts">
 import type { ProblemItem } from '~/types/arduino';
+import type { CourseDesk } from '~/lib/arduino/course/types';
 
 const props = defineProps<{
   activeTab: 'problems' | 'serial';
@@ -154,39 +158,99 @@ const props = defineProps<{
   isRunning: boolean;
   compileInfo?: { flash: { used: number; max: number }; ram: { used: number; max: number }; cached: boolean } | null;
   locale: 'fr' | 'en';
+  /** What is typed, ticked and scrolled here. */
+  desk: CourseDesk;
+  /** A course is watched: the panel shows how the instructor has it. */
+  replaying?: boolean;
+  /** Only the tabs are shown. */
+  folded?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:activeTab': [tab: 'problems' | 'serial'];
+  'update:folded': [folded: boolean];
   'jump-to-line': [line: number, column?: number];
   'send-serial': [text: string];
   'clear-serial': [];
+  'desk': [changes: Partial<CourseDesk>];
 }>();
 
 const toast = useToast();
-const autoScroll = ref(true);
-const serialInput = ref('');
-const lineEnding = ref<'none' | 'nl' | 'cr' | 'both'>('nl');
 const serialContainerRef = ref<HTMLElement | null>(null);
-const showRawIds = ref<Set<string>>(new Set());
+const problemsRef = ref<HTMLElement | null>(null);
 
 const errorCount = computed(() => props.problems.filter(p => p.severity === 'error').length);
 const warningCount = computed(() => props.problems.filter(p => p.severity === 'warning').length);
 const serialText = computed(() => props.serialLines.join(''));
 
-watch(() => props.serialLines.length, async () => {
-  if (!autoScroll.value || props.activeTab !== 'serial') return;
-  await nextTick();
-  if (serialContainerRef.value) {
-    serialContainerRef.value.scrollTop = serialContainerRef.value.scrollHeight;
-  }
-});
+// The scroll of the monitor is kept in lines: the end of the text moves while the program prints.
+const AT_END = -1;
+/** What this panel last said of its own scrolls: only what comes from elsewhere has to be applied. */
+let saidOut = props.desk.out;
+let saidProblems = props.desk.problems;
+
+const lineHeight = (el: HTMLElement) => Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
+
+function placeOf(el: HTMLElement, auto: boolean): number {
+  if (auto && el.scrollHeight - el.scrollTop - el.clientHeight < 4) return AT_END;
+  return Math.round(el.scrollTop / lineHeight(el) * 10) / 10;
+}
+
+function placeSerial() {
+  const el = serialContainerRef.value;
+  if (!el) return;
+  saidOut = props.desk.out;
+  el.scrollTop = saidOut === AT_END ? el.scrollHeight : saidOut * lineHeight(el);
+}
+
+function onSerialScroll() {
+  const el = serialContainerRef.value;
+  // Folded, the panel has no height and says nothing of where it was.
+  if (!el || props.replaying || el.clientHeight === 0) return;
+  const out = placeOf(el, props.desk.auto);
+  if (out === saidOut) return;
+  saidOut = out;
+  emit('desk', { out });
+}
+
+function onProblemsScroll() {
+  const el = problemsRef.value;
+  if (!el || props.replaying || el.clientHeight === 0) return;
+  saidProblems = Math.round(el.scrollTop);
+  if (saidProblems !== props.desk.problems) emit('desk', { problems: saidProblems });
+}
+
+function setAuto(auto: boolean) {
+  const el = serialContainerRef.value;
+  saidOut = el ? placeOf(el, auto) : props.desk.out;
+  emit('desk', { auto, out: saidOut });
+}
+
+// New text: the monitor follows it, unless the instructor of the course had scrolled away.
+watch(serialText, () => {
+  const el = serialContainerRef.value;
+  if (!el || !props.desk.auto) return;
+  if (props.replaying && props.desk.out !== AT_END) placeSerial();
+  else el.scrollTop = el.scrollHeight;
+}, { flush: 'post' });
+watch(() => props.desk.out, (out) => { if (out !== saidOut) placeSerial(); }, { flush: 'post' });
+watch(() => props.desk.problems, (top) => {
+  if (top === saidProblems) return;
+  saidProblems = top;
+  if (problemsRef.value) problemsRef.value.scrollTop = top;
+}, { flush: 'post' });
+// Shown again, or for the first time: a new list starts at its top.
+watch(serialContainerRef, (el) => { if (el) placeSerial(); }, { flush: 'post' });
+watch(problemsRef, (el) => { if (el) el.scrollTop = props.desk.problems; }, { flush: 'post' });
+
+function show(tab: 'problems' | 'serial') {
+  emit('update:activeTab', tab);
+  if (props.folded) emit('update:folded', false);
+}
 
 function toggleRaw(id: string) {
-  const next = new Set(showRawIds.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  showRawIds.value = next;
+  const { raw } = props.desk;
+  emit('desk', { raw: raw.includes(id) ? raw.filter(open => open !== id) : [...raw, id] });
 }
 
 function handleProblemClick(item: ProblemItem) {
@@ -196,14 +260,15 @@ function handleProblemClick(item: ProblemItem) {
 }
 
 function sendInput() {
-  if (!props.isRunning) return;
+  if (!props.isRunning || props.replaying) return;
+  const lineEnding = props.desk.ending;
   const suffix =
-    lineEnding.value === 'nl' ? '\n'
-    : lineEnding.value === 'cr' ? '\r'
-    : lineEnding.value === 'both' ? '\r\n'
+    lineEnding === 'nl' ? '\n'
+    : lineEnding === 'cr' ? '\r'
+    : lineEnding === 'both' ? '\r\n'
     : '';
-  emit('send-serial', serialInput.value + suffix);
-  serialInput.value = '';
+  emit('send-serial', props.desk.input + suffix);
+  emit('desk', { input: '' });
 }
 
 async function copySerial() {

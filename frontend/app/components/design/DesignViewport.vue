@@ -1,5 +1,5 @@
 <template>
-  <div ref="host" class="relative w-full h-full overflow-hidden select-none touch-none" :class="dark ? 'bg-slate-900' : 'bg-slate-100'" @contextmenu.prevent>
+  <div ref="host" class="relative w-full h-full overflow-hidden select-none touch-none bg-page" @contextmenu.prevent>
     <canvas
       ref="canvas"
       class="block w-full h-full outline-none"
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import type { WorkshopInset } from '~/utils/workshop-ui';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -98,7 +99,9 @@ const props = withDefaults(defineProps<{
   peers?: Array<{ id: string; name: string; colour: string; at: Vec3 }>;
   /** Side of the printer's plate drawn on the workplane. */
   plate?: number;
-}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], cursor: null, peers: () => [], plate: 220 });
+  /** What the panels floating over the view hide of it: what it looks at is centred in the rest. */
+  inset?: WorkshopInset;
+}>(), { tool: 'move', snap: 1, angleSnap: 15, readonly: false, dark: false, draft: null, measure: null, markers: () => [], cursor: null, peers: () => [], plate: 220, inset: undefined });
 
 const emit = defineEmits<{
   select: [ids: string[]];
@@ -277,7 +280,8 @@ function drawGround() {
     axis([half, 0, 0], 0xef4444),
     axis([0, half, 0], 0x22c55e),
   );
-  scene.background = new THREE.Color(props.dark ? 0x0f172a : 0xf1f5f9);
+  // The colour of the page (--ds-bg-page): the view has no edge.
+  scene.background = new THREE.Color(props.dark ? 0x0b111d : 0xf4f5f7);
 }
 
 // ------------------------------------------------------------------ Draft, ruler, labels
@@ -618,8 +622,13 @@ function resize() {
   if (!el || !renderer || !el.clientWidth || !el.clientHeight) return;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(el.clientWidth, el.clientHeight, false);
-  camera.aspect = el.clientWidth / el.clientHeight;
-  camera.fov = 2 * Math.atan(Math.tan((FOV / 2) / DEG) * Math.max(1, LEAST_ASPECT / camera.aspect)) * DEG;
+  const [width, height] = [el.clientWidth, el.clientHeight];
+  const { top, right, bottom, left } = props.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const free = { width: Math.max(80, width - left - right), height: Math.max(80, height - top - bottom) };
+  camera.aspect = width / height;
+  // The angle is the one of the free part: a course shows the same scene whatever stands around it.
+  camera.fov = 2 * Math.atan(Math.tan((FOV / 2) / DEG) * Math.max(1, LEAST_ASPECT / (free.width / free.height)) * height / free.height) * DEG;
+  if (props.inset) camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
   camera.updateProjectionMatrix();
   render();
 }
@@ -698,6 +707,7 @@ onBeforeUnmount(() => {
   renderer = null;
 });
 
+watch(() => props.inset, resize, { flush: 'post' });
 watch(() => props.model, sync, { deep: true });
 watch(() => [props.selection, props.tool, props.readonly, props.snap, props.angleSnap], sync, { deep: true });
 watch(() => props.draft, () => {
@@ -717,6 +727,8 @@ defineExpose({
   planePoint(clientX: number, clientY: number): [number, number] | null {
     const rect = canvas.value?.getBoundingClientRect();
     if (!rect || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    // Over a panel, or the dock it comes from.
+    if (!host.value?.contains(document.elementFromPoint(clientX, clientY))) return null;
     const at = onPlane(clientX, clientY);
     return at ? [snapTo(at.x, props.snap), snapTo(at.y, props.snap)] : null;
   },

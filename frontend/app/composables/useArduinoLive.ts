@@ -7,6 +7,7 @@ import { applyStep, dropLooseWires, MontageGuest, MontageOwner } from '~/lib/ard
 import { recentPrograms } from '~/lib/arduino/live/protocol';
 import type { ArduinoLive, FromServer, LiveOp, LiveRoomView, LiveStage } from '~/lib/arduino/live/protocol';
 import { LiveDelay } from '~/lib/arduino/live/delay';
+import { montageOk } from '~/lib/arduino/live/check';
 import type { LiveStance } from './useLiveRoom';
 import type { CourseMode, CourseWorkshop } from './useArduinoCourse';
 
@@ -44,6 +45,8 @@ export interface LiveCourse {
   showEvent: (event: CourseEvent, state: CourseState) => void;
   showGestures: (ui: CourseState['ui'] | null) => void;
   drawSim: (sim: CourseState['sim'], clock: { epoch: number; cycles: number } | null) => void;
+  /** Which tools there are: none on a small screen. */
+  small: () => boolean;
   /** Puts the visitor's own montage aside and shows someone else's workshop. */
   openView: (title: string) => void;
   closeView: () => void;
@@ -86,6 +89,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   const starting = ref(false);
   /** The copy a learner worked on, kept while they follow again. */
   const copy = shallowRef<ArduinoMontage | null>(null);
+  /** The same, kept in this browser. */
+  const kept = useLiveCopy<ArduinoMontage>('arduino', montageOk);
   /** The live its instructor just ended, whose recording waits for a title. */
   const ended = shallowRef<{ title: string } | null>(null);
   /** Instructor: a learner's montage is on show. */
@@ -100,18 +105,22 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
         sendStage('open');
         send({ m: 'pause', on: course.recPaused.value });
       } else if (message.stage) {
-        openStage(message.stage);
+        // The account may not have been known yet when the live was opened.
+        if (message.you && liveId.value && stance.value === 'follow') copy.value ??= kept.of(liveId.value, message.you);
+        openStage(message.stage, message.room);
       }
     },
     onMessage: receive,
     onRoom: roomIs,
+    onRefused: refused,
+    small: course.small,
     onOver(was) {
       // What was taught is not lost: it is offered as a course.
       if (was === 'host' && course.mode.value === 'recording') void course.finishRecording();
       else leave();
     },
   });
-  const { role, liveId, title, author, me, messages, room, connected, soundBlocked, send, flush } = link;
+  const { role, liveId, title, author, me, messages, room, connected, soundBlocked, waiting, send, flush } = link;
 
   function receive(message: FromServer) {
     switch (message.m) {
@@ -173,6 +182,33 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     send({ m, stage: { state, programs: recentPrograms(programs, state), rev: edits } });
   }
 
+  let stageTimer: ReturnType<typeof setTimeout> | null = null;
+  let stageTold = false;
+
+  /** The room could not take what was sent: say it, and do not stay waiting for an answer. */
+  function refused(what: 'open' | 'share' | 'op') {
+    if (what === 'op') {
+      if (!merge) return;
+      const lost = merge.pending(w.montage.value);
+      showMontage(merge.refused());
+      if (lost) w.notify(say('Changement refusé', 'Change refused'), say('Il est trop gros pour un live : il a été retiré de votre écran.', 'It is too big for a live: it was taken off your screen.'), 'error');
+      return;
+    }
+    if (what === 'share') {
+      endShare();
+      w.notify(say('Partage impossible', 'Cannot share'), say('Votre montage est trop gros pour un live.', 'Your circuit is too big for a live.'), 'error');
+      return;
+    }
+    if (!stageTold) {
+      w.notify(say('Personne ne voit votre live', 'Nobody sees your live'), say('Votre atelier est trop gros. Raccourcissez le programme : le live s’ouvrira tout seul.', 'Your workshop is too big. Shorten the program: the live will open by itself.'), 'error');
+    }
+    stageTold = true;
+    stageTimer ??= setTimeout(() => {
+      stageTimer = null;
+      if (role.value === 'host' && connected.value) sendStage('open');
+    }, 5000);
+  }
+
   /** Someone changed this workshop from theirs. */
   function applyOp(from: string, op: LiveOp) {
     const allowed = !course.recPaused.value && !showingShare.value && (role.value === 'host' || stance.value === 'share');
@@ -193,7 +229,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       flush(from);
       return;
     }
-    if (allowed) w.act(op);
+    // A button let go of counts even during a pause: nobody else would do it.
+    if (allowed || (op.k === 'press' && !op.down && !showingShare.value && role.value === 'host')) w.act(op);
   }
 
   /** Brings the workshop to this montage by changing only what differs: nobody loses their place. */
@@ -353,20 +390,51 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     role.value = 'guest';
     stance.value = 'follow';
     course.openView('');
+    copy.value = kept.of(id);
     w.getRuntime().setSoundSource('course');
     link.listen();
     link.enter(id, 'guest');
     startTicking();
   }
 
-  function openStage(stage: LiveStage) {
+  function openStage(stage: LiveStage, people = room.value) {
+    const before = state;
     state = stage.state;
     programs = stage.programs;
     rev = stage.rev;
     delay.clear();
     course.setPrograms(programs);
     if (stance.value === 'follow') follow();
-    else if (stance.value === 'control') startControl();
+    else if (stance.value === 'control') {
+      if (merge && before && people?.people.some(person => person.id === me.value && person.control)) resumeControl(before);
+      else keepUnsent();
+    }
+  }
+
+  /** The connection came back, theirs or the instructor's: what was done meanwhile is placed on the montage as it is now. */
+  function resumeControl(before: CourseState) {
+    if (!state || !merge) return;
+    const patch = diffCircuit(before.montage, state.montage);
+    showMontage(merge.rejoin(state.montage, rev, w.montage.value));
+    if (patch) w.patchHistory(patch);
+    w.setSerial(state.out ?? '');
+    course.showEvent({ t: 0, a: 'compile', p: state.compile }, state);
+    showPeers();
+    sendStep();
+  }
+
+  /** Control is lost with changes the instructor never received: they become the learner's copy. */
+  function keepUnsent() {
+    if (stance.value !== 'control' || !liveId.value || !merge?.pending(w.montage.value)) return;
+    merge = null;
+    if (kept.of(liveId.value)) {
+      // Another copy is kept already: it holds more than a few seconds of work.
+      w.notify(say('Vos derniers changements ne sont pas arrivés', 'Your last changes did not arrive'), say('La connexion a été coupée : il faut les refaire.', 'The connection was cut: they have to be made again.'), 'warning');
+      return;
+    }
+    copy.value = clone(w.montage.value);
+    kept.keep(liveId.value, title.value, copy.value);
+    w.notify(say('Vos derniers changements ne sont pas arrivés', 'Your last changes did not arrive'), say('Ils sont gardés : « Reprendre ma copie » les rouvre.', 'They are kept: “Back to my copy” opens them.'), 'warning');
   }
 
   function arrived(events: CourseEvent[], ack?: string) {
@@ -403,7 +471,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   function showBesideMine(event: CourseEvent) {
     if (!state || isMontageEvent(event)) return;
     if (event.a === 'code:sel') w.editor()?.showSelection(event.p.a, event.p.h, false);
-    else if (event.a !== 'code:top' && event.a !== 'ui:tab' && event.a !== 'ui:select' && event.a !== 'ui:view') course.showEvent(event, state);
+    else if (event.a !== 'code:top' && event.a !== 'ui:desk' && event.a !== 'ui:tab' && event.a !== 'ui:select' && event.a !== 'ui:view') course.showEvent(event, state);
   }
 
   /** The others' pointers: one does not see one's own twice. */
@@ -473,10 +541,15 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       return;
     }
     catchUp();
-    workAlone(clone(resume && copy.value ? copy.value : state.montage));
+    const back = resume ? copy.value : null;
+    workAlone(clone(back ?? state.montage), back !== null);
   }
 
-  function workAlone(montage: ArduinoMontage) {
+  /** The copy as it was taken: unchanged, there is nothing to keep. */
+  let copied = '';
+
+  function workAlone(montage: ArduinoMontage, resumed = false) {
+    copied = resumed ? '' : JSON.stringify(montage);
     course.drawSim(null, null);
     course.showGestures(null);
     course.setPrograms({});
@@ -492,6 +565,19 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     w.clearSerial();
     w.resetHistory();
     showPeers();
+  }
+
+  function keepCopy() {
+    if (role.value !== 'guest' || (stance.value !== 'try' && stance.value !== 'share') || !liveId.value) return;
+    if (JSON.stringify(w.montage.value) !== copied) kept.keep(liveId.value, title.value, w.montage.value);
+  }
+  watchDebounced(w.montage, keepCopy, { deep: true, debounce: 400 });
+  useEventListener('pagehide', keepCopy);
+
+  /** The copy on screen was saved elsewhere: only what follows is worth keeping. */
+  function copySaved() {
+    copied = JSON.stringify(w.montage.value);
+    if (liveId.value) kept.forget(liveId.value);
   }
 
   /** Puts the learner's copy aside, to find it again. */
@@ -612,6 +698,10 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
 
   function reset() {
     link.reset();
+    if (stageTimer) clearTimeout(stageTimer);
+    stageTimer = null;
+    stageTold = false;
+    copied = '';
     stance.value = 'follow';
     copy.value = null;
     course.peers.value = {};
@@ -628,6 +718,8 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   function leave() {
     if (role.value !== 'guest') return;
     if (stance.value === 'share') endShare();
+    keepCopy();
+    keepUnsent();
     w.stopSimulation();
     link.silence();
     link.disconnect();
@@ -635,6 +727,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     course.drawSim(null, null);
     reset();
     course.closeView();
+    kept.offer();
   }
 
   function dispose() {
@@ -645,7 +738,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   }
 
   return {
-    role, liveId, title, author, me, messages, room, stance, connected, starting, soundBlocked, copy, showingShare, remote, ended,
+    role, liveId, title, author, me, messages, room, stance, connected, starting, soundBlocked, waiting, copy, kept, showingShare, remote, ended,
     start,
     join,
     leave,
@@ -654,6 +747,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     stopSharing,
     tryAlone,
     backToLive,
+    copySaved,
     // For useArduinoCourse
     recorderHooks,
     beforeFinish,

@@ -244,7 +244,11 @@ export class ArduinoRuntime {
       if (!AudioCtor) return;
       this.audioCtx = new AudioCtor();
     }
-    if (this.audioCtx.state === 'suspended') void this.audioCtx.resume();
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {
+        // The page was left before the browser allowed the sound.
+      });
+    }
   }
 
   /** One square wave per buzzer, at the frequency the simulation measured between its pins. */

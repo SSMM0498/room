@@ -1,5 +1,6 @@
 import type { DesignModel } from '~/types/design';
 import type { VoicePiece } from '../../arduino/course/types';
+import { changeStored, nextVersion } from '../../arduino/course/changes';
 import { blobToBase64, voiceFromFile } from '../../arduino/course/store';
 import { checkDesignRecording } from './check';
 import { sanitizeDesignCheckpoints } from './checkpoints';
@@ -22,6 +23,8 @@ export interface StoredDesignCourse {
   id: string;
   title: string;
   createdAt: number;
+  /** Goes up each time its author changes it: two tabs cannot undo each other's work. */
+  rev?: number;
   recording: DesignRecording;
   /** The voice, or null for a course recorded without it. */
   audio: Blob | null;
@@ -87,6 +90,21 @@ export async function putDesignCourse(course: StoredDesignCourse): Promise<void>
   // Plain data only: what the page holds may be wrapped by the framework.
   const { audio, ...rest } = course;
   await run(COURSES, 'readwrite', store => store.put({ ...JSON.parse(JSON.stringify(rest)), audio }));
+}
+
+/** Writes the new content of a course, unless another tab changed it since this one read it (`CourseChangedError`). */
+export async function updateDesignCourse(course: StoredDesignCourse): Promise<void> {
+  const { recording } = JSON.parse(JSON.stringify({ recording: course.recording })) as Pick<StoredDesignCourse, 'recording'>;
+  // Its name and its publication are not what is changed here: those stored are the right ones.
+  const written = await changeStored<StoredDesignCourse>(await open(), COURSES, course.id, stored => ({
+    ...stored, recording, audio: course.audio, rev: nextVersion(stored, course),
+  }));
+  course.rev = written.rev;
+}
+
+/** Changes what goes with a course, not its content: what another tab did to it stays. */
+export async function labelDesignCourse(id: string, labels: Partial<Pick<StoredDesignCourse, 'title' | 'remote'>>): Promise<void> {
+  await changeStored<StoredDesignCourse>(await open(), COURSES, id, stored => ({ ...stored, ...labels }));
 }
 
 export async function deleteDesignCourse(id: string): Promise<void> {

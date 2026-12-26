@@ -28,6 +28,8 @@ export interface LivePerson {
   hand: boolean;
   /** They may change the instructor's montage. */
   control: boolean;
+  /** Their screen is too small for the workshop: they can only watch. */
+  small: boolean;
   /** The colour of their pointer, from 1; 0 until they take part. */
   n: number;
 }
@@ -64,6 +66,9 @@ export type ToServer<K extends LiveKinds = ArduinoLive> =
   | { m: 'touch'; touch: K['touch'] }
   | { m: 'say'; text: string }
   | { m: 'hand'; up: boolean }
+  /** Is anyone there? Asked every few seconds: a dead network does not always close the connection. */
+  | { m: 'ping' }
+  | { m: 'small'; on: boolean }
   /** Instructor only. */
   | { m: 'control'; to: string; on: boolean }
   | { m: 'ask-share'; to: string }
@@ -86,8 +91,11 @@ export type FromServer<K extends LiveKinds = ArduinoLive> =
   | { m: 'share'; from: string; stage: K['stage'] }
   | { m: 'share-ev'; events: K['event'][]; ack?: string }
   | { m: 'share-prog'; id: string; program: CourseProgram }
-  | { m: 'error'; code: 'too-fast' | 'full' | 'refused' }
-  | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' };
+  | { m: 'pong' }
+  | { m: 'error'; code: 'too-fast' | 'full' }
+  /** What was sent could not be taken: a workshop or a change that is too big, most often. */
+  | { m: 'error'; code: 'refused'; what: 'open' | 'share' | 'op' }
+  | { m: 'end'; reason: 'finished' | 'stopped' | 'expelled' | 'replaced' | 'suspended' };
 
 /** What one message may weigh, from the instructor and from a learner. */
 export const MAX_HOST_BYTES = 4_000_000;
@@ -108,6 +116,8 @@ export const MAX_PEOPLE = 200;
 export const MAX_MESSAGE_CHARS = 500;
 /** The instructor may come back this long after losing the connection; the live then ends. */
 export const HOST_GRACE_MS = 60_000;
+/** A connection from which nothing came for this long is dead: a browser asks every few seconds, or every minute when its tab is hidden. */
+export const SILENCE_MS = 90_000;
 /** Samples in a packet of the voice. */
 export const VOICE_PACKET = 640;
 /** Bytes in a packet: first sample (2), step (1), always zero (1), then two samples a byte. */

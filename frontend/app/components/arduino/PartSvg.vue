@@ -21,62 +21,90 @@
 
     <!-- ARDUINO UNO R3 -->
     <template v-if="part.type === 'arduino-uno'">
-      <!-- Main PCB -->
-      <rect x="-12" y="-10" :width="27 * G" :height="19.5 * G" rx="8" fill="#006b76" stroke="#004d56" stroke-width="2" />
+      <path :d="UNO_OUTLINE" fill="#000" opacity="0.14" transform="translate(0, 4)" />
+      <path :d="UNO_OUTLINE" fill="#0a7f89" stroke="#075f67" stroke-width="2" stroke-linejoin="round" />
+      <!-- Tracks, under everything -->
+      <g fill="none" stroke="#19949e" stroke-width="1.6" stroke-linejoin="round" opacity="0.65">
+        <path d="M160 24 V56 L176 72 H262 L290 100 V150 M176 24 V48 L190 62 H276 L306 92 V150 M192 24 V40 L204 52 H290 L322 84 V160 L330 168 V206" />
+        <path d="M304 272 V244 L288 228 V220 M320 272 V240 L304 224 V220 M336 272 V236 L318 218 M192 272 V240 L180 228 V220 M208 272 V236 L196 224 V220" />
+        <path d="M40 104 H70 L84 118 M40 112 H64 L82 132" />
+      </g>
+      <g v-for="[x, y] in [[62, 8], [404, 86], [394, 206], [112, 284]]" :key="`${x}-${y}`">
+        <circle :cx="x" :cy="y" r="7.5" fill="#d9c27a" />
+        <circle :cx="x" :cy="y" r="5" fill="#063f45" />
+      </g>
       <!-- USB-B port -->
-      <rect x="-22" y="28" width="38" height="58" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5" />
-      <rect x="-24" y="34" width="12" height="46" rx="2" fill="#94a3b8" />
-      <!-- DC Barrel Jack -->
-      <rect x="-18" y="210" width="48" height="44" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+      <rect x="-24" y="28" width="42" height="58" rx="3" fill="#aab6c5" stroke="#6b7a8d" stroke-width="1.2" />
+      <rect x="-21" y="31" width="36" height="7" rx="2" fill="#e9eef4" />
+      <rect x="-21" y="77" width="36" height="6" rx="2" fill="#8593a5" />
+      <rect x="-24" y="42" width="9" height="30" rx="1.5" fill="#5c6a7c" />
+      <!-- DC barrel jack -->
+      <rect x="-20" y="210" width="50" height="44" rx="4" fill="#20242d" stroke="#0c0e13" stroke-width="1.2" />
+      <rect x="-17" y="213" width="44" height="6" rx="3" fill="#3d4452" />
+      <rect x="-20" y="222" width="8" height="22" rx="2" fill="#08090c" />
+      <path d="M8 211 V253" stroke="#0c0e13" stroke-width="1.5" />
+      <!-- Capacitors and regulator of the power supply -->
+      <g v-for="y in [222, 246]" :key="y">
+        <circle cx="52" :cy="y" r="10" fill="#c4cdd8" stroke="#7d8a9b" stroke-width="1" />
+        <path :d="`M45 ${y - 7} A10 10 0 0 0 45 ${y + 7} Z`" fill="#2b303a" />
+      </g>
+      <rect x="76" y="222" width="24" height="18" rx="1.5" fill="#20242d" />
+      <rect x="80" y="216" width="16" height="6" rx="1" fill="#c4cdd8" />
+      <path d="M80 240 v5 M88 240 v5 M96 240 v5" stroke="#c4cdd8" stroke-width="3" />
       <!-- Reset button (clickable during simulation) -->
       <g
         class="cursor-pointer"
         @click.stop="emit('uno-reset')"
       >
-        <rect x="8" y="-4" width="22" height="18" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />
-        <circle cx="19" cy="5" r="5" fill="#ef4444" stroke="#991b1b" stroke-width="1" />
+        <rect x="8" y="-4" width="24" height="20" rx="3" fill="#dfe5ec" stroke="#7d8a9b" stroke-width="1" />
+        <circle cx="20" cy="6" r="6.5" fill="#b91c1c" />
+        <circle cx="20" cy="5.2" r="5" fill="#ef4444" />
         <title>RESET</title>
       </g>
-      <!-- Crystal & ATmega328P MCU -->
-      <rect x="76" y="72" width="28" height="12" rx="5" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
-      <rect x="135" y="168" width="175" height="44" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
-      <circle cx="144" cy="190" r="4" fill="#334155" />
-      <text x="222" y="194" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace">ATMEGA328P-PU</text>
+      <!-- USB chip and crystal -->
+      <rect x="50" y="42" width="26" height="26" rx="2" fill="#20242d" stroke="#c4cdd8" stroke-width="2.5" stroke-dasharray="1.6 2" />
+      <circle cx="55" cy="47" r="1.5" fill="#566073" />
+      <rect x="80" y="74" width="30" height="13" rx="6.5" fill="#d5dce5" stroke="#7d8a9b" stroke-width="1" />
+      <path d="M87 77.5 H103" stroke="#fff" stroke-width="1.5" stroke-linecap="round" />
+      <!-- ATmega328P -->
+      <path :d="UNO_CHIP_LEGS" stroke="#c4cdd8" stroke-width="4" />
+      <rect x="135" y="168" width="175" height="44" rx="3" fill="#20242d" stroke="#0c0e13" stroke-width="1" />
+      <rect x="136" y="169" width="173" height="4" rx="2" fill="#3d4452" />
+      <path d="M135 183 a7 7 0 0 1 0 14 Z" fill="#0c0e13" />
+      <circle cx="150" cy="204" r="2.5" fill="#3d4452" />
+      <text x="224" y="194" text-anchor="middle" fill="#a8b3c2" font-size="9" font-family="monospace">ATMEGA328P-PU</text>
+      <!-- Programming header -->
+      <rect x="356" y="116" width="24" height="36" rx="2" fill="#15181f" />
+      <path d="M363 124 h.01 M373 124 h.01 M363 134 h.01 M373 134 h.01 M363 144 h.01 M373 144 h.01" stroke="#e2c565" stroke-width="4.5" stroke-linecap="square" />
 
       <!-- Board branding -->
-      <text x="155" y="96" fill="#e2f1f2" font-size="18" font-weight="700" font-family="sans-serif">Arduino</text>
-      <text x="234" y="96" fill="#5eead4" font-size="14" font-weight="700" font-family="sans-serif">UNO</text>
-      <text x="155" y="112" fill="#99f6e4" font-size="8" font-family="monospace">rOOm Simulator</text>
+      <text x="155" y="116" fill="#ffffff" font-size="21" font-weight="700" font-family="sans-serif">Arduino</text>
+      <rect x="240" y="100" width="44" height="19" rx="9.5" fill="#ffffff" />
+      <text x="262" y="114" text-anchor="middle" fill="#0a7f89" font-size="13" font-weight="800" font-family="sans-serif">UNO</text>
+      <text x="156" y="132" fill="#b5ebef" font-size="8" font-family="monospace">rOOm Simulator</text>
 
       <!-- Status LEDs: ON, L (pin 13), TX, RX -->
-      <g transform="translate(335, 68)">
-        <circle cx="0" cy="0" r="4.5" :fill="isRunning ? '#22c55e' : '#14532d'" />
-        <circle v-if="isRunning" cx="0" cy="0" r="8" fill="#22c55e" opacity="0.35" />
-        <text x="10" y="3" fill="#e2f1f2" font-size="8" font-family="monospace">ON</text>
-      </g>
-      <g transform="translate(132, 48)">
-        <circle cx="0" cy="0" r="4.5" :fill="ledL ? '#facc15' : '#422006'" />
-        <circle v-if="ledL" cx="0" cy="0" r="9" fill="#facc15" opacity="0.45" />
-        <text x="-12" y="3" fill="#e2f1f2" font-size="8" font-family="monospace">L</text>
-      </g>
-      <g transform="translate(92, 118)">
-        <circle cx="0" cy="0" r="3.5" :fill="ledTX ? '#f97316' : '#431407'" />
-        <text x="8" y="3" fill="#e2f1f2" font-size="7" font-family="monospace">TX</text>
-        <circle cx="0" cy="14" r="3.5" :fill="ledRX ? '#f97316' : '#431407'" />
-        <text x="8" y="17" fill="#e2f1f2" font-size="7" font-family="monospace">RX</text>
+      <g v-for="led in unoLeds" :key="led.name" :transform="`translate(${led.x}, ${led.y})`">
+        <circle v-if="led.on" cx="0" cy="0" r="10" :fill="led.lit" opacity="0.4" />
+        <rect x="-5" y="-3" width="10" height="6" rx="1.2" fill="#e8edf3" />
+        <rect x="-3" y="-3" width="6" height="6" :fill="led.on ? led.lit : led.off" />
+        <text :x="led.left ? -9 : 9" y="2.8" :text-anchor="led.left ? 'end' : 'start'" fill="#ffffff" font-size="8" font-family="monospace">{{ led.name }}</text>
       </g>
 
-      <!-- Header black strips -->
-      <rect :x="5.5 * G" :y="-0.5 * G" :width="20 * G" :height="G" rx="2" fill="#0f172a" />
-      <rect :x="8.5 * G" :y="17.5 * G" :width="16.5 * G" :height="G" rx="2" fill="#0f172a" />
+      <!-- Headers -->
+      <g v-for="[x, y, n] in UNO_HEADERS" :key="`${x}-${y}`">
+        <rect :x="x * G" :y="y * G" :width="n * G" :height="G" rx="2" fill="#15181f" />
+        <rect :x="x * G + 1" :y="y * G + 0.8" :width="n * G - 2" height="2" rx="1" fill="#3d4452" />
+      </g>
 
       <!-- Pin labels -->
-      <g font-size="6.5" font-family="monospace" fill="#e2f1f2">
+      <g font-family="monospace" fill="#ffffff">
         <text
           v-for="pin in unoPins"
           :key="pin.name"
           :x="pin.dx * G"
-          :y="pin.dy === 0 ? 15 : 18 * G - 10"
+          :y="pin.dy === 0 ? 17 : 18 * G - 11"
+          :font-size="pin.name.length > 4 && !pin.name.includes('GND') ? 4.8 : 6.5"
           text-anchor="middle"
         >{{ pin.name.replace('.1', '').replace('.2', '').replace('.3', '') }}</text>
       </g>
@@ -84,267 +112,239 @@
 
     <!-- BREADBOARD 400 -->
     <template v-else-if="part.type === 'breadboard-400'">
-      <rect :x="-0.8 * G" :y="-3.8 * G" :width="30.6 * G" :height="17.6 * G" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
-      <!-- Top power rails -->
-      <line :x1="0.8 * G" :y1="-3.4 * G" :x2="29.2 * G" :y2="-3.4 * G" stroke="#ef4444" stroke-width="1.5" />
-      <line :x1="0.8 * G" :y1="-1.6 * G" :x2="29.2 * G" :y2="-1.6 * G" stroke="#3b82f6" stroke-width="1.5" />
-      <text :x="0.7 * G" :y="-2.8 * G" fill="#ef4444" font-size="10" font-weight="700">+</text>
-      <text :x="0.7 * G" :y="-1.8 * G" fill="#3b82f6" font-size="10" font-weight="700">−</text>
-
-      <!-- Bottom power rails -->
-      <line :x1="0.8 * G" :y1="11.6 * G" :x2="29.2 * G" :y2="11.6 * G" stroke="#ef4444" stroke-width="1.5" />
-      <line :x1="0.8 * G" :y1="13.4 * G" :x2="29.2 * G" :y2="13.4 * G" stroke="#3b82f6" stroke-width="1.5" />
-      <text :x="0.7 * G" :y="12.2 * G" fill="#ef4444" font-size="10" font-weight="700">+</text>
-      <text :x="0.7 * G" :y="13.2 * G" fill="#3b82f6" font-size="10" font-weight="700">−</text>
-
+      <rect :x="-0.8 * G" :y="-3.8 * G + 3" :width="30.6 * G" :height="17.6 * G" rx="7" fill="#000" opacity="0.14" />
+      <rect :x="-0.8 * G" :y="-3.8 * G" :width="30.6 * G" :height="17.6 * G" rx="7" fill="#fbfcfd" stroke="#cfd8e3" stroke-width="1.5" />
+      <!-- The rails are strips of their own -->
+      <path :d="`M ${-0.8 * G} ${-1.25 * G} h ${30.6 * G} M ${-0.8 * G} ${11.25 * G} h ${30.6 * G}`" stroke="#dfe5ec" stroke-width="1.5" />
+      <g stroke-width="1.8" stroke-linecap="round">
+        <path :d="`M ${0.8 * G} ${-3.45 * G} H ${29.2 * G} M ${0.8 * G} ${11.55 * G} H ${29.2 * G}`" stroke="#ef4444" />
+        <path :d="`M ${0.8 * G} ${-1.55 * G} H ${29.2 * G} M ${0.8 * G} ${13.45 * G} H ${29.2 * G}`" stroke="#3b82f6" />
+      </g>
+      <g font-size="11" font-weight="700" text-anchor="middle">
+        <text v-for="y in [-3, 12]" :key="y" :x="0.1 * G" :y="y * G + 3.5" fill="#ef4444">+</text>
+        <text v-for="y in [-2, 13]" :key="y" :x="0.1 * G" :y="y * G + 3.5" fill="#3b82f6">−</text>
+      </g>
       <!-- Central ravine -->
-      <rect :x="-0.5 * G" :y="4.7 * G" :width="30 * G" :height="0.6 * G" rx="2" fill="#e2e8f0" />
+      <rect :x="-0.8 * G + 0.75" :y="4.65 * G" :width="30.6 * G - 1.5" :height="0.7 * G" fill="#e3e9f0" />
+      <rect :x="-0.8 * G + 0.75" :y="4.65 * G" :width="30.6 * G - 1.5" height="2.5" fill="#cbd4df" />
 
       <!-- Row letters & column numbers -->
-      <g font-size="6.5" font-family="monospace" fill="#64748b">
-        <text v-for="(l, i) in ['a', 'b', 'c', 'd', 'e']" :key="l" :x="-0.45 * G" :y="i * G + 2.5" text-anchor="middle">{{ l }}</text>
-        <text v-for="(l, i) in ['f', 'g', 'h', 'i', 'j']" :key="l" :x="-0.45 * G" :y="(6 + i) * G + 2.5" text-anchor="middle">{{ l }}</text>
-        <text
-          v-for="col in [1, 5, 10, 15, 20, 25, 30]"
-          :key="col"
-          :x="(col - 1) * G"
-          :y="-0.75 * G"
-          text-anchor="middle"
-        >{{ col }}</text>
+      <g font-size="6.5" font-family="monospace" fill="#64748b" text-anchor="middle">
+        <template v-for="x in [-0.45, 29.45]" :key="x">
+          <text v-for="(l, i) in 'abcdefghij'" :key="l" :x="x * G" :y="(i < 5 ? i : i + 1) * G + 2.5">{{ l }}</text>
+        </template>
+        <template v-for="y in [-0.55, 10.85]" :key="y">
+          <text v-for="col in [1, 5, 10, 15, 20, 25, 30]" :key="col" :x="(col - 1) * G" :y="y * G">{{ col }}</text>
+        </template>
       </g>
     </template>
 
     <!-- LED -->
     <template v-else-if="part.type === 'led'">
-      <line x1="0" y1="0" x2="0" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <line :x1="G" y1="0" :x2="G" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <ellipse :cx="G / 2" cy="-16" rx="11" ry="12" :fill="ledBaseColor" stroke="#1e293b" stroke-width="1" opacity="0.88" />
-      <circle
-        v-if="(visual?.brightness ?? 0) > 0.01"
-        :cx="G / 2"
-        cy="-16"
-        :r="10 + (visual?.brightness ?? 0) * 14"
-        :fill="ledGlowColor"
-        :opacity="Math.min(0.85, (visual?.brightness ?? 0) * 0.85)"
-      />
-      <rect :x="G / 2 - 12" y="-10" width="24" height="4" rx="1.5" :fill="ledBaseColor" />
-      <text x="0" y="10" font-size="6" fill="#64748b" text-anchor="middle">+</text>
-      <text :x="G" y="10" font-size="6" fill="#64748b" text-anchor="middle">−</text>
+      <template v-if="(visual?.brightness ?? 0) > 0.01">
+        <circle :cx="G / 2" cy="-19" :r="16 + (visual?.brightness ?? 0) * 14" :fill="ledBaseColor" :opacity="0.1 + (visual?.brightness ?? 0) * 0.2" />
+        <circle :cx="G / 2" cy="-19" :r="12 + (visual?.brightness ?? 0) * 8" :fill="ledBaseColor" :opacity="0.15 + (visual?.brightness ?? 0) * 0.35" />
+      </template>
+      <path d="M0 0 V-9 M16 0 V-9" class="part-leg" />
+      <path d="M0 0 V-9 M16 0 V-9" class="part-leg-shine" />
+      <path d="M-2 -10 V-20 A10 10 0 0 1 18 -20 V-10 Z" :fill="ledBaseColor" />
+      <path d="M3.5 -10 V-16 H7 L8 -18 M12.5 -10 V-19 L9.5 -16.5" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round" opacity="0.28" />
+      <path d="M12 -29 A10 10 0 0 1 18 -20 V-10 H13.5 V-20 Q13.5 -25 12 -29 Z" fill="#000" opacity="0.14" />
+      <path d="M-2 -10 V-20 A10 10 0 0 1 18 -20 V-10 Z" fill="#000" :opacity="isRunning ? 0.22 * (1 - Math.min(1, visual?.brightness ?? 0)) : 0" />
+      <circle v-if="(visual?.brightness ?? 0) > 0.01" :cx="G / 2" cy="-19" r="6" fill="#fff" :opacity="Math.min(1, visual?.brightness ?? 0) * 0.75" />
+      <path d="M1.5 -14 V-20 A6.5 6.5 0 0 1 4.6 -25.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      <rect x="-4.5" y="-11.5" width="25" height="4.5" rx="1.8" :fill="ledBaseColor" />
+      <rect x="-4.5" y="-9.2" width="25" height="2.2" rx="1.1" fill="#000" opacity="0.2" />
+      <text x="0" y="11" class="part-label">+</text>
+      <text :x="G" y="11" class="part-label">−</text>
     </template>
 
     <!-- LED RGB -->
     <template v-else-if="part.type === 'led-rgb'">
-      <line v-for="i in 4" :key="i" :x1="(i - 1) * G" y1="0" :x2="(i - 1) * G" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <ellipse :cx="1.5 * G" cy="-18" rx="16" ry="15" :fill="rgbMixedColor" stroke="#334155" stroke-width="1.2" />
-      <circle
-        v-if="rgbIntensity > 0.02"
-        :cx="1.5 * G"
-        cy="-18"
-        :r="15 + rgbIntensity * 16"
-        :fill="rgbMixedColor"
-        :opacity="Math.min(0.8, rgbIntensity * 0.75)"
-      />
-      <g font-size="6" font-family="monospace" fill="#64748b" text-anchor="middle">
-        <text x="0" y="10">R</text>
-        <text :x="G" y="10">{{ part.props?.common === 'anode' ? '+' : '−' }}</text>
-        <text :x="2 * G" y="10">G</text>
-        <text :x="3 * G" y="10">B</text>
+      <template v-if="rgbIntensity > 0.02">
+        <circle :cx="1.5 * G" cy="-20" :r="20 + rgbIntensity * 16" :fill="rgbMixedColor" :opacity="0.1 + rgbIntensity * 0.18" />
+        <circle :cx="1.5 * G" cy="-20" :r="16 + rgbIntensity * 8" :fill="rgbMixedColor" :opacity="0.15 + rgbIntensity * 0.3" />
+      </template>
+      <path d="M0 0 V-3 L14 -9 M16 0 V-3 L20 -9 M32 0 V-3 L28 -9 M48 0 V-3 L34 -9" class="part-leg" />
+      <path d="M0 0 V-3 L14 -9 M16 0 V-3 L20 -9 M32 0 V-3 L28 -9 M48 0 V-3 L34 -9" class="part-leg-shine" />
+      <path d="M11 -10 V-19 A13 13 0 0 1 37 -19 V-10 Z" fill="#eef2f6" stroke="#b4c0ce" stroke-width="1" />
+      <path v-if="rgbIntensity > 0.02" d="M11 -10 V-19 A13 13 0 0 1 37 -19 V-10 Z" :fill="rgbMixedColor" :opacity="0.35 + 0.6 * Math.min(1, rgbIntensity)" />
+      <g :opacity="rgbIntensity > 0.02 ? 0.45 : 1">
+        <circle cx="19" cy="-17" r="2.4" fill="#ef4444" />
+        <circle cx="24" cy="-20.5" r="2.4" fill="#22c55e" />
+        <circle cx="29" cy="-17" r="2.4" fill="#3b82f6" />
       </g>
+      <path d="M15 -14 V-19 A9 9 0 0 1 19.5 -26.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+      <rect x="8" y="-11.5" width="32" height="4.5" rx="1.8" fill="#d5dce5" stroke="#b4c0ce" stroke-width="0.8" />
+      <text x="0" y="11" class="part-label">R</text>
+      <text :x="G" y="11" class="part-label">{{ part.props?.common === 'anode' ? '+' : '−' }}</text>
+      <text :x="2 * G" y="11" class="part-label">G</text>
+      <text :x="3 * G" y="11" class="part-label">B</text>
     </template>
 
     <!-- RESISTOR -->
     <template v-else-if="part.type === 'resistor'">
-      <line x1="0" y1="0" :x2="4 * G" y2="0" stroke="#94a3b8" stroke-width="2" />
-      <rect :x="0.9 * G" y="-6" :width="2.2 * G" height="12" rx="4" fill="#e6cfa3" stroke="#a16207" stroke-width="1" />
-      <rect :x="1.15 * G" y="-6" width="3" height="12" :fill="resistorBands[0]" />
-      <rect :x="1.55 * G" y="-6" width="3" height="12" :fill="resistorBands[1]" />
-      <rect :x="1.95 * G" y="-6" width="3" height="12" :fill="resistorBands[2]" />
-      <rect :x="2.55 * G" y="-6" width="3" height="12" :fill="resistorBands[3]" />
-      <text
-        :x="2 * G"
-        y="-9"
-        :transform="uprightAt(2 * G, -9)"
-        text-anchor="middle"
-        font-size="7"
-        font-family="monospace"
-        fill="#475569"
-      >
-        {{ formattedOhms }}
-      </text>
+      <path d="M0 0 H64" class="part-leg" />
+      <path d="M0 -0.4 H64" class="part-leg-shine" />
+      <path :d="RESISTOR_BODY" fill="#ecd2a4" stroke="#b98d4f" stroke-width="1" />
+      <rect x="17.5" y="-6.5" width="3.4" height="13" :fill="resistorBands[0]" />
+      <rect x="26" y="-5" width="3.4" height="10" :fill="resistorBands[1]" />
+      <rect x="32.2" y="-5" width="3.4" height="10" :fill="resistorBands[2]" />
+      <rect x="43.4" y="-6.5" width="3.4" height="13" :fill="resistorBands[3]" />
+      <path d="M16 3.4 H48" stroke="#000" stroke-width="2.6" stroke-linecap="round" opacity="0.12" />
+      <path d="M17 -3 H47" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+      <text :x="2 * G" y="-10" :transform="uprightAt(2 * G, -10)" class="part-label">{{ formattedOhms }}</text>
     </template>
 
     <!-- PUSHBUTTON -->
     <template v-else-if="part.type === 'pushbutton'">
-      <rect :x="-4" :y="-4" :width="2 * G + 8" :height="2 * G + 8" rx="4" fill="#334155" stroke="#0f172a" stroke-width="1.5" />
-      <rect :x="3" :y="3" :width="2 * G - 6" :height="2 * G - 6" rx="3" fill="#e2e8f0" />
-      <circle
-        :cx="G"
-        :cy="G"
-        :r="isPressed || forcePressed ? 9 : 11"
-        :fill="buttonColor"
-        stroke="#1e293b"
-        stroke-width="1.5"
+      <rect x="-4" y="-2" width="40" height="40" rx="5" fill="#000" opacity="0.16" />
+      <rect x="-4" y="-4" width="40" height="40" rx="5" fill="#2b303a" />
+      <rect x="1" y="1" width="30" height="30" rx="3" fill="#cfd7e1" />
+      <path d="M2.5 29 V4 Q2.5 2.5 4 2.5 H29" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" />
+      <path d="M16 3.6 h.01 M28.4 16 h.01 M16 28.4 h.01 M3.6 16 h.01" stroke="#8593a5" stroke-width="2.4" stroke-linecap="round" />
+      <g
         class="cursor-pointer"
         @pointerdown.stop="handleButtonDown"
         @pointerup.stop="handleButtonUp"
         @pointerleave="handleButtonLeave"
       >
+        <circle :cx="G" :cy="G" r="11" :fill="buttonColor" />
+        <circle :cx="G" :cy="G" r="11" fill="#000" opacity="0.35" />
+        <circle :cx="G" :cy="isPressed || forcePressed ? G : G - 1" :r="isPressed || forcePressed ? 8.4 : 9.8" :fill="buttonColor" />
+        <path v-if="!(isPressed || forcePressed)" d="M9.5 13 A7.2 7.2 0 0 1 16 8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.65" />
         <title>Clic = appuyer · Maj+Clic = verrouiller</title>
-      </circle>
+      </g>
       <circle v-if="latched" :cx="G" :cy="G" r="4" fill="#ffffff" pointer-events="none" />
     </template>
 
     <!-- POTENTIOMETER -->
     <template v-else-if="part.type === 'potentiometer'">
-      <rect :x="-6" y="-28" :width="2 * G + 12" height="26" rx="4" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.2" />
+      <path :d="legs(-4)" class="part-leg" />
+      <path :d="legs(-4)" class="part-leg-shine" />
+      <rect x="-6" y="-29" width="44" height="27" rx="4" fill="#2563d6" />
+      <rect x="-6" y="-6" width="44" height="4" rx="2" fill="#1a49a6" />
+      <path d="M-3 -27 H35" stroke="#7ba6f5" stroke-width="1.4" stroke-linecap="round" />
+      <path d="M7.5 -7 A12 12 0 1 1 24.5 -7" fill="none" stroke="#a9c5fa" stroke-width="1.4" stroke-dasharray="1.2 2.6" />
       <g
         :class="isRunning ? 'cursor-ew-resize' : ''"
         @pointerdown="handlePotDown"
       >
-        <circle :cx="G" cy="-15" r="10" fill="#cbd5e1" stroke="#475569" stroke-width="1.5" />
+        <circle :cx="G" cy="-14.6" r="9.6" fill="#93a1b3" />
+        <circle :cx="G" cy="-15.6" r="9.2" fill="#eef2f6" />
         <line
-          :x1="G"
-          y1="-15"
-          :x2="G + Math.cos(potAngleRad) * 8"
-          :y2="-15 + Math.sin(potAngleRad) * 8"
-          stroke="#0f172a"
-          stroke-width="2.5"
+          :x1="G - Math.cos(potAngleRad) * 3"
+          :y1="-15.6 - Math.sin(potAngleRad) * 3"
+          :x2="G + Math.cos(potAngleRad) * 7"
+          :y2="-15.6 + Math.sin(potAngleRad) * 7"
+          stroke="#2b303a"
+          stroke-width="2.6"
           stroke-linecap="round"
         />
       </g>
-      <text
-        :x="G"
-        y="-32"
-        :transform="uprightAt(G, -32)"
-        text-anchor="middle"
-        font-size="7"
-        font-family="monospace"
-        fill="#475569"
-      >
-        {{ Math.round((part.props?.value ?? 0.5) * 100) }}%
-      </text>
+      <text :x="G" y="-33" :transform="uprightAt(G, -33)" class="part-label">{{ Math.round((part.props?.value ?? 0.5) * 100) }}%</text>
     </template>
 
     <!-- PIEZO BUZZER -->
     <template v-else-if="part.type === 'buzzer'">
-      <circle :cx="G" cy="-16" r="16" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
-      <circle :cx="G" cy="-16" r="5" fill="#94a3b8" />
-      <line x1="0" y1="0" x2="0" y2="-6" stroke="#94a3b8" stroke-width="2" />
-      <line :x1="2 * G" y1="0" :x2="2 * G" y2="-6" stroke="#94a3b8" stroke-width="2" />
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <circle :cx="G" cy="-15" r="16" fill="#0c0e13" />
+      <circle :cx="G" cy="-16.6" r="15.4" fill="#2b303a" />
+      <circle :cx="G" cy="-16.6" r="11" fill="none" stroke="#464e5d" stroke-width="1.4" />
+      <circle :cx="G" cy="-16.6" r="3.4" fill="#050608" />
+      <path d="M4.5 -21 A12.8 12.8 0 0 1 13 -29" fill="none" stroke="#8b96a7" stroke-width="1.8" stroke-linecap="round" />
+      <path d="M4.6 -10 h4.4 M6.8 -12.2 v4.4" stroke="#e8edf3" stroke-width="1.4" stroke-linecap="round" />
       <g v-if="(visual?.frequency ?? 0) > 0">
-        <circle :cx="G" cy="-16" r="22" fill="none" stroke="#a855f7" stroke-width="1.5" opacity="0.75" class="animate-ping" />
-        <text
-          :x="G"
-          y="-37"
-          :transform="uprightAt(G, -37)"
-          text-anchor="middle"
-          font-size="7.5"
-          font-weight="600"
-          fill="#9333ea"
-          font-family="monospace"
-        >
-          {{ visual?.frequency }} Hz
-        </text>
+        <circle :cx="G" cy="-16" r="22" fill="none" stroke="#a855f7" stroke-width="1.5" opacity="0.75" class="animate-ping part-turn" />
+        <text :x="G" y="-37" :transform="uprightAt(G, -37)" class="part-label">{{ visual?.frequency }} Hz</text>
       </g>
     </template>
 
     <!-- PHOTORESISTOR (LDR) -->
     <template v-else-if="part.type === 'photoresistor'">
-      <line x1="0" y1="0" x2="0" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <line :x1="2 * G" y1="0" :x2="2 * G" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <ellipse :cx="G" cy="-14" rx="15" ry="9" fill="#fed7aa" stroke="#c2410c" stroke-width="1.2" />
-      <path :d="`M ${G - 9} -14 Q ${G - 4} -19 ${G} -14 T ${G + 9} -14`" fill="none" stroke="#9a3412" stroke-width="1.8" />
-      <text
-        :x="G"
-        y="-26"
-        :transform="uprightAt(G, -26)"
-        text-anchor="middle"
-        font-size="7"
-        font-family="monospace"
-        fill="#ea580c"
-      >
-        ☀ {{ Math.round(part.props?.light ?? 50) }}%
-      </text>
+      <path d="M0 0 V-6 L6 -12 M32 0 V-6 L26 -12" class="part-leg" />
+      <path d="M0 0 V-6 L6 -12 M32 0 V-6 L26 -12" class="part-leg-shine" />
+      <ellipse :cx="G" cy="-14" rx="14" ry="12" fill="#b98d4f" />
+      <ellipse :cx="G" cy="-15.2" rx="14" ry="12" fill="#fbe8c6" />
+      <path d="M8.5 -21.6 H23 A2.1 2.1 0 0 1 23 -17.4 H9 A2.1 2.1 0 0 0 9 -13.2 H23 A2.1 2.1 0 0 1 23 -9 H9.5" fill="none" stroke="#d9480f" stroke-width="2" stroke-linecap="round" />
+      <path d="M5 -20 A12.4 10.4 0 0 1 10 -24.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
+      <text :x="G" y="-31" :transform="uprightAt(G, -31)" class="part-label">☀ {{ Math.round(part.props?.light ?? 50) }}%</text>
     </template>
 
     <!-- TMP36 -->
     <template v-else-if="part.type === 'tmp36'">
-      <line v-for="i in 3" :key="i" :x1="(i - 1) * G" y1="0" :x2="(i - 1) * G" y2="-8" stroke="#94a3b8" stroke-width="2" />
-      <path :d="`M -4 -8 L ${2 * G + 4} -8 L ${2 * G + 4} -20 A ${G + 4} 8 0 0 0 -4 -20 Z`" fill="#1e293b" stroke="#0f172a" stroke-width="1.2" />
-      <text :x="G" y="-12" text-anchor="middle" font-size="6.5" fill="#e2e8f0" font-family="monospace">TMP36</text>
-      <text
-        :x="G"
-        y="-28"
-        :transform="uprightAt(G, -28)"
-        text-anchor="middle"
-        font-size="7"
-        font-family="monospace"
-        fill="#dc2626"
-      >
-        {{ part.props?.tempC ?? 25 }}°C
-      </text>
+      <path d="M0 0 V-4 L9 -10 M16 0 V-10 M32 0 V-4 L23 -10" class="part-leg" />
+      <path d="M0 0 V-4 L9 -10 M16 0 V-10 M32 0 V-4 L23 -10" class="part-leg-shine" />
+      <path d="M3 -9 V-23 Q3 -28 8 -28 H24 Q29 -28 29 -23 V-9 Z" fill="#20242d" />
+      <path d="M5.5 -11 V-22 Q5.5 -25.5 9 -25.5 H23 Q26.5 -25.5 26.5 -22 V-11 Z" fill="#343a47" />
+      <path d="M8 -26.6 H24" stroke="#6b7587" stroke-width="1.2" stroke-linecap="round" />
+      <text :x="G" y="-15.5" text-anchor="middle" font-size="6" font-weight="700" fill="#e2e8f0" font-family="monospace">TMP36</text>
+      <text :x="G" y="-32" :transform="uprightAt(G, -32)" class="part-label">{{ part.props?.tempC ?? 25 }}°C</text>
     </template>
 
     <!-- SERVO SG90 -->
     <template v-else-if="part.type === 'servo'">
-      <rect x="-10" y="-56" :width="2 * G + 20" height="48" rx="4" fill="#2563eb" stroke="#1e40af" stroke-width="1.5" />
-      <line x1="0" y1="0" x2="0" y2="-8" stroke="#78350f" stroke-width="2.5" />
-      <line :x1="G" y1="0" :x2="G" y2="-8" stroke="#dc2626" stroke-width="2.5" />
-      <line :x1="2 * G" y1="0" :x2="2 * G" y2="-8" stroke="#f97316" stroke-width="2.5" />
+      <g stroke-width="3" stroke-linecap="round">
+        <path d="M0 0 V-9" stroke="#7c3f12" />
+        <path :d="`M${G} 0 V-9`" stroke="#dc2626" />
+        <path :d="`M${2 * G} 0 V-9`" stroke="#f59e0b" />
+      </g>
+      <rect x="-10" y="-54" width="52" height="47" rx="5" fill="#1743a0" />
+      <rect x="-10" y="-56" width="52" height="46" rx="5" fill="#2f6fe4" />
+      <path d="M-6.5 -54 H38.5" stroke="#8bb3fa" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M-5.6 -50 h.01 M37.6 -50 h.01 M-5.6 -15.4 h.01 M37.6 -15.4 h.01" stroke="#143a8c" stroke-width="3.6" stroke-linecap="round" />
+      <circle :cx="G" cy="-34" r="15" fill="#2459c4" />
+      <circle :cx="G" cy="-34" r="11.5" fill="#3f7df0" />
+      <text :x="G" y="-12.6" text-anchor="middle" font-size="6" font-weight="700" fill="#dbe8ff" font-family="monospace">SG90</text>
       <!-- Rotating horn -->
       <g :transform="`translate(${G}, -34) rotate(${servoDisplayAngle - 90})`">
-        <rect x="-4" y="-24" width="8" height="28" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="1" />
-        <circle cx="0" cy="0" r="6" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />
+        <path d="M-5.4 0 L-3.2 -20 A3.2 3.2 0 0 1 3.2 -20 L5.4 0 A5.4 5.4 0 0 1 -5.4 0 Z" fill="#000" opacity="0.18" transform="translate(1.2, 1.2)" />
+        <path d="M-5.4 0 L-3.2 -20 A3.2 3.2 0 0 1 3.2 -20 L5.4 0 A5.4 5.4 0 0 1 -5.4 0 Z" fill="#fbfcfd" stroke="#b4c0ce" stroke-width="0.8" />
+        <path d="M0 -10 h.01 M0 -14.5 h.01 M0 -19 h.01" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+        <circle cx="0" cy="0" r="3" fill="#aab6c5" />
+        <path d="M-1.8 0 H1.8" stroke="#5c6a7c" stroke-width="1" />
       </g>
-      <text
-        :x="G"
-        y="-62"
-        :transform="uprightAt(G, -62)"
-        text-anchor="middle"
-        font-size="7.5"
-        font-family="monospace"
-        fill="#1d4ed8"
-      >
-        {{ servoDisplayAngle }}°
-      </text>
+      <text :x="G" y="-61" :transform="uprightAt(G, -61)" class="part-label">{{ servoDisplayAngle }}°</text>
     </template>
 
     <!-- HC-SR04 ULTRASONIC -->
     <template v-else-if="part.type === 'hc-sr04'">
-      <rect x="-12" y="-54" :width="3 * G + 24" height="44" rx="4" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5" />
-      <circle cx="8" cy="-32" r="14" fill="#cbd5e1" stroke="#475569" stroke-width="2" />
-      <circle cx="8" cy="-32" r="9" fill="#334155" />
-      <circle :cx="3 * G - 8" cy="-32" r="14" fill="#cbd5e1" stroke="#475569" stroke-width="2" />
-      <circle :cx="3 * G - 8" cy="-32" r="9" fill="#334155" />
-      <line v-for="i in 4" :key="i" :x1="(i - 1) * G" y1="0" :x2="(i - 1) * G" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <text
-        :x="1.5 * G"
-        y="-60"
-        :transform="uprightAt(1.5 * G, -60)"
-        text-anchor="middle"
-        font-size="7.5"
-        font-family="monospace"
-        fill="#1e40af"
-      >
-        {{ part.props?.distanceCm ?? 100 }} cm
-      </text>
+      <path :d="legs(-10)" class="part-leg" />
+      <path :d="legs(-10)" class="part-leg-shine" />
+      <rect x="-12" y="-52" width="72" height="44" rx="4" fill="#122f73" />
+      <rect x="-12" y="-54" width="72" height="44" rx="4" fill="#1f56c9" />
+      <path d="M-9 -51 h.01 M57 -51 h.01 M-9 -13 h.01 M57 -13 h.01" stroke="#dfe5ec" stroke-width="2.6" stroke-linecap="round" />
+      <rect x="18" y="-52" width="12" height="5" rx="2.5" fill="#cfd7e1" />
+      <g v-for="x in [8, 40]" :key="x">
+        <circle :cx="x" cy="-32.5" r="15" fill="#8593a5" />
+        <circle :cx="x" cy="-33.2" r="14" fill="#dfe5ec" />
+        <circle :cx="x" cy="-33.2" r="10.4" fill="#343a47" />
+        <path :d="`M${x - 7} -37 H${x + 7} M${x - 9} -33.2 H${x + 9} M${x - 7} -29.4 H${x + 7} M${x - 3.8} -42 V-24.4 M${x} -43 V-23.4 M${x + 3.8} -42 V-24.4`" stroke="#6b7587" stroke-width="0.8" />
+        <path :d="`M${x - 11.6} -37 A12.2 12.2 0 0 1 ${x - 4} -44.6`" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
+      </g>
+      <rect x="-5" y="-12" width="58" height="5" rx="1" fill="#15181f" />
+      <text :x="1.5 * G" y="-13.4" text-anchor="middle" font-size="5" font-weight="700" fill="#dbe8ff" font-family="monospace">HC-SR04</text>
+      <text :x="1.5 * G" y="-59" :transform="uprightAt(1.5 * G, -59)" class="part-label">{{ part.props?.distanceCm ?? 100 }} cm</text>
     </template>
 
     <!-- LCD 16x2 I2C -->
     <template v-else-if="part.type === 'lcd-1602-i2c'">
-      <rect x="-16" y="-82" width="184" height="72" rx="5" fill="#15803d" stroke="#14532d" stroke-width="1.5" />
-      <rect
-        x="-6"
-        y="-70"
-        width="164"
-        height="48"
-        rx="3"
-        :fill="lcdBacklight ? '#84cc16' : '#365314'"
-        stroke="#0f172a"
-        stroke-width="1.5"
-      />
-      <text x="1" y="-51" font-family="monospace" font-size="11.5" :fill="lcdBacklight ? '#0f172a' : '#4d7c0f'" xml:space="preserve">{{ lcdLine0 }}</text>
-      <text x="1" y="-33" font-family="monospace" font-size="11.5" :fill="lcdBacklight ? '#0f172a' : '#4d7c0f'" xml:space="preserve">{{ lcdLine1 }}</text>
+      <path :d="legs(-10)" class="part-leg" />
+      <path :d="legs(-10)" class="part-leg-shine" />
+      <rect x="-16" y="-80" width="184" height="72" rx="5" fill="#0e4a29" />
+      <rect x="-16" y="-82" width="184" height="72" rx="5" fill="#1b7d45" />
+      <g v-for="[x, y] in [[-11.5, -77.5], [163.5, -77.5], [-11.5, -14.5], [163.5, -14.5]]" :key="`${x}${y}`">
+        <circle :cx="x" :cy="y" r="3" fill="#e2c565" />
+        <circle :cx="x" :cy="y" r="1.6" fill="#0e4a29" />
+      </g>
+      <rect x="-7" y="-15" width="62" height="5" rx="1" fill="#15181f" />
+      <rect x="-10" y="-74" width="172" height="56" rx="4" fill="#15181f" />
+      <path d="M-7 -72.4 H159" stroke="#464e5d" stroke-width="1.2" stroke-linecap="round" />
+      <rect x="-6" y="-70" width="164" height="48" rx="2" :fill="lcdBacklight ? '#a3d92f' : '#4a6320'" />
+      <path :d="LCD_CELLS" fill="#000" opacity="0.06" />
+      <text x="1" y="-51" font-family="monospace" font-size="11.5" :fill="lcdInk" xml:space="preserve">{{ lcdLine0 }}</text>
+      <text x="1" y="-33" font-family="monospace" font-size="11.5" :fill="lcdInk" xml:space="preserve">{{ lcdLine1 }}</text>
       <!-- Custom characters (createChar), drawn pixel by pixel -->
       <rect
         v-for="(px, i) in lcdCustomPixels"
@@ -353,7 +353,7 @@
         :y="px.y"
         :width="LCD_PIXEL_W"
         :height="LCD_PIXEL_H"
-        :fill="lcdBacklight ? '#0f172a' : '#4d7c0f'"
+        :fill="lcdInk"
       />
       <!-- Cursor: an underline, or a blinking block -->
       <template v-if="lcdCursor">
@@ -363,7 +363,7 @@
           :y="lcdCursor.y - 9.5"
           :width="LCD_CELL_W - 1"
           height="11"
-          :fill="lcdBacklight ? '#0f172a' : '#4d7c0f'"
+          :fill="lcdInk"
         >
           <animate attributeName="opacity" values="0.75;0.75;0;0" dur="0.8s" repeatCount="indefinite" />
         </rect>
@@ -373,53 +373,88 @@
           :y="lcdCursor.y + 0.8"
           :width="LCD_CELL_W - 1"
           height="1.2"
-          :fill="lcdBacklight ? '#0f172a' : '#4d7c0f'"
+          :fill="lcdInk"
         />
       </template>
-      <line v-for="i in 4" :key="i" :x1="(i - 1) * G" y1="0" :x2="(i - 1) * G" y2="-10" stroke="#94a3b8" stroke-width="2" />
-      <text x="135" y="-73" font-size="6.5" font-family="monospace" fill="#dcfce7">{{ part.props?.address ?? '0x27' }}</text>
+      <text x="156" y="-76" text-anchor="end" font-size="5.5" font-family="monospace" fill="#dcfce7">{{ part.props?.address ?? '0x27' }}</text>
     </template>
 
-    <!-- 7-SEGMENT DISPLAY -->
+    <!-- 7-SEGMENT DISPLAY, on a board as wide as its pins -->
     <template v-else-if="part.type === 'seg7'">
-      <rect x="-4" y="-56" width="40" height="50" rx="3" fill="#1f1b1b" stroke="#0f172a" stroke-width="1.5" />
-      <line
-        v-for="(s, i) in SEG_LINES"
-        :key="i"
-        :x1="s[0]" :y1="s[1]" :x2="s[2]" :y2="s[3]"
-        stroke-width="3.5"
-        stroke-linecap="round"
-        :stroke="visual?.segments?.[i] ? '#ef4444' : '#3a0d0d'"
-      />
-      <circle cx="30" cy="-12" r="2.4" :fill="visual?.segments?.[7] ? '#ef4444' : '#3a0d0d'" />
-      <line v-for="pin in pins" :key="pin.name" :x1="pin.dx * G" y1="0" :x2="pin.dx * G" y2="-6" stroke="#94a3b8" stroke-width="2" />
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <rect x="-8" y="-56" width="144" height="51" rx="4" fill="#0b2b22" />
+      <rect x="-8" y="-58" width="144" height="51" rx="4" fill="#14614a" />
+      <path d="M-3.5 -53.5 h.01 M131.5 -53.5 h.01" stroke="#e2c565" stroke-width="4" stroke-linecap="round" />
+      <g fill="none" stroke="#1f7f62" stroke-width="1.4">
+        <path d="M0 -16 V-30 L8 -38 H46 M16 -16 V-24 L22 -30 H46 M32 -16 V-20 L36 -24 H46 M128 -16 V-30 L120 -38 H84 M112 -16 V-24 L106 -30 H84 M96 -16 V-20 L92 -24 H84" />
+      </g>
+      <g transform="translate(51, -11) scale(0.82)">
+        <rect x="-6" y="-56" width="44" height="50" rx="3" fill="#15181f" />
+        <rect x="-3.5" y="-53.5" width="39" height="45" rx="2" fill="#262b35" />
+        <line
+          v-for="(s, i) in SEG_LINES"
+          :key="i"
+          :x1="s[0]" :y1="s[1]" :x2="s[2]" :y2="s[3]"
+          stroke-width="4"
+          stroke-linecap="round"
+          :stroke="visual?.segments?.[i] ? '#ff4d4d' : '#474e5b'"
+        />
+        <circle cx="32.5" cy="-11.5" r="2.4" :fill="visual?.segments?.[7] ? '#ff4d4d' : '#474e5b'" />
+      </g>
+      <g font-size="5.5" font-family="monospace" fill="#d5f5ea" text-anchor="middle">
+        <text v-for="pin in pins" :key="pin.name" :x="pin.dx * G" y="-9.6">{{ pin.name }}</text>
+      </g>
     </template>
 
     <!-- RELAY MODULE -->
     <template v-else-if="part.type === 'relay'">
-      <rect x="-6" y="-38" :width="6 * G + 12" height="34" rx="4" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5" />
-      <rect x="2" y="-32" width="26" height="22" rx="2" fill="#0f172a" />
-      <circle
-        cx="42" cy="-21" r="4"
-        :fill="visual?.relayOn ? '#22c55e' : '#14532d'"
-      />
-      <circle v-if="visual?.relayOn" cx="42" cy="-21" r="7" fill="#22c55e" opacity="0.35" />
-      <text :x="3 * G" y="-6" text-anchor="middle" font-size="6.5" font-family="monospace" fill="#dbeafe">RELAY</text>
-      <line v-for="pin in pins" :key="pin.name" :x1="pin.dx * G" y1="0" :x2="pin.dx * G" y2="-6" stroke="#94a3b8" stroke-width="2" />
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <rect x="-6" y="-38" width="108" height="35" rx="4" fill="#0f2338" />
+      <rect x="-6" y="-40" width="108" height="35" rx="4" fill="#1d4263" />
+      <!-- The relay itself -->
+      <rect x="-1" y="-36" width="38" height="24" rx="2.5" fill="#1743a0" />
+      <rect x="-1" y="-37.5" width="38" height="23" rx="2.5" fill="#2f6fe4" />
+      <path d="M2 -35.6 H34" stroke="#8bb3fa" stroke-width="1.2" stroke-linecap="round" />
+      <text x="18" y="-26.5" text-anchor="middle" font-size="6" font-weight="700" font-family="monospace" fill="#ffffff">RELAY</text>
+      <text x="18" y="-19" text-anchor="middle" font-size="5" font-family="monospace" fill="#dbe8ff">5V · 10A</text>
+      <!-- Its light -->
+      <circle v-if="visual?.relayOn" cx="46" cy="-26" r="7.5" fill="#22c55e" opacity="0.4" />
+      <rect x="43" y="-30" width="6" height="8" rx="1.2" fill="#e8edf3" />
+      <rect x="43" y="-28" width="6" height="4" :fill="visual?.relayOn ? '#22c55e' : '#1c5a37'" />
+      <!-- Screw terminals -->
+      <rect x="55" y="-38" width="46" height="24" rx="2" fill="#1f8a5b" />
+      <rect x="55" y="-38" width="46" height="4" rx="2" fill="#3fb985" />
+      <g v-for="x in [64, 80, 96]" :key="x">
+        <circle :cx="Math.min(x, 94)" cy="-25" r="5" fill="#cfd7e1" stroke="#0f5134" stroke-width="0.8" />
+        <path :d="`M${Math.min(x, 94) - 3} -27 L${Math.min(x, 94) + 3} -23`" stroke="#5c6a7c" stroke-width="1.6" stroke-linecap="round" />
+      </g>
+      <g font-size="5.5" font-family="monospace" fill="#dbe8ff" text-anchor="middle">
+        <text v-for="pin in pins" :key="pin.name" :x="pin.dx * G" y="-7.4">{{ pin.name }}</text>
+      </g>
     </template>
 
     <!-- DC MOTOR -->
     <template v-else-if="part.type === 'dc-motor'">
-      <circle :cx="G / 2" cy="-26" r="18" fill="#64748b" stroke="#334155" stroke-width="1.5" />
-      <g :class="(visual?.motorSpin ?? 0) > 0 ? 'arduino-motor-spin' : ''" :style="{ transformOrigin: `${G / 2}px -26px`, transformBox: 'fill-box' }">
-        <line :x1="G / 2" y1="-26" :x2="G / 2" y2="-42" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" />
-        <line :x1="G / 2 - 12" y1="-26" :x2="G / 2 + 12" y2="-26" stroke="#94a3b8" stroke-width="2" opacity="0.5" />
+      <g fill="none" stroke-width="2.6" stroke-linecap="round">
+        <path d="M0 0 V-12" stroke="#dc2626" />
+        <path :d="`M${G} 0 V-12`" stroke="#2b303a" />
       </g>
-      <circle :cx="G / 2" cy="-26" r="4" fill="#cbd5e1" />
-      <line x1="0" y1="0" x2="0" y2="-8" stroke="#dc2626" stroke-width="2" />
-      <line :x1="G" y1="0" :x2="G" y2="-8" stroke="#1e293b" stroke-width="2" />
-      <text x="0" y="10" font-size="6" fill="#64748b" text-anchor="middle">+</text>
-      <text :x="G" y="10" font-size="6" fill="#64748b" text-anchor="middle">−</text>
+      <circle :cx="G / 2" cy="-25" r="18" fill="#5c6a7c" />
+      <circle :cx="G / 2" cy="-26.6" r="17.4" fill="#aab6c5" />
+      <circle :cx="G / 2" cy="-26.6" r="13" fill="#c9d2dd" stroke="#8593a5" stroke-width="1" />
+      <path d="M-5.6 -32 A14.8 14.8 0 0 1 3 -40.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+      <path d="M-1.6 -17 h.01 M17.6 -17 h.01" stroke="#5c6a7c" stroke-width="3" stroke-linecap="round" />
+      <!-- A small propeller, to see it turn -->
+      <g :transform="`translate(${G / 2}, -26.6)`">
+        <g class="part-turn" :class="{ 'arduino-motor-spin': (visual?.motorSpin ?? 0) > 0 }">
+          <path d="M0 0 C-7 -4 -6 -16 0 -19 C3 -15 3 -6 0 0 Z M0 0 C7 4 6 16 0 19 C-3 15 -3 6 0 0 Z" fill="#f97316" stroke="#c2410c" stroke-width="0.8" />
+        </g>
+        <circle r="3.4" fill="#e8edf3" stroke="#6b7a8d" stroke-width="1" />
+      </g>
+      <text x="0" y="11" class="part-label">+</text>
+      <text :x="G" y="11" class="part-label">−</text>
     </template>
 
     <!-- Lock indicator -->
@@ -457,11 +492,7 @@
         :x="pin.dx * G"
         :y="pin.dy * G + 14"
         :transform="uprightAt(pin.dx * G, pin.dy * G + 14)"
-        text-anchor="middle"
-        font-size="6.5"
-        font-family="monospace"
-        fill="#475569"
-        pointer-events="none"
+        class="part-label"
       >{{ pin.name }}</text>
     </g>
   </g>
@@ -479,6 +510,13 @@ import {
 } from '~/lib/arduino/parts';
 
 const G = GRID_PX;
+
+/** The board, with its cut corners. */
+const UNO_OUTLINE = 'M-4 -10 H400 L420 8 V212 L408 226 V294 Q408 302 400 302 H-4 Q-12 302 -12 294 V-2 Q-12 -10 -4 -10 Z';
+/** Its headers: [first column, row, number of pins], in grid steps. */
+const UNO_HEADERS: Array<[number, number, number]> = [[5.5, -0.5, 10], [16.5, -0.5, 8], [8.5, 17.5, 7], [18.5, 17.5, 6]];
+const UNO_CHIP_LEGS = Array.from({ length: 14 }, (_, i) => `M${143 + i * 12.2} 163 V217`).join(' ');
+const RESISTOR_BODY = 'M19 -6.5 Q23.5 -6.5 25 -5 H39 Q40.5 -6.5 45 -6.5 Q50.5 -6.5 50.5 0 Q50.5 6.5 45 6.5 Q40.5 6.5 39 5 H25 Q23.5 6.5 19 6.5 Q13.5 6.5 13.5 0 Q13.5 -6.5 19 -6.5 Z';
 
 // 7-segment segment line geometry [x1,y1,x2,y2] in order a,b,c,d,e,f,g
 const SEG_LINES: number[][] = [
@@ -520,6 +558,14 @@ const emit = defineEmits<{
 
 const pins = computed(() => getPartPins(props.part.type));
 const unoPins = UNO_PINS;
+const unoLeds = computed(() => [
+  { name: 'ON', x: 335, y: 68, on: props.isRunning, lit: '#4ade80', off: '#7fa58c' },
+  { name: 'L', x: 134, y: 48, on: props.ledL, lit: '#fde047', off: '#a59d74', left: true },
+  { name: 'TX', x: 100, y: 118, on: props.ledTX, lit: '#fb923c', off: '#a88f7c' },
+  { name: 'RX', x: 100, y: 132, on: props.ledRX, lit: '#fb923c', off: '#a88f7c' },
+]);
+/** The metal legs, from each pin up to the body. */
+const legs = (top: number) => pins.value.map(pin => `M${pin.dx * G} 0 V${top}`).join(' ');
 
 const partTransform = computed(() => {
   const px = props.part.x * G;
@@ -542,7 +588,6 @@ const LED_HEX: Record<LedColor, string> = {
 };
 
 const ledBaseColor = computed(() => LED_HEX[(props.part.props?.color as LedColor) || 'red'] ?? '#ef4444');
-const ledGlowColor = computed(() => ledBaseColor.value);
 
 const rgbIntensity = computed(() => {
   const [r, g, b] = props.visual?.rgb ?? [0, 0, 0];
@@ -590,6 +635,8 @@ function handleButtonDown(ev: MouseEvent) {
     return;
   }
   isPressed.value = true;
+  // Let go wherever the pointer is by then: something may have come over the button.
+  window.addEventListener('pointerup', handleButtonUp, { once: true });
   emit('button-state', props.part.id, true);
 }
 
@@ -640,6 +687,7 @@ const servoDisplayAngle = computed(() => {
 });
 
 const lcdBacklight = computed(() => props.visual?.lcd?.backlight ?? false);
+const lcdInk = computed(() => (lcdBacklight.value ? '#16240a' : '#6f8f3a'));
 const lcdLine0 = computed(() => props.visual?.lcd?.lines[0] ?? '                ');
 const lcdLine1 = computed(() => props.visual?.lcd?.lines[1] ?? '                ');
 
@@ -649,6 +697,7 @@ const LCD_TEXT_X = 1;
 const LCD_BASELINES = [-51, -33];
 const LCD_PIXEL_W = (LCD_CELL_W - 1) / 5;
 const LCD_PIXEL_H = 10 / 8;
+const LCD_CELLS = LCD_BASELINES.flatMap(y => Array.from({ length: 16 }, (_, col) => `M${LCD_TEXT_X + col * LCD_CELL_W} ${y - 9.5} h${LCD_CELL_W - 1} v11 h${1 - LCD_CELL_W} Z`)).join(' ');
 
 const lcdCustomPixels = computed(() => {
   const lcd = props.visual?.lcd;
@@ -693,20 +742,26 @@ function pinFill(pinName: string): string {
   if (props.faultyPins.has(ref)) return '#ef4444';
   if (props.part.type === 'arduino-uno' && props.pinOverload[pinName]) return '#f59e0b';
   if (props.highlightedPins.has(ref)) return '#2b7fff';
-  if (props.part.type === 'breadboard-400') return '#334155';
-  if (props.part.type === 'arduino-uno') return '#1e293b';
-  return '#cbd5e1';
+  if (props.part.type === 'breadboard-400') return '#3f4a5a';
+  if (props.part.type === 'arduino-uno') return '#05070a';
+  return '#e2e8f0';
 }
 
 function pinStroke(pinName: string): string {
   const ref = `${props.part.id}:${pinName}`;
   if (props.faultyPins.has(ref)) return '#ffffff';
   if (props.highlightedPins.has(ref)) return '#8ec5ff';
+  if (props.part.type === 'breadboard-400') return '#cfd8e3';
   return '#64748b';
 }
 </script>
 
 <style scoped>
+.part-leg { fill: none; stroke: #97a4b5; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.part-leg-shine { fill: none; stroke: #eef2f6; stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+/* Outlined, to be read on a white board as on a dark workbench. */
+.part-label { font: 600 7px monospace; text-anchor: middle; fill: #334155; stroke: #fff; stroke-width: 2px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+.part-turn { transform-box: fill-box; transform-origin: center; }
 .arduino-motor-spin {
   animation: arduino-motor 0.25s linear infinite;
 }

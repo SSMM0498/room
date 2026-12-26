@@ -130,6 +130,41 @@ export class MontageGuest {
     return montage;
   }
 
+  /** Something on screen is not in the owner's montage yet, as far as is known here. */
+  pending(shown: ArduinoMontage): boolean {
+    const { confirmed } = this;
+    return this.inflight !== null || !!unordered(diffCircuit(confirmed, shown)) || confirmed.code.text !== shown.code.text || !!diffBlocks(confirmed, shown);
+  }
+
+  /** The owner refused the step on its way: back to what they have. */
+  refused(): ArduinoMontage {
+    this.inflight = null;
+    return clone(this.confirmed);
+  }
+
+  /**
+   * After a lost connection: the owner's montage as it is now. What was done
+   * here meanwhile is placed on it, and leaves with the next step.
+   */
+  rejoin(montage: ArduinoMontage, rev: number, shown: ArduinoMontage): ArduinoMontage {
+    const code = diffText(this.confirmed.code.text, montage.code.text);
+    const circuit = diffCircuit(this.confirmed, montage);
+    const blocks = diffBlocks(this.confirmed, montage);
+    const sent = this.inflight?.code;
+    // The step on its way had arrived, and only its answer was lost: its text must not be written twice.
+    const landed = !!sent && !!code && sent.o === code.o && sent.d === code.d && sent.s === code.s;
+    if (!landed) this.inflight = null;
+    const events: CourseEvent[] = [
+      ...(circuit ? [{ t: 0, a: 'circuit' as const, p: circuit }] : []),
+      ...(code ? [{ t: 0, a: 'code' as const, p: code }] : []),
+      ...(blocks ? [{ t: 0, a: 'blocks' as const, p: blocks }] : []),
+    ];
+    const next = this.receive(events, landed, shown);
+    this.confirmed = clone(montage);
+    this.rev = rev;
+    return next;
+  }
+
   /** The next step to send for the montage on screen, or null: nothing changed, or the last step is still on its way. */
   next(shown: ArduinoMontage): MontageStep | null {
     if (this.inflight) return null;

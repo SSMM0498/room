@@ -73,6 +73,31 @@ export interface CoursePeer {
   sel?: [number, number] | null;
 }
 
+/** The search box of the program. */
+export interface CourseFind { text: string; regex: boolean; word: boolean; case: boolean }
+
+/** How the panels are set (see desk.ts). */
+export interface CourseDesk {
+  /** Size of the letters of the program. */
+  font: number;
+  /** The serial monitor follows what is printed. */
+  auto: boolean;
+  /** What is typed to be sent to the program, and how the line ends. */
+  input: string;
+  ending: 'none' | 'nl' | 'cr' | 'both';
+  /** Where the serial monitor is scrolled, in lines from its top; -1 when it is at its end and follows. */
+  out: number;
+  /** Where the list of problems is scrolled, in pixels, and those whose raw message is open. */
+  problems: number;
+  raw: string[];
+  /** The search, the opening and the scroll of the tray of components. */
+  palette: string;
+  tray: boolean;
+  trayTop: number;
+  /** The search in the program; null when its box is closed. */
+  find: CourseFind | null;
+}
+
 export interface CourseUiState {
   tab: 'problems' | 'serial';
   /** Selected components and wires. */
@@ -87,6 +112,8 @@ export interface CourseUiState {
   sel: [number, number] | null;
   /** First visible line of the program. */
   top: number;
+  /** The panels. Absent in older recordings. */
+  desk?: Partial<CourseDesk>;
   /** In a live, and in its replay: the other people taking part, by id. */
   peers?: Record<string, CoursePeer>;
 }
@@ -174,6 +201,8 @@ export type CourseEvent =
   | { t: number; a: 'ui:select'; p: { parts: string[]; wires: string[] } }
   | { t: number; a: 'ui:view'; p: ViewRect }
   | { t: number; a: 'ui:pointer'; p: CoursePointer | null }
+  /** The panels: only what changed. */
+  | { t: number; a: 'ui:desk'; p: Partial<CourseDesk> }
   | { t: number; a: 'ui:draft'; p: CourseDraft | null }
   /** A press of the mouse button, where the pointer is. Shown when it happens, and kept nowhere. */
   | { t: number; a: 'ui:click' }

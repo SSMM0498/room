@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import { type LiveOp, type LiveStage, type LiveTouch, recentPrograms } from './protocol';
+import { deskOk } from '../course/desk';
 import type { CourseProgram, CourseState } from '../course/types';
 import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
 
@@ -8,7 +9,8 @@ import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
  * receives it. Each function returns a clean copy, or null.
  */
 
-const MAX_CODE = 100_000;
+/** More than the 100,000 that compile: a program too long must still be seen, and can then be shortened. */
+const MAX_CODE = 400_000;
 const MAX_BLOCKS = 500_000;
 /** The Uno holds 32 KB: about 91,000 characters of Intel HEX. */
 const MAX_PROGRAM = 100_000;
@@ -140,7 +142,7 @@ export function checkStage(stage: unknown): LiveStage | null {
 }
 
 const EVENTS = new Set([
-  'circuit', 'code', 'blocks', 'code:sel', 'code:top', 'ui:tab', 'ui:select', 'ui:view', 'ui:pointer', 'ui:draft', 'ui:click',
+  'circuit', 'code', 'blocks', 'code:sel', 'code:top', 'ui:tab', 'ui:select', 'ui:view', 'ui:pointer', 'ui:draft', 'ui:desk', 'ui:click',
   'ui:intent', 'ui:peer', 'ui:serial-clear', 'compile', 'sim:start', 'sim:stop', 'sim:press', 'sim:release', 'sim:sensor',
   'sim:serial', 'sim:reset', 'sim:clock', 'sim:view', 'sim:out',
 ]);
@@ -157,6 +159,7 @@ function checkChange(event: Record<string, any>): boolean {
   const { a, p } = event;
   if (a === 'code') return isObject(p) && isOffset(p.o) && isOffset(p.d) && typeof p.s === 'string';
   if (a === 'blocks') return checkBlocks(p) !== null;
+  if (a === 'ui:desk') return deskOk(p);
   if (a !== 'circuit') return true;
   return isObject(p) && isOrder(p.po) && isOrder(p.wo)
     && !!all(p.ps, MAX_PARTS, checkPart) && !!all(p.ws, MAX_WIRES, checkWire) && !!all(p.pd, MAX_PARTS, id) && !!all(p.wd, MAX_WIRES, id);
@@ -164,6 +167,16 @@ function checkChange(event: Record<string, any>): boolean {
 
 /** Events have the shape of a recording's: like a published recording, their content is the author's responsibility. */
 export function checkEvents(events: unknown): boolean {
-  return Array.isArray(events) && events.length <= 5000
-    && events.every(event => isObject(event) && EVENTS.has(event.a) && isNumber(event.t) && checkChange(event));
+  return Array.isArray(events) && events.length <= 5000 && events.every(event => checkEvent(event) && isNumber(event.t));
+}
+
+export function checkEvent(event: unknown): event is Record<string, any> & { t: number } {
+  return isObject(event) && EVENTS.has(event.a) && Number.isFinite(event.t) && checkChange(event);
+}
+
+/** A montage every component and wire of which the workshop knows. */
+export function montageOk(montage: unknown): boolean {
+  return isObject(montage) && montage.format === 1 && isObject(montage.code) && typeof montage.code.text === 'string'
+    && Array.isArray(montage.parts) && !!all(montage.parts, MAX_PARTS, checkPart)
+    && Array.isArray(montage.wires) && !!all(montage.wires, MAX_WIRES, checkWire);
 }

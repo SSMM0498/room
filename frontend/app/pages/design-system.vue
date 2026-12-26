@@ -176,6 +176,23 @@
           </DsCard>
         </div>
       </section>
+
+      <section>
+        <h2 class="ds-h2">Workshops</h2>
+        <div class="relative h-[560px] rounded-card bg-elevated overflow-hidden max-lg:hidden">
+          <workshop-island class="absolute left-[98px] top-4 w-56" title="Island" :count="2">
+            <p class="px-4 pb-4 text-sm text-muted">Floats over the workbench, folds into a pill.</p>
+          </workshop-island>
+          <workshop-chapters class="absolute right-4 top-4 w-64" :chapters="[{ t: 0, title: 'The circuit' }, { t: 65000, title: 'The program' }]" :time="70000" locale="en" />
+          <workshop-dock :tray="{ top: 76, left: 98 }" :right="16" more-label="All the components" close-label="Close">
+            <workshop-dock-piece v-for="type in DOCK" :key="type" class="overflow-hidden" :title="type"><arduino-part-thumb :type="type" class="size-full" /></workshop-dock-piece>
+            <template #end>
+              <workshop-dock-piece title="Run" class="bg-primary text-white"><Icon name="i-ri-play-fill" class="size-5" /></workshop-dock-piece>
+            </template>
+            <template #tray><p class="p-5 text-sm text-muted">Everything else, beside the dock.</p></template>
+          </workshop-dock>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -193,6 +210,7 @@ const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
 const BUTTON_VARIANTS = ['solid', 'soft', 'outline', 'ghost', 'link'] as const;
 const TAG_VARIANTS = ['soft', 'solid', 'outline'] as const;
 const AVATAR_SIZES = ['3xs', 'sm', 'md', '3xl'] as const;
+const DOCK = ['breadboard-400', 'led', 'resistor', 'pushbutton', 'servo'] as const;
 const CHIPS = ['All', 'LEDs', 'Sensors', 'Robotics'];
 const TABS = [{ label: 'About', value: 'about' }, { label: 'Tools', value: 'tools' }, { label: 'Reviews', value: 'reviews' }];
 const LEVEL_ITEMS = [{ label: 'Beginner', value: 'beginner' }, { label: 'Intermediate', value: 'intermediate' }, { label: 'Advanced', value: 'advanced' }];

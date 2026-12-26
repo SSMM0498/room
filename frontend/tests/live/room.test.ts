@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicUser } from '#shared/types/school';
 import type { FromServer } from '~/lib/arduino/live/protocol';
-import { HOST_GRACE_MS, MAX_CONTROL, MAX_PROGRAMS, VOICE_BYTES } from '~/lib/arduino/live/protocol';
+import { HOST_GRACE_MS, MAX_CONTROL, MAX_PROGRAMS, SILENCE_MS, VOICE_BYTES } from '~/lib/arduino/live/protocol';
 import { initialCourseState } from '~/lib/arduino/course/state';
 import { type LiveConnection, LiveRoom } from '../../server/utils/live-room';
 
@@ -145,6 +145,91 @@ describe('the room of a live', () => {
     room.leave(first);
     expect(room.view().people).toHaveLength(1);
     expect(room.view().people[0]!.control).toBe(false);
+  });
+
+  it('answers whoever asks if it is there, and closes the connections that went silent', () => {
+    const visitor = enter(null);
+    const lea = enter('lea');
+    say(visitor, { m: 'ping' });
+    expect(visitor.count('pong')).toBe(1);
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(SILENCE_MS / 3);
+      say(host, { m: 'ping' });
+      say(lea, { m: 'ping' });
+    }
+    expect(visitor.closed).toBe(true);
+    expect([host.closed, lea.closed, room.viewers]).toEqual([false, false, 1]);
+  });
+
+  it('gives control back to a learner who returns quickly, not later', () => {
+    const lea = enter('lea');
+    say(host, { m: 'control', to: 'lea', on: true });
+    room.leave(lea);
+    expect(room.view().people).toEqual([]);
+    const back = enter('lea');
+    expect(back.last('hello')!.room.people[0]!.control).toBe(true);
+    room.leave(back);
+    vi.advanceTimersByTime(HOST_GRACE_MS + 1);
+    say(host, { m: 'ping' });
+    expect(enter('lea').last('hello')!.room.people[0]!.control).toBe(false);
+  });
+
+  it('does not count the absent among those who have control', () => {
+    for (let i = 0; i < MAX_CONTROL; i++) {
+      enter(`p${i}`);
+      say(host, { m: 'control', to: `p${i}`, on: true });
+    }
+    const gone = enter('p0');
+    say(host, { m: 'control', to: 'p0', on: true });
+    room.leave(gone);
+    enter('lea');
+    say(host, { m: 'control', to: 'lea', on: true });
+    expect(enter('p0').last('hello')!.room.people.filter(p => p.control).map(p => p.id).sort()).toEqual(['lea', 'p1', 'p2']);
+  });
+
+  it('lets go of the buttons of a learner who loses control or the connection', () => {
+    const press = { m: 'op', op: { k: 'press', id: 'b1', down: true } };
+    const lea = enter('lea');
+    say(host, { m: 'control', to: 'lea', on: true });
+    say(lea, press);
+    say(host, { m: 'control', to: 'lea', on: false });
+    expect(host.last('op')!.op).toEqual({ k: 'press', id: 'b1', down: false });
+    say(host, { m: 'control', to: 'lea', on: true });
+    say(lea, press);
+    room.leave(lea);
+    expect(host.last('op')!.op).toEqual({ k: 'press', id: 'b1', down: false });
+    expect(host.count('op')).toBe(4);
+  });
+
+  it('says so when it cannot take a workshop or a change', () => {
+    const big = 'x'.repeat(400_001);
+    const lea = enter('lea');
+    say(host, { m: 'control', to: 'lea', on: true });
+    say(lea, { m: 'op', op: { k: 'step', step: { rev: 0, code: { o: 0, d: 0, s: big } } } });
+    expect(lea.last('error')).toEqual({ m: 'error', code: 'refused', what: 'op' });
+    const heavy = stage();
+    heavy.state.montage.code.text = big;
+    say(host, { m: 'open', stage: heavy });
+    expect(host.last('error')).toEqual({ m: 'error', code: 'refused', what: 'open' });
+    expect(room.ended).toBe(false);
+  });
+
+  it('gives neither control nor a request to a small screen', () => {
+    const lea = enter('lea');
+    say(host, { m: 'control', to: 'lea', on: true });
+    say(lea, { m: 'small', on: true });
+    expect(room.view().people[0]).toMatchObject({ small: true, control: false });
+    say(host, { m: 'control', to: 'lea', on: true });
+    say(host, { m: 'ask-share', to: 'lea' });
+    expect(room.view().people[0]!.control).toBe(false);
+    expect(room.view().asked).toBeNull();
+  });
+
+  it('puts a suspended account out, and keeps it out', () => {
+    const lea = enter('lea');
+    room.suspend('lea');
+    expect([lea.last('end')!.reason, lea.closed]).toEqual(['suspended', true]);
+    expect(enter('lea').closed).toBe(true);
   });
 
   it('waits a minute for an instructor who lost the connection', () => {

@@ -39,8 +39,11 @@ export function openLive(record: RecordModel, author: RecordModel): LiveRoom {
   return room;
 }
 
-/** Ends the live of an account that may no longer publish. */
-export const stopLiveOf = (userId: string) => liveOf(userId)?.end('stopped');
+/** An account that may no longer publish: its live ends, and it leaves the ones it follows. */
+export function stopLiveOf(userId: string) {
+  liveOf(userId)?.end('stopped');
+  for (const room of rooms.values()) room.suspend(userId);
+}
 
 async function announceLive(record: RecordModel, author: string) {
   try {

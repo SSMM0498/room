@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="relative h-dvh w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100" @pointermove="onPagePointer" @pointerdown.capture="onPagePress">
+  <div ref="root" class="relative h-dvh w-screen flex flex-col overflow-hidden bg-page text-default" @pointermove="onPagePointer" @pointerdown.capture="onPagePress">
     <!-- Building in 3D needs a mouse and room. A course can still be watched on a small screen. -->
     <div v-if="!inCourse" class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
       <Icon name="i-heroicons-computer-desktop" class="size-12 text-primary mb-3" />
@@ -12,19 +12,20 @@
       <DsButton :to="localePath('/catalog')" icon="i-heroicons-academic-cap">{{ fr ? 'Voir les cours' : 'See the courses' }}</DsButton>
     </div>
 
-    <header class="h-11 shrink-0 flex items-center justify-between gap-2 px-3 whitespace-nowrap border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-      <div class="flex items-center gap-3">
-        <div class="font-bold text-lg tracking-tight">
+    <!-- Two bars floating over the view: the model on the left, what is done with it on the right -->
+    <header class="max-lg:h-11 shrink-0 flex items-center justify-between gap-2 max-lg:px-3 whitespace-nowrap max-lg:border-b border-default max-lg:bg-default lg:absolute lg:inset-x-4 lg:top-4 lg:z-40 lg:pointer-events-none">
+      <div :class="WORKSHOP_BAR">
+        <div class="font-bold text-lg tracking-tight lg:pl-3 lg:pr-1.5">
           <LayoutLogo :to="course.mode === 'recording' ? undefined : localePath('/')" :trail="trail" />
         </div>
 
         <!-- A recording in progress: its clock and its controls -->
-        <div v-if="course.mode === 'recording'" class="flex items-center gap-1.5 pl-2 border-l border-gray-200 dark:border-gray-700" data-testid="design-recording-bar">
+        <div v-if="course.mode === 'recording'" class="flex items-center gap-1 pl-3 pr-0.5 h-8 rounded-pill bg-red-50 dark:bg-red-950/40" data-testid="design-recording-bar">
           <span class="size-2.5 rounded-full" :class="course.recPaused ? 'bg-gray-400' : 'bg-red-500 animate-pulse'" />
           <span class="font-mono text-xs tabular-nums" data-testid="design-rec-time">{{ clock(course.recTime) }}</span>
           <Icon v-if="course.recHasVoice" name="i-heroicons-microphone" class="size-3.5 text-gray-500" />
           <template v-if="course.live.role === 'host'">
-            <span class="px-1.5 rounded bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ fr ? 'EN DIRECT' : 'LIVE' }}</span>
+            <span class="px-2 rounded-pill bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ fr ? 'EN DIRECT' : 'LIVE' }}</span>
             <DsButton
               size="xs" variant="ghost" color="neutral" icon="i-heroicons-users" :aria-label="fr ? 'Participants et questions' : 'People and questions'"
               data-testid="live-panel-toggle" @click="showLivePanel = !showLivePanel"
@@ -56,7 +57,7 @@
         </div>
 
         <DsPopover v-if="course.mode === 'edit' && !smallScreen" v-model:open="showCourses">
-          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-academic-cap" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-courses">
+          <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-academic-cap" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-courses">
             {{ fr ? 'Cours' : 'Courses' }}
             <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
           </DsButton>
@@ -122,126 +123,49 @@
         </DsPopover>
 
         <DsMenu v-if="course.mode === 'edit'" :items="modelsMenu">
-          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-models">
+          <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-models">
             {{ fr ? 'Modèles' : 'Models' }}
             <span v-if="account.mine.length > 0" class="opacity-60">({{ account.mine.length }})</span>
           </DsButton>
         </DsMenu>
 
-        <div v-if="!watching" class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+        <div v-if="!watching" class="flex items-center gap-0.5 lg:border-l border-default lg:pl-1">
           <DsButton
-            size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-left" :disabled="editor.undoStack.length === 0"
+            size="sm" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-left" :disabled="editor.undoStack.length === 0"
             :title="fr ? 'Annuler (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'" data-testid="design-undo" @click="did('undo', editor.undo)"
           />
           <DsButton
-            size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-right" :disabled="editor.redoStack.length === 0"
+            size="sm" variant="ghost" color="neutral" icon="i-heroicons-arrow-uturn-right" :disabled="editor.redoStack.length === 0"
             :title="fr ? 'Rétablir (Ctrl/Cmd+Maj+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'" data-testid="design-redo" @click="did('redo', editor.redo)"
           />
         </div>
       </div>
 
-      <div class="flex items-center gap-1" :class="{ 'pointer-events-none opacity-60': watching, 'max-lg:hidden': true }" data-pointer="tools">
-        <DsButton
-          v-for="entry in TOOLS" :key="entry.tool" size="xs" :icon="entry.icon"
-          :variant="tool === entry.tool ? 'solid' : 'ghost'" :color="tool === entry.tool ? 'primary' : 'neutral'"
-          :title="`${fr ? entry.fr : entry.en} (${entry.key})`" :data-testid="`design-tool-${entry.tool}`"
-          @click="setTool(entry.tool)"
-        >
-          {{ fr ? entry.fr : entry.en }}
-        </DsButton>
-        <span class="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
-        <span class="text-xs text-gray-500">{{ fr ? 'Pas' : 'Step' }}</span>
-        <DsSelect v-model="snapChoice" :items="SNAPS" size="xs" class="w-24" data-testid="design-snap" />
-      </div>
-
-      <div class="flex items-center gap-2">
-        <span v-if="account.current" class="max-w-48 truncate text-xs text-gray-500" :title="fr ? 'Enregistré dans Mes montages' : 'Saved in My montages'">
+      <div v-if="account.current || account.foreign || course.mode !== 'recording'" :class="WORKSHOP_BAR">
+        <span v-if="account.current" class="max-w-48 truncate pl-2.5 text-xs text-muted" :title="fr ? 'Enregistré dans Mes montages' : 'Saved in My montages'">
           <Icon :name="account.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-text-bottom" :class="{ 'animate-spin': account.saving }" />
           {{ account.current.title }}
         </span>
-        <span v-else-if="account.foreign" class="max-w-48 truncate text-xs text-gray-500">
+        <span v-else-if="account.foreign" class="max-w-48 truncate pl-2.5 text-xs text-muted">
           {{ fr ? 'Modèle de' : 'Model by' }} {{ account.foreign.owner.username }}
         </span>
         <DsMenu v-if="course.mode !== 'recording'" :items="exportMenu" align="end">
-          <DsButton size="xs" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-export">
+          <DsButton size="sm" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid" data-testid="design-export">
             {{ fr ? 'Exporter' : 'Export' }}
           </DsButton>
         </DsMenu>
       </div>
     </header>
 
-    <div class="flex-1 min-h-0 flex">
-      <!-- Shapes -->
-      <aside data-pointer="shapes" class="w-48 shrink-0 max-lg:hidden flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800">
-          <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ fr ? 'Formes' : 'Shapes' }}</p>
-          <div class="flex items-center gap-1">
-            <DsButton size="xs" class="flex-1" :variant="asHole ? 'ghost' : 'solid'" :color="asHole ? 'neutral' : 'primary'" data-testid="design-add-solid" @click="asHole = false">
-              {{ fr ? 'Solide' : 'Solid' }}
-            </DsButton>
-            <DsButton size="xs" class="flex-1" :variant="asHole ? 'solid' : 'ghost'" :color="asHole ? 'primary' : 'neutral'" data-testid="design-add-hole" @click="asHole = true">
-              {{ fr ? 'Trou' : 'Hole' }}
-            </DsButton>
-          </div>
-        </div>
-        <div class="flex-1 overflow-y-auto">
-        <div class="p-2 grid grid-cols-2 gap-1.5 content-start">
-          <button
-            v-for="shape in SHAPES" :key="shape.kind" type="button"
-            class="flex flex-col items-center gap-1 px-1 py-2.5 rounded-lg border text-xs font-medium touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-primary hover:bg-primary/5"
-            :class="asHole ? 'border-dashed text-gray-500' : ''"
-            :data-testid="`design-shape-${shape.kind}`" :data-pointer="`shape-${shape.kind}`"
-            @pointerdown="startPlacing($event, shape.kind)"
-          >
-            <Icon :name="shape.icon" class="size-6" :class="asHole ? 'text-gray-400' : 'text-primary'" />
-            {{ fr ? shape.nameFr : shape.nameEn }}
-          </button>
-        </div>
-        <div class="px-2 pb-2">
-          <DsButton
-            size="xs" variant="soft" color="neutral" icon="i-heroicons-arrow-up-tray" class="w-full justify-center" :loading="bringing" data-pointer="bring-stl" data-testid="design-import-stl"
-            :title="fr ? 'Un fichier STL, en millimètres' : 'An STL file, in millimetres'" @click="stlInput?.click()"
-          >
-            {{ fr ? 'Importer un STL' : 'Import an STL' }}
-          </DsButton>
-          <input ref="stlInput" type="file" accept=".stl,model/stl" class="hidden" @change="onStlChosen">
-        </div>
-        <template v-if="TEMPLATES.length">
-          <p class="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500" :title="fr ? 'Des pièces électroniques à leur vraie taille, pour concevoir autour. Elles ne sont pas imprimées.' : 'Electronic parts at their real size, to design around. They are not printed.'">
-            {{ fr ? 'Gabarits' : 'Templates' }}
-          </p>
-          <div class="p-2 space-y-1">
-            <button
-              v-for="template in TEMPLATES" :key="template.ref" type="button"
-              class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-xs text-left touch-none cursor-grab border-gray-200 dark:border-gray-700 hover:border-emerald-500 hover:bg-emerald-500/5"
-              :data-testid="`design-template-${template.ref}`" :data-pointer="`template-${template.ref}`"
-              @pointerdown="startPlacing($event, 'template', template.ref)"
-            >
-              <Icon name="i-ri-cpu-line" class="size-4 shrink-0 text-emerald-600" />
-              <span class="flex-1 min-w-0">
-                <span class="block truncate font-medium">{{ fr ? template.nameFr : template.nameEn }}</span>
-                <span class="block font-mono text-[10px] text-gray-500">{{ template.size.map(short).join(' × ') }}</span>
-              </span>
-            </button>
-          </div>
-        </template>
-        </div>
-        <div data-pointer="shapes-help" class="px-3 py-2 border-t border-gray-200 dark:border-gray-800 text-[11px] leading-relaxed text-gray-500">
-          <p>{{ fr ? 'Glissez une forme sur le plan, ou cliquez-la.' : 'Drag a shape onto the plane, or click it.' }}</p>
-          <p><b>{{ fr ? 'Clic gauche' : 'Left button' }}</b> : {{ fr ? 'tourner la vue' : 'turn the view' }}</p>
-          <p><b>{{ fr ? 'Clic droit' : 'Right button' }}</b> : {{ fr ? 'glisser la vue' : 'slide the view' }}</p>
-          <p><b>{{ fr ? 'Molette' : 'Wheel' }}</b> : zoom</p>
-        </div>
-      </aside>
-
+    <div class="relative flex-1 min-h-0 flex">
       <!-- The view -->
-      <main class="relative flex-1 min-w-0">
+      <main class="relative isolate flex-1 min-w-0">
         <DesignViewport
           v-if="kernel"
           ref="viewport"
           :model="editor.model" :kernel="kernel" :selection="editor.selection" :tool="tool" :snap="snap" :angle-snap="snap >= 1 ? 15 : 5"
           :dark="dark" :draft="draft" :measure="tool === 'measure' ? ruler : null" :readonly="course.frozen()"
-          :peers="scenePeers"
+          :peers="scenePeers" :inset="layout.inset"
           :cursor="course.ghostPointer && 'p' in course.ghostPointer ? { at: course.ghostPointer.p, click: course.ghostClick } : null"
           @select="editor.select($event)" @change="editor.applyChanges" @measure="onMeasure"
           @camera="course.onCamera" @pointer="course.onPointer($event ? { p: $event } : null)" @press="course.onPress({ p: $event })"
@@ -255,27 +179,30 @@
           </template>
         </div>
 
-        <div class="absolute top-2 left-2 right-2 flex items-start justify-between gap-2 pointer-events-none">
-          <div class="flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-sm pointer-events-auto">
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-home-4-line" :title="fr ? 'Vue de départ' : 'Home view'" data-testid="design-view-home" @click="viewport?.lookFrom('home')" />
-            <DsButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vue de dessus' : 'Top view'" @click="viewport?.lookFrom('top')">{{ fr ? 'Dessus' : 'Top' }}</DsButton>
-            <DsButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vue de face' : 'Front view'" @click="viewport?.lookFrom('front')">{{ fr ? 'Face' : 'Front' }}</DsButton>
-            <DsButton size="xs" variant="ghost" color="neutral" :title="fr ? 'Vue de côté' : 'Side view'" @click="viewport?.lookFrom('right')">{{ fr ? 'Côté' : 'Side' }}</DsButton>
-            <span class="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-0.5" />
-            <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-arrows-pointing-out" :title="fr ? 'Tout voir, ou la sélection (F)' : 'See everything, or the selection (F)'" data-testid="design-fit" @click="viewport?.fit(editor.selection)">
-              {{ fr ? 'Ajuster' : 'Fit' }}
-            </DsButton>
+        <!-- The view: from where, and how close -->
+        <div v-if="!watching && !smallScreen" class="absolute bottom-4 z-10 flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px` }">
+          <div :class="WORKSHOP_TOOLS">
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-home-4-line" :title="fr ? 'Vue de départ' : 'Home view'" data-testid="design-view-home" @click="viewport?.lookFrom('home')" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-top-2-line" :title="fr ? 'Vue de dessus' : 'Top view'" @click="viewport?.lookFrom('top')" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-bottom-2-line" :title="fr ? 'Vue de face' : 'Front view'" @click="viewport?.lookFrom('front')" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-layout-right-2-line" :title="fr ? 'Vue de côté' : 'Side view'" @click="viewport?.lookFrom('right')" />
+            <span class="w-px h-5 shrink-0 bg-elevated mx-0.5" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-arrows-pointing-out" :title="fr ? 'Tout voir, ou la sélection (F)' : 'See everything, or the selection (F)'" data-testid="design-fit" @click="viewport?.fit(editor.selection)" />
+            <DsSelect v-model="snapChoice" :items="SNAPS" size="sm" class="w-24 shrink-0 ml-1" :title="fr ? 'Pas des déplacements et des tailles' : 'Step of the moves and sizes'" data-testid="design-snap" />
           </div>
+        </div>
 
-          <div v-if="editor.selection.length > 0 && !watching" class="flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-sm pointer-events-auto" data-testid="design-actions">
-            <DsButton v-if="canGroup" size="xs" variant="soft" icon="i-ri-stack-line" :title="fr ? 'Grouper : les trous creusent les solides (Ctrl/Cmd+G)' : 'Group: holes dig into solids (Ctrl/Cmd+G)'" data-testid="design-group" @click="did('group', editor.group)">
+        <!-- What can be done to the selection, above the tools of the view -->
+        <div class="absolute z-10 flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px`, bottom: `${layout.inset.bottom}px` }">
+          <div v-if="editor.selection.length > 0 && !watching" class="flex items-center gap-0.5 p-1 rounded-pill border border-default bg-default shadow-pop pointer-events-auto" data-testid="design-actions">
+            <DsButton v-if="canGroup" size="sm" variant="soft" icon="i-ri-stack-line" :title="fr ? 'Grouper : les trous creusent les solides (Ctrl/Cmd+G)' : 'Group: holes dig into solids (Ctrl/Cmd+G)'" data-testid="design-group" @click="did('group', editor.group)">
               {{ fr ? 'Grouper' : 'Group' }}
             </DsButton>
-            <DsButton v-if="canUngroup" size="xs" variant="soft" color="neutral" icon="i-ri-stack-fill" :title="fr ? 'Dégrouper (Ctrl/Cmd+Maj+G)' : 'Ungroup (Ctrl/Cmd+Shift+G)'" data-testid="design-ungroup" @click="did('ungroup', editor.ungroup)">
+            <DsButton v-if="canUngroup" size="sm" variant="soft" color="neutral" icon="i-ri-stack-fill" :title="fr ? 'Dégrouper (Ctrl/Cmd+Maj+G)' : 'Ungroup (Ctrl/Cmd+Shift+G)'" data-testid="design-ungroup" @click="did('ungroup', editor.ungroup)">
               {{ fr ? 'Dégrouper' : 'Ungroup' }}
             </DsButton>
             <DsPopover v-if="editor.selection.length > 1">
-              <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-align-left" data-testid="design-align">{{ fr ? 'Aligner' : 'Align' }}</DsButton>
+              <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-align-left" data-testid="design-align">{{ fr ? 'Aligner' : 'Align' }}</DsButton>
               <template #content>
                 <div class="p-2 space-y-1.5 text-xs">
                   <div v-for="(row, axis) in ALIGN" :key="axis" class="flex items-center gap-1">
@@ -290,80 +217,178 @@
                 </div>
               </template>
             </DsPopover>
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-download-line" :title="fr ? 'Poser sur le plan (D)' : 'Drop on the plane (D)'" data-testid="design-drop" @click="did('drop', editor.drop)" />
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="fr ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" data-testid="design-duplicate" @click="did('duplicate', editor.duplicate)" />
-            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="did('delete', editor.remove)" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-download-line" :title="fr ? 'Poser sur le plan (D)' : 'Drop on the plane (D)'" data-testid="design-drop" @click="did('drop', editor.drop)" />
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="fr ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" data-testid="design-duplicate" @click="did('duplicate', editor.duplicate)" />
+            <DsButton size="sm" variant="ghost" color="error" icon="i-heroicons-trash" :title="fr ? 'Supprimer (Suppr)' : 'Delete (Del)'" data-testid="design-delete" @click="did('delete', editor.remove)" />
           </div>
         </div>
 
         <DesignSketchPanel
           v-if="editor.single?.kind === 'sketch' && !watching && !course.frozen()" :key="editor.single.id"
-          :item="editor.single" :snap="snap" :locale="uiLocale" class="absolute bottom-2 left-2 z-20 max-lg:hidden"
+          :item="editor.single" :snap="snap" :locale="uiLocale" class="absolute z-20 max-lg:hidden"
+          :style="{ left: `${layout.inset.left}px`, bottom: `${layout.inset.bottom}px` }"
           :apply="points => editor.sketch(editor.single!.id, points)"
         />
 
         <!-- What the instructor just did, when the change alone does not tell. -->
         <div
-          v-if="watching && course.ghostIntent" class="absolute top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-none rounded-lg bg-inverted text-inverted px-3 py-2 text-sm font-semibold shadow-pop whitespace-nowrap"
+          v-if="watching && course.ghostIntent" class="absolute top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none rounded-pill bg-inverted text-inverted px-3 py-2 text-sm font-semibold shadow-pop whitespace-nowrap"
           data-testid="design-intent"
         >
           {{ intentLabel(course.ghostIntent) }}
         </div>
 
-        <!-- The recording is paused: the workshop waits. -->
-        <div v-if="course.mode === 'recording' && course.recPaused" class="absolute inset-0 z-30 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div class="rounded-xl bg-white dark:bg-gray-900 shadow-xl px-5 py-4 text-center text-sm space-y-2 max-w-sm">
-            <p class="font-semibold">
-              {{ course.retakeReady
-                ? (fr ? `Prêt à refaire « ${course.retake?.title} »` : `Ready to redo “${course.retake?.title}”`)
-                : (fr ? 'Enregistrement en pause' : 'Recording paused') }}
-            </p>
-            <p class="text-xs text-gray-500">
-              {{ course.retakeReady
-                ? (fr ? 'L’atelier est dans l’état du début du chapitre. La voix et les gestes démarrent ensemble.' : 'The workshop is as the chapter starts. The voice and the gestures start together.')
-                : (fr ? 'Rien n’est capté, ni la voix ni les gestes.' : 'Nothing is captured, neither the voice nor the gestures.') }}
-            </p>
-            <DsButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">{{ course.retakeReady ? (fr ? 'Démarrer la prise' : 'Start the take') : (fr ? 'Reprendre' : 'Resume') }}</DsButton>
-          </div>
-        </div>
-
-        <arduino-checkpoint-panel
-          v-if="course.activeCheckpoint && inCourse"
-          :checkpoint="course.activeCheckpoint"
-          :state="activeCheckpointState"
-          :result="course.checkpointResult"
-          :planned="plannedChecks"
-          :verifying="course.verifying"
-          :hints-shown="course.hintsShown"
-          :trying="course.mode === 'try'"
-          :can-take-control="course.canTakeControl"
-          :watch-only="smallScreen"
-          :locale="uiLocale"
-          @verify="course.verifyActiveCheckpoint"
-          @hint="course.showNextHint()"
-          @skip="course.skipActiveCheckpoint()"
-          @continue="course.continueAfterCheckpoint()"
-          @take-control="course.takeControl()"
-        />
-
-        <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none" data-testid="course-preview-end">
-          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-primary/50 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
-            <p class="font-semibold text-sm">{{ fr ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
-            <p class="text-gray-500">
-              {{ fr ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.' : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
-            </p>
-          </div>
-        </div>
-
-        <div v-if="tool === 'measure'" class="absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs shadow">
-          {{ fr ? 'Règle : cliquez deux points pour mesurer leur distance.' : 'Ruler: click two points to measure their distance.' }}
+        <div v-if="tool === 'measure' && !smallScreen" class="absolute flex justify-center pointer-events-none" :style="{ left: `${layout.inset.left}px`, right: `${layout.inset.right}px`, top: `${layout.inset.top}px` }">
+          <p class="px-4 py-2 rounded-pill bg-amber-500 text-white text-xs font-semibold shadow-card">
+            <span v-if="ruler?.b" data-testid="design-distance">{{ fr ? 'Distance' : 'Distance' }} : {{ distance }} mm</span>
+            <template v-else>{{ fr ? 'Règle : cliquez deux points pour mesurer leur distance.' : 'Ruler: click two points to measure their distance.' }}</template>
+          </p>
         </div>
       </main>
 
-      <!-- Dimensions and objects -->
+      <!-- The recording is paused: the workshop waits. -->
+      <div v-if="course.mode === 'recording' && course.recPaused" class="absolute inset-0 z-30 flex items-center justify-center bg-black/35">
+        <div class="rounded-card border border-default bg-default shadow-pop px-5 py-4 text-center text-sm space-y-2 max-w-sm">
+          <p class="font-semibold">
+            {{ course.retakeReady
+              ? (fr ? `Prêt à refaire « ${course.retake?.title} »` : `Ready to redo “${course.retake?.title}”`)
+              : (fr ? 'Enregistrement en pause' : 'Recording paused') }}
+          </p>
+          <p class="text-xs text-muted">
+            {{ course.retakeReady
+              ? (fr ? 'L’atelier est dans l’état du début du chapitre. La voix et les gestes démarrent ensemble.' : 'The workshop is as the chapter starts. The voice and the gestures start together.')
+              : (fr ? 'Rien n’est capté, ni la voix ni les gestes.' : 'Nothing is captured, neither the voice nor the gestures.') }}
+          </p>
+          <DsButton size="sm" icon="i-heroicons-play" @click="course.resumeRecording()">{{ course.retakeReady ? (fr ? 'Démarrer la prise' : 'Start the take') : (fr ? 'Reprendre' : 'Resume') }}</DsButton>
+        </div>
+      </div>
+
+      <arduino-checkpoint-panel
+        v-if="course.activeCheckpoint && inCourse"
+        :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
+        :checkpoint="course.activeCheckpoint"
+        :state="activeCheckpointState"
+        :result="course.checkpointResult"
+        :planned="plannedChecks"
+        :verifying="course.verifying"
+        :hints-shown="course.hintsShown"
+        :trying="course.mode === 'try'"
+        :can-take-control="course.canTakeControl"
+        :watch-only="smallScreen"
+        :locale="uiLocale"
+        @verify="course.verifyActiveCheckpoint"
+        @hint="course.showNextHint()"
+        @skip="course.skipActiveCheckpoint()"
+        @continue="course.continueAfterCheckpoint()"
+        @take-control="course.takeControl()"
+      />
+
+      <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none" :style="{ paddingRight: `${layout.inset.right}px` }" data-testid="course-preview-end">
+        <div class="pointer-events-auto bg-default border border-primary/50 rounded-card shadow-pop px-5 py-3 text-xs text-center space-y-1 max-w-md">
+          <p class="font-semibold text-sm">{{ fr ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
+          <p class="text-muted">
+            {{ fr ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.' : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- A course being watched: its chapters, beside the view -->
+      <workshop-chapters
+        v-if="chaptersShown" v-model:folded="layout.folded.chapters" class="absolute left-[98px] top-19 z-35 max-h-[calc(100%-92px)]" :class="{ 'w-56': !layout.folded.chapters }"
+        :chapters="course.chapters" :time="course.time" :locale="uiLocale" @seek="course.seek"
+      />
+
+      <!-- The shapes at hand and the tools; every shape and template is in the tray beside it -->
+      <workshop-dock
+        v-model:open="trayOpen" data-pointer="dock"
+        :tray="layout.tray" :right="layout.inset.right" :locked="watching" :pointed="trayPointed" :carrying="carrying"
+        :more-label="fr ? 'Toutes les formes et les gabarits' : 'All the shapes and templates'" :close-label="fr ? 'Fermer les formes' : 'Close the shapes'"
+      >
+        <!-- What the next shape does: add matter, or dig. -->
+        <div class="w-[52px] shrink-0 flex flex-col p-0.5 rounded-2xl bg-elevated text-[11px] font-semibold" role="group" :aria-label="fr ? 'La prochaine forme' : 'The next shape'">
+          <button
+            v-for="choice in [false, true]" :key="String(choice)" type="button" :aria-pressed="asHole === choice" :data-testid="choice ? 'design-add-hole' : 'design-add-solid'"
+            class="h-6 rounded-[14px] cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-primary/35" :class="asHole === choice ? 'bg-inverted text-inverted' : 'text-muted hover:text-default'"
+            @click="asHole = choice"
+          >
+            {{ choice ? (fr ? 'Trou' : 'Hole') : (fr ? 'Solide' : 'Solid') }}
+          </button>
+        </div>
+        <workshop-dock-piece
+          v-for="shape in dockShapes" :key="shape.kind" class="touch-none border-2" :class="asHole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"
+          :title="fr ? shape.nameFr : shape.nameEn" :data-pointer="`shape-${shape.kind}`" @pointerdown="startPlacing($event, shape.kind)"
+        >
+          <Icon :name="shape.icon" class="size-6" />
+        </workshop-dock-piece>
+        <template #end>
+          <div class="flex flex-col items-center gap-1" data-pointer="tools">
+            <DsButton
+              v-for="entry in TOOLS" :key="entry.tool" class="size-10" :icon="entry.icon"
+              :variant="tool === entry.tool ? 'solid' : 'ghost'" :color="tool === entry.tool ? 'primary' : 'neutral'"
+              :title="`${fr ? entry.fr : entry.en} (${entry.key})`" :aria-label="fr ? entry.fr : entry.en" :aria-pressed="tool === entry.tool" :data-testid="`design-tool-${entry.tool}`"
+              @click="setTool(entry.tool)"
+            />
+          </div>
+        </template>
+        <template #tray>
+          <div data-pointer="shapes" class="min-h-0 flex flex-col">
+            <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
+              <div class="flex items-center justify-between pl-2">
+                <h2 class="font-bold text-sm">{{ fr ? 'Formes' : 'Shapes' }}</h2>
+                <DsButton
+                  size="sm" variant="soft" color="neutral" icon="i-heroicons-arrow-up-tray" :loading="bringing" data-pointer="bring-stl" data-testid="design-import-stl"
+                  :title="fr ? 'Un fichier STL, en millimètres' : 'An STL file, in millimetres'" @click="stlInput?.click()"
+                >
+                  {{ fr ? 'Importer un STL' : 'Import an STL' }}
+                </DsButton>
+              </div>
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-1">
+                <button
+                  v-for="shape in SHAPES" :key="shape.kind" type="button"
+                  class="flex items-center gap-2 p-1.5 rounded-2xl text-left text-xs font-semibold touch-none cursor-grab hover:bg-elevated outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35"
+                  :data-testid="`design-shape-${shape.kind}`" :data-pointer="`shape-${shape.kind}`" @pointerdown="startPlacing($event, shape.kind)"
+                >
+                  <span class="size-10 shrink-0 grid place-items-center rounded-[14px] border-2" :class="asHole ? 'border-dashed border-field text-muted' : 'border-transparent bg-primary/12 text-primary-ink'"><Icon :name="shape.icon" class="size-5" /></span>
+                  <span class="min-w-0">{{ fr ? shape.nameFr : shape.nameEn }}</span>
+                </button>
+              </div>
+              <h2 class="pl-2 pt-1 font-bold text-sm" :title="fr ? 'Des pièces électroniques à leur vraie taille, pour concevoir autour. Elles ne sont pas imprimées.' : 'Electronic parts at their real size, to design around. They are not printed.'">
+                {{ fr ? 'Gabarits' : 'Templates' }}
+              </h2>
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-1">
+                <button
+                  v-for="template in TEMPLATES" :key="template.ref" type="button"
+                  class="flex items-center gap-2.5 p-1.5 rounded-2xl text-left text-xs touch-none cursor-grab hover:bg-elevated outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35"
+                  :data-testid="`design-template-${template.ref}`" :data-pointer="`template-${template.ref}`" @pointerdown="startPlacing($event, 'template', template.ref)"
+                >
+                  <span class="size-10 shrink-0 grid place-items-center rounded-[14px] bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"><Icon name="i-ri-cpu-line" class="size-5" /></span>
+                  <span class="min-w-0">
+                    <span class="block truncate font-semibold">{{ fr ? template.nameFr : template.nameEn }}</span>
+                    <span class="block text-[11px] tabular-nums text-muted">{{ template.size.map(short).join(' × ') }} mm</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div data-pointer="shapes-help" class="shrink-0 px-5 py-2.5 border-t border-default text-[11px] leading-relaxed text-muted">
+              <p>
+                {{ fr ? 'Glissez une forme sur le plan, ou cliquez-la.' : 'Drag a shape onto the plane, or click it.' }}
+                <b>{{ fr ? 'Clic gauche' : 'Left button' }}</b> : {{ fr ? 'tourner la vue' : 'turn the view' }} ·
+                <b>{{ fr ? 'Clic droit' : 'Right button' }}</b> : {{ fr ? 'glisser la vue' : 'slide the view' }} ·
+                <b>{{ fr ? 'Molette' : 'Wheel' }}</b> : zoom
+              </p>
+              <p>
+                <b>D</b> : {{ fr ? 'poser' : 'drop' }} · <b>←↑↓→</b> : {{ fr ? 'pousser' : 'nudge' }} ·
+                {{ fr ? 'Unité : mm · Plateau' : 'Unit: mm · Plate' }} 220 × 220 mm
+              </p>
+            </div>
+          </div>
+        </template>
+      </workshop-dock>
+      <input ref="stlInput" type="file" accept=".stl,model/stl" class="hidden" @change="onStlChosen">
+
       <aside
         v-if="showComments && course.publishedId"
-        class="absolute inset-y-0 right-0 z-50 w-full sm:w-[460px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
+        class="absolute inset-y-0 lg:inset-y-4 right-0 lg:right-4 z-50 w-full sm:w-[460px] overflow-y-auto max-lg:border-l lg:border lg:rounded-card border-default bg-default p-5 shadow-pop"
       >
         <DsButton
           class="absolute top-4 right-4 size-9" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid"
@@ -372,14 +397,16 @@
         <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
       </aside>
 
-      <!-- A live: the questions and who is there -->
+      <!-- The panels on the right: those of a live, then the objects and their dimensions -->
+      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex gap-3 pointer-events-none">
       <arduino-live-panel
         v-if="course.live.role && showLivePanel" thing="model"
-        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 border-l border-gray-200 dark:border-gray-800"
+        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 lg:rounded-card lg:border lg:shadow-card border-default overflow-hidden pointer-events-auto"
         :messages="course.live.messages"
         :room="course.live.room"
         :is-host="course.live.role === 'host'"
         :signed-in="course.live.me !== null"
+        :waiting="course.live.waiting"
         :locale="uiLocale"
         @close="showLivePanel = false"
         @say="course.live.say"
@@ -390,33 +417,39 @@
         @expel="course.live.expel"
       />
 
-      <aside data-pointer="panel" :inert="watching" class="w-64 shrink-0 max-lg:hidden flex flex-col border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="did('opening', () => editor.addOpenings(uiLocale, $event))" />
-        <p class="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          {{ fr ? 'Objets' : 'Objects' }} <span class="opacity-60">({{ objects.length }})</span>
-        </p>
-        <div class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5" data-testid="design-objects">
-          <button
-            v-for="object in objects" :key="object.id" type="button"
-            class="w-full flex items-center gap-1.5 px-2 py-1 rounded text-xs text-left"
-            :class="editor.selection.includes(object.id) ? 'bg-primary/10 text-primary' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
-            :data-testid="`design-object-${object.id}`"
-            @click="pickFromList($event, object.id)"
-          >
-            <span class="size-3 shrink-0 rounded-sm border border-gray-300 dark:border-gray-600" :style="{ background: object.hole ? 'transparent' : object.color }" :class="{ 'border-dashed': object.hole }" />
-            <span class="flex-1 truncate">{{ object.label }}</span>
-            <Icon v-if="object.locked" name="i-ri-lock-line" class="size-3 opacity-60" />
-            <span class="font-mono text-[10px] opacity-60">{{ object.size }}</span>
-          </button>
-          <p v-if="objects.length === 0" class="px-2 py-4 text-center text-xs text-gray-400">
-            {{ fr ? 'Le plan est vide : ajoutez une forme.' : 'The plane is empty: add a shape.' }}
-          </p>
-        </div>
+      <aside data-pointer="panel" class="max-lg:hidden w-[264px] shrink-0 flex flex-col gap-3 min-h-0">
+        <workshop-island
+          v-model:folded="layout.folded.first" class="pointer-events-auto max-h-[40%] shrink-0" :title="fr ? 'Objets' : 'Objects'" :count="objects.length"
+        >
+          <div class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5" :inert="watching" data-testid="design-objects">
+            <button
+              v-for="object in objects" :key="object.id" type="button"
+              class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs text-left"
+              :class="editor.selection.includes(object.id) ? 'bg-primary/12 text-primary-ink' : 'hover:bg-elevated'"
+              :data-testid="`design-object-${object.id}`"
+              @click="pickFromList($event, object.id)"
+            >
+              <span class="size-3 shrink-0 rounded-sm border border-gray-300 dark:border-gray-600" :style="{ background: object.hole ? 'transparent' : object.color }" :class="{ 'border-dashed': object.hole }" />
+              <span class="flex-1 truncate">{{ object.label }}</span>
+              <Icon v-if="object.locked" name="i-ri-lock-line" class="size-3 opacity-60" />
+              <span class="font-mono text-[10px] opacity-60">{{ object.size }}</span>
+            </button>
+            <p v-if="objects.length === 0" class="px-2 py-4 text-center text-xs text-gray-400">
+              {{ fr ? 'Le plan est vide : ajoutez une forme.' : 'The plane is empty: add a shape.' }}
+            </p>
+          </div>
+        </workshop-island>
+        <workshop-island v-model:folded="layout.folded.second" class="pointer-events-auto" :title="fr ? 'Propriétés' : 'Properties'">
+          <div class="overflow-y-auto" :inert="watching">
+            <DesignInspector :item="editor.single" :count="editor.selection.length" :locale="uiLocale" @edit="editor.edit" @opening="did('opening', () => editor.addOpenings(uiLocale, $event))" />
+          </div>
+        </workshop-island>
       </aside>
+      </div>
     </div>
 
     <arduino-live-bar
-      v-if="course.live.role === 'guest'" thing="model"
+      v-if="course.live.role === 'guest'" class="lg:z-40" thing="model"
       :title="course.live.title"
       :author="course.live.author?.username ?? ''"
       :stance="course.live.stance"
@@ -434,7 +467,7 @@
       @sound="course.live.unblockSound()"
       @try="course.live.tryAlone"
       @back="course.live.backToLive()"
-      @keep="keepAttempt(null)"
+      @keep="keepLiveCopy()"
       @stop-sharing="course.live.stopSharing()"
       @hand="course.live.raiseHand"
       @panel="showLivePanel = !showLivePanel"
@@ -488,15 +521,6 @@
       @close="closeCourse"
     />
 
-    <footer v-else class="h-6 shrink-0 flex items-center gap-4 px-3 text-[11px] text-gray-500 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-      <span>{{ fr ? 'Unité : mm' : 'Unit: mm' }}</span>
-      <span>{{ fr ? 'Plateau' : 'Plate' }} 220 × 220 mm</span>
-      <span v-if="ruler?.b" data-testid="design-distance">{{ fr ? 'Distance' : 'Distance' }} : {{ distance }} mm</span>
-      <span class="ml-auto">
-        <b>M</b> {{ fr ? 'déplacer' : 'move' }} · <b>R</b> {{ fr ? 'tourner' : 'turn' }} · <b>S</b> {{ fr ? 'taille' : 'size' }} · <b>L</b> {{ fr ? 'règle' : 'ruler' }} · <b>D</b> {{ fr ? 'poser' : 'drop' }} · <b>←↑↓→</b> {{ fr ? 'pousser' : 'nudge' }}
-      </span>
-    </footer>
-
     <DsModal v-model:open="showSave" :title="fr ? 'Enregistrer dans Mes montages' : 'Save to My montages'">
       <template #body>
         <form class="flex items-center gap-2" @submit.prevent="confirmSave">
@@ -508,6 +532,10 @@
     <CatalogReportModal v-if="course.live.liveId" v-model:open="reportingLive" target-type="live" :target-id="course.live.liveId" />
 
     <!-- The instructor asks to show this learner's model -->
+    <!-- What a learner made during a live that is over, or that they left -->
+    <workshop-live-copy-modal
+      thing="model" :title="course.live.kept.left?.title ?? null" :locale="uiLocale" @save="saveLeftCopy" @drop="course.live.kept.forget(course.live.kept.left?.liveId ?? '')" @later="course.live.kept.left = null"
+    />
     <DsModal :open="askedToShare" :dismissible="false" :title="fr ? 'Partager votre modèle ?' : 'Share your model?'">
       <template #body>
         <div class="space-y-4 text-sm">
@@ -684,6 +712,27 @@ const course = useDesignCourse({
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
 /** The workshop shows the course: nothing is the viewer's to change. */
 const watching = computed(() => course.mode === 'watch');
+
+// Where the floating panels are.
+const chaptersShown = computed(() => watching.value && !smallScreen.value && !course.live.role && course.chapters.length > 1);
+const layout = reactive(useWorkshopLayout({
+  small: () => smallScreen.value,
+  chapters: () => chaptersShown.value,
+  tools: () => !watching.value,
+  aside: () => !!course.live.role && showLivePanel.value,
+}));
+/** The shapes of the dock: as many as there is room for. */
+const dockShapes = computed(() => SHAPES.slice(0, layout.piecesFor(330)));
+const trayOpen = ref(false);
+/** A shape is on its way to the view: the tray leaves it the room. */
+const carrying = ref(false);
+/** A course is watched: what the instructor points at is shown, even if it is put away here. */
+const pointedAt = computed(() => (watching.value && course.ghostPointer && 'on' in course.ghostPointer ? course.ghostPointer.on ?? '' : ''));
+const trayPointed = computed(() => /^(shapes|template-|bring-stl)/.test(pointedAt.value)
+  || (pointedAt.value.startsWith('shape-') && !dockShapes.value.some(shape => `shape-${shape.kind}` === pointedAt.value)));
+watch(pointedAt, (on) => {
+  if (on === 'panel') layout.folded.first = layout.folded.second = false;
+});
 const showCourses = ref(false);
 const courseFileInput = ref<HTMLInputElement | null>(null);
 const showComments = ref(false);
@@ -729,6 +778,7 @@ async function openLive(id: string) {
     canEndLive.value = live.canEnd;
     course.live.join(id);
   } catch {
+    course.live.kept.offer();
     toast.add({
       title: fr.value ? 'Ce live est terminé' : 'This live is over',
       description: fr.value ? 'S’il est publié, sa rediffusion est dans le catalogue.' : 'If it is published, its replay is in the catalog.',
@@ -740,6 +790,16 @@ async function openLive(id: string) {
 function leaveLive() {
   course.live.leave();
   if (smallScreen.value) void navigateTo(localePath('/catalog'));
+}
+
+/** Copies the work of a learner to My montages, during the live. */
+async function keepLiveCopy() {
+  if (await keepAttempt(null)) course.live.copySaved();
+}
+
+async function saveLeftCopy() {
+  const { left } = course.live.kept;
+  if (left && await keepInMontages(left.work, `${fr.value ? 'Essai' : 'Attempt'} · ${left.title}`)) course.live.kept.forget(left.liveId);
 }
 
 async function endLive() {
@@ -862,14 +922,20 @@ async function publish(id: string) {
 }
 
 /** Copies an attempt (or the model in hand) into My montages, where it lives on without the course. */
-async function keepAttempt(id: string | null) {
+async function keepAttempt(id: string | null): Promise<boolean> {
   const attempt = id ? course.attempts.find(one => one.id === id) : null;
   const data = attempt?.model ?? model.value;
-  const name = `${fr.value ? 'Essai' : 'Attempt'} · ${course.live.title || course.courseTitle || (fr.value ? 'cours' : 'course')} · ${clock(attempt?.t ?? course.tryAt)}`.slice(0, 60);
+  const name = `${fr.value ? 'Essai' : 'Attempt'} · ${course.live.title || course.courseTitle || (fr.value ? 'cours' : 'course')} · ${clock(attempt?.t ?? course.tryAt)}`;
+  return await keepInMontages(data, name);
+}
+
+async function keepInMontages(data: DesignModel, title: string): Promise<boolean> {
+  const name = title.slice(0, 60);
   const ok = account.signedIn && await account.keepCopy(name, JSON.parse(JSON.stringify(data)) as DesignModel);
   toast.add(ok
     ? { title: fr.value ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
     : { title: fr.value ? 'Copie impossible' : 'Could not copy', description: account.signedIn ? undefined : (fr.value ? 'Connectez-vous pour garder une copie.' : 'Sign in to keep a copy.'), color: 'error' });
+  return ok;
 }
 
 const activeCheckpointState = computed(() => course.checkpointMarkers.find(cp => cp.id === course.activeCheckpoint?.id)?.state ?? 'open');
@@ -1001,6 +1067,7 @@ function onPlacingMove(event: PointerEvent) {
   if (!placing) return;
   if (!placing.moved && Math.hypot(event.clientX - placing.x, event.clientY - placing.y) < 5) return;
   placing.moved = true;
+  carrying.value = true;
   const at = viewport.value?.planePoint(event.clientX, event.clientY) ?? null;
   draft.value = at ? { kind: placing.kind, ref: placing.ref, at, hole: asHole.value } : null;
 }
@@ -1010,6 +1077,7 @@ function onPlacingEnd(event: PointerEvent) {
   const was = placing;
   placing = null;
   draft.value = null;
+  carrying.value = false;
   if (!was) return;
   // A click: the shape arrives in the middle of the view.
   const at = was.moved ? viewport.value?.planePoint(event.clientX, event.clientY) : viewport.value?.centre() ?? [0, 0];
@@ -1313,8 +1381,11 @@ onMounted(async () => {
   restore();
   // A course of the school to play, at an instant when the link gives one.
   const linked = typeof route.query.course === 'string' ? route.query.course : '';
+  const wanted = typeof route.query.model === 'string' ? route.query.model : '';
+  await nextTick();
+  // The language just changed: back to the course that was open, where it was.
+  if (!wanted && await course.reopenCourse()) return;
   if (linked) {
-    await nextTick();
     const startAt = Number(route.query.t);
     await course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined);
     return;
@@ -1323,9 +1394,12 @@ onMounted(async () => {
     await openLive(route.query.live);
     return;
   }
+  course.live.kept.offer();
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
-  const wanted = typeof route.query.model === 'string' ? route.query.model : '';
-  if (wanted && await openFromAccount(wanted)) return;
+  if (wanted && await openFromAccount(wanted)) {
+    await course.reopenCourse();
+    return;
+  }
   await startFromCircuit();
   nextTick(() => viewport.value?.fit());
 });

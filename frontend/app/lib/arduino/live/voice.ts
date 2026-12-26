@@ -140,7 +140,7 @@ export async function sendVoice(stream: MediaStream, open: () => boolean, send: 
   };
   // Connected to the output so that the browser runs it; it plays nothing.
   source.connect(tap).connect(context.destination);
-  void context.resume();
+  context.resume().catch(() => { /* closed before it started */ });
   return () => {
     tap.port.onmessage = null;
     source.disconnect();
@@ -163,7 +163,7 @@ export class VoiceListener {
       this.context = new AudioContext();
       this.context.onstatechange = () => this.onBlocked(this.context?.state === 'suspended');
       this.onBlocked(this.context.state === 'suspended');
-      void this.context.resume();
+      this.context.resume().catch(() => { /* closed while it waited for a click */ });
     }
     const { context } = this;
     // The browser waits for a click before it plays anything: what is said meanwhile is lost, not piled up.
@@ -182,7 +182,7 @@ export class VoiceListener {
 
   /** To call from a click. */
   unblock(): void {
-    void this.context?.resume();
+    this.context?.resume().catch(() => { /* closed meanwhile */ });
   }
 
   dispose(): void {

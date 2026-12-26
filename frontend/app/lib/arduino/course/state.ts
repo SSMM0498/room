@@ -301,6 +301,9 @@ export function applyEvent(state: CourseState, event: CourseEvent): void {
     case 'ui:pointer':
       state.ui.pointer = event.p ? { ...event.p } : null;
       break;
+    case 'ui:desk':
+      state.ui.desk = { ...state.ui.desk, ...clone(event.p) };
+      break;
     case 'ui:draft':
       if (event.p) state.ui.draft = clone(event.p);
       else delete state.ui.draft;

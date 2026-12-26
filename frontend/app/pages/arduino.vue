@@ -1,5 +1,5 @@
 <template>
-  <div class="h-dvh w-screen flex flex-col overflow-hidden bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+  <div class="relative h-dvh w-screen flex flex-col overflow-hidden bg-page text-default">
     <!-- Under 1024 px a course can be watched, but the workshop needs a computer. -->
     <div v-if="!inCourse" class="lg:hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-gray-950">
       <template v-if="openingCourse">
@@ -22,18 +22,18 @@
       </template>
     </div>
 
-    <!-- Top Toolbar (reusing rOOm IDE header conventions) -->
-    <header class="h-11 shrink-0 flex items-center justify-between gap-2 px-3 whitespace-nowrap border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-      <div class="flex items-center gap-3">
+    <!-- Two bars floating over the workbench: the montage on the left, what is done with it on the right -->
+    <header class="max-lg:h-11 shrink-0 flex items-center justify-between gap-2 max-lg:px-3 whitespace-nowrap max-lg:border-b border-default max-lg:bg-default lg:absolute lg:inset-x-4 lg:top-4 lg:z-40 lg:pointer-events-none">
+      <div :class="WORKSHOP_BAR">
         <!-- No way out during a recording: it would be lost. -->
-        <div class="font-bold text-lg tracking-tight">
+        <div class="font-bold text-lg tracking-tight lg:pl-3 lg:pr-1.5">
           <LayoutLogo :to="course.mode === 'recording' ? undefined : localePath('/')" :trail="trail" />
         </div>
 
         <!-- Recording in progress: the clock, pause, chapters, end -->
         <div
           v-if="course.mode === 'recording'"
-          class="flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-full border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40"
+          class="flex items-center gap-1 pl-3 pr-0.5 h-8 rounded-pill bg-red-50 dark:bg-red-950/40"
           data-testid="course-recording"
         >
           <span class="size-2.5 rounded-full bg-red-600" :class="{ 'animate-pulse': !course.recPaused }" />
@@ -72,7 +72,7 @@
             <span v-if="course.recChapters.length > 0" class="opacity-60">({{ course.recChapters.length }})</span>
           </DsButton>
           <template v-if="course.live.role === 'host'">
-            <span class="px-1.5 rounded bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ uiLocale === 'fr' ? 'EN DIRECT' : 'LIVE' }}</span>
+            <span class="px-2 rounded-pill bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ uiLocale === 'fr' ? 'EN DIRECT' : 'LIVE' }}</span>
             <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-users" data-testid="live-panel-toggle" @click="showLivePanel = !showLivePanel">
               {{ course.live.connected ? (course.live.room?.viewers ?? 0) : '…' }}
               <span v-if="raisedHands > 0" class="px-1 rounded-full bg-amber-500 text-white">{{ raisedHands }}</span>
@@ -97,8 +97,8 @@
         <!-- Courses: record, replay -->
         <DsButton
           v-if="course.mode === 'edit'"
-          size="xs"
-          variant="soft"
+          size="sm"
+          variant="ghost"
           color="neutral"
           icon="i-heroicons-academic-cap"
           data-testid="course-open-library"
@@ -110,7 +110,7 @@
 
         <!-- Examples Picker -->
         <DsMenu v-if="!inCourse" :items="exampleMenuItems">
-          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
+          <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
               {{ uiLocale === 'fr' ? 'Exemples (12)' : 'Examples (12)' }}
             </span>
@@ -119,7 +119,7 @@
 
         <!-- Saved Montages -->
         <DsMenu v-if="!inCourse" :items="savesMenuItems">
-          <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
+          <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
               Montages
               <span v-if="savedMontages.length > 0" class="opacity-60">({{ savedMontages.length }})</span>
@@ -128,9 +128,9 @@
         </DsMenu>
 
         <!-- Undo / Redo (circuit history separate from code editor) -->
-        <div v-if="course.mode !== 'watch'" class="flex items-center gap-0.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+        <div v-if="course.mode !== 'watch'" class="flex items-center gap-0.5 lg:border-l border-default lg:pl-1">
           <DsButton
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             icon="i-heroicons-arrow-uturn-left"
@@ -139,7 +139,7 @@
             @click="undoCircuit"
           />
           <DsButton
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             icon="i-heroicons-arrow-uturn-right"
@@ -150,100 +150,61 @@
         </div>
       </div>
 
-      <!-- Center Simulation Controls (a replayed course runs the simulation by itself) -->
-      <div v-if="course.mode !== 'watch'" class="flex items-center gap-2">
-        <DsButton
-          size="xs"
-          color="primary"
-          variant="solid"
-          :loading="compiling"
-          :disabled="course.recPaused"
-          :icon="isRunning ? 'i-heroicons-arrow-path' : 'i-heroicons-play'"
-          @click="handleLaunchOrRestart"
-        >
-          {{ isRunning
-            ? (uiLocale === 'fr' ? 'Relancer' : 'Restart')
-            : (uiLocale === 'fr' ? 'Lancer' : 'Run') }}
-        </DsButton>
-
-        <DsButton
-          v-if="isRunning"
-          size="xs"
-          color="error"
-          variant="soft"
-          icon="i-heroicons-stop"
-          :disabled="course.recPaused"
-          @click="askStop"
-        >
-          {{ uiLocale === 'fr' ? 'Arrêter' : 'Stop' }}
-        </DsButton>
-
-        <DsButton
-          v-if="simSnap.paused && !course.recPaused"
-          size="xs"
-          color="warning"
-          variant="soft"
-          icon="i-heroicons-play"
-          @click="resumeSimulation"
-        >
-          {{ uiLocale === 'fr' ? 'Reprendre' : 'Resume' }}
-        </DsButton>
-      </div>
-      <div v-else class="max-lg:hidden text-xs text-gray-500 flex items-center gap-1.5">
+      <div v-if="course.mode === 'watch'" class="max-xl:hidden h-8 px-4 flex items-center gap-1.5 rounded-pill border border-default bg-default shadow-card text-xs text-muted">
         <Icon name="i-heroicons-eye" class="size-4" />
         {{ course.live.role
           ? (uiLocale === 'fr' ? 'Vous suivez l’instructeur en direct' : 'You are following the instructor live')
           : (uiLocale === 'fr' ? 'Lecture du cours : mettez en pause pour reprendre la main' : 'Watching the course: pause to take control') }}
       </div>
+      <!-- The buttons are out of reach while a course is watched: whether it runs is said in words. -->
+      <div
+        v-if="course.mode === 'watch' && !smallScreen" class="h-8 px-4 flex items-center gap-1.5 rounded-pill border border-default bg-default shadow-card text-xs whitespace-nowrap" data-testid="course-simulation" :data-running="isRunning"
+      >
+        <span class="size-2 rounded-full" :class="isRunning ? 'bg-success' : 'bg-accented'" />
+        {{ isRunning ? (uiLocale === 'fr' ? 'Simulation en marche' : 'Simulation running') : (uiLocale === 'fr' ? 'Simulation arrêtée' : 'Simulation stopped') }}
+      </div>
 
       <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
-      <div class="flex items-center gap-1.5">
+      <div :class="WORKSHOP_BAR">
         <!-- A recording does not capture these windows: they are put away while it runs. -->
         <template v-if="course.mode !== 'recording' && !smallScreen">
           <DsButton
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             icon="i-heroicons-clipboard-document-list"
             :title="uiLocale === 'fr' ? 'Nomenclature' : 'Bill of materials'"
             @click="showBom = true"
-          >
-            BOM
-          </DsButton>
+           />
           <DsButton
             v-if="course.mode === 'edit'"
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             icon="i-ri-box-3-line"
             :title="uiLocale === 'fr' ? 'Concevoir un boîtier en 3D autour des composants de ce montage' : 'Design a 3D enclosure around the parts of this circuit'"
             :to="localePath({ path: '/design', query: { parts: montage.parts.map(part => part.type).slice(0, 60).join(',') } })"
             data-testid="design-enclosure"
-          >
-            {{ uiLocale === 'fr' ? 'Boîtier 3D' : '3D enclosure' }}
-          </DsButton>
+           />
           <DsButton
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             icon="i-heroicons-queue-list"
+            :title="`${uiLocale === 'fr' ? 'Journal' : 'Log'} (${actionLog.length})`"
             @click="showActionLog = true"
-          >
-            {{ uiLocale === 'fr' ? 'Journal' : 'Log' }} ({{ actionLog.length }})
-          </DsButton>
+          />
           <DsMenu :items="exportMenuItems">
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" trailing-icon="i-heroicons-chevron-down-20-solid">
-              {{ uiLocale === 'fr' ? 'Exporter' : 'Export' }}
-            </DsButton>
+            <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" :title="uiLocale === 'fr' ? 'Exporter' : 'Export'" />
           </DsMenu>
           <DsButton
-            size="xs"
-            variant="soft"
-            color="neutral"
+            size="sm"
+            color="primary"
             icon="i-heroicons-share"
+            :title="uiLocale === 'fr' ? 'Partager, exporter ou importer en JSON' : 'Share, export or import as JSON'"
             @click="openShareModal"
           >
-            {{ uiLocale === 'fr' ? 'Partager / JSON' : 'Share / JSON' }}
+            {{ uiLocale === 'fr' ? 'Partager' : 'Share' }}
           </DsButton>
         </template>
         <layout-lang-switch />
@@ -251,7 +212,7 @@
       </div>
     </header>
 
-    <!-- Main 3-column Studio Workspace -->
+    <!-- The workbench, under the panels that float over it -->
     <div
       ref="workspaceRef"
       class="flex-1 flex max-lg:portrait:flex-col min-h-0 overflow-hidden relative"
@@ -282,7 +243,7 @@
         <!-- A chapter is about to be recorded again: the workshop is as the course has it there. -->
         <div
           v-if="course.retake && course.retakeReady"
-          class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm"
+          class="bg-default border border-default rounded-card p-5 shadow-pop text-center space-y-3 max-w-sm"
           data-testid="course-retake-ready"
         >
           <h3 class="font-semibold text-sm">
@@ -305,7 +266,7 @@
             </DsButton>
           </div>
         </div>
-        <div v-else class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
+        <div v-else class="bg-default border border-default rounded-card p-5 shadow-pop text-center space-y-3 max-w-sm">
           <h3 class="font-semibold text-sm">
             {{ uiLocale === 'fr' ? 'Enregistrement en pause' : 'Recording paused' }}
           </h3>
@@ -320,54 +281,8 @@
         </div>
       </div>
 
-      <!-- Left Component Palette -->
-      <aside data-pointer="palette" class="max-lg:hidden w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
-        <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-500">
-          {{ uiLocale === 'fr' ? 'Composants' : 'Components' }}
-        </div>
-        <div class="px-2 py-2 border-b border-gray-200 dark:border-gray-800">
-          <DsInput
-            v-model="paletteSearch"
-            size="xs"
-            icon="i-heroicons-magnifying-glass"
-            :placeholder="uiLocale === 'fr' ? 'Rechercher…' : 'Search…'"
-          />
-        </div>
-        <div class="flex-1 overflow-y-auto p-2 space-y-2">
-          <div v-for="group in paletteGroups" :key="group.category">
-            <div class="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-              {{ group.label }}
-            </div>
-            <div class="space-y-1">
-              <button
-                v-for="item in group.items"
-                :key="item.type"
-                draggable="true"
-                :data-pointer="`part:${item.type}`"
-                :disabled="isRunning"
-                class="w-full text-left px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-primary/50 hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 text-xs cursor-grab disabled:opacity-50 disabled:cursor-not-allowed"
-                @dragstart="onPaletteDragStart($event, item.type)"
-                @dragend="draggingPaletteType = null"
-                @click="addPartAtDefault(item.type)"
-              >
-                <span class="font-medium truncate">{{ uiLocale === 'fr' ? item.nameFr : item.nameEn }}</span>
-                <Icon name="i-heroicons-plus-circle" class="size-4 text-gray-400 shrink-0" />
-              </button>
-            </div>
-          </div>
-          <p v-if="paletteGroups.length === 0" class="text-xs text-gray-400 text-center py-4">
-            {{ uiLocale === 'fr' ? 'Aucun composant' : 'No component' }}
-          </p>
-        </div>
-        <div data-pointer="palette-help" class="p-2.5 border-t border-gray-200 dark:border-gray-800 text-[11px] text-gray-500 space-y-1">
-          <p><b>R</b> : {{ uiLocale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}</p>
-          <p><b>Suppr</b> : {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}</p>
-          <p><b>Ctrl/Cmd+Enter</b> : {{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</p>
-        </div>
-      </aside>
-
       <!-- Center Interactive Workbench -->
-      <main class="flex-1 min-w-0 min-h-0 lg:relative">
+      <main class="flex-1 min-w-0 min-h-0 lg:relative lg:isolate" :inert="course.recPaused">
         <arduino-workbench-canvas
           ref="workbenchRef"
           :parts="montage.parts"
@@ -393,6 +308,8 @@
           :ghost-draft="course.withOthers ? course.ghostDraft : null"
           :pressed-parts="course.withOthers || course.live.remote ? course.pressedParts : null"
           :bare="smallScreen"
+          :locked="course.mode === 'watch'"
+          :inset="layout.inset"
           @view-change="course.onViewChange"
           @pointer-world="course.onPointer"
           @pointer-press="course.onClick"
@@ -419,9 +336,10 @@
         <!-- Auto-pause banner -->
         <div
           v-if="simSnap.paused && !course.recPaused"
-          class="absolute inset-0 z-20 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
+          class="absolute inset-0 z-20 bg-black/35 flex items-center justify-center"
+          :style="{ paddingRight: `${layout.inset.right}px` }"
         >
-          <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-xl text-center space-y-3 max-w-sm">
+          <div class="bg-default border border-default rounded-card p-5 shadow-pop text-center space-y-3 max-w-sm">
             <h3 class="font-semibold text-sm">
               {{ uiLocale === 'fr' ? 'Simulation en pause' : 'Simulation Paused' }}
             </h3>
@@ -436,46 +354,117 @@
           </div>
         </div>
 
-        <!-- A checkpoint stopped the course: the learner acts, then checks. -->
-        <arduino-checkpoint-panel
-          v-if="course.activeCheckpoint && inCourse"
-          :checkpoint="course.activeCheckpoint"
-          :state="activeCheckpointState"
-          :result="course.checkpointResult"
-          :verifying="course.verifying"
-          :hints-shown="course.hintsShown"
-          :trying="course.mode === 'try'"
-          :can-take-control="course.canTakeControl"
-          :watch-only="smallScreen"
-          :locale="uiLocale"
-          @verify="course.verifyActiveCheckpoint"
-          @hint="course.showNextHint()"
-          @skip="course.skipActiveCheckpoint()"
-          @continue="course.continueAfterCheckpoint()"
-          @take-control="course.takeControl()"
-        />
-
-        <!-- The free part of a premium course ends here. -->
-        <div
-          v-if="course.previewReached && course.mode === 'watch'"
-          class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none"
-          data-testid="course-preview-end"
-        >
-          <div class="pointer-events-auto bg-white dark:bg-gray-900 border border-primary/50 rounded-xl shadow-xl px-5 py-3 text-xs text-center space-y-1 max-w-md">
-            <p class="font-semibold text-sm">{{ uiLocale === 'fr' ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
-            <p class="text-gray-500">
-              {{ uiLocale === 'fr'
-                ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.'
-                : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
-            </p>
-          </div>
-        </div>
       </main>
+
+      <!-- A checkpoint stopped the course: the learner acts, then checks. -->
+      <arduino-checkpoint-panel
+        v-if="course.activeCheckpoint && inCourse"
+        :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
+        :checkpoint="course.activeCheckpoint"
+        :state="activeCheckpointState"
+        :result="course.checkpointResult"
+        :verifying="course.verifying"
+        :hints-shown="course.hintsShown"
+        :trying="course.mode === 'try'"
+        :can-take-control="course.canTakeControl"
+        :watch-only="smallScreen"
+        :locale="uiLocale"
+        @verify="course.verifyActiveCheckpoint"
+        @hint="course.showNextHint()"
+        @skip="course.skipActiveCheckpoint()"
+        @continue="course.continueAfterCheckpoint()"
+        @take-control="course.takeControl()"
+      />
+
+      <!-- The free part of a premium course ends here. -->
+      <div
+        v-if="course.previewReached && course.mode === 'watch'"
+        class="absolute inset-x-0 bottom-4 z-40 flex justify-center pointer-events-none"
+        :style="{ paddingRight: `${layout.inset.right}px` }"
+        data-testid="course-preview-end"
+      >
+        <div class="pointer-events-auto bg-default border border-primary/50 rounded-card shadow-pop px-5 py-3 text-xs text-center space-y-1 max-w-md">
+          <p class="font-semibold text-sm">{{ uiLocale === 'fr' ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
+          <p class="text-muted">
+            {{ uiLocale === 'fr'
+              ? 'La suite de ce cours est réservée aux membres premium. L’offre premium arrive bientôt.'
+              : 'The rest of this course is for premium members. The premium offer is coming soon.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- A course being watched: its chapters, beside the workbench -->
+      <workshop-chapters
+        v-if="chaptersShown" v-model:folded="layout.folded.chapters" class="absolute left-[98px] top-19 z-35 max-h-[calc(100%-92px)]" :class="{ 'w-56': !layout.folded.chapters }"
+        :chapters="course.chapters" :time="course.time" :locale="uiLocale" @seek="course.seek"
+      />
+
+      <!-- The components at hand and the simulation; all the components are in the tray beside it -->
+      <workshop-dock
+        v-model:open="trayOpen" data-pointer="dock"
+        :tray="layout.tray" :right="layout.inset.right" :locked="course.mode === 'watch' || course.recPaused" :pointed="trayPointed || (course.mode === 'watch' && desk.tray)" :carrying="carrying"
+        :more-label="uiLocale === 'fr' ? 'Tous les composants' : 'All the components'" :close-label="uiLocale === 'fr' ? 'Fermer les composants' : 'Close the components'"
+      >
+        <workshop-dock-piece
+          v-for="item in dockParts" :key="item.type" draggable="true" :data-pointer="`part:${item.type}`" :disabled="isRunning"
+          class="overflow-hidden active:cursor-grabbing" :title="uiLocale === 'fr' ? item.nameFr : item.nameEn"
+          @dragstart="onPaletteDragStart($event, item.type)" @dragend="draggingPaletteType = null" @click="addPartAtDefault(item.type)"
+        >
+          <arduino-part-thumb :type="item.type" class="size-full" />
+        </workshop-dock-piece>
+        <template #end>
+          <workshop-dock-piece
+            data-pointer="run" class="content-center gap-0.5 bg-primary text-white font-bold text-[11px] leading-none"
+            :title="isRunning ? (uiLocale === 'fr' ? 'Relancer (Ctrl/Cmd+Entrée)' : 'Restart (Ctrl/Cmd+Enter)') : (uiLocale === 'fr' ? 'Lancer (Ctrl/Cmd+Entrée)' : 'Run (Ctrl/Cmd+Enter)')"
+            :disabled="course.recPaused || compiling" data-testid="workshop-run" @click="handleLaunchOrRestart"
+          >
+            <Icon :name="compiling ? 'i-heroicons-arrow-path' : isRunning ? 'i-ri-restart-line' : 'i-ri-play-fill'" class="size-5" :class="{ 'animate-spin': compiling }" />
+            <span v-if="!isRunning">{{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</span>
+          </workshop-dock-piece>
+          <workshop-dock-piece
+            v-if="isRunning" data-pointer="stop" class="bg-error text-white" :title="uiLocale === 'fr' ? 'Arrêter' : 'Stop'"
+            :disabled="course.recPaused" data-testid="workshop-stop" @click="askStop"
+          >
+            <Icon name="i-ri-stop-fill" class="size-5" />
+          </workshop-dock-piece>
+        </template>
+        <template #tray>
+          <div data-pointer="palette" class="min-h-0 flex flex-col">
+            <div class="shrink-0 flex items-center gap-3 pl-5 pr-3 pt-3">
+              <h2 class="font-bold text-sm">{{ uiLocale === 'fr' ? 'Composants' : 'Components' }}</h2>
+              <DsInput v-model="desk.palette" data-testid="palette-search" size="sm" class="ml-auto w-56" icon="i-heroicons-magnifying-glass" :placeholder="uiLocale === 'fr' ? 'Rechercher…' : 'Search…'" />
+            </div>
+            <div ref="trayList" class="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2" data-testid="palette-list" @scroll.passive="onTrayScroll">
+              <div v-for="group in paletteGroups" :key="group.category">
+                <h3 class="px-2 py-1 text-xs font-semibold text-muted">{{ group.label }}</h3>
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-1">
+                  <button
+                    v-for="item in group.items" :key="item.type" type="button" draggable="true" :data-pointer="`part:${item.type}`" :disabled="isRunning"
+                    class="flex items-center gap-2.5 p-1.5 rounded-2xl text-left text-xs font-semibold cursor-grab hover:bg-elevated outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35 disabled:opacity-50 disabled:cursor-not-allowed"
+                    @dragstart="onPaletteDragStart($event, item.type)" @dragend="draggingPaletteType = null" @click="addPartAtDefault(item.type)"
+                  >
+                    <arduino-part-thumb :type="item.type" class="size-10 shrink-0 rounded-[14px]" />
+                    <span class="min-w-0">{{ uiLocale === 'fr' ? item.nameFr : item.nameEn }}</span>
+                  </button>
+                </div>
+              </div>
+              <p v-if="paletteGroups.length === 0" class="text-xs text-muted text-center py-4">
+                {{ uiLocale === 'fr' ? 'Aucun composant' : 'No component' }}
+              </p>
+            </div>
+            <div data-pointer="palette-help" class="shrink-0 flex flex-wrap gap-x-4 px-5 py-2.5 border-t border-default text-[11px] text-muted">
+              <p><b>R</b> : {{ uiLocale === 'fr' ? 'Pivoter 90°' : 'Rotate 90°' }}</p>
+              <p><b>{{ uiLocale === 'fr' ? 'Suppr' : 'Del' }}</b> : {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}</p>
+              <p><b>{{ uiLocale === 'fr' ? 'Ctrl/Cmd+Entrée' : 'Ctrl/Cmd+Enter' }}</b> : {{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</p>
+            </div>
+          </div>
+        </template>
+      </workshop-dock>
 
       <!-- The comments of the course, over the editor, without leaving the player -->
       <aside
         v-if="showComments && course.publishedId"
-        class="absolute inset-y-0 right-0 z-50 w-full sm:w-[460px] xl:w-[520px] overflow-y-auto border-l border-default bg-default p-5 shadow-pop"
+        class="absolute inset-y-0 lg:inset-y-4 right-0 lg:right-4 z-50 w-full sm:w-[460px] xl:w-[520px] overflow-y-auto max-lg:border-l lg:border lg:rounded-card border-default bg-default p-5 shadow-pop"
         data-testid="course-comments-panel"
       >
         <DsButton
@@ -485,14 +474,17 @@
         <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
       </aside>
 
+      <!-- The panels on the right: those of a live, then the program and its monitor -->
+      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex gap-3 pointer-events-none">
       <!-- A live: the questions and who is there -->
       <arduino-live-panel
         v-if="course.live.role && showLivePanel"
-        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 border-l border-gray-200 dark:border-gray-800"
+        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 lg:rounded-card lg:border lg:shadow-card border-default overflow-hidden pointer-events-auto"
         :messages="course.live.messages"
         :room="course.live.room"
         :is-host="course.live.role === 'host'"
         :signed-in="course.live.me !== null"
+        :waiting="course.live.waiting"
         :locale="uiLocale"
         @close="showLivePanel = false"
         @say="course.live.say"
@@ -504,9 +496,9 @@
       />
 
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
-      <section class="max-lg:flex-1 lg:w-[460px] xl:w-[520px] min-w-0 lg:shrink-0 max-lg:portrait:border-t border-l max-lg:portrait:border-l-0 border-gray-200 dark:border-gray-800 flex flex-col min-h-0">
+      <section :inert="course.recPaused" class="max-lg:flex-1 lg:w-[420px] xl:w-[480px] min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
-        <div class="lg:hidden relative z-35 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+        <div class="lg:hidden relative z-35 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-default bg-default">
           <DsButton size="sm" color="neutral" :variant="smallPane === 'code' ? 'soft' : 'ghost'" icon="i-heroicons-code-bracket" data-testid="small-pane-code" @click="smallPane = 'code'">
             {{ uiLocale === 'fr' ? 'Programme' : 'Program' }}
           </DsButton>
@@ -514,9 +506,19 @@
             {{ uiLocale === 'fr' ? 'Moniteur' : 'Monitor' }}
           </DsButton>
         </div>
-        <div data-pointer="code" class="flex-[60] min-h-0 flex flex-col" :class="{ 'max-lg:hidden': smallPane !== 'code' }">
+        <workshop-island
+          v-model:folded="layout.folded.first" data-pointer="code" class="flex-1 pointer-events-auto" :class="{ 'max-lg:hidden': smallPane !== 'code' }"
+          :title="uiLocale === 'fr' ? 'Programme' : 'Program'"
+        >
           <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
-          <div class="max-lg:hidden h-8 shrink-0 flex items-center gap-1 px-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs">
+          <template #actions>
+            <span v-if="accountMontage.current" class="mr-auto min-w-0 truncate text-xs text-muted" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes montages' : 'Saved in My montages'">
+              <Icon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
+              {{ accountMontage.current.title }}
+            </span>
+            <span v-else-if="accountMontage.foreign" class="mr-auto min-w-0 truncate text-xs text-muted">
+              {{ uiLocale === 'fr' ? 'Montage de' : 'Montage by' }} {{ accountMontage.foreign.owner.username }}
+            </span>
             <DsButton
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'ghost' : 'soft'"
@@ -538,14 +540,7 @@
             >
               {{ uiLocale === 'fr' ? 'Blocs' : 'Blocks' }}
             </DsButton>
-            <span v-if="accountMontage.current" class="ml-auto truncate text-gray-500" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes montages' : 'Saved in My montages'">
-              <Icon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
-              {{ accountMontage.current.title }}
-            </span>
-            <span v-else-if="accountMontage.foreign" class="ml-auto truncate text-gray-500">
-              {{ uiLocale === 'fr' ? 'Montage de' : 'Montage by' }} {{ accountMontage.foreign.owner.username }}
-            </span>
-          </div>
+          </template>
           <div v-if="montage.code.mode === 'blocks'" class="flex-1 min-h-0">
             <ClientOnly>
               <arduino-blocks-editor
@@ -560,37 +555,47 @@
             v-else
             ref="editorRef"
             v-model="montage.code.text"
+            v-model:font-size="desk.font"
             class="flex-1 min-h-0"
             :problems="allProblems"
             :saving="autoSaving || accountMontage.saving"
             :locale="uiLocale"
             :read-only="course.mode === 'watch'"
+            @find="desk.find = $event"
             @run-shortcut="handleLaunchOrRestart"
             @selection="course.onCodeSelection"
             @top-line="course.onCodeTopLine"
             @history="course.onIntent"
           />
-        </div>
-        <div data-pointer="bottom" class="flex-[40] min-h-0" :class="{ 'max-lg:hidden': smallPane !== 'bottom' }">
+        </workshop-island>
+        <div
+          data-pointer="bottom" class="max-lg:flex-1 min-h-0 pointer-events-auto"
+          :class="[WORKSHOP_ISLAND, { 'max-lg:hidden': smallPane !== 'bottom' }, layout.folded.second ? 'lg:self-end' : layout.folded.first ? 'lg:flex-1' : 'lg:h-56 lg:shrink-0']"
+        >
           <arduino-bottom-panel
             v-model:active-tab="bottomTab"
+            v-model:folded="layout.folded.second"
             :problems="allProblems"
             :serial-lines="serialLines"
             :baud-rate="simSnap.serialBaud || 9600"
             :is-running="isRunning"
             :compile-info="compileResult ? { flash: compileResult.flash, ram: compileResult.ram, cached: compileResult.cached } : null"
             :locale="uiLocale"
+            :desk="desk"
+            :replaying="course.mode === 'watch'"
+            @desk="Object.assign(desk, $event)"
             @jump-to-line="(l, c) => editorRef?.jumpToLine(l, c)"
             @send-serial="onSendSerial"
             @clear-serial="onClearSerial"
           />
         </div>
       </section>
+      </div>
     </div>
 
     <!-- Course player: timeline, chapters, attempts, taking control -->
     <arduino-live-bar
-      v-if="course.live.role === 'guest'"
+      v-if="course.live.role === 'guest'" class="lg:z-40"
       :title="course.live.title"
       :author="course.live.author?.username ?? ''"
       :stance="course.live.stance"
@@ -608,7 +613,7 @@
       @sound="course.live.unblockSound()"
       @try="course.live.tryAlone"
       @back="course.live.backToLive()"
-      @keep="keepMontageCopy(montage, 0)"
+      @keep="keepLiveCopy()"
       @stop-sharing="course.live.stopSharing()"
       @hand="course.live.raiseHand"
       @panel="showLivePanel = !showLivePanel"
@@ -617,6 +622,11 @@
       @end="endLive"
     />
     <CatalogReportModal v-if="course.live.liveId" v-model:open="reportingLive" target-type="live" :target-id="course.live.liveId" />
+
+    <!-- What a learner made during a live that is over, or that they left -->
+    <workshop-live-copy-modal
+      :title="course.live.kept.left?.title ?? null" :locale="uiLocale" @save="saveLeftCopy" @drop="course.live.kept.forget(course.live.kept.left?.liveId ?? '')" @later="course.live.kept.left = null"
+    />
 
     <!-- The instructor asks to show this learner's montage -->
     <DsModal :open="askedToShare" :dismissible="false" :title="uiLocale === 'fr' ? 'Partager votre montage ?' : 'Share your circuit?'">
@@ -778,7 +788,7 @@
                       ? (uiLocale === 'fr' ? 'Publier à nouveau' : 'Publish again')
                       : (uiLocale === 'fr' ? 'Publier' : 'Publish') }}
                   </DsButton>
-                  <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.removeCourse(saved.id)">
+                  <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="removeSavedCourse(saved.id, saved.title)">
                     {{ uiLocale === 'fr' ? 'Supprimer' : 'Delete' }}
                   </DsButton>
                   <NuxtLink
@@ -922,7 +932,7 @@
                 : 'It is sent to this course and opens right away, so you can review it. Nothing goes online without you, unless this course is already published.') }}
           </p>
           <div class="flex justify-end gap-2">
-            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="course.discardPending()">
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="discardRecording">
               {{ uiLocale === 'fr' ? 'Jeter' : 'Discard' }}
             </DsButton>
             <DsButton size="xs" type="submit" icon="i-heroicons-check" data-testid="course-save">
@@ -1084,7 +1094,9 @@ import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
 import { loadBlocks } from '~/lib/arduino/load-blocks';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
-import { applyCircuitPatch } from '~/lib/arduino/course/state';
+import { applyCircuitPatch, clone } from '~/lib/arduino/course/state';
+import { DEFAULT_DESK } from '~/lib/arduino/course/desk';
+import type { CourseDesk, CourseFind } from '~/lib/arduino/course/types';
 import { peerColour } from '~/lib/arduino/live/colours';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
 
@@ -1144,7 +1156,8 @@ const billOfMaterials = computed(() => {
 });
 
 // Palette search + categories (#21)
-const paletteSearch = ref('');
+/** How the panels are set: recorded in a course, and shown again by its replay (lib/arduino/course/desk.ts). */
+const desk = reactive<CourseDesk>(clone(DEFAULT_DESK));
 const PALETTE_CATEGORY_ORDER: Array<{ key: string; fr: string; en: string }> = [
   { key: 'board', fr: 'Cartes', en: 'Boards' },
   { key: 'output', fr: 'Sorties', en: 'Outputs' },
@@ -1153,7 +1166,7 @@ const PALETTE_CATEGORY_ORDER: Array<{ key: string; fr: string; en: string }> = [
   { key: 'passive', fr: 'Passifs', en: 'Passive' },
 ];
 const paletteGroups = computed(() => {
-  const q = paletteSearch.value.trim().toLowerCase();
+  const q = desk.palette.trim().toLowerCase();
   return PALETTE_CATEGORY_ORDER.map((cat) => {
     const items = COMPONENT_CATALOG.filter(i =>
       i.category === cat.key
@@ -1225,7 +1238,7 @@ const workbenchRef = ref<(CourseWorkbenchHandle & {
   zoomToSelection: () => void;
   exportSvgMarkup: (dark?: boolean) => string | null;
 }) | null>(null);
-const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void }) | null>(null);
+const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number) => void; showFind: (find: CourseFind | null) => void }) | null>(null);
 
 /** Too small for the workshop (spec: 1024 px): courses are only watched. */
 const smallScreen = useMediaQuery('(max-width: 1023.98px)');
@@ -1235,6 +1248,7 @@ const smallPane = ref<'code' | 'bottom'>('code');
 // Replayable courses: recording, playback, taking control (see useArduinoCourse).
 const course = reactive(useArduinoCourse({
   montage,
+  desk,
   selectedPartIds,
   selectedWireIds,
   bottomTab,
@@ -1288,6 +1302,43 @@ watch(() => course.ghostPointer?.on, (on) => {
 });
 /** A course is open: being watched, or paused with the viewer in control. */
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
+
+// Where the floating panels are.
+const chaptersShown = computed(() => course.mode === 'watch' && !smallScreen.value && !course.live.role && course.chapters.length > 1);
+const layout = reactive(useWorkshopLayout({
+  small: () => smallScreen.value,
+  chapters: () => chaptersShown.value,
+  tools: () => course.mode !== 'watch',
+  aside: () => !!course.live.role && showLivePanel.value,
+}));
+
+/** The components of the dock, the most used first; as many as there is room for. */
+const DOCK_PARTS: ArduinoPartType[] = [
+  'breadboard-400', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer', 'servo', 'hc-sr04', 'photoresistor', 'tmp36', 'lcd-1602-i2c', 'led-rgb', 'seg7', 'relay', 'dc-motor',
+];
+const dockParts = computed(() => DOCK_PARTS.slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
+const trayOpen = ref(false);
+watch(trayOpen, (open) => { if (course.mode !== 'watch') desk.tray = open; });
+watch(() => desk.find, find => editorRef.value?.showFind(find));
+const trayList = ref<HTMLElement | null>(null);
+function onTrayScroll() {
+  // Out of sight, the list has no height and says nothing of where it was.
+  if (course.mode !== 'watch' && trayList.value?.clientHeight) desk.trayTop = Math.round(trayList.value.scrollTop);
+}
+watch(() => [desk.trayTop, desk.tray, desk.palette] as const, ([top]) => {
+  if (course.mode === 'watch' && trayList.value) trayList.value.scrollTop = top;
+}, { flush: 'post' });
+/** A component is on its way: put off a little, so that the browser takes its picture before the tray leaves. */
+const carrying = refDebounced(computed(() => draggingPaletteType.value !== null), 20);
+
+/** A course is watched: what the instructor points at is shown, even if it is put away here. */
+const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?.on ?? '' : ''));
+const trayPointed = computed(() => pointedAt.value.startsWith('palette')
+  || (pointedAt.value.startsWith('part:') && !dockParts.value.some(item => `part:${item.type}` === pointedAt.value)));
+watch(pointedAt, (on) => {
+  if (on === 'code') layout.folded.first = false;
+  if (on === 'bottom') layout.folded.second = false;
+});
 /** The montage of the account being edited (saved automatically), for a signed-in user. */
 const accountMontage = reactive(useWorkshopMontage(montage, () => inCourse.value || course.mode === 'recording' || course.retake !== null));
 const activeCheckpointState = computed(() =>
@@ -1322,6 +1373,7 @@ async function openLive(id: string) {
     canEndLive.value = live.canEnd;
     course.live.join(id);
   } catch {
+    course.live.kept.offer();
     toast.add({
       title: uiLocale.value === 'fr' ? 'Ce live est terminé' : 'This live is over',
       description: uiLocale.value === 'fr' ? 'S’il est publié, sa rediffusion est dans le catalogue.' : 'If it is published, its replay is in the catalog.',
@@ -1333,6 +1385,16 @@ async function openLive(id: string) {
 function leaveLive() {
   course.live.leave();
   if (smallScreen.value) void navigateTo(localePath('/catalog'));
+}
+
+/** Copies the work of a learner to My montages, during the live. */
+async function keepLiveCopy() {
+  if (await keepMontageCopy(montage.value, 0, course.live.title)) course.live.copySaved();
+}
+
+async function saveLeftCopy() {
+  const { left } = course.live.kept;
+  if (left && await keepMontageCopy(left.work, 0, left.title)) course.live.kept.forget(left.liveId);
 }
 
 async function endLive() {
@@ -1465,6 +1527,14 @@ function onCourseFileChosen(event: Event) {
   void course.importCourse(file);
 }
 
+function discardRecording() {
+  if (window.confirm(uiLocale.value === 'fr' ? 'Jeter cet enregistrement ? Il ne pourra pas être retrouvé.' : 'Discard this recording? It cannot be recovered.')) course.discardPending();
+}
+
+async function removeSavedCourse(id: string, title: string) {
+  if (window.confirm(uiLocale.value === 'fr' ? `Supprimer « ${title} » de ce navigateur ?` : `Delete “${title}” from this browser?`)) await course.removeCourse(id);
+}
+
 async function confirmSaveCourse() {
   const target = pendingTarget.value;
   const id = await course.savePending(pendingTitle.value, pendingChapterTitles.value);
@@ -1537,15 +1607,15 @@ async function sendRecording(id: string, target: string): Promise<boolean> {
 }
 
 /** Copies an attempt into the saved montages, where it lives on without the course. */
-async function keepMontageCopy(data: ArduinoMontage, at: number) {
+async function keepMontageCopy(data: ArduinoMontage, at: number, live = ''): Promise<boolean> {
   const label = uiLocale.value === 'fr' ? 'Essai' : 'Attempt';
-  const name = `${label} · ${course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course')} · ${formatClock(at)}`.slice(0, 60);
+  const name = (live ? `${label} · ${live}` : `${label} · ${course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course')} · ${formatClock(at)}`).slice(0, 60);
   if (accountMontage.signedIn) {
     const ok = await accountMontage.keepCopy(name, JSON.parse(JSON.stringify(data)) as ArduinoMontage);
     toast.add(ok
       ? { title: uiLocale.value === 'fr' ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
       : { title: uiLocale.value === 'fr' ? 'Copie impossible' : 'Could not copy', color: 'error' });
-    return;
+    return ok;
   }
   savedMontages.value.unshift({
     id: `save_${Date.now()}`,
@@ -1560,6 +1630,7 @@ async function keepMontageCopy(data: ArduinoMontage, at: number) {
     description: name,
     color: 'success',
   });
+  return true;
 }
 
 function keepAttempt(id: string) {
@@ -2283,6 +2354,7 @@ function loadExample(exampleId: string) {
 async function handleLaunchOrRestart() {
   // A replayed course launches the simulation itself; a paused recording changes nothing.
   if (compiling.value || course.mode === 'watch' || course.recPaused || course.live.forward({ k: 'run' })) return;
+  course.onIntent(isRunning.value ? 'restart' : 'run');
   compilerProblems.value = [];
 
   // Blocking pre-launch checks (5V-GND short, empty or >100KB code)
@@ -2303,6 +2375,11 @@ async function handleLaunchOrRestart() {
       method: 'POST',
       body: { board: 'uno', code: montage.value.code.text },
     });
+    if (course.recPaused) {
+      // Paused meanwhile: the launch is for when the recording goes on, or it would not hold it.
+      await until(() => course.recPaused).toBe(false);
+      if (course.mode !== 'recording') return;
+    }
 
     if (!res.ok) {
       compilerProblems.value = res.errors.map((err, idx) => ({
@@ -2477,8 +2554,18 @@ function resumeSimulation() {
 
 function onSimButtonState(partId: string, pressed: boolean) {
   if (course.live.forward({ k: 'press', id: partId, down: pressed })) return;
-  runtime?.setButtonPressed(partId, pressed);
+  // The simulation and the recording are both stopped: the gesture counts when they go on.
+  if (course.recPaused) heldGestures.push([partId, pressed]);
+  else runtime?.setButtonPressed(partId, pressed);
 }
+
+/** Buttons pressed or let go during a pause of the recording. */
+let heldGestures: Array<[partId: string, pressed: boolean]> = [];
+watch(() => course.recPaused, (paused) => {
+  if (paused) return;
+  if (course.mode === 'recording') for (const [partId, pressed] of heldGestures) runtime?.setButtonPressed(partId, pressed);
+  heldGestures = [];
+});
 
 function onSimSensorChange(partId: string, patch: Record<string, number>) {
   // Update montage live props too so visual readout updates immediately
@@ -2714,17 +2801,19 @@ onMounted(() => {
   loadSavesFromStorage();
   void accountMontage.refresh();
   // A montage of the account: /arduino?montage=<id>
-  if (typeof route.query.montage === 'string' && route.query.montage) void openAccountMontage(route.query.montage);
+  const montageReady = typeof route.query.montage === 'string' && route.query.montage ? openAccountMontage(route.query.montage).catch(() => {}) : Promise.resolve();
   // A link to a published course: /arduino?course=<id of the rOOm course>
   const linked = route.query.course;
   const startAt = Number(route.query.t);
-  if (typeof linked === 'string' && linked) {
-    openingCourse.value = true;
-    void course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined)
-      .finally(() => { openingCourse.value = false; });
-  }
+  openingCourse.value = typeof linked === 'string' && linked !== '';
+  void montageReady.then(async () => {
+    // The language just changed: back to the course that was open, where it was.
+    if (await course.reopenCourse()) return;
+    if (typeof linked === 'string' && linked) await course.openPublishedCourse(linked, Number.isFinite(startAt) && startAt > 0 ? startAt : undefined);
+  }).finally(() => { openingCourse.value = false; });
   // A live in progress: /arduino?live=<id>
   if (typeof route.query.live === 'string' && route.query.live) void openLive(route.query.live);
+  else course.live.kept.offer();
   // Coming from the publication wizard: record the course here, then send it to that course.
   if (typeof route.query.record === 'string' && route.query.record) showCourses.value = true;
   window.addEventListener('keydown', onGlobalKeyDown);

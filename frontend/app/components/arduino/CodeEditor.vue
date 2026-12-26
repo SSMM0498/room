@@ -1,9 +1,9 @@
 <template>
-  <div class="arduino-editor flex flex-col w-full h-full overflow-hidden bg-gray-50 dark:bg-gray-900">
+  <div class="arduino-editor flex flex-col w-full h-full overflow-hidden bg-default">
     <!-- Tab & Editor Controls Bar -->
-    <nav class="flex items-center justify-between px-2 py-1 border-b border-gray-200 dark:border-gray-700 text-xs bg-white dark:bg-gray-800 shrink-0">
+    <nav class="flex items-center justify-between px-2 pb-1 max-lg:pt-1 border-b border-default text-xs shrink-0">
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-900 border-b-2 border-primary font-medium">
+        <div class="flex items-center gap-1.5 h-7 px-3 rounded-pill bg-elevated font-semibold">
           <Icon name="i-vscode-icons:file-type-arduino" class="size-4" />
           <span>sketch.ino</span>
           <span v-if="saving" class="text-[10px] text-primary animate-pulse">●</span>
@@ -22,7 +22,7 @@
           :title="locale === 'fr' ? 'Rechercher (Ctrl/Cmd+F)' : 'Find (Ctrl/Cmd+F)'"
           @click="openFind"
         />
-        <div class="flex items-center border border-gray-200 dark:border-gray-700 rounded px-1">
+        <div class="flex items-center rounded-pill bg-elevated">
           <DsButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(-1)">A-</DsButton>
           <span class="font-mono text-[11px] px-1">{{ fontSize }}</span>
           <DsButton size="xs" variant="ghost" color="neutral" @click="changeFontSize(1)">A+</DsButton>
@@ -59,7 +59,7 @@
 import Editor from '@guolao/vue-monaco-editor';
 import type * as monaco from 'monaco-editor';
 import type { ProblemItem } from '~/types/arduino';
-import type { CoursePeer } from '~/lib/arduino/course/types';
+import type { CourseFind, CoursePeer } from '~/lib/arduino/course/types';
 import { peerColourIndex } from '~/lib/arduino/live/colours';
 
 const props = defineProps<{
@@ -67,6 +67,7 @@ const props = defineProps<{
   problems: ProblemItem[];
   saving?: boolean;
   locale: 'fr' | 'en';
+  fontSize: number;
   /** A course is being replayed: the viewer cannot type, and the instructor's caret is drawn. */
   readOnly?: boolean;
 }>();
@@ -78,6 +79,10 @@ const emit = defineEmits<{
   'selection': [anchor: number, head: number];
   /** The last change of the text was undone, or done again. */
   'history': [action: 'undo' | 'redo'];
+  /** The size of the letters. */
+  'update:fontSize': [size: number];
+  /** The search box: what is searched for, or null when it is closed. */
+  'find': [find: CourseFind | null];
   /** The first visible line changed. */
   'top-line': [line: number];
 }>();
@@ -86,7 +91,6 @@ const colorMode = useColorMode();
 // shallowRef: a deep ref would wrap Monaco in Vue proxies, which freezes the page when markers are set.
 const editorRef = shallowRef<monaco.editor.IStandaloneCodeEditor | null>(null);
 const monacoRef = shallowRef<typeof monaco | null>(null);
-const fontSize = ref(13);
 
 const theme = computed(() => (colorMode.value === 'dark' ? 'vs-dark' : 'vs-light'));
 
@@ -105,7 +109,7 @@ const editorOptions = computed<monaco.editor.IStandaloneEditorConstructionOption
   autoClosingBrackets: 'always',
   autoClosingQuotes: 'always',
   lineNumbers: 'on',
-  fontSize: fontSize.value,
+  fontSize: props.fontSize,
   scrollBeyondLastLine: false,
   wordWrap: 'on',
   readOnly: props.readOnly === true,
@@ -153,6 +157,8 @@ function handleMount(editor: monaco.editor.IStandaloneCodeEditor, monacoInstance
   const m = monacoInstance || (window as unknown as { monaco?: typeof monaco }).monaco || null;
   monacoRef.value = m;
   watchEditorForCourses(editor);
+  watchFind();
+  showFind(wantedFind);
 
   if (m) {
     // Ctrl/Cmd + Enter runs the simulator
@@ -225,7 +231,7 @@ watch(() => props.problems, () => {
 }, { deep: true });
 
 function changeFontSize(delta: number) {
-  fontSize.value = Math.min(22, Math.max(10, fontSize.value + delta));
+  emit('update:fontSize', Math.min(22, Math.max(10, props.fontSize + delta)));
 }
 
 function openFind() {
@@ -269,6 +275,40 @@ function watchEditorForCourses(ed: monaco.editor.IStandaloneCodeEditor) {
     lastTopLine = line;
     emit('top-line', line);
   });
+}
+
+/** What is used of Monaco's search box, which has no public API to be read or set. */
+interface FindState { searchString: string; isRevealed: boolean; isRegex: boolean; wholeWord: boolean; matchCase: boolean; onFindReplaceStateChange: (changed: () => void) => unknown }
+interface FindController { getState: () => FindState; start: (options: object, state: object) => unknown; closeFindWidget: () => void }
+
+const findController = () => (editorRef.value?.getContribution('editor.contrib.findController') ?? null) as unknown as FindController | null;
+let wantedFind: CourseFind | null = null;
+let saidFind = 'null';
+
+function watchFind() {
+  const state = findController()?.getState();
+  state?.onFindReplaceStateChange(() => {
+    if (props.readOnly) return;
+    const find = state.isRevealed ? { text: state.searchString, regex: state.isRegex, word: state.wholeWord, case: state.matchCase } : null;
+    if (JSON.stringify(find) === saidFind) return;
+    saidFind = JSON.stringify(find);
+    wantedFind = find;
+    emit('find', find);
+  });
+}
+
+/** Opens the search box on this search, or closes it, without taking the keyboard. */
+function showFind(find: CourseFind | null) {
+  wantedFind = find;
+  if (JSON.stringify(find) === saidFind) return;
+  const controller = findController();
+  if (!controller) return;
+  saidFind = JSON.stringify(find);
+  if (!find) return controller.closeFindWidget();
+  void controller.start({
+    forceRevealReplace: false, seedSearchStringFromSelection: 'none', seedSearchStringFromNonEmptySelection: false, seedSearchStringFromGlobalClipboard: false,
+    shouldFocus: 0, shouldAnimate: false, updateSearchScope: false, loop: true,
+  }, { searchString: find.text, isRegex: find.regex, wholeWord: find.word, matchCase: find.case });
 }
 
 /** Replay: applies one recorded edit where it was made, without moving the view. */
@@ -379,7 +419,7 @@ function showPeers(peers: CoursePeer[]) {
   }));
 }
 
-defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getViewState });
+defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getViewState, showFind });
 </script>
 
 <style>

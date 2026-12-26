@@ -35,7 +35,9 @@ let shownOn = '';
 
 function update() {
   const { pointer, container } = props;
-  const target = pointer?.on ? container?.querySelector<HTMLElement>(`[data-pointer="${CSS.escape(pointer.on)}"]`) : null;
+  // The same piece can be in the dock and in its tray: the one that is shown.
+  const named = pointer?.on && container ? [...container.querySelectorAll<HTMLElement>(`[data-pointer="${CSS.escape(pointer.on)}"]`)] : [];
+  const target = named.find(el => el.offsetWidth > 0) ?? named[0];
   if (!pointer?.on || !container || !target) {
     place.value = null;
     shownOn = '';
@@ -58,6 +60,7 @@ function update() {
 }
 
 watch(() => [props.pointer, props.container], update, { flush: 'post', immediate: true });
+useResizeObserver(() => props.container, update);
 onMounted(() => window.addEventListener('resize', update));
 onBeforeUnmount(() => window.removeEventListener('resize', update));
 </script>

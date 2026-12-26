@@ -1,110 +1,5 @@
 <template>
-  <div class="relative w-full h-full overflow-hidden bg-slate-100 dark:bg-slate-900 select-none">
-    <!-- Top floating workbench toolbar -->
-    <div v-if="!bare" class="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none gap-2">
-      <div class="flex items-center gap-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm pointer-events-auto">
-        <DsButton
-          size="xs"
-          :variant="panToolActive ? 'solid' : 'ghost'"
-          :color="panToolActive ? 'primary' : 'neutral'"
-          icon="i-heroicons-hand-raised"
-          :title="locale === 'fr' ? 'Main / Déplacer la vue (Espace)' : 'Hand / Pan view (Space)'"
-          @click="panToolActive = !panToolActive"
-        />
-        <span class="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-0.5" />
-        <DsButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-minus" @click="zoomBy(0.85)" />
-        <span class="text-xs font-mono w-11 text-center">{{ Math.round(zoom * 100) }}%</span>
-        <DsButton size="xs" variant="ghost" icon="i-heroicons-magnifying-glass-plus" @click="zoomBy(1.15)" />
-        <DsButton size="xs" variant="soft" color="neutral" icon="i-heroicons-arrows-pointing-out" @click="fitToScreen">
-          {{ locale === 'fr' ? 'Ajuster' : 'Fit' }}
-        </DsButton>
-        <DsButton
-          v-if="hasAnySelection"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          icon="i-heroicons-viewfinder-circle"
-          :title="locale === 'fr' ? 'Zoomer sur la sélection (F)' : 'Zoom to selection (F)'"
-          @click="zoomToSelection"
-        />
-        <DsButton
-          v-if="!isRunning"
-          size="xs"
-          :variant="showNetOverlay ? 'solid' : 'ghost'"
-          :color="showNetOverlay ? 'primary' : 'neutral'"
-          icon="i-heroicons-bolt"
-          :title="locale === 'fr' ? 'Afficher l\'état électrique des pistes (édition)' : 'Show net electrical state (edit)'"
-          @click="showNetOverlay = !showNetOverlay"
-        />
-        <DsButton
-          size="xs"
-          :variant="showPinNames ? 'solid' : 'ghost'"
-          :color="showPinNames ? 'primary' : 'neutral'"
-          icon="i-heroicons-tag"
-          :title="locale === 'fr' ? 'Afficher les noms de broches' : 'Show pin names'"
-          @click="showPinNames = !showPinNames"
-        />
-        <DsButton
-          size="xs"
-          :variant="continuityMode ? 'solid' : 'ghost'"
-          :color="continuityMode ? 'primary' : 'neutral'"
-          icon="i-heroicons-magnifying-glass-circle"
-          :title="locale === 'fr' ? 'Testeur de continuité : cliquez 2 broches' : 'Continuity tester: click 2 pins'"
-          @click="toggleContinuityMode"
-        />
-        <DsButton
-          v-if="!isRunning && wires.length > 1"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          icon="i-heroicons-sparkles"
-          :title="locale === 'fr' ? 'Ranger les fils (auto-routage)' : 'Tidy wires (auto-route)'"
-          @click="autoRouteWires"
-        />
-        <DsButton
-          v-if="!isRunning"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          icon="i-heroicons-arrow-path-rounded-square"
-          :title="locale === 'fr' ? 'Réinitialiser le montage (Uno + plaque vierge)' : 'Reset workbench (Uno + blank breadboard)'"
-          @click="emit('reset-workbench')"
-        />
-      </div>
-
-      <!-- Editing / Simulation mode status pill -->
-      <div class="flex items-center gap-1.5 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm pointer-events-auto text-xs">
-        <template v-if="pendingWire">
-          <span class="inline-block w-2 h-2 rounded-full bg-primary/100 animate-pulse" />
-          <span>
-            {{ locale === 'fr'
-              ? 'Clic = coude · Maj = orthogonal · Retour = -1 coude · Échap = annuler'
-              : 'Click = bend · Shift = ortho · Backspace = undo bend · Esc = cancel' }}
-          </span>
-          <DsButton size="xs" variant="ghost" color="neutral" @click="cancelWire">
-            {{ locale === 'fr' ? 'Annuler' : 'Cancel' }}
-          </DsButton>
-        </template>
-        <template v-else-if="isRunning">
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span class="font-mono">{{ (simTimeMs / 1000).toFixed(2) }}s</span>
-          <span v-if="slowSpeedWarning" class="text-amber-600 dark:text-amber-400 font-semibold">
-            ({{ speedPercent }}%)
-          </span>
-        </template>
-        <template v-else>
-          <span class="text-gray-500 dark:text-gray-400">
-            {{ parts.length }}/60 · {{ wires.length }}/120 {{ locale === 'fr' ? 'fils' : 'wires' }}
-          </span>
-          <span
-            v-if="overlappingWireIds.size > 0"
-            class="ml-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-500 text-white"
-            :title="locale === 'fr' ? 'Fils en double (même trajet)' : 'Duplicate wires (same route)'"
-          >⚠ {{ overlappingWireIds.size / 2 }}</span>
-        </template>
-      </div>
-    </div>
-
+  <div class="relative w-full h-full overflow-hidden bg-page select-none">
     <!-- Main SVG Canvas -->
     <svg
       ref="svgRef"
@@ -235,6 +130,8 @@
             @mouseenter="hoveredWireId = wire.id"
             @mouseleave="hoveredWireId = null"
           />
+          <!-- A black wire on the dark workbench -->
+          <path v-if="wire.color === '#111827'" :d="wireDisplayPath(wire)" fill="none" stroke-width="5" class="stroke-transparent dark:stroke-slate-500" pointer-events="none" />
           <path
             :d="wireDisplayPath(wire)"
             fill="none"
@@ -432,10 +329,121 @@
       </g>
     </svg>
 
+    <!-- The tools of the workbench, in a row under what is shown -->
+    <div
+      v-if="!bare && !locked" class="@container absolute bottom-4 z-10 flex justify-center pointer-events-none"
+      :style="{ left: `${room.left}px`, right: `${room.right}px` }"
+    >
+      <div :class="WORKSHOP_TOOLS">
+        <DsButton
+          size="sm"
+          :variant="panToolActive ? 'solid' : 'ghost'"
+          :color="panToolActive ? 'primary' : 'neutral'"
+          icon="i-heroicons-hand-raised"
+          :title="locale === 'fr' ? 'Main / Déplacer la vue (Espace)' : 'Hand / Pan view (Space)'"
+          @click="panToolActive = !panToolActive"
+        />
+        <span class="@max-[420px]:hidden w-px h-5 shrink-0 bg-elevated mx-0.5" />
+        <DsButton size="sm" :title="locale === 'fr' ? 'Dézoomer (−)' : 'Zoom out (−)'" variant="ghost" color="neutral" icon="i-heroicons-magnifying-glass-minus" @click="zoomBy(0.85)" />
+        <span class="@max-[420px]:hidden text-xs font-semibold tabular-nums text-muted">{{ Math.round(zoom * 100) }}%</span>
+        <DsButton size="sm" :title="locale === 'fr' ? 'Zoomer (+)' : 'Zoom in (+)'" variant="ghost" color="neutral" icon="i-heroicons-magnifying-glass-plus" @click="zoomBy(1.15)" />
+        <DsButton size="sm" :title="locale === 'fr' ? 'Ajuster (0)' : 'Fit (0)'" variant="ghost" color="neutral" icon="i-heroicons-arrows-pointing-out" @click="fitToScreen" />
+        <DsButton
+          v-if="hasAnySelection"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-viewfinder-circle"
+          :title="locale === 'fr' ? 'Zoomer sur la sélection (F)' : 'Zoom to selection (F)'"
+          @click="zoomToSelection"
+        />
+        <DsButton
+          v-if="!isRunning"
+          size="sm"
+          :variant="showNetOverlay ? 'solid' : 'ghost'"
+          :color="showNetOverlay ? 'primary' : 'neutral'"
+          icon="i-heroicons-bolt"
+          :title="locale === 'fr' ? 'Afficher l\'état électrique des pistes (édition)' : 'Show net electrical state (edit)'"
+          @click="showNetOverlay = !showNetOverlay"
+        />
+        <DsButton
+          size="sm"
+          :variant="showPinNames ? 'solid' : 'ghost'"
+          :color="showPinNames ? 'primary' : 'neutral'"
+          icon="i-heroicons-tag"
+          :title="locale === 'fr' ? 'Afficher les noms de broches' : 'Show pin names'"
+          @click="showPinNames = !showPinNames"
+        />
+        <DsButton
+          size="sm"
+          :variant="continuityMode ? 'solid' : 'ghost'"
+          :color="continuityMode ? 'primary' : 'neutral'"
+          icon="i-heroicons-magnifying-glass-circle"
+          :title="locale === 'fr' ? 'Testeur de continuité : cliquez 2 broches' : 'Continuity tester: click 2 pins'"
+          @click="toggleContinuityMode"
+        />
+        <DsButton
+          v-if="!isRunning && wires.length > 1"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-sparkles"
+          :title="locale === 'fr' ? 'Ranger les fils (auto-routage)' : 'Tidy wires (auto-route)'"
+          @click="autoRouteWires"
+        />
+        <DsButton
+          v-if="!isRunning"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-arrow-path-rounded-square"
+          :title="locale === 'fr' ? 'Réinitialiser le montage (Uno + plaque vierge)' : 'Reset workbench (Uno + blank breadboard)'"
+          @click="emit('reset-workbench')"
+        />
+      </div>
+    </div>
+
+    <!-- What is shown over the workbench, in the part the panels leave free -->
+    <div
+      class="absolute z-10 pointer-events-none"
+      :style="{ top: `${room.top}px`, right: `${room.right}px`, bottom: `${room.bottom}px`, left: `${room.left}px` }"
+    >
+      <!-- Editing / Simulation mode status pill -->
+      <div v-if="!bare" class="absolute top-0 left-1/2 -translate-x-1/2 min-h-7 flex items-center gap-1.5 px-3 rounded-pill border border-default bg-default shadow-card pointer-events-auto text-xs whitespace-nowrap">
+        <template v-if="pendingWire">
+          <span class="inline-block w-2 h-2 rounded-full bg-primary/100 animate-pulse" />
+          <span>
+            {{ locale === 'fr'
+              ? 'Clic = coude · Maj = orthogonal · Retour = -1 coude · Échap = annuler'
+              : 'Click = bend · Shift = ortho · Backspace = undo bend · Esc = cancel' }}
+          </span>
+          <DsButton size="xs" variant="ghost" color="neutral" @click="cancelWire">
+            {{ locale === 'fr' ? 'Annuler' : 'Cancel' }}
+          </DsButton>
+        </template>
+        <template v-else-if="isRunning">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span class="font-mono">{{ (simTimeMs / 1000).toFixed(2) }}s</span>
+          <span v-if="slowSpeedWarning" class="text-amber-600 dark:text-amber-400 font-semibold">
+            ({{ speedPercent }}%)
+          </span>
+        </template>
+        <template v-else>
+          <span class="text-gray-500 dark:text-gray-400">
+            {{ parts.length }}/60 · {{ wires.length }}/120 {{ locale === 'fr' ? 'fils' : 'wires' }}
+          </span>
+          <span
+            v-if="overlappingWireIds.size > 0"
+            class="ml-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-500 text-white"
+            :title="locale === 'fr' ? 'Fils en double (même trajet)' : 'Duplicate wires (same route)'"
+          >⚠ {{ overlappingWireIds.size / 2 }}</span>
+        </template>
+      </div>
+
     <!-- Continuity tester banner -->
     <div
       v-if="continuityMode"
-      class="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-lg shadow-md text-xs font-medium flex items-center gap-2"
+      class="absolute top-10 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-pill shadow-card whitespace-nowrap pointer-events-auto text-xs font-medium flex items-center gap-2"
       :class="continuityResult
         ? (continuityResult.connected ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')
         : 'bg-primary text-white'"
@@ -462,7 +470,7 @@
     <!-- Net overlay legend -->
     <div
       v-if="showNetOverlay && !isRunning && !bare"
-      class="absolute top-14 left-2 z-10 flex items-center gap-3 bg-white/90 dark:bg-gray-800/90 backdrop-blur px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm text-[11px] pointer-events-none"
+      class="absolute top-0 left-0 flex flex-col gap-1 bg-default px-3 py-2 rounded-2xl border border-default shadow-card text-xs"
     >
       <span class="flex items-center gap-1"><span class="w-3 h-1.5 rounded-full" style="background:#ef4444" />{{ locale === 'fr' ? 'Alim.' : 'Power' }}</span>
       <span class="flex items-center gap-1"><span class="w-3 h-1.5 rounded-full" style="background:#1e293b" />GND</span>
@@ -473,7 +481,7 @@
     <!-- Minimap -->
     <div
       v-if="minimap && !bare"
-      class="absolute top-12 right-2 z-10 bg-white/85 dark:bg-gray-800/85 backdrop-blur border border-gray-200 dark:border-gray-700 rounded-lg p-1 shadow-sm pointer-events-auto"
+      class="absolute top-0 right-0 bg-default border border-default rounded-2xl p-2 shadow-card pointer-events-auto"
     >
       <svg
         :width="minimap.width"
@@ -496,12 +504,207 @@
       </svg>
     </div>
 
+    <!-- Bottom-left Simulation Gesture Sliders (for Potentiometer, LDR, TMP36, HC-SR04) -->
+    <div
+      v-if="interactiveControls.length > 0"
+      class="absolute bottom-0 left-0 flex flex-wrap gap-2 max-w-full pointer-events-auto"
+    >
+      <div
+        v-for="ctrl in interactiveControls"
+        :key="ctrl.id"
+        class="bg-default border border-default rounded-pill h-9 px-3.5 shadow-card flex items-center gap-2 text-xs"
+      >
+        <span class="font-medium">{{ ctrl.label }}</span>
+        <input
+          type="range"
+          :min="ctrl.min"
+          :max="ctrl.max"
+          :step="ctrl.step"
+          :value="ctrl.value"
+          class="w-24 accent-primary"
+          @input="onInteractiveSlider(ctrl, $event)"
+        >
+        <span class="font-mono w-14 text-right">{{ ctrl.display }}</span>
+      </div>
+    </div>
+
+    <!-- Bottom-right Inspector Panel (what can be set on the selected part or wire) -->
+    <div
+      v-if="!isRunning && hasSettings && !bare"
+      class="absolute bottom-0 right-0 w-64 bg-default border border-default rounded-card p-4 shadow-card pointer-events-auto text-xs space-y-2.5"
+    >
+      <!-- Single selected part -->
+      <template v-if="selectedSinglePart">
+        <div class="flex items-center justify-between font-semibold">
+          <span>{{ selectedSinglePart.id }} ({{ selectedSinglePart.type }})</span>
+        </div>
+
+        <div v-if="selectedSinglePart.type === 'led'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Couleur' : 'Color' }}</span>
+          <select
+            :value="selectedSinglePart.props?.color ?? 'red'"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, 'color', ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="red">{{ locale === 'fr' ? 'Rouge' : 'Red' }}</option>
+            <option value="green">{{ locale === 'fr' ? 'Vert' : 'Green' }}</option>
+            <option value="yellow">{{ locale === 'fr' ? 'Jaune' : 'Yellow' }}</option>
+            <option value="blue">{{ locale === 'fr' ? 'Bleu' : 'Blue' }}</option>
+          </select>
+        </div>
+
+        <div v-if="selectedSinglePart.type === 'led-rgb'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Type' : 'Common' }}</span>
+          <select
+            :value="selectedSinglePart.props?.common ?? 'cathode'"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, 'common', ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="cathode">{{ locale === 'fr' ? 'Cathode commune' : 'Common Cathode' }}</option>
+            <option value="anode">{{ locale === 'fr' ? 'Anode commune' : 'Common Anode' }}</option>
+          </select>
+        </div>
+
+        <div
+          v-if="selectedSinglePart.type === 'resistor' || selectedSinglePart.type === 'potentiometer'"
+          class="flex items-center justify-between gap-2"
+        >
+          <span>{{ locale === 'fr' ? 'Résistance (Ω)' : 'Resistance (Ω)' }}</span>
+          <input
+            type="number"
+            min="1"
+            max="10000000"
+            :value="selectedSinglePart.props?.ohms ?? 220"
+            class="w-24 h-8 px-2.5 rounded-pill border border-field bg-default font-mono"
+            @change="updatePartProp(selectedSinglePart.id, 'ohms', Math.max(1, Math.min(10000000, Number(($event.target as HTMLInputElement).value) || 220)))"
+          >
+        </div>
+
+        <template v-if="selectedSinglePart.type === 'pushbutton'">
+          <div class="flex items-center justify-between gap-2">
+            <span>{{ locale === 'fr' ? 'Couleur' : 'Color' }}</span>
+            <select
+              :value="selectedSinglePart.props?.color ?? 'blue'"
+              class="h-8 px-2.5 rounded-pill border border-field bg-default"
+              @change="updatePartProp(selectedSinglePart.id, 'color', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="blue">{{ locale === 'fr' ? 'Bleu' : 'Blue' }}</option>
+              <option value="red">{{ locale === 'fr' ? 'Rouge' : 'Red' }}</option>
+              <option value="green">{{ locale === 'fr' ? 'Vert' : 'Green' }}</option>
+              <option value="yellow">{{ locale === 'fr' ? 'Jaune' : 'Yellow' }}</option>
+            </select>
+          </div>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span>{{ locale === 'fr' ? 'Simuler rebonds' : 'Simulate bounce' }}</span>
+            <input
+              type="checkbox"
+              :checked="Boolean(selectedSinglePart.props?.bounce)"
+              @change="updatePartProp(selectedSinglePart.id, 'bounce', ($event.target as HTMLInputElement).checked)"
+            >
+          </label>
+        </template>
+
+        <div v-if="selectedSinglePart.type === 'servo'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Angle initial (°)' : 'Initial angle (°)' }}</span>
+          <input
+            type="number"
+            min="0"
+            max="180"
+            :value="selectedSinglePart.props?.angle ?? 0"
+            class="w-20 h-8 px-2.5 rounded-pill border border-field bg-default font-mono"
+            @change="updatePartProp(selectedSinglePart.id, 'angle', Math.max(0, Math.min(180, Number(($event.target as HTMLInputElement).value) || 0)))"
+          >
+        </div>
+
+        <div v-if="selectedSinglePart.type === 'lcd-1602-i2c'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Adresse I2C' : 'I2C Address' }}</span>
+          <select
+            :value="selectedSinglePart.props?.address ?? '0x27'"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default font-mono"
+            @change="updatePartProp(selectedSinglePart.id, 'address', ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="0x27">0x27</option>
+            <option value="0x3f">0x3F</option>
+            <option value="0x20">0x20</option>
+          </select>
+        </div>
+      </template>
+
+      <!-- Single selected wire -->
+      <template v-else-if="selectedSingleWire">
+        <div class="flex items-center justify-between font-semibold">
+          <span>{{ locale === 'fr' ? 'Fil sélectionné' : 'Selected Wire' }}</span>
+          <div class="flex items-center gap-1">
+            <DsButton
+              v-if="selectedSingleWire.bends.length > 0"
+              size="xs"
+              variant="ghost"
+              color="neutral"
+              icon="i-heroicons-minus"
+              :title="locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends'"
+              @click="emit('update-wire-bends', selectedSingleWire.id, [], true)"
+            />
+            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
+          </div>
+        </div>
+        <div class="text-[11px] text-gray-500 font-mono">
+          {{ selectedSingleWire.from }} → {{ selectedSingleWire.to }}
+        </div>
+        <input
+          type="text"
+          maxlength="24"
+          :value="selectedSingleWire.label ?? ''"
+          :placeholder="locale === 'fr' ? 'Nom du fil (ex. SIG bouton)' : 'Wire name (e.g. SIG button)'"
+          class="w-full h-8 px-3 rounded-pill border border-field bg-default"
+          @change="emit('update-wire-label', selectedSingleWire.id, ($event.target as HTMLInputElement).value)"
+        >
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            v-for="c in ['#ef4444', '#111827', ...WIRE_PALETTE]"
+            :key="c"
+            class="w-4 h-4 rounded-full border border-gray-400 cursor-pointer"
+            :style="{ backgroundColor: c }"
+            @click="emit('update-wire-color', selectedSingleWire.id, c)"
+          />
+        </div>
+        <p class="text-[11px] text-muted leading-snug">
+          {{ locale === 'fr'
+            ? 'Glissez une extrémité, un coude ou le fil · Double-clic sur coude = supprimer.'
+            : 'Drag endpoints, bends or the wire · Double-click bend = remove.' }}
+        </p>
+      </template>
+    </div>
+    </div>
+
+    <!-- What can be done to the selection, above it -->
+    <div
+      v-if="bubble"
+      class="absolute z-10 -translate-x-1/2 -translate-y-full flex items-center gap-0.5 p-1 rounded-pill border border-default bg-default shadow-pop"
+      :style="{ left: `${bubble.x}px`, top: `${bubble.y}px` }" data-testid="workbench-actions"
+    >
+      <span v-if="isMultiSelection" class="pl-2.5 pr-1 text-xs font-semibold whitespace-nowrap">{{ selectedPartIds.size + selectedWireIds.size }}</span>
+      <DsButton
+        v-if="selectedSinglePart" size="sm" variant="ghost" :color="selectedSinglePart.props?.locked ? 'primary' : 'neutral'"
+        :icon="selectedSinglePart.props?.locked ? 'i-heroicons-lock-closed' : 'i-heroicons-lock-open'"
+        :title="locale === 'fr' ? 'Verrouiller la position' : 'Lock position'"
+        @click="updatePartProp(selectedSinglePart.id, 'locked', !selectedSinglePart.props?.locked)"
+      />
+      <template v-if="selectedPartIds.size > 0">
+      <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-anticlockwise-line" :title="locale === 'fr' ? 'Pivoter à gauche (Maj+R)' : 'Rotate left (Shift+R)'" @click="emit('rotate-selected-ccw')" />
+      <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-clockwise-line" :title="locale === 'fr' ? 'Pivoter à droite (R)' : 'Rotate right (R)'" @click="emit('rotate-selected')" />
+      </template>
+      <template v-if="selectedSinglePart?.type !== 'arduino-uno'">
+        <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="locale === 'fr' ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" @click="emit('duplicate-selected')" />
+        <DsButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :title="locale === 'fr' ? 'Supprimer (Suppr)' : 'Delete (Del)'" @click="emit('delete-selected')" />
+      </template>
+    </div>
+
     <!-- Right-click context menu -->
     <template v-if="contextMenu">
       <div class="fixed inset-0 z-30" @pointerdown="contextMenu = null" @contextmenu.prevent="contextMenu = null" />
       <div
-        class="absolute z-40 min-w-[160px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl py-1 text-xs"
-        :style="{ left: `${Math.min(contextMenu.x, (svgRef?.clientWidth ?? 800) - 170)}px`, top: `${contextMenu.y}px` }"
+        class="absolute z-40 min-w-[176px] bg-default border border-default rounded-2xl shadow-pop overflow-hidden py-1.5 text-xs"
+        :style="{ left: `${Math.min(contextMenu.x, (svgRef?.clientWidth ?? 800) - room.right - 180)}px`, top: `${contextMenu.y}px` }"
       >
         <template v-if="contextMenu.kind === 'part'">
           <button class="w-full text-left px-3 py-1.5 hover:bg-primary/10 flex items-center gap-2" @click="ctxRotate(false)">
@@ -561,230 +764,6 @@
       </div>
     </div>
 
-    <!-- Bottom-left Simulation Gesture Sliders (for Potentiometer, LDR, TMP36, HC-SR04) -->
-    <div
-      v-if="interactiveControls.length > 0"
-      class="absolute bottom-2 left-2 z-10 flex flex-wrap gap-2 max-w-[70%] pointer-events-auto"
-    >
-      <div
-        v-for="ctrl in interactiveControls"
-        :key="ctrl.id"
-        class="bg-white/95 dark:bg-gray-800/95 backdrop-blur border border-gray-200 dark:border-gray-700 rounded-lg px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs"
-      >
-        <span class="font-medium">{{ ctrl.label }}</span>
-        <input
-          type="range"
-          :min="ctrl.min"
-          :max="ctrl.max"
-          :step="ctrl.step"
-          :value="ctrl.value"
-          class="w-24 accent-primary"
-          @input="onInteractiveSlider(ctrl, $event)"
-        >
-        <span class="font-mono w-14 text-right">{{ ctrl.display }}</span>
-      </div>
-    </div>
-
-    <!-- Bottom-right Inspector Panel (Single Part, Single Wire, or Multi-Selection Batch Actions) -->
-    <div
-      v-if="!isRunning && hasAnySelection && !bare"
-      class="absolute bottom-2 right-2 z-10 w-64 bg-white/95 dark:bg-gray-800/95 backdrop-blur border border-gray-200 dark:border-gray-700 rounded-lg p-3 shadow-md text-xs space-y-2"
-    >
-      <!-- Batch multi-selection panel -->
-      <template v-if="isMultiSelection">
-        <div class="flex items-center justify-between font-semibold">
-          <span>
-            {{ selectedPartIds.size + selectedWireIds.size }}
-            {{ locale === 'fr' ? 'éléments sélectionnés' : 'items selected' }}
-          </span>
-          <div class="flex items-center gap-1">
-            <DsButton
-              v-if="selectedPartIds.size > 0"
-              size="xs"
-              variant="ghost"
-              icon="i-heroicons-arrow-uturn-left"
-              title="Shift+R"
-              @click="emit('rotate-selected-ccw')"
-            />
-            <DsButton
-              v-if="selectedPartIds.size > 0"
-              size="xs"
-              variant="ghost"
-              icon="i-heroicons-arrow-path"
-              title="R"
-              @click="emit('rotate-selected')"
-            />
-            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
-          </div>
-        </div>
-        <p class="text-[10px] text-gray-400">
-          {{ locale === 'fr'
-            ? 'Flèches = déplacer · Ctrl/Cmd+C/D = copier/dupliquer · Suppr = supprimer'
-            : 'Arrows = move · Ctrl/Cmd+C/D = copy/duplicate · Del = delete' }}
-        </p>
-      </template>
-
-      <!-- Single selected part -->
-      <template v-else-if="selectedSinglePart">
-        <div class="flex items-center justify-between font-semibold">
-          <span>{{ selectedSinglePart.id }} ({{ selectedSinglePart.type }})</span>
-          <div class="flex items-center gap-1">
-            <DsButton
-              size="xs"
-              variant="ghost"
-              :color="selectedSinglePart.props?.locked ? 'primary' : 'neutral'"
-              :icon="selectedSinglePart.props?.locked ? 'i-heroicons-lock-closed' : 'i-heroicons-lock-open'"
-              :title="locale === 'fr' ? 'Verrouiller la position' : 'Lock position'"
-              @click="updatePartProp(selectedSinglePart.id, 'locked', !selectedSinglePart.props?.locked)"
-            />
-            <DsButton size="xs" variant="ghost" icon="i-heroicons-arrow-uturn-left" title="Shift+R" @click="emit('rotate-selected-ccw')" />
-            <DsButton size="xs" variant="ghost" icon="i-heroicons-arrow-path" title="R" @click="emit('rotate-selected')" />
-            <DsButton
-              v-if="selectedSinglePart.type !== 'arduino-uno'"
-              size="xs"
-              variant="ghost"
-              color="error"
-              icon="i-heroicons-trash"
-              @click="emit('delete-selected')"
-            />
-          </div>
-        </div>
-
-        <div v-if="selectedSinglePart.type === 'led'" class="flex items-center justify-between gap-2">
-          <span>{{ locale === 'fr' ? 'Couleur' : 'Color' }}</span>
-          <select
-            :value="selectedSinglePart.props?.color ?? 'red'"
-            class="px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent"
-            @change="updatePartProp(selectedSinglePart.id, 'color', ($event.target as HTMLSelectElement).value)"
-          >
-            <option value="red">{{ locale === 'fr' ? 'Rouge' : 'Red' }}</option>
-            <option value="green">{{ locale === 'fr' ? 'Vert' : 'Green' }}</option>
-            <option value="yellow">{{ locale === 'fr' ? 'Jaune' : 'Yellow' }}</option>
-            <option value="blue">{{ locale === 'fr' ? 'Bleu' : 'Blue' }}</option>
-          </select>
-        </div>
-
-        <div v-if="selectedSinglePart.type === 'led-rgb'" class="flex items-center justify-between gap-2">
-          <span>{{ locale === 'fr' ? 'Type' : 'Common' }}</span>
-          <select
-            :value="selectedSinglePart.props?.common ?? 'cathode'"
-            class="px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent"
-            @change="updatePartProp(selectedSinglePart.id, 'common', ($event.target as HTMLSelectElement).value)"
-          >
-            <option value="cathode">{{ locale === 'fr' ? 'Cathode commune' : 'Common Cathode' }}</option>
-            <option value="anode">{{ locale === 'fr' ? 'Anode commune' : 'Common Anode' }}</option>
-          </select>
-        </div>
-
-        <div
-          v-if="selectedSinglePart.type === 'resistor' || selectedSinglePart.type === 'potentiometer'"
-          class="flex items-center justify-between gap-2"
-        >
-          <span>{{ locale === 'fr' ? 'Résistance (Ω)' : 'Resistance (Ω)' }}</span>
-          <input
-            type="number"
-            min="1"
-            max="10000000"
-            :value="selectedSinglePart.props?.ohms ?? 220"
-            class="w-24 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent font-mono"
-            @change="updatePartProp(selectedSinglePart.id, 'ohms', Math.max(1, Math.min(10000000, Number(($event.target as HTMLInputElement).value) || 220)))"
-          >
-        </div>
-
-        <template v-if="selectedSinglePart.type === 'pushbutton'">
-          <div class="flex items-center justify-between gap-2">
-            <span>{{ locale === 'fr' ? 'Couleur' : 'Color' }}</span>
-            <select
-              :value="selectedSinglePart.props?.color ?? 'blue'"
-              class="px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent"
-              @change="updatePartProp(selectedSinglePart.id, 'color', ($event.target as HTMLSelectElement).value)"
-            >
-              <option value="blue">{{ locale === 'fr' ? 'Bleu' : 'Blue' }}</option>
-              <option value="red">{{ locale === 'fr' ? 'Rouge' : 'Red' }}</option>
-              <option value="green">{{ locale === 'fr' ? 'Vert' : 'Green' }}</option>
-              <option value="yellow">{{ locale === 'fr' ? 'Jaune' : 'Yellow' }}</option>
-            </select>
-          </div>
-          <label class="flex items-center justify-between gap-2 cursor-pointer">
-            <span>{{ locale === 'fr' ? 'Simuler rebonds' : 'Simulate bounce' }}</span>
-            <input
-              type="checkbox"
-              :checked="Boolean(selectedSinglePart.props?.bounce)"
-              @change="updatePartProp(selectedSinglePart.id, 'bounce', ($event.target as HTMLInputElement).checked)"
-            >
-          </label>
-        </template>
-
-        <div v-if="selectedSinglePart.type === 'servo'" class="flex items-center justify-between gap-2">
-          <span>{{ locale === 'fr' ? 'Angle initial (°)' : 'Initial angle (°)' }}</span>
-          <input
-            type="number"
-            min="0"
-            max="180"
-            :value="selectedSinglePart.props?.angle ?? 0"
-            class="w-20 px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent font-mono"
-            @change="updatePartProp(selectedSinglePart.id, 'angle', Math.max(0, Math.min(180, Number(($event.target as HTMLInputElement).value) || 0)))"
-          >
-        </div>
-
-        <div v-if="selectedSinglePart.type === 'lcd-1602-i2c'" class="flex items-center justify-between gap-2">
-          <span>{{ locale === 'fr' ? 'Adresse I2C' : 'I2C Address' }}</span>
-          <select
-            :value="selectedSinglePart.props?.address ?? '0x27'"
-            class="px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent font-mono"
-            @change="updatePartProp(selectedSinglePart.id, 'address', ($event.target as HTMLSelectElement).value)"
-          >
-            <option value="0x27">0x27</option>
-            <option value="0x3f">0x3F</option>
-            <option value="0x20">0x20</option>
-          </select>
-        </div>
-      </template>
-
-      <!-- Single selected wire -->
-      <template v-else-if="selectedSingleWire">
-        <div class="flex items-center justify-between font-semibold">
-          <span>{{ locale === 'fr' ? 'Fil sélectionné' : 'Selected Wire' }}</span>
-          <div class="flex items-center gap-1">
-            <DsButton
-              v-if="selectedSingleWire.bends.length > 0"
-              size="xs"
-              variant="ghost"
-              color="neutral"
-              icon="i-heroicons-minus"
-              :title="locale === 'fr' ? 'Supprimer les coudes' : 'Clear bends'"
-              @click="emit('update-wire-bends', selectedSingleWire.id, [], true)"
-            />
-            <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" @click="emit('delete-selected')" />
-          </div>
-        </div>
-        <div class="text-[11px] text-gray-500 font-mono">
-          {{ selectedSingleWire.from }} → {{ selectedSingleWire.to }}
-        </div>
-        <input
-          type="text"
-          maxlength="24"
-          :value="selectedSingleWire.label ?? ''"
-          :placeholder="locale === 'fr' ? 'Nom du fil (ex. SIG bouton)' : 'Wire name (e.g. SIG button)'"
-          class="w-full px-1.5 py-1 rounded border border-gray-300 dark:border-gray-600 bg-transparent text-[11px]"
-          @change="emit('update-wire-label', selectedSingleWire.id, ($event.target as HTMLInputElement).value)"
-        >
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button
-            v-for="c in ['#ef4444', '#111827', ...WIRE_PALETTE]"
-            :key="c"
-            class="w-4 h-4 rounded-full border border-gray-400 cursor-pointer"
-            :style="{ backgroundColor: c }"
-            @click="emit('update-wire-color', selectedSingleWire.id, c)"
-          />
-        </div>
-        <p class="text-[10px] text-gray-400 leading-snug">
-          {{ locale === 'fr'
-            ? 'Glissez une extrémité, un coude ou le fil · Double-clic sur coude = supprimer.'
-            : 'Drag endpoints, bends or the wire · Double-click bend = remove.' }}
-        </p>
-      </template>
-    </div>
   </div>
 </template>
 
@@ -805,6 +784,7 @@ import {
   WIRE_PALETTE,
 } from '~/lib/arduino/parts';
 import type { CourseDraft, CoursePeer } from '~/lib/arduino/course/types';
+import type { WorkshopInset } from '~/utils/workshop-ui';
 import { peerColour } from '~/lib/arduino/live/colours';
 import {
   buildCircuitTopology,
@@ -829,6 +809,10 @@ const props = defineProps<{
   pinOverload: Record<string, boolean>;
   problems: ProblemItem[];
   locale: 'fr' | 'en';
+  /** What the panels floating over the workbench hide of it, on each side. */
+  inset?: WorkshopInset;
+  /** Replay of a course: nothing can be changed, and the tools make room for the chapters. */
+  locked?: boolean;
   /** Replay of a course: where the instructor's pointer is on the workbench, in its coordinates. */
   ghostPointer?: { x: number; y: number } | null;
   /** Replay of a course: changes at each click of the instructor's, 0 for none. */
@@ -876,6 +860,21 @@ const peersHere = computed(() => Object.entries(props.peers ?? {}).map(([id, pee
 const svgRef = ref<SVGSVGElement | null>(null);
 const zoom = ref(1);
 const pan = ref({ x: 180, y: 490 });
+
+const NO_INSET: WorkshopInset = { top: 0, right: 0, bottom: 0, left: 0 };
+const room = computed(() => props.inset ?? NO_INSET);
+/** The part of the workbench that can be seen, in pixels from its corner: what is fitted, centred and recorded. */
+function freeArea(inset = room.value): { x: number; y: number; width: number; height: number } | null {
+  const rect = svgRef.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0 || rect.height === 0) return null;
+  return {
+    x: inset.left, y: inset.top,
+    width: Math.max(80, rect.width - inset.left - inset.right), height: Math.max(80, rect.height - inset.top - inset.bottom),
+  };
+}
+/** What the view was asked to show, until someone moves it: shown again when the panels move. */
+let held: 'all' | { cx: number; cy: number; w: number; h: number } | null = 'all';
+
 const emptySet = new Set<string>();
 
 const panToolActive = ref(false);
@@ -1083,10 +1082,12 @@ const minimap = computed(() => {
   const bw = Math.max(1, maxX - minX);
   const bh = Math.max(1, maxY - minY);
   const scale = Math.min(MINIMAP_W / bw, MINIMAP_H / bh);
-  const sw = (svgRef.value?.clientWidth ?? 800);
-  const sh = (svgRef.value?.clientHeight ?? 600);
-  const viewLeft = -pan.value.x / zoom.value;
-  const viewTop = -pan.value.y / zoom.value;
+  const area = freeArea() ?? { x: 0, y: 0, width: 800, height: 600 };
+  const viewLeft = (area.x - pan.value.x) / zoom.value;
+  const viewTop = (area.y - pan.value.y) / zoom.value;
+  // Everything is in view and there is little room: it would only cover the circuit.
+  const allSeen = viewLeft <= minX + pad && viewTop <= minY + pad && viewLeft + area.width / zoom.value >= maxX - pad && viewTop + area.height / zoom.value >= maxY - pad;
+  if (allSeen && area.width < 640) return null;
   return {
     minX, minY, scale,
     width: bw * scale,
@@ -1098,8 +1099,8 @@ const minimap = computed(() => {
     view: {
       x: (viewLeft - minX) * scale,
       y: (viewTop - minY) * scale,
-      w: (sw / zoom.value) * scale,
-      h: (sh / zoom.value) * scale,
+      w: (area.width / zoom.value) * scale,
+      h: (area.height / zoom.value) * scale,
     },
   };
 });
@@ -1112,9 +1113,10 @@ function onMinimapClick(ev: MouseEvent) {
   const my = ev.clientY - box.top;
   const worldX = mx / mm.scale + mm.minX;
   const worldY = my / mm.scale + mm.minY;
-  const sw = svgRef.value?.clientWidth ?? 800;
-  const sh = svgRef.value?.clientHeight ?? 600;
-  pan.value = { x: sw / 2 - worldX * zoom.value, y: sh / 2 - worldY * zoom.value };
+  const area = freeArea();
+  if (!area) return;
+  held = null;
+  centreOn(area, worldX, worldY);
 }
 
 /** Wires connecting the same two points (duplicates / overlapping traces). */
@@ -1159,6 +1161,45 @@ const selectedSingleWire = computed(() => {
   if (props.selectedWireIds.size !== 1 || props.selectedPartIds.size > 0) return null;
   const id = Array.from(props.selectedWireIds)[0];
   return props.wires.find(w => w.id === id) ?? null;
+});
+
+const WITH_SETTINGS: ArduinoPartType[] = ['led', 'led-rgb', 'resistor', 'potentiometer', 'pushbutton', 'servo', 'lcd-1602-i2c'];
+const hasSettings = computed(() => !!selectedSingleWire.value || (!!selectedSinglePart.value && WITH_SETTINGS.includes(selectedSinglePart.value.type)));
+
+/** The corners of what is selected, in workbench coordinates. */
+const selectionBounds = computed(() => {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of props.parts) {
+    if (!props.selectedPartIds.has(p.id)) continue;
+    const b = getPartWorldBounds(p);
+    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
+  }
+  for (const wire of props.wires) {
+    if (!props.selectedWireIds.has(wire.id)) continue;
+    for (const [px, py] of wirePoints(wire)) {
+      minX = Math.min(minX, px); minY = Math.min(minY, py);
+      maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+    }
+  }
+  return minX === Infinity ? null : { minX, minY, maxX, maxY };
+});
+
+/** Where the actions on the selection stand: above it, inside the free part. Away while something moves. */
+const bubble = computed(() => {
+  const bounds = selectionBounds.value;
+  if (!bounds || props.bare || props.locked || props.isRunning || (props.selectedPartIds.size === 0 && !isMultiSelection.value)) return null;
+  if (draggingPart.value?.moved || draggingBend.value || draggingWireBody.value || draggingEndpoint.value || pendingWire.value || marquee.value || continuityMode.value) return null;
+  const area = freeArea();
+  if (!area) return null;
+  const within = (value: number, from: number, to: number) => Math.min(Math.max(value, from), Math.max(from, to));
+  // Its foot: above the selection, or under it when there is no room above.
+  const above = bounds.minY * zoom.value + pan.value.y - 12;
+  const y = above >= area.y + 72 ? above : bounds.maxY * zoom.value + pan.value.y + 54;
+  return {
+    x: within(((bounds.minX + bounds.maxX) / 2) * zoom.value + pan.value.x, area.x + 110, area.x + area.width - 110),
+    y: within(y, area.y + 72, area.y + area.height),
+  };
 });
 
 const paletteGhostPart = computed(() => (paletteGhost.value ? ghostPart(paletteGhost.value) : null));
@@ -1245,8 +1286,8 @@ const pendingPinSnap = computed(() => {
 
 const hoverTooltip = computed(() => {
   if (draggingPart.value || draggingEndpoint.value || draggingBend.value || marquee.value) return null;
-  const x = Math.min(pointerLocal.value.x + 14, (svgRef.value?.clientWidth ?? 800) - 240);
-  const y = Math.max(46, pointerLocal.value.y + 14);
+  const x = Math.min(pointerLocal.value.x + 14, (svgRef.value?.clientWidth ?? 800) - room.value.right - 240);
+  const y = Math.max(room.value.top + 36, pointerLocal.value.y + 14);
 
   if (hoveredPin.value) {
     const pinRef = hoveredPin.value;
@@ -1436,21 +1477,35 @@ function reportPointer(ev: PointerEvent) {
 
 /** The visible area, in workbench coordinates: what a course records instead of pixels. */
 function getView(): { cx: number; cy: number; w: number; h: number } | null {
-  const rect = svgRef.value?.getBoundingClientRect();
-  if (!rect || rect.width === 0 || rect.height === 0) return null;
-  const w = rect.width / zoom.value;
-  const h = rect.height / zoom.value;
-  return { cx: -pan.value.x / zoom.value + w / 2, cy: -pan.value.y / zoom.value + h / 2, w, h };
+  const area = freeArea();
+  if (!area) return null;
+  const w = area.width / zoom.value;
+  const h = area.height / zoom.value;
+  return { cx: (area.x - pan.value.x) / zoom.value + w / 2, cy: (area.y - pan.value.y) / zoom.value + h / 2, w, h };
+}
+
+/** Puts a point of the workbench in the middle of an area of the screen, at the zoom in use. */
+function centreOn(area: { x: number; y: number; width: number; height: number }, worldX: number, worldY: number) {
+  pan.value = { x: area.x + area.width / 2 - worldX * zoom.value, y: area.y + area.height / 2 - worldY * zoom.value };
 }
 
 /** Shows an area of the workbench whatever the size of this window: centred, and entirely visible. */
 function setView(view: { cx: number; cy: number; w: number; h: number }) {
-  const rect = svgRef.value?.getBoundingClientRect();
-  if (!rect || rect.width === 0 || view.w <= 0 || view.h <= 0) return;
-  const newZoom = Math.min(4, Math.max(0.25, Math.min(rect.width / view.w, rect.height / view.h)));
-  zoom.value = newZoom;
-  pan.value = { x: rect.width / 2 - view.cx * newZoom, y: rect.height / 2 - view.cy * newZoom };
+  const area = freeArea();
+  if (!area || view.w <= 0 || view.h <= 0) return;
+  held = view;
+  zoom.value = Math.min(4, Math.max(0.25, Math.min(area.width / view.w, area.height / view.h)));
+  centreOn(area, view.cx, view.cy);
 }
+
+// A panel is folded, or the dock leaves: what was in the middle stays there.
+watch(room, (_, before) => {
+  if (held === 'all') return fitToScreen();
+  if (held) return setView(held);
+  const [from, to] = [freeArea(before), freeArea()];
+  if (!from || !to) return;
+  centreOn(to, (from.x + from.width / 2 - pan.value.x) / zoom.value, (from.y + from.height / 2 - pan.value.y) / zoom.value);
+}, { flush: 'post' });
 
 watch([zoom, pan], () => {
   const view = getView();
@@ -1480,12 +1535,16 @@ function snapOrthogonal(anchor: [number, number], pt: [number, number]): [number
 }
 
 function zoomBy(factor: number) {
+  const view = getView();
+  held = null;
   zoom.value = Math.min(4, Math.max(0.25, zoom.value * factor));
+  const area = freeArea();
+  if (view && area) centreOn(area, view.cx, view.cy);
 }
 
 function fitToScreen() {
-  const rect = svgRef.value?.getBoundingClientRect();
-  if (!rect || props.parts.length === 0) return;
+  const area = freeArea();
+  if (!area || props.parts.length === 0) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of props.parts) {
     const b = getPartWorldBounds(p);
@@ -1496,25 +1555,21 @@ function fitToScreen() {
   }
   const w = Math.max(200, maxX - minX);
   const h = Math.max(200, maxY - minY);
-  const newZoom = Math.min(2.5, Math.max(0.25, Math.min((rect.width - 40) / w, (rect.height - 60) / h)));
+  const newZoom = Math.min(2.5, Math.max(0.25, Math.min((area.width - 24) / w, (area.height - 76) / h)));
+  held = 'all';
   zoom.value = newZoom;
-  pan.value = {
-    x: (rect.width - w * newZoom) / 2 - minX * newZoom,
-    y: (rect.height - h * newZoom) / 2 - minY * newZoom,
-  };
+  centreOn(area, minX + w / 2, minY + h / 2);
 }
 
 function zoomToBounds(minX: number, minY: number, maxX: number, maxY: number) {
-  const rect = svgRef.value?.getBoundingClientRect();
-  if (!rect) return;
+  const area = freeArea();
+  if (!area) return;
   const w = Math.max(80, maxX - minX);
   const h = Math.max(80, maxY - minY);
-  const newZoom = Math.min(3, Math.max(0.25, Math.min((rect.width - 80) / w, (rect.height - 100) / h)));
+  const newZoom = Math.min(3, Math.max(0.25, Math.min((area.width - 80) / w, (area.height - 100) / h)));
+  held = null;
   zoom.value = newZoom;
-  pan.value = {
-    x: (rect.width - w * newZoom) / 2 - minX * newZoom,
-    y: (rect.height - h * newZoom) / 2 - minY * newZoom,
-  };
+  centreOn(area, minX + w / 2, minY + h / 2);
 }
 
 function zoomToSelection() {
@@ -1522,33 +1577,17 @@ function zoomToSelection() {
     fitToScreen();
     return;
   }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of props.parts) {
-    if (!props.selectedPartIds.has(p.id)) continue;
-    const b = getPartWorldBounds(p);
-    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
-    maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
-  }
-  for (const wire of props.wires) {
-    if (!props.selectedWireIds.has(wire.id)) continue;
-    for (const [px, py] of wirePoints(wire)) {
-      minX = Math.min(minX, px); minY = Math.min(minY, py);
-      maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
-    }
-  }
-  if (minX === Infinity) return;
-  zoomToBounds(minX - 20, minY - 20, maxX + 20, maxY + 20);
+  const bounds = selectionBounds.value;
+  if (bounds) zoomToBounds(bounds.minX - 20, bounds.minY - 20, bounds.maxX + 20, bounds.maxY + 20);
 }
 
 function getViewportCenterGrid(): { x: number; y: number } {
-  const rect = svgRef.value?.getBoundingClientRect();
-  if (!rect) return { x: 10, y: -22 };
-  const wx = (rect.width / 2 - pan.value.x) / zoom.value;
-  const wy = (rect.height / 2 - pan.value.y) / zoom.value;
-  return worldToGrid(wx, wy);
+  const view = getView();
+  return view ? worldToGrid(view.cx, view.cy) : { x: 10, y: -22 };
 }
 
 function handleWheel(ev: WheelEvent) {
+  held = null;
   if (ev.ctrlKey || ev.metaKey) {
     const factor = ev.deltaY < 0 ? 1.1 : 0.9;
     const rect = svgRef.value?.getBoundingClientRect();
@@ -1944,6 +1983,7 @@ function handleCanvasPointerMove(ev: PointerEvent) {
   }
 
   if (isPanning.value) {
+    held = null;
     pan.value = { x: ev.clientX - panStart.value.x, y: ev.clientY - panStart.value.y };
     return;
   }

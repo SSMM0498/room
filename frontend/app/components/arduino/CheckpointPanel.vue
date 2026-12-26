@@ -1,7 +1,7 @@
 <template>
   <!-- Playback stopped at a checkpoint: the instruction, the check, the hints, skip. -->
   <div
-    class="absolute inset-x-2 top-2 lg:left-auto lg:right-3 lg:top-3 z-40 lg:w-96 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-gray-900 shadow-xl text-xs"
+    class="absolute inset-x-2 top-2 lg:left-auto lg:right-3 lg:top-3 z-40 lg:w-96 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-card border border-sky-300 dark:border-sky-800 bg-default shadow-pop text-xs"
     data-testid="checkpoint-panel"
   >
     <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-start gap-2">

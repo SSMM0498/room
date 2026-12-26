@@ -1,5 +1,6 @@
 import type { ArduinoMontage } from '~/types/arduino';
-import { isCourseRecording } from './state';
+import { changeStored, nextVersion } from './changes';
+import { cleanMarks, recordingProblem } from './check';
 import type { CourseRecording } from './types';
 
 /**
@@ -19,6 +20,8 @@ export interface StoredCourse {
   id: string;
   title: string;
   createdAt: number;
+  /** Goes up each time its author changes it: two tabs cannot undo each other's work. */
+  rev?: number;
   recording: CourseRecording;
   /** The voice, or null for a course recorded without it. */
   audio: Blob | null;
@@ -81,7 +84,24 @@ export function getCourse(id: string): Promise<StoredCourse | undefined> {
 }
 
 export async function putCourse(course: StoredCourse): Promise<void> {
-  await run(COURSES, 'readwrite', store => store.put(course));
+  // Plain data only: what the page holds may be wrapped by the framework, and the browser refuses to store that.
+  const { audio, ...rest } = course;
+  await run(COURSES, 'readwrite', store => store.put({ ...JSON.parse(JSON.stringify(rest)), audio }));
+}
+
+/** Writes the new content of a course, unless another tab changed it since this one read it (`CourseChangedError`). */
+export async function updateCourse(course: StoredCourse): Promise<void> {
+  const { recording } = JSON.parse(JSON.stringify({ recording: course.recording })) as Pick<StoredCourse, 'recording'>;
+  // Its name and its publication are not what is changed here: those stored are the right ones.
+  const written = await changeStored<StoredCourse>(await open(), COURSES, course.id, stored => ({
+    ...stored, recording, audio: course.audio, rev: nextVersion(stored, course),
+  }));
+  course.rev = written.rev;
+}
+
+/** Changes what goes with a course, not its content: what another tab did to it stays. */
+export async function labelCourse(id: string, labels: Partial<Pick<StoredCourse, 'title' | 'remote'>>): Promise<void> {
+  await changeStored<StoredCourse>(await open(), COURSES, id, stored => ({ ...stored, ...labels }));
 }
 
 export async function deleteCourse(id: string): Promise<void> {
@@ -153,13 +173,14 @@ export async function courseToFile(course: StoredCourse): Promise<Blob> {
 /** Reads a file written by `courseToFile`. Throws when it is not a course this version can play. */
 export async function courseFromFile(file: Blob, fallbackTitle: string): Promise<StoredCourse> {
   const parsed = JSON.parse(await file.text()) as CourseFile;
-  if (!isCourseRecording(parsed)) throw new Error('Not a rOOm Arduino course');
+  const problem = recordingProblem(parsed);
+  if (problem) throw new Error(`Not a course this workshop can play: ${problem}`);
   const { title, audio, ...recording } = parsed;
   return {
     id: newCourseId(),
     title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : fallbackTitle,
     createdAt: Date.now(),
-    recording: recording as CourseRecording,
+    recording: cleanMarks(recording as CourseRecording),
     audio: voiceFromFile(audio),
   };
 }

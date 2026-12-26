@@ -2,7 +2,7 @@
 import type { PublicUser, Workshop } from '#shared/types/school';
 import {
   type FromServer as Message, HOST_GRACE_MS, type LiveKinds, type LiveMessage, type LivePerson, type LiveRoomView,
-  MAX_CONTROL, MAX_GUEST_BYTES, MAX_HOST_BYTES, MAX_MESSAGE_CHARS, MAX_PEOPLE, VOICE_BYTES,
+  MAX_CONTROL, MAX_GUEST_BYTES, MAX_HOST_BYTES, MAX_MESSAGE_CHARS, MAX_PEOPLE, SILENCE_MS, VOICE_BYTES,
 } from '../../app/lib/arduino/live/protocol';
 import { BENCHES, type LiveBench } from './live-bench';
 
@@ -55,7 +55,26 @@ const HOST_PER_SECOND = 300;
 /** Colours of the pointers. */
 const COLOURS = 6;
 
-interface Member extends LivePerson { connection: LiveConnection | null }
+interface Member extends LivePerson {
+  connection: LiveConnection | null;
+  /** The buttons of the simulation they hold down. */
+  held: Set<string>;
+  /** They lost the connection with control: they find it again if they are back by then. */
+  controlUntil: number;
+}
+
+const PING = '{"m":"ping"}';
+
+/** A change of the workshop: whoever sent it waits for an answer. */
+const isStep = (op: any): boolean => op?.k === 'step';
+
+/** Keeps which buttons someone holds down in a workshop that is not theirs. */
+function hold(held: Set<string>, op: object): void {
+  const { k, id, down } = op as { k?: string; id?: string; down?: boolean };
+  if (k !== 'press' || !id) return;
+  if (!down) held.delete(id);
+  else if (held.size < 50) held.add(id);
+}
 
 export class LiveRoom {
   readonly id: string;
@@ -85,6 +104,10 @@ export class LiveRoom {
   private colours = 0;
   private grace: ReturnType<typeof setTimeout> | null = null;
   private roomTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly watchdog: ReturnType<typeof setInterval>;
+  /** The buttons the instructor holds down in the montage a learner shares. */
+  private readonly hostHeld = new Set<string>();
+  private readonly heardAt = new WeakMap<LiveConnection, number>();
   private readonly rates = new WeakMap<LiveConnection, { second: number; count: number; saidAt: number; room: number; at: number }>();
 
   constructor(options: LiveRoomOptions) {
@@ -98,6 +121,8 @@ export class LiveRoom {
     this.startedAt = this.now();
     // The instructor's browser has as long to arrive as it has to come back.
     this.waitForHost();
+    this.watchdog = setInterval(() => this.closeSilent(), SILENCE_MS / 3);
+    (this.watchdog as { unref?: () => void }).unref?.();
   }
 
   get isOpen(): boolean {
@@ -120,6 +145,7 @@ export class LiveRoom {
     if (asHost && user?.id === this.author.id) {
       if (this.host) this.dismiss(this.host, 'replaced');
       this.host = connection;
+      this.heard(connection);
       if (this.grace) clearTimeout(this.grace);
       this.grace = null;
       this.hello(connection, true);
@@ -143,10 +169,13 @@ export class LiveRoom {
       if (before) {
         this.release(known);
         this.dismiss(before, 'replaced');
+      } else if (known.control && (this.now() > known.controlUntil || this.inControl() >= MAX_CONTROL)) {
+        known.control = false;
       }
     } else {
-      this.members.set(user.id, { id: user.id, user, hand: false, control: false, n: 0, connection });
+      this.members.set(user.id, { id: user.id, user, hand: false, control: false, small: false, n: 0, connection, held: new Set(), controlUntil: 0 });
     }
+    this.heard(connection);
     this.peak = Math.max(this.peak, this.viewers);
     this.hello(connection, false);
     this.roomChanged();
@@ -162,16 +191,32 @@ export class LiveRoom {
     } else if (!this.visitors.delete(connection)) {
       const member = connection.user && this.members.get(connection.user.id);
       if (!member || member.connection !== connection) return;
-      member.connection = null;
+      const { control } = member;
       member.hand = false;
       this.release(member);
+      member.connection = null;
+      // A short cut must not cost them the work in progress.
+      member.control = control;
+      member.controlUntil = this.now() + HOST_GRACE_MS;
     }
     if (!this.ended) this.roomChanged();
+  }
+
+  /** Their account may not be here any more. */
+  suspend(userId: string): void {
+    const member = this.members.get(userId);
+    if (this.ended || !member) return;
+    this.expelled.add(userId);
+    this.members.delete(userId);
+    this.release(member);
+    if (member.connection) this.dismiss(member.connection, 'suspended');
+    this.roomChanged(true);
   }
 
   end(reason: 'finished' | 'stopped'): void {
     if (this.ended) return;
     this.ended = true;
+    clearInterval(this.watchdog);
     if (this.grace) clearTimeout(this.grace);
     if (this.roomTimer) clearTimeout(this.roomTimer);
     for (const connection of this.everyone()) this.dismiss(connection, reason);
@@ -185,15 +230,18 @@ export class LiveRoom {
 
   receive(connection: LiveConnection, data: string | Uint8Array): void {
     if (this.ended) return;
+    this.heard(connection);
     const isHost = connection === this.host;
     const size = typeof data === 'string' ? data.length : data.byteLength;
     if (!isHost && !connection.user) {
       // A visitor without an account only watches.
-      if (size > MAX_VISITOR_CHARS || !this.withinRate(connection, size, GUEST_PER_SECOND)) connection.close();
+      if (size > MAX_VISITOR_CHARS || !this.withinRate(connection, size, GUEST_PER_SECOND)) return connection.close();
+      if (data === PING) this.send(connection, { m: 'pong' });
       return;
     }
     // Counted before it is read: reading is what costs.
     if (!this.withinRate(connection, size, isHost ? HOST_PER_SECOND : GUEST_PER_SECOND)) return;
+    if (data === PING) return this.send(connection, { m: 'pong' });
     if (typeof data !== 'string') {
       if (isHost && !this.paused && data.byteLength === VOICE_BYTES) this.toViewers(data);
       return;
@@ -216,10 +264,12 @@ export class LiveRoom {
     switch (message.m) {
       case 'open': {
         const stage = this.bench.checkStage(message.stage);
-        if (!stage) return;
+        if (!stage) return this.refuse(this.host, 'open');
         if (!this.keeps(stage)) return this.end('finished');
         this.stage = stage;
         this.toViewers({ m: 'open', stage });
+        // What was let go of while the instructor was away never reached them.
+        for (const member of this.members.values()) this.letGo(member);
         if (!this.opened) {
           this.opened = true;
           this.options.onOpen?.();
@@ -250,7 +300,10 @@ export class LiveRoom {
       case 'op': {
         const op = this.bench.checkOp(message.op);
         const target = this.sharing && this.members.get(this.sharing);
-        if (op && target) this.send(target.connection, { m: 'op', from: this.author.id, op });
+        if (!op) return isStep(message.op) ? this.refuse(this.host, 'op') : undefined;
+        if (!target) return;
+        hold(this.hostHeld, op);
+        this.send(target.connection, { m: 'op', from: this.author.id, op });
         break;
       }
       case 'say':
@@ -264,8 +317,8 @@ export class LiveRoom {
         const member = this.members.get(message.to);
         if (!member?.connection) return;
         if (message.on === true) {
-          if (member.control || this.sharing === member.id) return;
-          if ([...this.members.values()].filter(other => other.control).length >= MAX_CONTROL) {
+          if (member.control || member.small || this.sharing === member.id) return;
+          if (this.inControl() >= MAX_CONTROL) {
             this.send(this.host, { m: 'error', code: 'full' });
             return;
           }
@@ -273,6 +326,7 @@ export class LiveRoom {
           member.control = true;
           member.hand = false;
         } else {
+          this.letGo(member);
           member.control = false;
         }
         this.roomChanged(true);
@@ -280,7 +334,7 @@ export class LiveRoom {
       }
       case 'ask-share': {
         const member = this.members.get(message.to);
-        if (!member?.connection || this.sharing) return;
+        if (!member?.connection || member.small || this.sharing) return;
         this.asked = member.id;
         this.roomChanged(true);
         break;
@@ -315,7 +369,10 @@ export class LiveRoom {
       case 'op': {
         const op = this.bench.checkOp(message.op);
         // While a learner's montage is shown, the instructor's waits: nobody changes it.
-        if (op && member.control && !this.sharing) this.send(this.host, { m: 'op', from: member.id, op });
+        if (!op) return isStep(message.op) ? this.refuse(connection, 'op') : undefined;
+        if (!member.control || this.sharing) return;
+        hold(member.held, op);
+        this.send(this.host, { m: 'op', from: member.id, op });
         break;
       }
       case 'touch': {
@@ -335,7 +392,12 @@ export class LiveRoom {
       }
       case 'share': {
         const stage = this.bench.checkStage(message.stage);
-        if (!stage || !this.host || (this.asked !== member.id && !sharing)) return;
+        if (!this.host || (this.asked !== member.id && !sharing)) return;
+        if (!stage) {
+          this.refuse(connection, 'share');
+          return this.stopSharing();
+        }
+        this.letGo(member);
         this.asked = null;
         this.sharing = member.id;
         member.control = false;
@@ -359,6 +421,13 @@ export class LiveRoom {
         if (this.say(member.user, false, message.text)) rate.saidAt = this.now();
         break;
       }
+      case 'small':
+        if (member.small === (message.on === true)) return;
+        member.small = message.on === true;
+        // There is nothing to change the workshop with on such a screen.
+        if (member.small) this.release(member);
+        this.roomChanged(true);
+        break;
       case 'hand':
         member.hand = message.up === true && !member.control;
         this.roomChanged(true);
@@ -374,14 +443,45 @@ export class LiveRoom {
     if (member.n === 0) member.n = 1 + (this.colours++ % COLOURS);
   }
 
+  private inControl(): number {
+    return [...this.members.values()].filter(member => member.control && member.connection).length;
+  }
+
+  /** Lets go of the buttons they hold down: their own browser no longer can. */
+  private letGo(member: Member): void {
+    for (const id of member.held) this.send(this.host, { m: 'op', from: member.id, op: { k: 'press', id, down: false } });
+    member.held.clear();
+  }
+
+  private refuse(connection: LiveConnection | null, what: 'open' | 'share' | 'op'): void {
+    this.send(connection, { m: 'error', code: 'refused', what });
+  }
+
+  private heard(connection: LiveConnection): void {
+    this.heardAt.set(connection, this.now());
+  }
+
+  /** A network that died without a word leaves its connection open. */
+  private closeSilent(): void {
+    for (const connection of this.everyone()) {
+      if (this.now() - (this.heardAt.get(connection) ?? 0) <= SILENCE_MS) continue;
+      this.leave(connection);
+      connection.close();
+    }
+  }
+
   /** They no longer take part: gone, expelled, or here from another browser. */
   private release(member: Member): void {
+    this.letGo(member);
     member.control = false;
     if (this.sharing === member.id || this.asked === member.id) this.stopSharing();
   }
 
   private stopSharing(): void {
     if (!this.sharing && !this.asked) return;
+    const sharer = this.sharing && this.members.get(this.sharing);
+    if (sharer) for (const id of this.hostHeld) this.send(sharer.connection, { m: 'op', from: this.author.id, op: { k: 'press', id, down: false } });
+    this.hostHeld.clear();
     this.sharing = null;
     this.asked = null;
     this.roomChanged(true);
@@ -430,7 +530,7 @@ export class LiveRoom {
 
   view(): LiveRoomView {
     return {
-      people: [...this.members.values()].filter(member => member.connection).map(({ connection: _connection, ...person }) => person),
+      people: [...this.members.values()].filter(member => member.connection).map(({ connection: _connection, held: _held, controlUntil: _until, ...person }) => person),
       viewers: this.viewers,
       sharing: this.sharing,
       asked: this.asked,

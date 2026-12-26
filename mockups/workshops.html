@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rOOm · Propositions pour les ateliers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Tokens copied from frontend/app/assets/css/main.css */
+:root{color-scheme:light;
+  --bg:#fff;--page:#f4f5f7;--elev:#eceef2;--acc:#dcdfe6;--inv:#0d0d0f;
+  --text:#0d0d0f;--muted:#656b78;--dim:#9399a5;--tinv:#fff;
+  --line:#e5e7eb;--field:#d0d4dc;
+  --primary:#155dfc;--pink:#1447e6;--success:#059669;--sink:#047857;--error:#dc2626;--eink:#b91c1c;--warning:#d97706;
+  --card:0 1px 2px rgb(13 13 15/.04),0 10px 30px -12px rgb(13 13 15/.18);
+  --pop:0 4px 12px rgb(13 13 15/.08),0 20px 48px -12px rgb(13 13 15/.28);
+  --dot:#cfd4de;--k:#1447e6;--n:#b45309;--s:#047857;--f:#7c3aed;--grid:#0284c7;--plate:#e0f2fe}
+:root.dark{color-scheme:dark;
+  --bg:#101828;--page:#0b111d;--elev:#1e2939;--acc:#364153;--inv:#f4f5f7;
+  --text:#e5e7eb;--muted:#99a1af;--dim:#6a7282;--tinv:#0d0d0f;
+  --line:#1e2939;--field:#364153;
+  --primary:#2b7fff;--pink:#8ec5ff;--sink:#5ee9b5;--eink:#ffa2a2;
+  --card:0 1px 2px rgb(0 0 0/.3),0 12px 30px -12px rgb(0 0 0/.7);
+  --pop:0 4px 12px rgb(0 0 0/.3),0 20px 48px -12px rgb(0 0 0/.8);
+  --dot:#263246;--k:#8ec5ff;--n:#ffd230;--s:#5ee9b5;--f:#c4b5fd;--grid:#64748b;--plate:#162033}
+*{box-sizing:border-box;margin:0}
+body{font:500 13px/1.4 "Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;color:var(--text);background:var(--page);height:100dvh;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 40%,transparent);outline-offset:1px}
+.ic{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ic .f{fill:currentColor}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.muted{color:var(--muted)}
+
+/* The bar of this page: not part of the proposals */
+#review{height:52px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#0d0d0f;color:#fff;white-space:nowrap}
+#review .seg{background:#26262b}#review .seg button{color:#b4b8c2}#review .seg button.on{background:#fff;color:#0d0d0f}
+#review p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#b4b8c2;font-size:12.5px}
+@media(max-width:1240px){#review p{display:none}#review{overflow-x:auto}}
+#fit{position:relative;overflow:hidden;height:calc(100dvh - 52px)}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--page)}
+
+/* Controls: always pills */
+.b{height:32px;padding:0 13px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;white-space:nowrap;flex:none;transition:background .15s,filter .15s}
+.b:hover{background:var(--elev)}
+.b.sq{width:32px;padding:0}
+.b.solid{background:var(--primary);color:#fff}.b.solid:hover{filter:brightness(1.1)}
+.b.soft{background:var(--elev)}.b.soft:hover{background:var(--acc)}
+.b.inv{background:var(--inv);color:var(--tinv)}
+.b.stop{background:color-mix(in srgb,var(--error) 12%,transparent);color:var(--eink)}
+.b.danger{color:var(--eink)}
+.b.block{width:100%}
+.b small{font-size:12px;opacity:.6;font-weight:600}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--elev);flex:none}
+.seg button{height:28px;padding:0 13px;border-radius:99px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg button.on{background:var(--inv);color:var(--tinv)}
+.seg.full{display:flex}.seg.full button{flex:1;justify-content:center;padding:0 8px}
+.sep{width:1px;height:18px;background:var(--line);margin:0 4px;flex:none}
+.logo{font-weight:800;font-size:17px;letter-spacing:-.02em;padding:0 8px 0 12px;white-space:nowrap}
+.logo i{font-style:normal;font-weight:500;color:var(--dim)}.logo b{font-weight:600;font-size:14px;color:var(--muted);letter-spacing:0}.logo u{text-decoration:none;color:var(--primary)}
+
+/* Surfaces. Radius 24 = padding 8 + 16, the radius of a 32px pill: both curves share a centre. */
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:var(--card);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.float{position:absolute;z-index:3}
+.bar{display:flex;align-items:center;gap:2px;padding:5px;border-radius:99px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--card);white-space:nowrap}
+.ph{display:flex;align-items:center;gap:6px;padding:8px 8px 6px 16px;font-weight:700;font-size:14px;flex:none}
+.ph .sp,.sp{flex:1}
+.pb{flex:1;min-height:0;overflow:auto;padding:0 8px 8px;scrollbar-width:thin}
+.closed{bottom:auto!important;height:auto!important;width:auto!important}.closed .pb,.closed .x{display:none}.closed .ph{padding:5px 5px 5px 16px}
+.lab{font-size:12px;font-weight:600;color:var(--muted);padding:10px 8px 5px}
+.search{display:flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:99px;background:var(--elev);color:var(--muted);margin:0 8px 4px;flex:none}
+.search input{border:0;background:none;outline:0;font:inherit;color:var(--text);width:100%;min-width:0}
+
+.th{border-radius:12px;display:grid;place-items:center;flex:none;width:36px;height:36px;color:#0d0d0f}.th svg{width:76%;height:76%}
+.row{display:flex;align-items:center;gap:10px;width:100%;padding:4px;border-radius:16px;text-align:left;font-weight:600}
+.row:hover{background:var(--elev)}.row .add{margin-left:auto;margin-right:8px;color:var(--dim);opacity:0}.row:hover .add{opacity:1}
+.row.on{background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--pink)}
+.tiles{display:grid;gap:6px}
+.tile{padding:4px 4px 8px;border-radius:16px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;line-height:1.2;min-width:0}
+.tile:hover{background:var(--elev)}.tile .th{width:100%;height:56px}
+.hole .th{background:transparent!important;outline:1.5px dashed var(--field);outline-offset:-1.5px;color:var(--muted)}
+
+/* Canvas */
+.canvas{position:absolute;inset:0}
+.canvas.dots{background:radial-gradient(var(--dot) 1.1px,transparent 1.2px) 0 0/20px 20px}
+.scene{position:absolute;inset:var(--t) var(--r) var(--b) var(--l)}
+.scene>svg{width:100%;height:100%;overflow:visible;display:block}
+.glow{opacity:0}.run .glow{animation:fade 2.1s linear infinite alternate}
+@keyframes fade{from{opacity:.05}to{opacity:.85}}
+@media(prefers-reduced-motion:reduce){.run .glow{animation:none;opacity:.7}}
+
+/* Code */
+.code{font:500 13px/21px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;padding:6px 0;counter-reset:l;overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+.code div{counter-increment:l;padding-right:16px;min-height:21px}.code div:before{content:counter(l);display:inline-block;width:40px;padding-right:14px;text-align:right;color:var(--dim);font-size:12px}
+.code .hl{background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.code .k{color:var(--k)}.code .n{color:var(--n)}.code .c{color:var(--muted);font-style:italic}.code .f{color:var(--f)}
+.blocks{padding:12px 16px;flex:1;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:#fff;font-weight:600}
+.blocks span{padding:8px 14px;border-radius:10px;background:var(--c);margin-left:calc(var(--i)*18px)}.blocks em{font-style:normal;background:#fff;color:#0d0d0f;border-radius:99px;padding:1px 9px;margin:0 2px}
+.serial{font:500 12.5px/20px ui-monospace,Menlo,monospace;overflow:hidden;flex:1;min-height:0;padding:2px 16px 10px;display:flex;flex-direction:column;justify-content:flex-end}
+.serial p span{color:var(--dim);margin-right:12px}
+.badge{font-size:12px;font-weight:600;color:var(--muted)}
+.live{width:8px;height:8px;border-radius:9px;background:var(--dim);flex:none}.run .live{background:var(--success)}
+
+/* 3D inspector */
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8px}
+.num{display:flex;align-items:center;gap:6px;height:32px;border-radius:99px;border:1px solid var(--field);padding:0 10px;font-weight:600;font-variant-numeric:tabular-nums;min-width:0}
+.num b{font-size:12px}.num:nth-child(3n+1) b{color:#ef4444}.num:nth-child(3n+2) b{color:#16a34a}.num:nth-child(3n) b{color:var(--primary)}
+.sw{display:flex;gap:7px;padding:4px 10px}.sw i{width:22px;height:22px;border-radius:99px;background:var(--c)}.sw i.on{outline:2px solid var(--primary);outline-offset:2px}
+
+/* Player */
+.player{padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.track{position:relative;height:14px;margin:0 6px}.track:before,.track .p{content:"";position:absolute;top:4px;height:6px;border-radius:9px;left:0;right:0;background:var(--acc)}
+.track .p{right:auto;width:38%;background:var(--primary)}.track .h{position:absolute;left:38%;top:0;width:14px;height:14px;margin-left:-7px;border-radius:9px;background:var(--primary);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--primary)}
+.track s{position:absolute;top:4px;width:3px;height:6px;background:var(--bg)}.track em{position:absolute;top:1px;width:11px;height:11px;margin-left:-5px;border-radius:3px;transform:rotate(45deg);background:var(--c);border:2px solid var(--bg)}
+.pl{white-space:nowrap;display:flex;align-items:center;gap:4px}
+
+/* A · Islands */
+.A .left{left:16px;top:74px;bottom:16px;width:236px}
+.A .right{right:16px;top:74px;width:452px;bottom:246px}
+.A .low{right:16px;bottom:16px;width:452px;height:218px}
+.A.design .right{width:264px;height:236px;bottom:auto}.A.design .right{height:auto}.A.design .low{width:264px;top:236px;bottom:auto;height:auto}
+/* B · Mosaic */
+.B{display:grid;gap:12px;padding:12px;grid-template:52px minmax(0,1fr) 176px/252px minmax(0,1fr) 452px;grid-template-areas:"h h h" "l c r" "l m r"}
+.B.watch{grid-template-rows:52px minmax(0,1fr) 150px 90px;grid-template-areas:"h h h" "l c r" "l m r" "p p p"}
+.B.design{grid-template-columns:252px minmax(0,1fr) 280px;grid-template-rows:52px minmax(0,1fr) 48px}
+.B.design.watch{grid-template-rows:52px minmax(0,1fr) 48px 90px}
+.B .bar{grid-area:h;box-shadow:none;padding:5px 9px}.B .panel{box-shadow:none}
+.B .l{grid-area:l}.B .c{grid-area:c;position:relative}.B .m{grid-area:m}.B .r{grid-area:r}.B .player{grid-area:p}
+.B .stack{grid-area:r;display:flex;flex-direction:column;gap:12px;min-height:0}
+.B .c .bar{box-shadow:var(--card);padding:5px}
+/* C · Dock */
+.dock{bottom:20px;left:calc((100% - var(--side))/2);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:8px;border-radius:28px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--pop)}
+.dock .d{width:58px;padding:0;border-radius:20px;transition:transform .15s}.dock .d .th{width:52px;height:52px;border-radius:18px;transition:transform .15s}.dock .d:hover .th{transform:translateY(-6px)}
+.dock .d.all .th{background:var(--elev);color:var(--text)}
+.dock .go{height:52px;padding:0 22px;font-size:15px;border-radius:99px}
+.dock .sep{height:34px;margin:0 8px}
+.tray{bottom:106px;left:calc((100% - var(--side))/2);transform:translateX(-50%);width:560px;box-shadow:var(--pop);padding:8px 0 4px}
+.C .drawer{right:16px;top:74px;bottom:16px;width:436px}
+.C .objs{right:16px;top:74px;width:248px}
+.bubble{box-shadow:var(--pop);z-index:4;left:0;top:0}
+.bubble.card{border-radius:24px;background:var(--bg);border:1px solid var(--line);padding:8px;width:276px}
+/* E · Islands and dock */
+.E .col{right:16px;top:74px;bottom:16px;width:var(--w);display:flex;flex-direction:column;gap:12px;pointer-events:none}
+.E .col>*{pointer-events:auto}.E .col .grow{flex:1}.E .col .mon{height:206px;flex:none}.E .col .closed{flex:none;align-self:flex-end}
+.E .left{left:16px;top:74px;width:236px}
+.E .zoom{left:16px;top:50%;transform:translateY(-50%);flex-direction:column;border-radius:22px}.E .zoom .b:not(.sq){padding:0;width:52px}.E .zoom .badge{padding:4px 0!important;font-size:12px}
+/* D · Rail */
+.rail{left:16px;top:16px;bottom:16px;width:56px;border-radius:28px;background:#0d0d0f;color:#b4b8c2;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px;box-shadow:var(--card)}
+.dark .rail{background:#1e2939}
+.rail button{width:42px;height:42px;border-radius:99px;display:grid;place-items:center;position:relative}.rail .ic{width:20px;height:20px}
+.rail button:hover{background:#ffffff1c;color:#fff}.rail button.on{background:#fff;color:#0d0d0f}
+.rail button:after{content:attr(aria-label);position:absolute;left:52px;padding:6px 12px;border-radius:99px;background:#0d0d0f;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;z-index:9}.rail button:hover:after{opacity:1}
+.D .side{left:84px;top:16px;bottom:16px;width:var(--pw)}
+</style>
+</head>
+<body>
+<div id="review"></div>
+<div id="fit"><div id="stage"></div></div>
+<script>
+const S = { p: 'E', w: 'arduino', m: 'edit', dark: false, run: true, code: 'text', hole: false, rail: null, tray: false, side: true, dt: 'code', tool: 'move', closed: {} };
+location.hash.slice(1).split('&').forEach(x => { const [k, v] = x.split('='); if (k in S && v) S[k] = v === 'true' ? true : v === 'false' ? false : v; });
+const NAMES = {
+  A: ['Îlots', 'Chaque panneau flotte au-dessus du plan de travail, marge de 16 px.'],
+  B: ['Mosaïque', 'Tout est une carte sur un fond gris, rien ne se recouvre.'],
+  C: ['Dock', 'Le plan prend tout l’écran, les pièces sont dans un dock en bas.'],
+  D: ['Rail', 'Un rail d’icônes et un seul panneau à la fois.'],
+  E: ['Îlots + dock', 'Les panneaux flottants de A, avec les pièces dans le dock de C.'],
+};
+const ard = () => S.w === 'arduino', watch = () => S.m === 'watch';
+/* Icons drawn here so that the file works offline; the site uses Remix Icon. */
+const ICONS = {
+  'play-fill': '<path class="f" d="M7 5l12 7-12 7z"/>',
+  'stop-fill': '<rect class="f" x="6" y="6" width="12" height="12" rx="2"/>',
+  'pause-fill': '<path stroke-width="4" d="M8 7v10M16 7v10"/>',
+  'arrow-go-back-line': '<path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10H8"/>',
+  'arrow-go-forward-line': '<path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h6"/>',
+  'graduation-cap-line': '<path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3 2.600 9 2.600 12 0v-5.500M22 9v6"/>',
+  'book-open-line': '<path d="M12 6c-2-1.600-5-2-9-2v14c4 0 7 .400 9 2 2-1.600 5-2 9-2V4c-4 0-7 .400-9 2zM12 6v14"/>',
+  'bookmark-line': '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  'arrow-down-s-line': '<path d="M7 10l5 5 5-5"/>',
+  'download-2-line': '<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
+  'upload-2-line': '<path d="M12 16V5M7 9l5-5 5 5M4 20h16"/>',
+  'share-line': '<path d="M12 15V4M8 7l4-4 4 4M5 11v9h14v-9"/>',
+  'list-check-2': '<path d="M11 6h10M11 12h10M11 18h10M3 6l2 2 3-3M3 13l2 2 3-3M4 19h3"/>',
+  'box-3-line': '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>',
+  'history-line': '<path d="M4 5v5h5M4.500 10A8 8 0 114 13M12 8v5l3 2"/>',
+  'sun-line': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/>',
+  'moon-line': '<path d="M20 14A8.500 8.500 0 1110 4a7 7 0 0010 10z"/>',
+  'search-line': '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>',
+  'add-line': '<path d="M12 5v14M5 12h14"/>',
+  'subtract-line': '<path d="M5 12h14"/>',
+  'close-line': '<path d="M6 6l12 12M18 6L6 18"/>',
+  'code-s-slash-line': '<path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/>',
+  'puzzle-2-line': '<path d="M4 8h4a2.500 2.500 0 115 0h4v4a2.500 2.500 0 110 5v4H4v-4a2.500 2.500 0 100-5z"/>',
+  'terminal-box-line': '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  'cpu-line': '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  'apps-2-line': '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><path d="M17 13.500v6.500M13.500 17H20"/>',
+  'focus-3-line': '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/>',
+  'drag-move-2-line': '<path d="M12 3v18M3 12h18M9.500 5.500L12 3l2.500 2.500M9.500 18.500L12 21l2.500-2.500M5.500 9.500L3 12l2.500 2.500M18.500 9.500L21 12l-2.500 2.500"/>',
+  'refresh-line': '<path d="M20 4v5h-5M4 20v-5h5M19.500 9A8 8 0 005.500 7M4.500 15a8 8 0 0014 2"/>',
+  'clockwise-line': '<path d="M20 4v5h-5M19.500 9A8 8 0 1020 13"/>',
+  'expand-diagonal-line': '<path d="M13 4h7v7M20 4L4 20M11 20H4v-7"/>',
+  'ruler-line': '<path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/>',
+  'ruler-2-line': '<path d="M4 4v16h16zM8 14v2h2M4 9h2M4 13h2"/>',
+  'home-4-line': '<path d="M3 11l9-8 9 8M6 9v11h12V9"/>',
+  'stack-line': '<path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>',
+  'file-copy-line': '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H4v13h4"/>',
+  'delete-bin-line': '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',
+  'lock-unlock-line': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.500-2"/>',
+  'shapes-line': '<path d="M12 3l4.500 7h-9z"/><rect x="3.500" y="14" width="7" height="7" rx="1"/><circle cx="17" cy="17.500" r="3.500"/>',
+  'hand': '<path d="M7 13V6a1.500 1.500 0 013 0v5V4a1.500 1.500 0 013 0v7V5a1.500 1.500 0 013 0v7V8a1.500 1.500 0 013 0v7a7 7 0 01-7 7c-3 0-4.500-1.500-6-4l-2.500-4a1.500 1.500 0 012.500-1.500z"/>',
+  'flag-line': '<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',
+  'volume-up-line': '<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6a8 8 0 010 12"/>',
+  'check-line': '<path d="M5 13l4 4L19 7"/>',
+  'sidebar-fold-line': '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M16 9l-3 3 3 3"/>',
+  'eraser-line': '<path d="M9 20l-5-5L15 4l6 6-10 10zM9 10l6 6M9 20h11"/>',
+  'skip-back-mini-fill': '<path class="f" d="M19 6v12l-9-6z"/><path d="M6 6v12"/>',
+  'eye-line': '<path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  'node-tree': '<path d="M6 3v15h7M6 9h7"/><rect x="13" y="6" width="7" height="6" rx="1.500"/><rect x="13" y="15" width="7" height="6" rx="1.500"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] ?? (console.error('icon', n), '')}</svg>`;
+/* Button: label, icon, classes, action. Without a label, the title names it. */
+const b = (label, icon, cls = '', act = '', title = '') => `<button class="b ${cls} ${label ? '' : 'sq'}" ${act ? `data-a="${act}"` : ''} ${title ? `title="${title}" aria-label="${title}"` : ''}>${icon ? ic(icon) : ''}${label}</button>`;
+const more = label => `${label}${ic('arrow-down-s-line')}`;
+const sep = '<span class="sep"></span>';
+const seg = (key, items, cls = '') => `<div class="seg ${cls}">${items.map(([v, l, i]) => `<button class="${String(S[key]) === String(v) ? 'on' : ''}" data-a="${key}=${v}">${i ? ic(i) : ''}${l}</button>`).join('')}</div>`;
+const logo = () => `<span class="logo">rOOm<i>/</i><b>${ard() ? 'arduino' : 'design'}</b><u>_</u></span>`;
+
+/* ---------- Parts: small versions of PartSvg.vue ---------- */
+const T = { leds: '#fde4cf', sensors: '#d7f2e3', motors: '#dcebfb', displays: '#e8eaf0', sound: '#fef3c7', lime: '#e6f4c4', teal: '#cdf1f0', violet: '#e6e0fa' };
+const L = (x, y1, y2, c = '#94a3b8') => `<path d="M${x} ${y1}V${y2}" stroke="${c}" stroke-width="2"/>`;
+const PARTS = {
+  uno: ['Arduino Uno', 'teal', '-26 -14 462 330', `<rect x="-12" y="-10" width="432" height="312" rx="14" fill="#006b76"/><rect x="-24" y="28" width="56" height="62" rx="4" fill="#cbd5e1"/><rect x="-20" y="210" width="60" height="46" rx="4" fill="#1e293b"/><rect x="88" y="-4" width="320" height="22" fill="#0f172a"/><rect x="136" y="276" width="264" height="22" fill="#0f172a"/><rect x="135" y="164" width="190" height="50" rx="5" fill="#1e293b"/>`],
+  bb: ['Plaque d’essai', 'displays', '0 0 120 70', `<rect x="2" y="2" width="116" height="66" rx="6" fill="#fff" stroke="#94a3b8" stroke-width="2"/><path d="M8 10H112" stroke="#ef4444" stroke-width="2"/><path d="M8 60H112" stroke="#3b82f6" stroke-width="2"/><path d="M12 22H110M12 28H110M12 42H110M12 48H110" stroke="#94a3b8" stroke-width="3" stroke-dasharray="3 5"/>`],
+  led: ['LED', 'leds', '-10 -32 36 36', `${L(0, 0, -10)}${L(16, 0, -10)}<ellipse cx="8" cy="-16" rx="11" ry="12" fill="#ef4444"/><rect x="-4" y="-10" width="24" height="4" rx="1.5" fill="#b91c1c"/>`],
+  rgb: ['LED RGB', 'leds', '-6 -36 60 38', `${[0, 16, 32, 48].map(x => L(x, 0, -10)).join('')}<ellipse cx="24" cy="-18" rx="16" ry="15" fill="#a855f7"/>`],
+  res: ['Résistance', 'leds', '-2 -18 68 36', `<path d="M0 0H64" stroke="#94a3b8" stroke-width="2.5"/><rect x="13" y="-8" width="38" height="16" rx="5" fill="#e6cfa3" stroke="#a16207"/><path d="M20-8V8M27-8V8M34-8V8" stroke="#b91c1c" stroke-width="3.4"/><path d="M44-8V8" stroke="#ca8a04" stroke-width="3.4"/>`],
+  seg7: ['7 segments', 'leds', '0 0 40 48', `<rect x="4" y="2" width="32" height="44" rx="4" fill="#1e293b"/><path d="M13 10H27M28 12V22M28 26V36M13 38H27M12 26V36M12 12V22M13 24H27" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>`],
+  btn: ['Bouton', 'lime', '-6 -6 44 44', `<rect x="-4" y="-4" width="40" height="40" rx="6" fill="#334155"/><rect x="3" y="3" width="26" height="26" rx="4" fill="#e2e8f0"/><circle cx="16" cy="16" r="10" fill="#3b82f6"/>`],
+  pot: ['Potentiomètre', 'lime', '-8 -32 48 34', `${[0, 16, 32].map(x => L(x, 0, -6)).join('')}<rect x="-6" y="-30" width="44" height="26" rx="5" fill="#1e40af"/><circle cx="16" cy="-17" r="10" fill="#cbd5e1"/><path d="M16-17L22-23" stroke="#0f172a" stroke-width="2.5"/>`],
+  ldr: ['Photorésist.', 'sensors', '-4 -28 40 30', `${L(2, 0, -10)}${L(30, 0, -10)}<ellipse cx="16" cy="-14" rx="15" ry="10" fill="#fed7aa" stroke="#c2410c" stroke-width="1.4"/><path d="M7-14q4.5-6 9 0t9 0" fill="none" stroke="#9a3412" stroke-width="2"/>`],
+  tmp: ['TMP36', 'sensors', '-8 -32 48 34', `${[0, 16, 32].map(x => L(x, 0, -8)).join('')}<path d="M-4-8H36V-18A20 11 0 0 0-4-18Z" fill="#1e293b"/>`],
+  sonar: ['HC-SR04', 'sensors', '-14 -56 76 56', `${[0, 16, 32, 48].map(x => L(x, 0, -12)).join('')}<rect x="-12" y="-54" width="72" height="44" rx="5" fill="#1d4ed8"/>${[7, 41].map(x => `<circle cx="${x}" cy="-32" r="14" fill="#cbd5e1"/><circle cx="${x}" cy="-32" r="9" fill="#334155"/>`).join('')}`],
+  servo: ['Servo SG90', 'motors', '-14 -66 60 68', `${L(0, 0, -8, '#78350f')}${L(16, 0, -8, '#dc2626')}${L(32, 0, -8, '#f97316')}<rect x="-10" y="-56" width="52" height="48" rx="6" fill="#2563eb"/><g transform="rotate(40 16 -34)"><rect x="12" y="-60" width="8" height="30" rx="4" fill="#f8fafc"/><circle cx="16" cy="-34" r="7" fill="#e2e8f0"/></g>`],
+  motor: ['Moteur CC', 'motors', '0 0 60 40', `<rect x="4" y="6" width="38" height="28" rx="8" fill="#94a3b8"/><rect x="42" y="13" width="6" height="14" fill="#64748b"/><rect x="48" y="18" width="10" height="4" fill="#334155"/>`],
+  buzz: ['Buzzer', 'sound', '-2 -34 36 36', `${L(4, 0, -6)}${L(28, 0, -6)}<circle cx="16" cy="-17" r="15" fill="#1e293b"/><circle cx="16" cy="-17" r="5" fill="#94a3b8"/>`],
+  lcd: ['Écran LCD', 'displays', '-18 -84 188 76', `<rect x="-16" y="-82" width="184" height="72" rx="8" fill="#15803d"/><rect x="-4" y="-70" width="160" height="48" rx="4" fill="#84cc16"/><path d="M8-54H120M8-36H84" stroke="#0f172a" stroke-width="7" stroke-dasharray="8 4"/>`],
+  relay: ['Relais', 'motors', '0 0 60 44', `<rect x="2" y="4" width="56" height="36" rx="5" fill="#0f766e"/><rect x="18" y="9" width="32" height="26" rx="3" fill="#3b82f6"/><rect x="5" y="10" width="8" height="24" rx="2" fill="#1e293b"/>`],
+};
+const GROUPS = [['Cartes', ['uno', 'bb']], ['Lumière et affichage', ['led', 'rgb', 'res', 'lcd', 'seg7']], ['Commandes et capteurs', ['btn', 'pot', 'ldr', 'tmp', 'sonar']], ['Mouvement et son', ['servo', 'motor', 'relay', 'buzz']]];
+const sh = d => `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${d}</g>`;
+const F = 'fill="currentColor" fill-opacity=".16"';
+const SHAPES = {
+  box: ['Boîte', sh(`<path ${F} d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>`)],
+  cyl: ['Cylindre', sh(`<path ${F} d="M5 6v12c0 1.7 3.100 3 7 3s7-1.3 7-3V6"/><ellipse cx="12" cy="6" rx="7" ry="3"/>`)],
+  sph: ['Sphère', sh(`<circle ${F} cx="12" cy="12" r="8.5"/><path d="M3.5 12c0 1.7 3.800 3 8.5 3s8.5-1.300 8.5-3"/>`)],
+  cone: ['Cône', sh(`<path ${F} d="M12 3L5 18c0 1.7 3.100 3 7 3s7-1.3 7-3z"/>`)],
+  wedge: ['Rampe', sh(`<path ${F} d="M3 18L15 5l6 4v8l-7 4z"/><path d="M14 21L15 5"/>`)],
+  tube: ['Tube', sh(`<path ${F} d="M5 6v12c0 1.7 3.100 3 7 3s7-1.3 7-3V6"/><ellipse cx="12" cy="6" rx="7" ry="3"/><ellipse cx="12" cy="6" rx="3.4" ry="1.3"/>`)],
+  text: ['Texte', sh(`<path stroke-width="2.6" d="M5 7V5h14v2M12 5v14M9 19h6"/>`)],
+  sketch: ['Esquisse', sh(`<path ${F} d="M4 17L8 5l9 2 3 9-8 4z"/><g fill="currentColor"><circle cx="4" cy="17" r="1.4"/><circle cx="8" cy="5" r="1.4"/><circle cx="17" cy="7" r="1.4"/><circle cx="20" cy="16" r="1.4"/><circle cx="12" cy="20" r="1.4"/></g>`)],
+};
+const TPL = ['uno', 'lcd', 'sonar', 'servo', 'pot', 'btn'];
+const th = k => { const [, t, vb, d] = PARTS[k]; return `<span class="th" style="background:${T[t]}"><svg viewBox="${vb}">${d}</svg></span>`; };
+const sth = k => `<span class="th" style="background:${T.motors};color:#1e40af"><svg viewBox="0 0 24 24">${SHAPES[k][1]}</svg></span>`;
+const row = k => `<button class="row">${th(k)}<span>${PARTS[k][0]}</span><span class="add">${ic('add-line')}</span></button>`;
+const tile = k => `<button class="tile">${th(k)}${PARTS[k][0]}</button>`;
+const stile = k => `<button class="tile">${sth(k)}${SHAPES[k][0]}</button>`;
+const tiles = (html, n) => `<div class="tiles" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${html}</div>`;
+
+/* ---------- Scenes ---------- */
+function circuit() {
+  const G = 16, dots = [];
+  for (let c = 0; c < 30; c++) {
+    for (const r of [0, 1, 2, 3, 4, 6, 7, 8, 9, 10]) dots.push([c, r]);
+    if (c % 6 !== 5) for (const r of [-3, -2, 12, 13]) dots.push([c, r]);
+  }
+  const wire = (d, c) => `<path d="${d}" fill="none" stroke="#0003" stroke-width="7" stroke-linecap="round" transform="translate(1 2)"/><path d="${d}" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round"/>`;
+  const X = c => (c + 1) * G, Y = r => (r + 4) * G, ux = 3 * G, uy = 21 * G;
+  const pins = ['SCL', 'SDA', 'REF', 'GND', '13', '12', '11', '10', '9', '8', '', '7', '6', '5', '4', '3', '2', '1', '0'];
+  const low = ['RST', '3V3', '5V', 'GND', 'GND', 'VIN', '', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
+  const px = p => ux + (6 + pins.indexOf(p)) * G;
+  return `<svg viewBox="0 -4 508 668" role="img" aria-label="Circuit : Arduino Uno, LED sur la broche 9 et bouton sur la broche 2">
+  <g style="filter:drop-shadow(0 6px 10px rgb(13 13 15/.16))"><rect x="3" y="3" width="490" height="282" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/></g>
+  ${[[-3.4, '#ef4444'], [-1.6, '#3b82f6'], [11.6, '#ef4444'], [13.4, '#3b82f6']].map(([r, c]) => `<path d="M${X(0)} ${Y(r)}H${X(29)}" stroke="${c}" stroke-width="1.5"/>`).join('')}
+  <rect x="8" y="${Y(5) - 4}" width="480" height="8" fill="#e2e8f0"/>
+  ${dots.map(([c, r]) => `<circle cx="${X(c)}" cy="${Y(r)}" r="2.6" fill="#64748b"/>`).join('')}
+  <g transform="translate(${ux} ${uy})">
+    <rect x="-12" y="-10" width="432" height="312" rx="10" fill="#006b76" stroke="#004d56" stroke-width="2" style="filter:drop-shadow(0 6px 10px rgb(13 13 15/.2))"/>
+    <rect x="-24" y="28" width="42" height="58" rx="3" fill="#cbd5e1" stroke="#64748b"/><rect x="-26" y="34" width="12" height="46" rx="2" fill="#94a3b8"/>
+    <rect x="-20" y="210" width="50" height="44" rx="3" fill="#1e293b"/><rect x="8" y="-4" width="22" height="18" rx="3" fill="#e2e8f0"/><circle cx="19" cy="5" r="5" fill="#ef4444"/>
+    <rect x="135" y="168" width="175" height="44" rx="3" fill="#1e293b"/><text x="222" y="194" text-anchor="middle" fill="#94a3b8" font-size="10" class="mono">ATMEGA328P-PU</text>
+    <text x="130" y="100" fill="#e2f1f2" font-size="22" font-weight="700">Arduino</text><text x="222" y="100" fill="#5eead4" font-size="18" font-weight="700">UNO</text>
+    <circle cx="345" cy="72" r="5" fill="${S.run ? '#4ade80' : '#14532d'}"/><text x="356" y="76" fill="#e2f1f2" font-size="10" class="mono">ON</text>
+    <rect x="88" y="-8" width="320" height="16" rx="2" fill="#0f172a"/><rect x="136" y="280" width="224" height="16" rx="2" fill="#0f172a"/>
+    <g font-size="8" fill="#e2f1f2" text-anchor="middle" class="mono">${pins.map((p, i) => `<text x="${(6 + i) * G}" y="19">${p}</text>`).join('')}${low.map((p, i) => `<text x="${(9 + i) * G}" y="275">${p}</text>`).join('')}</g>
+  </g>
+  ${wire(`M${px('9')} ${uy}C${px('9')} ${uy - 30} ${X(16)} ${Y(10) + 60} ${X(16)} ${Y(10)}`, '#f59e0b')}
+  ${wire(`M${px('GND')} ${uy}V${Y(13)}`, '#475569')}${wire(`M${X(22)} ${Y(13)}Q${X(22)} ${Y(11.5)} ${X(21)} ${Y(10)}`, '#475569')}
+  ${wire(`M${px('2')} ${uy}C${px('2')} ${uy - 40} ${X(25)} ${Y(10) + 50} ${X(25)} ${Y(8)}`, '#8b5cf6')}${wire(`M${X(28)} ${Y(13)}Q${X(28.6)} ${Y(10)} ${X(27)} ${Y(8)}`, '#475569')}
+  <g transform="translate(${X(16)} ${Y(8)})"><path d="M0 0H64" stroke="#94a3b8" stroke-width="2.5"/><rect x="14" y="-6" width="36" height="12" rx="4" fill="#e6cfa3" stroke="#a16207"/><path d="M20-6V6M26-6V6" stroke="#dc2626" stroke-width="3"/><path d="M33-6V6" stroke="#7c2d12" stroke-width="3"/><path d="M43-6V6" stroke="#ca8a04" stroke-width="3"/></g>
+  <g transform="translate(${X(25)} ${Y(4)})"><rect x="-4" y="-4" width="40" height="72" rx="5" fill="#334155"/><rect x="2" y="18" width="28" height="28" rx="4" fill="#e2e8f0"/><circle cx="16" cy="32" r="11" fill="#3b82f6" stroke="#1e293b" stroke-width="1.5"/></g>
+  <g transform="translate(${X(20)} ${Y(7)})"><rect data-anchor x="-14" y="-40" width="44" height="50" rx="8" fill="none" stroke="#2b7fff" stroke-width="2" stroke-dasharray="4 3"/>${L(0, 0, -10)}${L(16, 0, -10)}<ellipse cx="8" cy="-18" rx="12" ry="14" fill="#ef4444" stroke="#7f1d1d"/><rect x="-5" y="-10" width="26" height="4" rx="1.5" fill="#b91c1c"/><circle class="glow" cx="8" cy="-19" r="25" fill="#ff5a4a"/></g></svg>`;
+}
+function part3d() {
+  const a = 35 * Math.PI / 180, p = 40 * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), sp = Math.sin(p), cp = Math.cos(p);
+  const P = ([x, y, z = 0]) => `${(x * c - y * s).toFixed(2)},${((x * s + y * c) * sp - z * cp).toFixed(2)}`;
+  const poly = (pts, fill, st = fill, extra = '') => `<polygon points="${pts.map(P).join(' ')}" fill="${fill}" stroke="${st}" stroke-width=".35" stroke-linejoin="round" ${extra}/>`;
+  const rr = (cx, cy, w, h, r) => { const o = []; [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].forEach(([sx, sy, t]) => { for (let i = 0; i <= 8; i++) { const q = (t + i * 11.25) * Math.PI / 180; o.push([cx + sx * (w / 2 - r) + r * Math.cos(q), cy + sy * (h / 2 - r) + r * Math.sin(q)]); } }); return o; };
+  const tone = (rgb, k) => `rgb(${rgb.map(v => Math.min(255, Math.round(v * k))).join()})`;
+  const walls = (o, z0, z1, rgb, inside) => o.map((q, i) => { const n = o[(i + 1) % o.length]; let nx = n[1] - q[1], ny = q[0] - n[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (inside) { nx = -nx; ny = -ny; } if (nx * s + ny * c <= 0.001) return ''; return poly([[...q, z0], [...n, z0], [...n, z1], [...q, z1]], tone(rgb, .62 + .3 * Math.max(0, ny * .9 + nx * .25))); }).join('');
+  const ring = (o, i, z, fill) => `<path fill-rule="evenodd" fill="${fill}" d="M${o.map(q => P([...q, z])).join('L')}ZM${i.map(q => P([...q, z])).join('L')}Z"/>`;
+  const slab = (cx, cy, w, h, z0, z1, rgb, op = 1, r = 1) => { const o = rr(cx, cy, w, h, r); return `<g opacity="${op}">${walls(o, z0, z1, rgb)}${poly(o.map(q => [...q, z1]), tone(rgb, 1.03))}</g>`; };
+  let g = poly([[-110, -110], [110, -110], [110, 110], [-110, 110]], 'var(--plate)', 'var(--grid)');
+  for (let i = -100; i <= 100; i += 10) g += `<path d="M${P([i, -110])}L${P([i, 110])}M${P([-110, i])}L${P([110, i])}" stroke="var(--grid)" stroke-width="${i % 50 ? .22 : .45}" opacity=".45"/>`;
+  const O = [242, 120, 40], W = [226, 232, 240], cy = 38, z = 34;
+  const lo = rr(0, -60, 110, 76, 8), li = rr(0, -60, 72, 25, 1.5);
+  g += walls(lo, 0, 4, W) + poly(li.map(q => [...q, 0]), 'var(--plate)') + walls(li, 0, 4, W, true) + ring(lo, li, 4, tone(W, 1.05));
+  const o = rr(0, cy, 110, 76, 8), i = rr(0, cy, 104, 70, 5);
+  g += poly(i.map(q => [...q, 3]), tone(O, .7)) + walls(i, 3, z, O, true);
+  g += slab(14, cy, 69, 54, 6, 8, [16, 150, 130], .95) + slab(6, cy + 14, 36, 9, 8, 13, [40, 52, 72]) + slab(12, cy - 23, 48, 4, 8, 16, [30, 41, 59]) + slab(42, cy - 12, 16, 12, 8, 19, [190, 200, 214]);
+  g += walls(o, 0, z, O) + ring(o, i, z, tone(O, 1.06));
+  const hx = (y, w, z0, z1) => poly([[55, y, z0], [55, y + w, z0], [55, y + w, z1], [55, y, z1]], '#7c2d12');
+  g += hx(cy - 19, 14, 8, 20) + hx(cy + 8, 11, 8, 19);
+  for (let v = 0; v < 6; v++) g += poly([[-26 + v * 9, 76, 10], [-22 + v * 9, 76, 10], [-22 + v * 9, 76, 25], [-26 + v * 9, 76, 25]], '#9a3412');
+  const B = [[-55, 0], [55, 0], [55, 76], [-55, 76]];
+  const e = (q, r) => `<path d="M${P(q)}L${P(r)}" stroke="#2563eb" stroke-width=".8"/>`;
+  g += B.map((q, k) => e([...q, z], [...B[(k + 1) % 4], z]) + (k ? e([...q, 0], [...q, z]) : '')).join('') + e([55, 0, 0], [55, 76, 0]) + e([55, 76, 0], [-55, 76, 0]);
+  B.forEach(q => { const [x, y] = P([...q, z]).split(','); g += `<rect x="${x - 1.9}" y="${y - 1.9}" width="3.8" height="3.8" rx="1" fill="#fff" stroke="#2563eb" stroke-width=".8"/>`; });
+  const dim = (q, t) => { const [x, y] = P(q).split(',').map(Number); return `<rect x="${x - 12}" y="${y - 4.5}" width="24" height="9" rx="4.5" fill="#2563eb"/><text x="${x}" y="${y + 1.9}" font-size="5.4" font-weight="700" fill="#fff" text-anchor="middle">${t}</text>`; };
+  const [ax, ay] = P([0, 0, z]).split(',');
+  return `<svg viewBox="-158 -106 316 212" role="img" aria-label="Boîtier 3D ouvert avec un gabarit d’Arduino Uno, et son couvercle">${g}${dim([0, 88], '110 mm')}${dim([68, 38], '76 mm')}${dim([-55, 76, 17], '34 mm')}<rect data-anchor x="${ax - 1}" y="${ay - 6}" width="2" height="2" fill="none"/></svg>`;
+}
+const scene = (l, t, r, bt, bg = true) => `<div class="canvas ${bg && ard() ? 'dots' : ''}"></div><div class="scene" style="--l:${l}px;--t:${t}px;--r:${r}px;--b:${bt}px">${ard() ? circuit() : part3d()}</div>`;
+
+/* ---------- Program, monitor, objects ---------- */
+const SRC = `const int LED = 9;
+const int BOUTON = 2;
+int luminosite = 0;
+int pas = 5;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  pinMode(BOUTON, INPUT_PULLUP);
+  Serial.begin(9600);
+}
+
+void loop() {
+  // Bouton relâché : la LED respire
+  if (digitalRead(BOUTON) == HIGH) {
+    luminosite += pas;
+    if (luminosite == 0 || luminosite == 255) {
+      pas = -pas;
+    }
+    analogWrite(LED, luminosite);
+    Serial.println(luminosite);
+  }
+  delay(20);
+}`;
+const hl = l => l.includes('//') ? `<span class="c">${l}</span>` : l.replace(/\b(const|int|void|if)\b|\b(pinMode|digitalRead|analogWrite|begin|println|delay|setup|loop)\b|\b(\d+|OUTPUT|INPUT_PULLUP|HIGH)\b/g, (m, k, f) => `<span class="${k ? 'k' : f ? 'f' : 'n'}">${m}</span>`);
+const code = () => S.code === 'text' ? `<div class="code">${SRC.split('\n').map((l, i) => `<div${i === 18 ? ' class="hl"' : ''}>${hl(l)}</div>`).join('')}</div>`
+  : `<div class="blocks">${[[0, '#475569', 'Répéter toujours'], [1, '#b45309', 'si bouton <em>2</em> est relâché'], [2, '#7c3aed', 'ajouter <em>pas</em> à <em>luminosité</em>'], [2, '#b45309', 'si <em>luminosité</em> = <em>0</em> ou <em>255</em>'], [3, '#7c3aed', 'inverser <em>pas</em>'], [2, '#155dfc', 'régler la broche <em>9</em> à <em>luminosité</em>'], [2, '#047857', 'écrire <em>luminosité</em> au moniteur'], [1, '#475569', 'attendre <em>20</em> ms']].map(([i, c, t]) => `<span style="--i:${i};--c:${c}">${t}</span>`).join('')}</div>`;
+const codeTabs = () => seg('code', [['text', 'Texte', 'code-s-slash-line'], ['blocks', 'Blocs', 'puzzle-2-line']]);
+const serial = () => '<div class="serial" data-serial></div>';
+const monHead = extra => `<div class="ph"><span class="live"></span>Moniteur série <span class="badge">9600 baud</span><span class="sp"></span>${b('', 'file-copy-line', 'x', '', 'Copier')}${b('', 'eraser-line', 'x', '', 'Effacer')}${extra || ''}</div>`;
+const objects = () => [['Boîtier', '#f27828', 1], ['Couvercle', '#e2e8f0'], ['Arduino Uno (gabarit)', '#10b981']].map(([n, c, on]) => `<button class="row ${on ? 'on' : ''}" style="padding:7px 8px"><i style="width:14px;height:14px;border-radius:5px;background:${c};border:1px solid #0002"></i>${n}<span class="add">${ic('eye-line')}</span></button>`).join('');
+const nums = (l, v) => `<div class="lab">${l}</div><div class="fields">${['X', 'Y', 'Z'].map((a, i) => `<span class="num"><b>${a}</b>${v[i]}</span>`).join('')}</div>`;
+const swatches = () => `<div class="sw">${['#3b82f6', '#f27828', '#10b981', '#ef4444', '#a855f7', '#e2e8f0', '#1e293b'].map((c, i) => `<i style="--c:${c}" class="${i === 1 ? 'on' : ''}"></i>`).join('')}</div>`;
+const holes = () => seg('hole', [[false, 'Solide'], [true, 'Trou']], 'full');
+const inspector = () => `<div style="padding:0 2px">${holes()}</div>${nums('Taille (mm)', [110, 76, 34])}${nums('Position (mm)', [0, 38, 0])}${nums('Rotation (°)', [0, 0, 0])}<div class="lab">Couleur</div>${swatches()}`;
+const CH = [['Le circuit', '0:00', 1], ['Allumer la LED', '1:42', 1], ['La faire respirer', '4:10', 0], ['Lire le bouton', '7:35'], ['À vous de jouer', '9:50']];
+const CH3 = [['Mesurer la carte', '0:00', 1], ['La coque', '1:42', 1], ['Creuser l’intérieur', '4:10', 0], ['Les ouvertures', '7:35'], ['Le couvercle', '9:50']];
+const chapters = () => (ard() ? CH : CH3).map(([n, t, d]) => `<button class="row ${d === 0 ? 'on' : ''}" style="padding:9px 10px">${ic(d ? 'check-line' : d === 0 ? 'play-fill' : 'flag-line')}<span>${n}</span><span class="mono muted" style="margin-left:auto;font-size:12px">${t}</span></button>`).join('');
+const player = (cls, style = '') => `<div class="panel player ${cls}" style="${style}"><div class="track"><span class="p"></span>${[14, 34, 62, 80].map(x => `<s style="left:${x}%"></s>`).join('')}<em style="left:31%;--c:#22c55e" title="Point de contrôle réussi"></em><em style="left:76%;--c:#0ea5e9" title="Point de contrôle"></em><span class="h"></span></div>
+  <div class="pl">${b('', 'pause-fill', 'inv', '', 'Pause')}${b('', 'skip-back-mini-fill', '', '', 'Reculer de 5 s')}<span class="mono" style="font-size:12.5px;padding:0 8px">4:38 / 12:10</span><span class="muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(ard() ? CH : CH3)[2][0]}</span><span class="sp"></span>${b('1×', '', '', '', 'Vitesse')}${b('', 'volume-up-line', '', '', 'Volume')}${b('Prendre la main', 'hand', 'solid', 'm=edit')}</div></div>`;
+
+const run = (cls = '') => S.run ? b('Arrêter', 'stop-fill', 'stop ' + cls, 'run=false') : b('Lancer', 'play-fill', 'solid ' + cls, 'run=true');
+const undo = () => b('', 'arrow-go-back-line', '', '', 'Annuler') + b('', 'arrow-go-forward-line', '', '', 'Rétablir');
+const theme = () => b('', S.dark ? 'sun-line' : 'moon-line', '', `dark=${!S.dark}`, 'Thème');
+const menus = () => ard() ? b('Cours', 'graduation-cap-line') + b(more('Exemples'), 'book-open-line') + b(more('Montages'), 'bookmark-line') : b(more('Cours'), 'graduation-cap-line') + b(more('Modèles'), 'bookmark-line');
+const TOOLS = [['move', 'Déplacer', 'drag-move-2-line'], ['rotate', 'Tourner', 'refresh-line'], ['size', 'Taille', 'expand-diagonal-line'], ['measure', 'Règle', 'ruler-line']];
+const tools = names => TOOLS.map(([k, n, i]) => b(names ? n : '', i, S.tool === k ? 'inv' : '', `tool=${k}`, names ? '' : n)).join('');
+const outs = short => ard() ? b('', 'list-check-2', '', '', 'Nomenclature') + b(short ? '' : 'Boîtier 3D', 'box-3-line', '', 'w=design', short ? 'Boîtier 3D' : '') + b('', 'history-line', '', '', 'Journal') + b(short ? '' : 'Exporter', 'download-2-line', '', '', short ? 'Exporter' : '') + b('Partager', 'share-line', 'soft') : b('Partager', 'share-line', 'soft') + b(more('Exporter'), 'download-2-line', 'solid');
+const zoom = () => ard() ? b('', 'subtract-line', '', '', 'Dézoomer') + '<span class="badge" style="padding:0 4px">100 %</span>' + b('', 'add-line', '', '', 'Zoomer') + b('', 'focus-3-line', '', '', 'Ajuster') : b('', 'home-4-line', '', '', 'Vue de départ') + b('Dessus') + b('Face') + b('Côté') + b('', 'focus-3-line', '', '', 'Ajuster');
+const actions = () => ard() ? b('', 'clockwise-line', '', '', 'Pivoter') + b('', 'file-copy-line', '', '', 'Dupliquer') + b('', 'delete-bin-line', 'danger', '', 'Supprimer') : b('Grouper', 'stack-line') + b('', 'file-copy-line', '', '', 'Dupliquer') + b('', 'delete-bin-line', 'danger', '', 'Supprimer');
+const search = () => `<label class="search">${ic('search-line')}<input placeholder="Rechercher…" aria-label="Rechercher"></label>`;
+const lists = f => GROUPS.map(([n, k]) => `<div class="lab">${n}</div>${f(k)}`).join('');
+const importStl = () => `<div style="padding:8px 0 0">${b('Importer un STL', 'upload-2-line', 'soft block')}</div>`;
+const shapeList = n => `<div style="padding:0 2px 8px">${holes()}</div><div class="${S.hole ? 'hole' : ''}">${tiles(Object.keys(SHAPES).map(stile).join(''), n)}</div>${importStl()}`;
+const tplList = () => `<div class="lab">Gabarits à taille réelle</div>${TPL.map(row).join('')}`;
+const fold = k => b('', S.closed[k] ? 'add-line' : 'subtract-line', '', `fold=${k}`, S.closed[k] ? 'Déplier' : 'Replier');
+const cl = k => S.closed[k] ? 'closed' : '';
+const watching = `<span class="b" style="pointer-events:none">${ic('eye-line')}Lecture du cours</span>`;
+
+/* The parts at hand, and the tray that holds all of them */
+const dock = side => {
+  const d = (html, n, a = '', c = '') => `<button class="tile d ${c}" title="${n}" aria-label="${n}" ${a ? `data-a="${a}"` : ''}>${html}</button>`;
+  const parts = ard() ? ['uno', 'bb', 'led', 'res', 'btn', 'pot', 'servo', 'lcd'].map(k => d(th(k), PARTS[k][0])).join('') : `<span class="${S.hole ? 'hole' : ''}" style="display:flex;gap:4px">${Object.keys(SHAPES).map(k => d(sth(k), SHAPES[k][0])).join('')}</span>`;
+  const all = d(`<span class="th">${ic(S.tray ? 'close-line' : 'apps-2-line')}</span>`, ard() ? 'Tous les composants' : 'Gabarits et import', `tray=${!S.tray}`, 'all');
+  return `<div class="dock float" style="--side:${side}px">${ard() ? '' : `<div style="padding:0 6px">${seg('hole', [[false, 'Solide'], [true, 'Trou']])}</div>`}${parts}${all}${sep}${ard() ? run('go') : tools() + b(more('1 mm'), '', '', '', 'Pas')}</div>`;
+};
+const tray = side => S.tray ? `<div class="panel float tray" style="--side:${side}px">${search()}<div class="pb" style="max-height:390px">${ard() ? lists(k => tiles(k.map(tile).join(''), 5)) : `<div class="lab">Gabarits à taille réelle</div>${tiles(TPL.map(tile).join(''), 6)}${importStl()}`}</div></div>` : '';
+
+/* ---------- The proposals ---------- */
+const D = {
+  A() {
+    const w = watch(), R = ard() ? 484 : 296;
+    const mid = w ? watching : ard() ? undo() + sep + run() : undo() + sep + tools() + sep + b(more('1 mm'), '', '', '', 'Pas');
+    return scene(268, 80, R, w ? 122 : 74)
+      + `<div class="bar float" style="left:16px;top:16px">${logo()}${sep}${menus()}</div>`
+      + `<div class="bar float" style="top:16px;right:${ard() ? 500 : 330}px">${mid}</div>`
+      + `<div class="bar float" style="right:16px;top:16px">${outs(true)}${theme()}</div>`
+      + `<aside class="panel float left ${cl('l')}"><div class="ph">${w ? 'Chapitres' : ard() ? 'Composants' : 'Formes'}<span class="sp"></span>${fold('l')}</div>${w ? `<div class="pb">${chapters()}</div>` : ard() ? (S.closed.l ? '' : search()) + `<div class="pb">${lists(k => k.map(row).join(''))}</div>` : `<div class="pb">${shapeList(3)}${tplList()}</div>`}</aside>`
+      + (ard()
+        ? `<section class="panel float right ${cl('r')}" ><div class="ph">Programme<span class="sp"></span><span class="x">${codeTabs()}</span>${fold('r')}</div>${S.closed.r ? '' : code()}</section><section class="panel float low" style="${S.closed.m ? 'height:auto' : ''}">${monHead(fold('m'))}${S.closed.m ? '' : serial()}</section>`
+        : `<section class="panel float right"><div class="ph">Objets <span class="badge">3</span></div><div class="pb">${objects()}</div></section><section class="panel float low"><div class="ph">Boîtier<span class="sp"></span>${b('', 'lock-unlock-line', '', '', 'Verrouiller')}</div><div class="pb">${inspector()}</div></section>`)
+      + (w ? player('float', `left:264px;right:${R - 4}px;bottom:16px`) : `<div class="bar float" style="bottom:16px;left:calc((100% + 268px - ${R}px)/2);transform:translateX(-50%)">${zoom()}</div>`);
+  },
+  B() {
+    const w = watch();
+    return `<header class="bar">${logo()}${sep}${menus()}${sep}${undo()}<span class="sp"></span>${w ? watching : ard() ? run() : ''}<span class="sp"></span>${outs(false)}${theme()}</header>
+      <aside class="panel l"><div class="ph" style="padding-top:12px">${w ? 'Chapitres' : ard() ? 'Composants' : 'Formes'}</div>${w ? `<div class="pb">${chapters()}</div>` : ard() ? search() + `<div class="pb">${lists(k => tiles(k.map(tile).join(''), 2))}</div>` : `<div class="pb">${shapeList(2)}${tplList()}</div>`}</aside>
+      <main class="panel c">${scene(24, ard() ? 24 : 64, 24, 64)}${ard() || w ? '' : `<div class="bar float" style="top:12px;left:50%;transform:translateX(-50%)">${tools(true)}${sep}${b(more('1 mm'), '', '', '', 'Pas')}</div>`}<div class="bar float" style="bottom:12px;right:12px">${zoom()}</div>${w ? '' : `<div class="bar float" style="bottom:12px;left:12px">${actions()}</div>`}</main>`
+      + (ard() ? `<section class="panel m">${monHead()}${serial()}</section><section class="panel r"><div class="ph">${codeTabs()}<span class="sp"></span><span class="badge" style="padding-right:8px">Flash 9 % · RAM 10 %</span></div>${code()}</section>`
+        : `<div class="bar" style="grid-area:m;padding:0 20px;gap:20px;border-radius:24px;font-size:12px"><b>Plateau 220 × 220 mm</b><span class="muted">Unité : mm</span><span class="sp"></span><span class="muted">M déplacer · R tourner · S taille · L règle · D poser</span></div><div class="stack"><section class="panel"><div class="ph" style="padding-top:12px">Objets <span class="badge">3</span></div><div class="pb">${objects()}</div></section><section class="panel" style="flex:1"><div class="ph">Boîtier<span class="sp"></span>${b('', 'lock-unlock-line', '', '', 'Verrouiller')}</div><div class="pb">${inspector()}</div></section></div>`)
+      + (w ? player('') : '');
+  },
+  C() {
+    const w = watch(), side = ard() ? (S.side ? 452 : 0) : 0;
+    return scene(24, 76, side + (ard() ? 24 : 24), 116)
+      + `<div class="bar float" style="left:16px;top:16px">${logo()}${sep}${b(more(ard() ? 'LED qui respire' : 'Boîtier Uno'), '')}${sep}${undo()}</div>`
+      + `<div class="bar float" style="right:16px;top:16px">${b('Cours', 'graduation-cap-line')}${outs(true)}${theme()}${ard() ? b('Programme', 'code-s-slash-line', S.side ? 'inv' : '', `side=${!S.side}`) : ''}</div>`
+      + (ard() ? (S.side ? `<section class="panel float drawer"><div class="ph" style="padding-left:8px">${seg('dt', [['code', 'Programme'], ['mon', 'Moniteur']])}<span class="sp"></span>${S.dt === 'code' ? b(S.code === 'text' ? 'Blocs' : 'Texte', S.code === 'text' ? 'puzzle-2-line' : 'code-s-slash-line', '', `code=${S.code === 'text' ? 'blocks' : 'text'}`) : b('', 'eraser-line', '', '', 'Effacer')}</div>${S.dt === 'code' ? code() : serial()}</section>` : '')
+        : `<section class="panel float objs"><div class="ph" style="padding-top:12px">Objets <span class="badge">3</span></div><div class="pb">${objects()}</div></section>`)
+      + (w ? '' : tray(side))
+      + (w ? player('float', `bottom:20px;left:calc((100% - ${side}px)/2);transform:translateX(-50%);width:min(780px,calc(100% - ${side + 32}px))`)
+        : dock(side))
+      + (w || S.tray ? '' : ard() ? `<div class="bar float bubble" data-bubble>${b(more('Rouge'), '')}${sep}${actions()}</div>`
+        : `<div class="float bubble card" data-bubble><div class="fields" style="padding:0 0 6px">${['X', 'Y', 'Z'].map((x, i) => `<span class="num"><b>${x}</b>${[110, 76, 34][i]}</span>`).join('')}</div><div class="pl" style="justify-content:space-between">${actions()}</div></div>`);
+  },
+  E() {
+    const w = watch(), W = ard() ? 452 : 264, both = S.closed.r && S.closed.m, side = both ? 0 : W + 16;
+    const island = (k, cls, head, body) => `<section class="panel ${cls} ${cl(k)}"><div class="ph">${head}${fold(k)}</div>${S.closed[k] ? '' : body}</section>`;
+    return scene(w ? 268 : 84, 80, side + 24, w ? 122 : 116)
+      + `<div class="bar float" style="left:16px;top:16px">${logo()}${sep}${menus()}${w ? '' : sep + undo()}</div>`
+      + `<div class="bar float" style="right:16px;top:16px">${w ? watching + sep : ''}${outs(true)}${theme()}</div>`
+      + `<div class="float col" style="--w:${W}px">${ard()
+        ? island('r', 'grow', `Programme<span class="sp"></span><span class="x">${codeTabs()}</span>`, code())
+          + island('m', 'mon', `<span class="live"></span>Moniteur série <span class="badge x">9600 baud</span><span class="sp"></span>${b('', 'file-copy-line', 'x', '', 'Copier')}${b('', 'eraser-line', 'x', '', 'Effacer')}`, serial())
+        : island('r', '', 'Objets <span class="badge">3</span><span class="sp"></span>', `<div class="pb">${objects()}</div>`)
+          + island('m', '', `Boîtier<span class="sp"></span>${b('', 'lock-unlock-line', 'x', '', 'Verrouiller')}`, `<div class="pb">${inspector()}</div>`)}</div>`
+      + (w ? `<aside class="panel float left ${cl('l')}"><div class="ph">Chapitres<span class="sp"></span>${fold('l')}</div>${S.closed.l ? '' : `<div class="pb">${chapters()}</div>`}</aside>` + player('float', `left:16px;right:${side + 16}px;bottom:16px`)
+        : `<div class="bar float zoom">${zoom()}</div>${tray(side)}${dock(side)}${S.tray ? '' : `<div class="bar float bubble" data-bubble>${ard() ? b(more('Rouge'), '') + sep : ''}${actions()}</div>`}`);
+  },
+  D() {
+    const w = watch(), base = ard() ? [['code', 'Programme', 'code-s-slash-line'], ['parts', 'Composants', 'cpu-line'], ['mon', 'Moniteur série', 'terminal-box-line']] : [['parts', 'Formes', 'shapes-line'], ['tpl', 'Gabarits', 'cpu-line'], ['obj', 'Objets', 'node-tree'], ['dim', 'Dimensions', 'ruler-2-line']];
+    const items = [...base, ['chap', 'Cours', 'graduation-cap-line']];
+    const cur = S.rail === 'none' ? null : items.find(i => i[0] === S.rail) || (w && !ard() ? items.at(-1) : items[0]);
+    const k = cur?.[0], pw = k === 'code' ? 452 : 316, X = cur ? 84 + pw + 16 : 88;
+    const body = { code: code, mon: serial,
+      parts: () => ard() ? search() + `<div class="pb">${lists(q => tiles(q.map(tile).join(''), 3))}</div>` : `<div class="pb">${shapeList(3)}</div>`,
+      tpl: () => `<div class="pb">${TPL.map(row).join('')}${importStl()}</div>`, obj: () => `<div class="pb">${objects()}</div>`, dim: () => `<div class="pb">${inspector()}</div>`,
+      chap: () => `<div class="pb">${chapters()}</div>` };
+    return scene(X + 16, 76, 32, w ? 124 : 80)
+      + `<nav class="rail float">${items.map(([v, n, i]) => `<button class="${k === v ? 'on' : ''}" aria-label="${n}" data-a="rail=${k === v ? 'none' : v}">${ic(i)}</button>`).join('')}<span class="sp"></span><button aria-label="Montages">${ic('bookmark-line')}</button>${ard() ? `<button aria-label="Nomenclature">${ic('list-check-2')}</button>` : ''}<button aria-label="Journal">${ic('history-line')}</button><button aria-label="Thème" data-a="dark=${!S.dark}">${ic(S.dark ? 'sun-line' : 'moon-line')}</button></nav>`
+      + (cur ? `<section class="panel float side" style="--pw:${pw}px"><div class="ph" style="padding-top:10px">${k === 'chap' && w ? 'Chapitres' : cur[1]}<span class="sp"></span>${k === 'code' ? codeTabs() : ''}${b('', 'sidebar-fold-line', '', 'rail=none', 'Fermer le panneau')}</div>${body[k]()}</section>` : '')
+      + `<div class="bar float" style="left:${X}px;top:16px">${logo()}${sep}${undo()}</div>`
+      + `<div class="bar float" style="right:16px;top:16px">${ard() ? b('Boîtier 3D', 'box-3-line', '', 'w=design') : ''}${b('', 'share-line', '', '', 'Partager')}${ard() ? b('', 'download-2-line', '', '', 'Exporter') + (w ? '' : run()) : b(more('Exporter'), 'download-2-line', 'solid')}</div>`
+      + (w ? player('float', `left:${X}px;right:16px;bottom:16px`)
+        : (ard() ? `<button class="bar float" data-a="rail=mon" style="left:${X}px;bottom:16px;height:44px;padding:0 18px;gap:10px"><span class="live"></span>Moniteur <span class="mono" data-last style="min-width:28px;text-align:right">–</span></button>` : `<div class="bar float" style="left:${X}px;bottom:16px">${tools(true)}</div>`)
+          + `<div class="bar float" style="right:16px;bottom:16px">${zoom()}</div><div class="bar float bubble" data-bubble>${actions()}</div>`);
+  },
+};
+
+const stage = document.getElementById('stage'), fit = document.getElementById('fit');
+let scale = 1;
+function place() {
+  // The workshops need a computer screen: a narrower window shows them smaller, not broken.
+  const w = Math.max(fit.clientWidth, 1280); scale = fit.clientWidth / w;
+  const h = Math.max(fit.clientHeight / scale, 640);
+  Object.assign(stage.style, { width: w + 'px', height: h + 'px', transform: scale < 1 ? `scale(${scale})` : '' });
+  const bub = stage.querySelector('[data-bubble]'), an = stage.querySelector('[data-anchor]');
+  if (bub && an) {
+    const r = an.getBoundingClientRect(), o = stage.getBoundingClientRect();
+    bub.style.left = ((r.left + r.width / 2 - o.left) / scale - bub.offsetWidth / 2) + 'px';
+    bub.style.top = Math.max(76, (r.top - o.top) / scale - bub.offsetHeight - 12) + 'px';
+  }
+}
+let val = 0, step = 5; const log = [];
+function tick(n = 1) {
+  while (n--) { val += step; if (val === 0 || val === 255) step = -step; log.push(val); }
+  log.splice(0, Math.max(0, log.length - 40)); paint();
+}
+function paint() {
+  const el = stage.querySelector('[data-serial]'), last = stage.querySelector('[data-last]');
+  if (el) el.innerHTML = log.map(v => `<p>${v}</p>`).join('');
+  if (last) last.textContent = log.at(-1) ?? '–';
+}
+function render() {
+  document.documentElement.classList.toggle('dark', S.dark);
+  stage.className = `${S.p} ${S.w} ${S.m} ${S.run ? 'run' : ''}`;
+  stage.innerHTML = D[S.p]();
+  document.getElementById('review').innerHTML = seg('p', Object.entries(NAMES).map(([k, v]) => [k, `${k} · ${v[0]}`])) + seg('w', [['arduino', 'Arduino'], ['design', '3D']]) + seg('m', [['edit', 'Édition'], ['watch', 'Lecture d’un cours']]) + `<p>${NAMES[S.p][1]}</p>` + seg('dark', [[false, 'Clair'], [true, 'Sombre']]);
+  history.replaceState(null, '', `#p=${S.p}&w=${S.w}&m=${S.m}&dark=${S.dark}`);
+  place(); paint();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]'); if (!t) return;
+  const [k, v] = t.dataset.a.split('=');
+  if (k === 'fold') S.closed[v] = !S.closed[v]; else S[k] = v === 'true' ? true : v === 'false' ? false : v;
+  if (['p', 'w', 'm'].includes(k)) { S.rail = null; S.tray = false; S.closed = {}; }
+  render();
+});
+addEventListener('resize', place);
+tick(30); render(); document.fonts?.ready.then(place);
+setInterval(() => { if (S.run) tick(); }, 160);
+</script>
+</body>
+</html>

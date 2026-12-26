@@ -92,6 +92,20 @@ export class DesignRecorder {
     return clone(this.state);
   }
 
+  /** Everything recorded so far, as a recording that would end now. The recording goes on. */
+  get soFar(): DesignRecording {
+    return {
+      kind: DESIGN_COURSE_KIND,
+      format: DESIGN_COURSE_FORMAT,
+      duration: this.time,
+      locale: this.locale,
+      initial: this.initial,
+      events: this.events,
+      snapshots: this.snapshots,
+      chapters: this.chapters,
+    };
+  }
+
   start(): void {
     if (this.running || this.finished) return;
     this.resumedAt = this.now();

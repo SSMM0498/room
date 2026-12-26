@@ -5,6 +5,11 @@ import { checkModel } from '~/lib/design/model';
 import { TEMPLATE_REFS } from '~/lib/design/templates';
 import { uploadCourseFile } from '~/lib/arduino/course/upload';
 import { CourseVoice } from '~/lib/arduino/course/voice';
+import { CourseChangedError } from '~/lib/arduino/course/changes';
+import { voiceUntil, type DraftRecording } from '~/lib/arduino/course/drafts';
+import { voiceFormat, watchSilence } from '~/lib/arduino/course/microphone';
+import { leaveCourse, takeLeftCourse } from '~/lib/arduino/course/reopen';
+import { isRefused, keepResult, resultSent, unsentResults } from '~/lib/arduino/course/unsent';
 import { voicePieces } from '~/lib/arduino/course/retake';
 import { tidyVoice } from '~/lib/arduino/course/voice-trim';
 import type { CourseChapter } from '~/lib/arduino/course/types';
@@ -18,7 +23,7 @@ import { applyModelPatch, clone, designStateAt, isDesignRecording, normalizeDesi
 import {
   deleteDesignAttempt, deleteDesignCourse, getDesignCourse, listDesignAttempts, listDesignCourses, newDesignCourseId, putDesignAttempt,
   designCourseFromFile, designCourseToFile,
-  putDesignCourse, type StoredDesignAttempt, type StoredDesignCourse,
+  labelDesignCourse, putDesignCourse, updateDesignCourse, type StoredDesignAttempt, type StoredDesignCourse,
 } from '~/lib/design/course/store';
 import type {
   DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPeer, DesignPointer, DesignRecording, DesignTool, ModelPatch,
@@ -99,11 +104,8 @@ export interface DesignChapterRetake {
 const POSITIONS_KEY = 'room_design_course_positions_v1';
 const ATTEMPT_SAVE_DELAY_MS = 600;
 const MIN_RECORDING_MS = 1000;
-
-function pickAudioType(): string | undefined {
-  if (typeof MediaRecorder === 'undefined') return undefined;
-  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
-}
+/** Two chapters closer than this are a double click. */
+const MIN_CHAPTER_MS = 500;
 
 export function useDesignCourse(w: DesignCourseWorkshop) {
   const mode = ref<DesignCourseMode>('edit');
@@ -130,6 +132,16 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   let media: MediaRecorder | null = null;
   let mediaStream: MediaStream | null = null;
   let mediaChunks: Blob[] = [];
+  /** Resolved once the voice recorder has stopped, on its own or not, with all its sound. */
+  let mediaStopped: Promise<void> = Promise.resolve();
+  /** Instant of the recording the microphone went away at, or null. */
+  let voiceLostAt: number | null = null;
+  /** The last request to record: an earlier one, still waiting for the microphone, is given up. */
+  let startRequest = 0;
+  let askingMicrophone = false;
+  let finishing = false;
+  /** The finished recording is being written: a second click must not write it twice. */
+  let keeping = false;
   let recTimer: ReturnType<typeof setInterval> | null = null;
 
   const recTime = ref(0);
@@ -137,7 +149,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   const recHasVoice = ref(false);
   const recChapters = ref<CourseChapter[]>([]);
   /** A finished recording waiting for its title: the page shows the save dialog. */
-  const pending = shallowRef<{ recording: DesignRecording; audio: Blob | null; retake: DesignChapterRetake | null } | null>(null);
+  const pending = shallowRef<{ recording: DesignRecording; audio: Blob | null; retake: DesignChapterRetake | null; live?: boolean } | null>(null);
   /** The chapter being recorded again, or null when a whole course is recorded. */
   const retake = ref<DesignChapterRetake | null>(null);
   /** The workshop is ready for the new take, and the instructor has not started it yet. */
@@ -154,18 +166,42 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (capturing()) recorder!.captureModel(w.model.value);
   }
 
+  /** Asked before the microphone: a voice in another format could not be published. */
+  function canRecordVoice(): boolean {
+    if (voiceFormat()) return true;
+    w.notify(
+      fr() ? 'Voix impossible avec ce navigateur' : 'No voice with this browser',
+      fr()
+        ? 'Il ne sait pas l’enregistrer dans un format accepté par le site. Mettez-le à jour, essayez Chrome ou Firefox, ou enregistrez sans la voix.'
+        : 'It cannot record it in a format the site accepts. Update it, try Chrome or Firefox, or record without the voice.',
+      'error',
+    );
+    return false;
+  }
+
   async function startRecording(withVoice: boolean) {
-    if (mode.value !== 'edit') return;
+    if (mode.value !== 'edit' || pending.value || (retake.value && askingMicrophone)) return;
+    if (withVoice && !canRecordVoice()) return;
+    const request = ++startRequest;
+    askingMicrophone = withVoice;
     let stream: MediaStream | null = null;
     if (withVoice) {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       } catch {
+        if (request !== startRequest) return;
         w.notify(
           fr() ? 'Micro indisponible' : 'Microphone unavailable',
           fr() ? 'Autorisez le micro pour ce site, ou enregistrez sans la voix.' : 'Allow the microphone for this site, or record without the voice.',
           'error',
         );
+        return;
+      } finally {
+        if (request === startRequest) askingMicrophone = false;
+      }
+      // The permission can take long: meanwhile a course was opened, or another recording started.
+      if (request !== startRequest || mode.value !== 'edit' || pending.value) {
+        stream.getTracks().forEach(track => track.stop());
         return;
       }
     }
@@ -180,14 +216,42 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     mediaChunks = [];
     mediaStream = stream;
     if (stream) {
-      media = new MediaRecorder(stream, { mimeType: pickAudioType() });
-      media.ondataavailable = (event) => {
-        if (event.data.size > 0) mediaChunks.push(event.data);
+      media = new MediaRecorder(stream, { mimeType: voiceFormat() });
+      const current = media;
+      current.ondataavailable = (event) => {
+        if (event.data.size === 0) return;
+        mediaChunks.push(event.data);
+        draftCopy.sound(event.data, voiceLostAt ?? recorder?.time ?? 0);
       };
-      media.start(1000);
+      mediaStopped = new Promise((resolve) => {
+        current.onstop = () => {
+          if (current === media) loseVoice();
+          resolve();
+        };
+      });
+      // Unplugged, or taken back by the system or the browser.
+      for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => { if (current === media) loseVoice(); });
+      current.start(1000);
+      watchSilence(stream, () => recPaused.value, () => {
+        if (mode.value !== 'recording' || current !== media || voiceLostAt !== null) return;
+        w.notify(
+          fr() ? 'On ne vous entend pas' : 'You cannot be heard',
+          fr()
+            ? 'Rien n’arrive du micro : vérifiez qu’il n’est pas coupé. L’enregistrement continue.'
+            : 'Nothing comes from the microphone: check that it is not muted. The recording goes on.',
+          'warning',
+        );
+      });
     }
     recorder.start();
+    const recorderNow = recorder;
+    draftCopy.begin(() => recorderNow.soFar as unknown as DraftRecording, {
+      soundType: stream ? media?.mimeType || 'audio/webm' : '',
+      retake: retake.value,
+      live: () => live.role.value === 'host',
+    });
 
+    voiceLostAt = null;
     recHasVoice.value = stream !== null;
     recPaused.value = false;
     recChapters.value = [];
@@ -197,6 +261,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       if (!recorder) return;
       recTime.value = recorder.time;
       recorder.tick();
+      draftCopy.tick();
       // The comparison of models misses nothing; this only tells a developer if it ever did.
       if (import.meta.dev && capturing() && !recorder.holds(w.model.value)) recorder.captureModel(w.model.value);
     }, 200);
@@ -221,27 +286,48 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   function addRecordingChapter() {
     if (!capturing() || retake.value) return;
+    const previous = recorder!.chapterList.at(-1);
+    if (previous && recorder!.time - previous.t < MIN_CHAPTER_MS) return;
     capture();
     recorder!.addChapter(`${fr() ? 'Chapitre' : 'Chapter'} ${recorder!.chapterList.length + 1}`);
     recChapters.value = recorder!.chapterList.map(chapter => ({ ...chapter }));
   }
 
-  function stopMedia(): Promise<Blob | null> {
+  /** The microphone is gone in the middle of the recording: what was said is kept, and the author decides what follows. */
+  function loseVoice() {
+    if (mode.value !== 'recording' || !recorder || voiceLostAt !== null) return;
+    voiceLostAt = recorder.time;
+    recHasVoice.value = false;
+    // A live goes on: people are watching.
+    const paused = live.role.value === null;
+    if (paused) pauseRecording();
+    w.notify(
+      fr() ? 'Le micro ne répond plus' : 'The microphone is gone',
+      paused
+        ? (fr()
+            ? 'L’enregistrement est en pause et votre voix est gardée jusqu’ici. Terminez, ou reprenez sans la voix.'
+            : 'The recording is paused and your voice is kept up to here. Finish, or resume without the voice.')
+        : (fr() ? 'La suite est enregistrée sans votre voix.' : 'The rest is recorded without your voice.'),
+      'error',
+    );
+  }
+
+  async function stopMedia(): Promise<Blob | null> {
     const current = media;
-    if (!current) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      current.onstop = () => resolve(mediaChunks.length > 0 ? new Blob(mediaChunks, { type: current.mimeType || 'audio/webm' }) : null);
-      try {
-        current.stop();
-      } catch {
-        resolve(null);
-      }
-    });
+    if (!current) return null;
+    // From here on its end is expected.
+    media = null;
+    // It may have stopped by itself (microphone unplugged): asking again would never answer.
+    if (current.state !== 'inactive') current.stop();
+    await mediaStopped;
+    return mediaChunks.length > 0 ? new Blob(mediaChunks, { type: current.mimeType || 'audio/webm' }) : null;
   }
 
   /** Ends the recording. It then waits in `pending` for a title, or to be discarded. */
   async function finishRecording(cancelled = false) {
-    if (mode.value !== 'recording' || !recorder) return;
+    // Twice in a row (a double click): the second would find the voice already taken.
+    if (mode.value !== 'recording' || !recorder || finishing) return;
+    finishing = true;
     if (recPaused.value) resumeRecording();
     live.beforeFinish();
     capture();
@@ -249,15 +335,18 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (recTimer) clearInterval(recTimer);
     recTimer = null;
     const audio = await stopMedia();
+    if (audio && voiceLostAt !== null) recording.voice = voiceUntil(audio, voiceLostAt);
+    await draftCopy.finish();
     mediaStream?.getTracks().forEach(track => track.stop());
     mediaStream = null;
-    media = null;
     recorder = null;
+    finishing = false;
     mode.value = 'edit';
 
     const redone = retake.value;
     const tooShort = recording.duration < MIN_RECORDING_MS;
     if (tooShort && !cancelled) w.notify(fr() ? 'Enregistrement trop court' : 'Recording too short', undefined, 'warning');
+    if (tooShort || cancelled) draftCopy.drop();
     // The course shows again behind the dialog, still unchanged.
     if (redone) await leaveRetake();
     if (!tooShort && !cancelled) pending.value = { recording, audio, retake: redone };
@@ -266,7 +355,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   /** Keeps the finished recording in this browser and opens it, for the author to review. */
   async function savePending(title: string, chapterTitles: string[] = []): Promise<string | null> {
     const waiting = pending.value;
-    if (!waiting) return null;
+    if (!waiting || keeping) return null;
+    keeping = true;
     waiting.recording.chapters.forEach((chapter, index) => {
       const wanted = chapterTitles[index]?.trim();
       if (wanted) chapter.title = wanted.slice(0, 80);
@@ -277,7 +367,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       createdAt: Date.now(),
       recording: waiting.recording,
       audio: waiting.audio,
-      ...(live.ended.value ? { live: true } : {}),
+      ...(live.ended.value || waiting.live ? { live: true } : {}),
     };
     try {
       await putDesignCourse(course);
@@ -289,16 +379,42 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
         'error',
       );
       return null;
+    } finally {
+      keeping = false;
     }
     pending.value = null;
+    draftCopy.drop();
     live.ended.value = null;
     await refreshCourses();
     await openLocalCourse(course.id);
     return course.id;
   }
 
+  /** The recording, written in this browser as it is made and offered again if the page goes away. */
+  const draftCopy = useRecordingDraft({
+    workshop: 'design',
+    atRisk: () => mode.value === 'recording' || pending.value !== null,
+    free: () => mode.value === 'edit' && !pending.value && !askingMicrophone,
+    offer: (draft) => {
+      pending.value = {
+        recording: draft.recording as unknown as DesignRecording,
+        audio: draft.audio,
+        retake: draft.retake as DesignChapterRetake | null,
+        live: draft.live,
+      };
+    },
+    wrapUp: async () => {
+      capture();
+      recorder?.pause();
+      await stopMedia();
+    },
+    fr,
+    notify: w.notify,
+  });
+
   function discardPending() {
     pending.value = null;
+    draftCopy.drop();
     live.ended.value = null;
   }
 
@@ -351,7 +467,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   /** Puts the new take in place of the chapter. The course is only changed once everything is ready to be kept. */
   async function saveRetake(): Promise<boolean> {
     const waiting = pending.value;
-    if (!waiting?.retake) return false;
+    if (!waiting?.retake || keeping) return false;
+    keeping = true;
     try {
       const stored = await getDesignCourse(waiting.retake.courseId);
       if (!stored) throw new Error('The course is gone');
@@ -361,8 +478,9 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       // Only what is still heard stays in the file: it can be downloaded with the course.
       const voice = bytes.length > 0 ? await tidyVoice(new Blob(bytes, { type }), result.recording.voice ?? []) : null;
       const recording = voice ? { ...result.recording, voice: voice.pieces } : result.recording;
-      await putDesignCourse({ ...stored, recording, audio: voice?.audio ?? null });
+      await updateDesignCourse({ ...stored, recording, audio: voice?.audio ?? null });
       pending.value = null;
+      draftCopy.drop();
       await refreshCourses();
       await openLocalCourse(stored.id, waiting.retake.start);
       const notes = [
@@ -387,6 +505,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
         'error',
       );
       return false;
+    } finally {
+      keeping = false;
     }
   }
 
@@ -560,11 +680,15 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   function loop() {
     if (!player) return;
+    const wasPlaying = player.status === 'playing';
     player.tick(performance.now());
     if (mode.value === 'watch' && player.status === 'playing') {
       voice?.follow(player.time, player.rate);
       stopAtCheckpointOrPreview(lastLoopTime, player.time);
       if (performance.now() - lastPositionSave > 5000) savePosition();
+    } else if (mode.value === 'watch' && wasPlaying && player.status === 'ended') {
+      // An exercise can be the last thing of a course.
+      stopAtCheckpointOrPreview(lastLoopTime, player.time);
     }
     lastLoopTime = player?.time ?? 0;
     frame = requestAnimationFrame(loop);
@@ -588,6 +712,37 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       lastLoopTime = limit;
       previewReached.value = true;
     }
+  }
+
+  /** The checkpoint of the instant shown, when the learner has neither passed nor skipped it. */
+  function checkpointHere(): DesignCheckpoint | null {
+    if (!player) return null;
+    const at = player.time;
+    const limit = previewUntil.value;
+    return checkpoints.value.find(cp => Math.abs(cp.t - at) < 30 && isOpen(cp) && (limit === null || cp.t < limit)) ?? null;
+  }
+
+  /** Stops at the open checkpoint of this instant, if any. Playback only sees those it crosses: starting on one would miss it. */
+  function holdAtCheckpoint(): boolean {
+    const here = checkpointHere();
+    if (!here || !player) return false;
+    player.pause();
+    player.seek(here.t);
+    lastLoopTime = here.t;
+    if (activeCheckpoint.value?.id !== here.id) openCheckpoint(here);
+    return true;
+  }
+
+  /** Playback goes on, unless an exercise waits here. At the end it only starts again when asked to. */
+  function playOn(again = false) {
+    if (!player || holdAtCheckpoint()) return;
+    if (player.time >= player.duration) {
+      if (!again) return;
+      player.seek(0);
+      lastLoopTime = 0;
+      if (holdAtCheckpoint()) return;
+    }
+    player.play(performance.now());
   }
 
   function openCheckpoint(cp: DesignCheckpoint) {
@@ -651,6 +806,15 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     const progress = course.remote?.progress;
     passedCheckpoints.value = new Set(progress?.passed ?? []);
     skippedCheckpoints.value = new Set(progress?.skipped ?? []);
+    if (onAccount()) {
+      // What the server has not received yet counts all the same.
+      for (const [id, result] of unsentResults(attemptsKey())) {
+        if (result === 'passed') {
+          passedCheckpoints.value.add(id);
+          skippedCheckpoints.value.delete(id);
+        } else if (!passedCheckpoints.value.has(id)) skippedCheckpoints.value.add(id);
+      }
+    }
     activeCheckpoint.value = null;
     checkpointResult.value = null;
     previewUntil.value = course.remote?.previewUntil ?? null;
@@ -666,11 +830,14 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     }
     lastLoopTime = player.time;
     host.changed();
+    // Left in front of an exercise: it is still there.
+    holdAtCheckpoint();
     try {
       attempts.value = await loadAttempts();
     } catch {
       attempts.value = [];
     }
+    if (onAccount()) void unsent.retry();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(loop);
   }
@@ -703,6 +870,38 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       w.notify(fr() ? 'Cours indisponible' : 'Course unavailable', fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.', 'error');
       return false;
     }
+  }
+
+  const baseName = useRouteBaseName();
+  onBeforeRouteLeave((to, from) => {
+    if (!player || !opened || (mode.value !== 'watch' && mode.value !== 'try')) return;
+    // Same page, other language: the workshop is made again, and the course must still be there.
+    if (baseName(to) !== baseName(from)) return;
+    const id = opened.remote?.id ?? opened.local?.id;
+    if (!id) return;
+    const trying = mode.value === 'try';
+    flushAttempt();
+    leaveCourse({
+      workshop: 'design', id, published: !!opened.remote,
+      t: trying ? attemptAt ?? tryAt.value : player.time, playing: player.status === 'playing', trying,
+    });
+  });
+
+  /** Puts back the course that was on screen before the language changed. Returns false when there was none. */
+  async function reopenCourse(): Promise<boolean> {
+    const left = takeLeftCourse('design');
+    if (!left) return false;
+    if (left.published) await openPublishedCourse(left.id, left.t);
+    else await openLocalCourse(left.id, left.t);
+    if (!player || !opened) return true;
+    // A course left at its very end is not resumed there by itself.
+    if (Math.abs(player.time - left.t) > 1) seek(left.t);
+    if (left.trying) {
+      const attempt = attempts.value.find(one => one.t === left.t);
+      if (attempt) openAttempt(attempt.id);
+      else takeControl();
+    } else if (left.playing) playOn();
+    return true;
   }
 
   function closeCourse() {
@@ -742,7 +941,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     // At a checkpoint the course waits for an attempt (or a skip); past the preview it stays put.
     if (player.status === 'paused' && activeCheckpoint.value && isOpen(activeCheckpoint.value)) return;
     if (previewReached.value && previewUntil.value !== null && player.time >= previewUntil.value - 50) return;
-    if (player.status === 'paused' || player.status === 'ended') player.play(performance.now());
+    if (player.status === 'paused' || player.status === 'ended') playOn(true);
     else player.pause();
     savePosition();
   }
@@ -784,13 +983,40 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   // --------------------------------------------------------------- Chapters
 
+  /** Another tab changed the course on screen: its version is shown, and the change made here is to be made again. */
+  async function showOtherVersion(change: CourseChangedError) {
+    const id = opened?.local?.id;
+    const at = player?.time ?? 0;
+    if (change.gone || !id) {
+      w.notify(fr() ? 'Cours supprimé dans un autre onglet' : 'Course deleted in another tab', undefined, 'warning');
+      closeCourse();
+    } else {
+      w.notify(
+        fr() ? 'Cours modifié dans un autre onglet' : 'Course changed in another tab',
+        fr() ? 'Voici sa dernière version. Votre dernier changement n’est pas dedans : refaites-le.' : 'Here is its latest version. Your last change is not in it: make it again.',
+        'warning',
+      );
+      await openLocalCourse(id, at);
+    }
+    await refreshCourses();
+  }
+
   async function persistLocal(what: string) {
     if (!opened?.local) return;
     try {
-      await putDesignCourse(opened.local);
+      await updateDesignCourse(opened.local);
       await refreshCourses();
     } catch (error) {
+      if (error instanceof CourseChangedError) {
+        await showOtherVersion(error);
+        return;
+      }
       console.error(`[Design Course] Could not save the ${what}`, error);
+      w.notify(
+        fr() ? 'Modification non enregistrée' : 'Change not saved',
+        fr() ? 'Le navigateur a refusé de la garder : exportez le cours avant de fermer la page.' : 'The browser refused to keep it: export the course before closing the page.',
+        'error',
+      );
     }
   }
 
@@ -849,6 +1075,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   let attemptTimer: ReturnType<typeof setTimeout> | null = null;
   /** The model as it was handed over: an attempt is kept only once it differs. */
   let attemptBase = '';
+  /** The instant this attempt is kept at, once it exists: `tryAt`, or just after when another attempt is already there. */
+  let attemptAt: number | null = null;
   /** The saves on the account, one after the other. */
   let attemptSaves: Promise<void> = Promise.resolve();
 
@@ -871,6 +1099,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   function enterTry(at: number, model: DesignModel | null) {
     if (!player) return;
     tryAt.value = Math.round(at);
+    attemptAt = null;
     // The copy is the viewer's from here on, with its own history.
     w.open(safeModel(model ?? w.model.value));
     attemptBase = JSON.stringify(w.model.value);
@@ -889,11 +1118,16 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     const text = JSON.stringify(w.model.value);
     if (text === attemptBase) return;
     attemptBase = text;
+    if (attemptAt === null) {
+      // The server and this browser hold one attempt per instant: another try starts a millisecond later.
+      attemptAt = tryAt.value;
+      while (attempts.value.some(other => other.t === attemptAt)) attemptAt++;
+    }
     const key = attemptsKey();
     const attempt: StoredDesignAttempt = {
-      id: `${key}@${tryAt.value}`,
+      id: `${key}@${attemptAt}`,
       courseKey: key,
-      t: tryAt.value,
+      t: attemptAt,
       savedAt: Date.now(),
       model: JSON.parse(text) as DesignModel,
     };
@@ -901,25 +1135,58 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     attempts.value = [...attempts.value.filter(other => other.t !== attempt.t), attempt].sort((a, b) => a.t - b.t);
     const course = remote();
     if (course && onAccount()) {
-      attemptSaves = attemptSaves.then(() => $fetch<{ id: string }>(`/api/courses/${encodeURIComponent(course.id)}/attempts`, {
-        method: 'POST',
-        body: { at: attempt.t, montage: attempt.model },
-      })).then((saved) => {
-        attempts.value = attempts.value.map(other => (other.courseKey === key && other.t === attempt.t ? { ...other, id: saved.id } : other));
-      }).catch(error => console.error('[Design Course] Could not save the attempt', error));
+      // On the account: attached to the course, the account and the instant (spec, "Essais"). A copy
+      // stays in this browser until the server has it.
+      // One at a time: two saves of the same instant sent together would create two attempts.
+      const kept = putDesignAttempt(attempt).then(() => true, (error) => {
+        console.error('[Design Course] Could not keep the attempt', error);
+        return false;
+      });
+      attemptSaves = attemptSaves.then(async () => {
+        // Sent at once: the page may be closing.
+        await sendAttempt(course.id, attempt).catch(async error => unsent.failed(error, await kept));
+      });
       return;
     }
     void putDesignAttempt(attempt).catch(error => console.error('[Design Course] Could not save the attempt', error));
+  }
+
+  /** Sends an attempt to the account, then drops the copy of this browser unless a newer one took its place. */
+  async function sendAttempt(courseId: string, attempt: StoredDesignAttempt) {
+    const saved = await $fetch<{ id: string }>(`/api/courses/${encodeURIComponent(courseId)}/attempts`, {
+      method: 'POST',
+      body: { at: attempt.t, montage: attempt.model },
+    });
+    attempts.value = attempts.value.map(other => (other.courseKey === attempt.courseKey && other.t === attempt.t ? { ...other, id: saved.id } : other));
+    const copy = (await listDesignAttempts(attempt.courseKey)).find(other => other.t === attempt.t);
+    if (copy && copy.savedAt <= attempt.savedAt) await deleteDesignAttempt(copy.id);
   }
 
   /** The attempts of the open course: from the account for a course of the school, else from this browser. */
   async function loadAttempts(): Promise<StoredDesignAttempt[]> {
     const course = remote();
     if (course && onAccount()) {
+      const key = attemptsKey();
+      const waiting = await listDesignAttempts(key).catch(() => []);
       const list = await $fetch<Array<{ id: string; at: number; montage: DesignModel; updated: string }>>(
         `/api/courses/${encodeURIComponent(course.id)}/attempts`,
-      );
-      return list.map(item => ({ id: item.id, courseKey: attemptsKey(), t: item.at, savedAt: Date.parse(item.updated) || Date.now(), model: item.montage }));
+      ).catch((error) => {
+        console.error('[Design Course] Could not read the attempts of the account', error);
+        return [];
+      });
+      // Those the server has not received stand in for its own.
+      return [
+        ...list
+          .filter(item => !waiting.some(attempt => attempt.t === item.at))
+          .map(item => ({
+            id: item.id,
+            courseKey: key,
+            t: item.at,
+            savedAt: Date.parse(item.updated) || Date.now(),
+            model: item.montage,
+          })),
+        ...waiting,
+      ].sort((a, b) => a.t - b.t);
     }
     return listDesignAttempts(attemptsKey());
   }
@@ -936,7 +1203,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (mode.value !== 'try' || !player) return;
     leaveTry();
     player.seek(tryAt.value);
-    player.play(performance.now());
+    playOn();
   }
 
   /** Reopens an attempt: the course goes to its instant and the viewer's copy comes back. */
@@ -947,13 +1214,20 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     player.pause();
     player.seek(attempt.t);
     enterTry(attempt.t, attempt.model);
+    // It goes on: what follows is the same attempt.
+    attemptAt = attempt.t;
   }
 
   async function removeAttempt(id: string) {
+    const removed = attempts.value.find(attempt => attempt.id === id);
     attempts.value = attempts.value.filter(attempt => attempt.id !== id);
     try {
-      if (remote() && onAccount()) await $fetch(`/api/attempts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      else await deleteDesignAttempt(id);
+      if (remote() && onAccount()) {
+        // A copy not sent yet has an id of its own, unknown to the server.
+        const copyId = removed ? `${removed.courseKey}@${removed.t}` : id;
+        await deleteDesignAttempt(copyId);
+        if (id !== copyId) await $fetch(`/api/attempts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      } else await deleteDesignAttempt(id);
     } catch (error) {
       console.error('[Design Course] Could not delete the attempt', error);
     }
@@ -990,14 +1264,55 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       skippedCheckpoints.value = new Set([...skippedCheckpoints.value, cp.id]);
     }
     const course = remote();
-    if (course && onAccount()) {
-      try {
-        await $fetch(`/api/progress/${encodeURIComponent(course.id)}/checkpoint`, { method: 'POST', body: { id: cp.id, result } });
-      } catch (error) {
-        console.error('[Design Course] Could not save the checkpoint', error);
-      }
+    if (!course || !onAccount()) return;
+    const key = attemptsKey();
+    // Written here first, so that nothing is lost if the server does not take it.
+    const kept = keepResult(key, cp.id, result);
+    try {
+      await sendResult(course.id, key, cp.id, result);
+    } catch (error) {
+      unsent.failed(error, kept);
     }
   }
+
+  async function sendResult(courseId: string, key: string, id: string, result: 'passed' | 'skipped') {
+    try {
+      await $fetch(`/api/progress/${encodeURIComponent(courseId)}/checkpoint`, { method: 'POST', body: { id, result } });
+    } catch (error) {
+      if (!isRefused(error)) throw error;
+      console.error('[Design Course] The server refused a checkpoint', error);
+    }
+    resultSent(key, id, result);
+  }
+
+  /** Sends to the account what it has not received for the open course. */
+  async function sendUnsent(): Promise<'sent' | 'none' | 'refused'> {
+    const course = remote();
+    if (!course || !onAccount()) return 'none';
+    const key = attemptsKey();
+    let sent = false;
+    let refused = false;
+    for (const [id, result] of unsentResults(key)) {
+      await sendResult(course.id, key, id, result);
+      sent = true;
+    }
+    for (const attempt of await listDesignAttempts(key)) {
+      const sending = attemptSaves.then(() => sendAttempt(course.id, attempt));
+      attemptSaves = sending.catch(() => {});
+      try {
+        await sending;
+        sent = true;
+      } catch (error) {
+        // Refused for good: it stays in this browser and does not hold up the others.
+        if (!isRefused(error)) throw error;
+        refused = true;
+      }
+    }
+    if (refused) return 'refused';
+    return sent ? 'sent' : 'none';
+  }
+
+  const unsent = useUnsentWork({ send: sendUnsent, fr, notify: w.notify });
 
   function showNextHint() {
     const cp = activeCheckpoint.value;
@@ -1023,7 +1338,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       return;
     }
     if (player && mode.value === 'watch') {
-      player.play(performance.now());
+      playOn();
       savePosition();
     }
   }
@@ -1082,7 +1397,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     const stored = await getDesignCourse(id);
     const clean = title.trim().slice(0, 80);
     if (!stored || !clean) return;
-    await putDesignCourse({ ...stored, title: clean });
+    await labelDesignCourse(id, { title: clean });
     if (localId.value === id) courseTitle.value = clean;
     await refreshCourses();
   }
@@ -1150,7 +1465,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
           uploadProgress.value = total > 0 ? (recordingBlob.size + p.sent) / total : 1;
         });
       }
-      await putDesignCourse({ ...stored, remote: { courseId, publishedAt: Date.now() } });
+      // Only this: the author may have changed the course while it was being sent.
+      await labelDesignCourse(id, { remote: { courseId, publishedAt: Date.now() } });
       await refreshCourses();
       return true;
     } catch (error) {
@@ -1167,6 +1483,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     mode,
     recPaused,
     peers,
+    small: w.watchOnly,
     recorder: () => recorder,
     attachRecorder: (next) => {
       recorder = next;
@@ -1205,12 +1522,14 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   onMounted(() => {
     void refreshCourses();
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('beforeunload', flushAttempt);
     window.addEventListener('pagehide', flushAttempt);
   });
 
   onBeforeUnmount(() => {
     live.dispose();
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('beforeunload', flushAttempt);
     window.removeEventListener('pagehide', flushAttempt);
     flushAttempt();
     if (mode.value === 'watch') savePosition();
@@ -1236,7 +1555,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     // Playback
     courseTitle, time, duration, status, rate, chapters, attempts, hasVoice, tryAt, canEditChapters, canTakeControl,
     isPublished, publishedId, localId, previewUntil, previewReached, ghostPointer, ghostClick, ghostIntent,
-    openLocalCourse, openPublishedCourse, closeCourse, togglePlay, seek, skip, setRate, toggleFullscreen,
+    openLocalCourse, openPublishedCourse, reopenCourse, closeCourse, togglePlay, seek, skip, setRate, toggleFullscreen,
     addChapterHere, renameChapter, keepChapter, removeChapter,
     takeControl, returnToCourse, openAttempt, removeAttempt,
     // Checkpoints

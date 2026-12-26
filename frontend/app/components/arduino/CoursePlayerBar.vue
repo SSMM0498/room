@@ -1,13 +1,13 @@
 <template>
   <div
-    class="shrink-0 border-t bg-white dark:bg-gray-900 px-3 py-2 flex flex-col gap-1.5"
-    :class="trying ? 'border-amber-400 dark:border-amber-500' : 'border-gray-200 dark:border-gray-800'"
+    class="shrink-0 px-3 py-2 flex flex-col gap-1.5"
+    :class="[WORKSHOP_FOOT, 'lg:px-4', trying ? 'border-amber-400 dark:border-amber-500' : 'border-default']"
     data-testid="course-player"
   >
     <!-- The viewer has the workshop: say so, and offer the way back. -->
     <div
       v-if="trying"
-      class="flex items-center justify-between gap-3 text-xs px-2 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+      class="flex items-center justify-between gap-3 text-xs pl-3 pr-1.5 py-1.5 rounded-pill bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
     >
       <span class="flex items-center gap-1.5 min-w-0">
         <Icon name="i-heroicons-hand-raised" class="size-4 shrink-0" />
@@ -125,7 +125,7 @@
           data-testid="course-waiting"
         >
           <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
-          {{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}
+          <span>{{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}</span>
         </span>
       </div>
 

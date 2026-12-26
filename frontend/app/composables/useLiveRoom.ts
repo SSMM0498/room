@@ -1,4 +1,5 @@
 import type { FromServer, LiveKinds, LiveMessage, LiveRoomView, ToServer } from '~/lib/arduino/live/protocol';
+import { HOST_GRACE_MS, MAX_MESSAGE_CHARS } from '~/lib/arduino/live/protocol';
 import { sendVoice, VoiceListener } from '~/lib/arduino/live/voice';
 import type { PublicUser, Workshop } from '#shared/types/school';
 import { getApiErrorMessage } from '~/utils/api-error';
@@ -17,12 +18,24 @@ export interface LiveRoomOptions<K extends LiveKinds> {
   /** Every other message about the workshop. */
   onMessage: (message: FromServer<K>) => void;
   onRoom: (room: LiveRoomView) => void;
+  /** The room could not take what was sent. */
+  onRefused: (what: 'open' | 'share' | 'op') => void;
+  /** The screen is too small to change the workshop. */
+  small: () => boolean;
   /** The live is over for this browser. */
   onOver: (role: 'host' | 'guest') => void;
 }
 
 const FLUSH_MS = 40;
-const RETRIES = 8;
+/** How long a lost connection is tried again: longer than the room waits for its instructor; a learner may come back while the live lasts. */
+const GIVE_UP_MS = { host: HOST_GRACE_MS + 30_000, guest: 300_000 };
+const MAX_RETRY_MS = 4000;
+/** The room is asked for an answer this often; without one in time, the network is dead even if nothing closed. */
+const BEAT_MS = 5000;
+const ANSWER_MS = 10_000;
+/** The room takes a question every second and a half. */
+const SAY_EVERY_MS = 1700;
+const MAX_WAITING = { host: 300, guest: 10 };
 
 /**
  * The part of a live that does not depend on the workshop: the connection to
@@ -47,6 +60,11 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
 
   let socket: WebSocket | null = null;
   let retries = 0;
+  let lostAt: number | null = null;
+  let openedAt = 0;
+  let heardAt = 0;
+  let askedAt = 0;
+  let beat: ReturnType<typeof setInterval> | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let closing = false;
   /** Grows with each attempt to connect, so that an abandoned one stops. */
@@ -56,8 +74,36 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
 
   function retry() {
     if (closing || !role.value) return;
-    if (retries >= RETRIES) return over('lost');
-    retryTimer = setTimeout(connect, Math.min(8000, 500 * 2 ** retries++));
+    lostAt ??= performance.now();
+    if (performance.now() - lostAt > GIVE_UP_MS[role.value]) return over('lost');
+    retryTimer = setTimeout(connect, Math.min(MAX_RETRY_MS, 500 * 2 ** retries++));
+  }
+
+  /** The connection is gone, whether the browser said so or not. */
+  function dropped() {
+    const dead = socket;
+    socket = null;
+    dead?.close();
+    const was = connected.value;
+    connected.value = false;
+    // The instructor would go on talking to nobody. A learner reads it under the workshop.
+    if (was && role.value === 'host' && !closing) {
+      o.notify(say('Connexion au live perdue', 'Connection to the live lost'), say('On essaie de la rétablir. Votre enregistrement continue.', 'Trying to get it back. Your recording goes on.'), 'warning');
+    }
+    retry();
+  }
+
+  function checkBeat() {
+    if (!socket) return;
+    const now = performance.now();
+    if (!connected.value) {
+      if (now - openedAt > ANSWER_MS) dropped();
+    } else if (askedAt > heardAt) {
+      if (now - askedAt > ANSWER_MS) dropped();
+    } else {
+      askedAt = now;
+      send({ m: 'ping' });
+    }
   }
 
   async function connect() {
@@ -69,24 +115,23 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
     if (liveOrigin) {
       // The session cookie is not sent to that host: a ticket stands for it.
       const answer = await $fetch<{ ticket: string | null }>(`/api/live/${encodeURIComponent(id)}/ticket`, { method: 'POST' }).catch(() => null);
-      if (mine !== attempt) return;
+      if (mine !== attempt || closing) return;
       if (!answer) return retry();
       if (answer.ticket) url.searchParams.set('ticket', answer.ticket);
     }
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const opened = new WebSocket(url);
     socket = opened;
+    openedAt = performance.now();
     opened.binaryType = 'arraybuffer';
     opened.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
       if (socket !== opened) return;
+      heardAt = performance.now();
       if (typeof event.data === 'string') receive(JSON.parse(event.data) as FromServer<K>);
       else listener?.receive(new Uint8Array(event.data));
     };
     opened.onclose = () => {
-      if (socket !== opened) return;
-      socket = null;
-      connected.value = false;
-      retry();
+      if (socket === opened) dropped();
     };
   }
 
@@ -100,6 +145,8 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
     liveId.value = id;
     closing = false;
     retries = 0;
+    lostAt = null;
+    beat ??= setInterval(checkBeat, BEAT_MS);
     void connect();
   }
 
@@ -108,6 +155,8 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
     attempt++;
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = null;
+    if (beat) clearInterval(beat);
+    beat = null;
     socket?.close();
     socket = null;
     connected.value = false;
@@ -116,12 +165,16 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
   function receive(message: FromServer<K>) {
     switch (message.m) {
       case 'hello':
+        if (lostAt !== null && role.value === 'host' && message.host) o.notify(say('Connexion au live rétablie', 'Connection to the live is back'));
         retries = 0;
+        lostAt = null;
         connected.value = true;
         title.value = message.title;
         author.value = message.author;
         me.value = message.you;
+        askAgain(message.messages);
         messages.value = message.messages;
+        if (!message.host && message.you) send({ m: 'small', on: o.small() });
         o.onHello(message as Hello<K>);
         roomIs(message.room);
         break;
@@ -130,12 +183,14 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
         break;
       case 'say':
         messages.value = [...messages.value.slice(-199), message.message];
+        if (message.message.from.id === me.value) arrived(message.message.text);
         break;
       case 'unsay':
         messages.value = messages.value.filter(known => known.id !== message.id);
         break;
       case 'error':
-        if (message.code === 'too-fast') o.notify(say('Un message à la fois', 'One message at a time'), undefined, 'warning');
+        if (message.code === 'too-fast') asking = false;
+        else if (message.code === 'refused') o.onRefused(message.what);
         else if (message.code === 'full' && role.value === 'host') o.notify(say('Trois personnes ont déjà la main', 'Three people already have control'), undefined, 'warning');
         else if (message.code === 'full') over('full');
         break;
@@ -145,6 +200,54 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
       default:
         o.onMessage(message);
     }
+  }
+
+  // -------------------------------------------------------------- Questions
+
+  /** Questions written and not yet seen in the room: sent one by one, and again after a lost connection. */
+  const waiting = ref<string[]>([]);
+  let asking = false;
+  let askTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function ask(text: string) {
+    const clean = text.trim().slice(0, MAX_MESSAGE_CHARS).trim();
+    if (!clean || waiting.value.length >= MAX_WAITING[role.value ?? 'guest']) return;
+    waiting.value = [...waiting.value, clean];
+    askNext();
+  }
+
+  function askNext() {
+    const [next] = waiting.value;
+    if (askTimer || !next || !connected.value) return;
+    if (!asking) {
+      asking = true;
+      send({ m: 'say', text: next });
+    }
+    // By then it has arrived, or was refused for coming too fast.
+    askTimer = setTimeout(() => {
+      askTimer = null;
+      askNext();
+    }, SAY_EVERY_MS);
+  }
+
+  function arrived(text: string) {
+    if (waiting.value[0] !== text) return;
+    waiting.value = waiting.value.slice(1);
+    asking = false;
+    // Only learners are slowed down: the instructor's next message leaves at once.
+    if (role.value !== 'host') return;
+    if (askTimer) clearTimeout(askTimer);
+    askTimer = null;
+    askNext();
+  }
+
+  /** Connected again: the question on its way may have arrived, its echo being lost. */
+  function askAgain(list: LiveMessage[]) {
+    const known = new Set(messages.value.map(message => message.id));
+    const [next] = waiting.value;
+    if (asking && next && list.some(message => message.from.id === me.value && message.text === next && !known.has(message.id))) arrived(next);
+    asking = false;
+    void nextTick(askNext);
   }
 
   function roomIs(next: LiveRoomView) {
@@ -159,6 +262,7 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
       finished: ['Le live est terminé', 'The live is over'],
       stopped: ['Le live a été arrêté par l’administration', 'The live was stopped by the administration'],
       expelled: ['L’instructeur vous a retiré du live', 'The instructor removed you from the live'],
+      suspended: ['Votre compte est suspendu', 'Your account is suspended'],
       replaced: ['Vous suivez ce live dans une autre fenêtre', 'You are in this live in another window'],
       lost: ['Connexion au live perdue', 'Connection to the live lost'],
       full: ['Ce live est complet', 'This live is full'],
@@ -243,17 +347,23 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
     liveId.value = null;
     room.value = null;
     messages.value = [];
+    waiting.value = [];
+    asking = false;
+    if (askTimer) clearTimeout(askTimer);
+    askTimer = null;
     me.value = null;
     soundBlocked.value = false;
     dropQueue();
   }
 
+  watch(o.small, on => { if (role.value === 'guest' && me.value) send({ m: 'small', on }); });
+
   return {
-    role, liveId, title, author, me, messages, room, connected, soundBlocked,
+    role, liveId, waiting, title, author, me, messages, room, connected, soundBlocked,
     text: say, send, enter, open, couldNotStart, endAsHost, disconnect, listen, silence, flush, queue, dropQueue, reset,
     /** What the page calls directly. */
     actions: {
-      say: (text: string) => send({ m: 'say', text }),
+      say: ask,
       unsay: (id: string) => send({ m: 'unsay', id }),
       raiseHand: (up: boolean) => send({ m: 'hand', up }),
       giveControl: (to: string, on: boolean) => send({ m: 'control', to, on }),

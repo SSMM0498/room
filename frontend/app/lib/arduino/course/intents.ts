@@ -17,11 +17,16 @@ export type CourseIntent =
   | 'rotate-ccw'
   | 'example'
   | 'open'
-  | 'reset';
+  | 'reset'
+  | 'run'
+  | 'restart';
+
+/** What a recording shows by itself: nobody has to name it, so older ones have it too. */
+export type CourseNotice = 'started' | 'stopped' | 'compile-failed' | 'board-reset' | 'serial-sent' | 'serial-cleared';
 
 type Key = 'mod' | 'shift' | 'delete' | string;
 
-const INTENTS: Record<CourseIntent, { fr: string; en: string; keys?: Key[] }> = {
+const INTENTS: Record<CourseIntent | CourseNotice, { fr: string; en: string; keys?: Key[] }> = {
   'undo': { fr: 'Annuler', en: 'Undo', keys: ['mod', 'Z'] },
   'redo': { fr: 'Rétablir', en: 'Redo', keys: ['mod', 'shift', 'Z'] },
   'copy': { fr: 'Copier', en: 'Copy', keys: ['mod', 'C'] },
@@ -33,6 +38,14 @@ const INTENTS: Record<CourseIntent, { fr: string; en: string; keys?: Key[] }> = 
   'example': { fr: 'Charger un exemple', en: 'Load an example' },
   'open': { fr: 'Ouvrir un montage', en: 'Open a montage' },
   'reset': { fr: 'Réinitialiser l’établi', en: 'Reset the workbench' },
+  'run': { fr: 'Lancer', en: 'Run', keys: ['mod', 'enter'] },
+  'restart': { fr: 'Relancer', en: 'Restart', keys: ['mod', 'enter'] },
+  'started': { fr: 'Simulation lancée', en: 'Simulation started' },
+  'stopped': { fr: 'Simulation arrêtée', en: 'Simulation stopped' },
+  'compile-failed': { fr: 'Le programme ne compile pas', en: 'The program does not compile' },
+  'board-reset': { fr: 'Carte redémarrée', en: 'Board reset' },
+  'serial-sent': { fr: 'Envoyé au programme', en: 'Sent to the program' },
+  'serial-cleared': { fr: 'Moniteur effacé', en: 'Monitor cleared' },
 };
 
 /**
@@ -41,11 +54,12 @@ const INTENTS: Record<CourseIntent, { fr: string; en: string; keys?: Key[] }> = 
  */
 export function describeIntent(intent: string, locale: 'fr' | 'en', mac: boolean): { label: string; keys: string[] } | null {
   if (!Object.hasOwn(INTENTS, intent)) return null;
-  const known = INTENTS[intent as CourseIntent];
+  const known = INTENTS[intent as CourseIntent | CourseNotice];
   const fr = locale === 'fr';
   const names: Record<string, string> = {
     mod: mac ? '⌘' : 'Ctrl',
     shift: mac ? '⇧' : fr ? 'Maj' : 'Shift',
+    enter: mac ? '↩' : fr ? 'Entrée' : 'Enter',
     delete: mac ? '⌫' : fr ? 'Suppr' : 'Del',
   };
   return { label: known[locale], keys: (known.keys ?? []).map(key => names[key] ?? key) };

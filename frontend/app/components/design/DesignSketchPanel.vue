@@ -1,6 +1,6 @@
 <template>
   <section
-    class="w-80 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95 shadow-pop text-xs"
+    class="w-80 rounded-card overflow-hidden border border-default bg-default shadow-pop text-xs"
     data-testid="design-sketch" @keydown="onKey"
   >
     <header class="flex items-center gap-1 px-2 py-1.5 border-b border-gray-200 dark:border-gray-700">

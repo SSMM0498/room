@@ -44,7 +44,7 @@ export function withStep(model: DesignModel, step: ModelPatch): DesignModel | nu
 /** A guest's side: what the owner has, what was sent, and what is on screen. */
 export class ModelGuest {
   /** The owner's model, as last received. */
-  private readonly confirmed: DesignModel;
+  private confirmed: DesignModel;
   private inflight: ModelPatch | null = null;
 
   constructor(model: DesignModel) {
@@ -58,6 +58,25 @@ export class ModelGuest {
   /** What the owner will have once the step on its way is applied. */
   private sent(): DesignModel {
     return this.inflight ? withStep(this.confirmed, this.inflight) ?? clone(this.confirmed) : clone(this.confirmed);
+  }
+
+  /** Something on screen is not in the owner's model yet, as far as is known here. */
+  pending(shown: DesignModel): boolean {
+    return this.inflight !== null || !!unordered(diffModel(this.confirmed, shown));
+  }
+
+  /** The owner refused the step on its way: back to what they have. */
+  refused(): DesignModel {
+    this.inflight = null;
+    return clone(this.confirmed);
+  }
+
+  /** After a lost connection: the owner's model as it is now, with what was done here meanwhile. */
+  rejoin(model: DesignModel, shown: DesignModel): DesignModel {
+    const mine = unordered(diffModel(this.confirmed, shown));
+    this.inflight = null;
+    this.confirmed = clone(model);
+    return mine ? withStep(model, mine) ?? clone(model) : clone(model);
   }
 
   /** The next step to send for the model on screen, or null: nothing changed, or the last step is still on its way. */

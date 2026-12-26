@@ -1,8 +1,10 @@
 import type { ActionLogEntry, ArduinoMontage, CompileErrorItem, SimulationSnapshot } from '~/types/arduino';
+import { diffDesk, SCROLL_KEYS } from './desk';
 import type { CourseIntent } from './intents';
 import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, initialCourseState, montageGaps, viewOf } from './state';
 import type {
   CourseChapter,
+  CourseDesk,
   CourseDraft,
   CourseEvent,
   CoursePointer,
@@ -79,6 +81,8 @@ export class CourseRecorder {
   private lastPointerT = -Infinity;
   private lastViewT = -Infinity;
   private pendingView: ViewRect | null = null;
+  private lastDeskT = -Infinity;
+  private pendingDesk: CourseDesk | null = null;
   private lastDraftT = -Infinity;
   private pendingDraft: CourseDraft | null = null;
   private lastSimClockT = -Infinity;
@@ -121,6 +125,21 @@ export class CourseRecorder {
     return { state: clone(this.state), programs: { ...this.programs } };
   }
 
+  /** Everything recorded so far, as a recording that would end now. The recording goes on. */
+  get soFar(): CourseRecording {
+    return {
+      kind: COURSE_KIND,
+      format: COURSE_FORMAT,
+      duration: this.time,
+      locale: this.locale,
+      initial: this.initial,
+      events: this.events,
+      snapshots: this.snapshots,
+      chapters: this.chapters,
+      programs: this.programs,
+    };
+  }
+
   start(): void {
     if (this.running || this.finished) return;
     this.resumedAt = this.now();
@@ -142,6 +161,7 @@ export class CourseRecorder {
   /** Ends the recording and returns it. */
   finish(): CourseRecording {
     this.flushView();
+    this.flushDesk();
     const duration = this.time;
     this.pause();
     this.finished = true;
@@ -162,6 +182,7 @@ export class CourseRecorder {
   tick(): void {
     if (!this.running) return;
     this.flushView();
+    this.flushDesk();
     this.flushDraft();
     if (this.time - this.lastSnapshotT >= SNAPSHOT_INTERVAL_MS) this.takeSnapshot();
   }
@@ -217,6 +238,16 @@ export class CourseRecorder {
     if (!this.running) return;
     this.pendingView = roundView(view);
     if (this.time - this.lastViewT >= VIEW_INTERVAL_MS) this.flushView();
+  }
+
+  /** How the panels are set. A list that only scrolls is recorded at most ten times a second. */
+  setDesk(desk: CourseDesk): void {
+    if (!this.running) return;
+    const changes = diffDesk(this.state.ui.desk ?? {}, desk);
+    this.pendingDesk = changes && desk;
+    if (!changes) return;
+    const scrolls = Object.keys(changes).every(key => SCROLL_KEYS.has(key as keyof CourseDesk));
+    if (!scrolls || this.time - this.lastDeskT >= VIEW_INTERVAL_MS) this.flushDesk();
   }
 
   /** The pointer, or null when it leaves what a course shows. Recorded at most 20 times a second, and at once when it changes place. */
@@ -409,6 +440,14 @@ export class CourseRecorder {
     if (current && current.cx === view.cx && current.cy === view.cy && current.w === view.w && current.h === view.h) return;
     this.lastViewT = this.time;
     this.emit({ a: 'ui:view', p: view });
+  }
+
+  private flushDesk(): void {
+    const changes = this.pendingDesk && diffDesk(this.state.ui.desk ?? {}, this.pendingDesk);
+    this.pendingDesk = null;
+    if (!changes) return;
+    this.lastDeskT = this.time;
+    this.emit({ a: 'ui:desk', p: changes });
   }
 
   private flushDraft(): void {

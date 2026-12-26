@@ -1,9 +1,9 @@
 <template>
   <div class="text-xs">
     <template v-if="item">
-      <div class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 space-y-2">
+      <div class="px-3 py-2 border-b border-default space-y-2">
         <div class="flex items-center gap-1.5">
-          <Icon :name="iconOf(item)" class="size-4 shrink-0 text-gray-500" />
+          <Icon :name="iconOf(item)" class="size-4 shrink-0 text-muted" />
           <DsInput
             :model-value="item.name ?? ''" size="xs" class="flex-1 min-w-0" :maxlength="60" :disabled="readonly"
             :placeholder="nameOf(item)" data-testid="design-name"
@@ -44,9 +44,9 @@
         </div>
       </div>
 
-      <div class="px-3 py-2 space-y-2 border-b border-gray-200 dark:border-gray-800">
+      <div class="px-3 py-2 space-y-2 border-b border-default">
         <div v-for="row in rows" :key="row.field">
-          <p class="mb-1 font-semibold text-gray-500">{{ row.label }}</p>
+          <p class="mb-1 font-semibold text-muted">{{ row.label }}</p>
           <div class="grid grid-cols-3 gap-1">
             <label v-for="(axis, index) in AXES" :key="axis" class="flex items-center gap-1">
               <span class="w-3 font-mono font-bold" :class="AXIS_COLORS[index]">{{ axis }}</span>
@@ -60,28 +60,28 @@
         </div>
 
         <label v-if="item.kind === 'text'" class="block">
-          <span class="block mb-1 font-semibold text-gray-500">{{ fr ? 'Ce qui est écrit' : 'What is written' }}</span>
+          <span class="block mb-1 font-semibold text-muted">{{ fr ? 'Ce qui est écrit' : 'What is written' }}</span>
           <DsInput
             :model-value="item.props?.text ?? ''" size="xs" class="w-full" :maxlength="MAX_DESIGN_TEXT" :disabled="locked" data-testid="design-text"
             @change="(event: Event) => write((event.target as HTMLInputElement).value)"
           />
         </label>
         <label v-if="item.kind === 'cylinder' || item.kind === 'cone' || item.kind === 'tube'" class="flex items-center justify-between gap-2">
-          <span class="text-gray-500">{{ fr ? 'Côtés (0 = rond)' : 'Sides (0 = round)' }}</span>
+          <span class="text-muted">{{ fr ? 'Côtés (0 = rond)' : 'Sides (0 = round)' }}</span>
           <DsNumberInput
             :model-value="item.props?.sides ?? 0" size="xs" class="w-16 px-1.5" :min="0" :max="64" :disabled="locked" data-testid="design-sides"
             @update:model-value="(value: number | undefined) => prop('sides', value === undefined || value < 3 ? 0 : Math.round(value))"
           />
         </label>
         <label v-if="item.kind === 'tube'" class="flex items-center justify-between gap-2">
-          <span class="text-gray-500">{{ fr ? 'Épaisseur (mm)' : 'Wall (mm)' }}</span>
+          <span class="text-muted">{{ fr ? 'Épaisseur (mm)' : 'Wall (mm)' }}</span>
           <DsNumberInput
             :model-value="item.props?.wall ?? 2" size="xs" class="w-16 px-1.5" :min="0.4" :max="500" :step="0.5" :disabled="locked" data-testid="design-wall"
             @update:model-value="(value: number | undefined) => prop('wall', value ?? 2)"
           />
         </label>
         <label v-if="item.kind === 'cone'" class="flex items-center justify-between gap-2">
-          <span class="text-gray-500">{{ fr ? 'Sommet (%)' : 'Top (%)' }}</span>
+          <span class="text-muted">{{ fr ? 'Sommet (%)' : 'Top (%)' }}</span>
           <DsNumberInput
             :model-value="Math.round((item.props?.top ?? 0) * 100)" size="xs" class="w-16 px-1.5" :min="0" :max="100" :step="5" :disabled="locked" data-testid="design-top"
             @update:model-value="(value: number | undefined) => prop('top', (value ?? 0) / 100)"
@@ -89,9 +89,9 @@
         </label>
       </div>
 
-      <div v-if="openings.length" class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 space-y-1.5" data-testid="design-openings">
-        <p class="font-semibold text-gray-500">{{ fr ? 'Ouvertures à percer' : 'Openings to dig' }}</p>
-        <p class="text-[11px] leading-snug text-gray-500">
+      <div v-if="openings.length" class="px-3 py-2 border-b border-default space-y-1.5" data-testid="design-openings">
+        <p class="font-semibold text-muted">{{ fr ? 'Ouvertures à percer' : 'Openings to dig' }}</p>
+        <p class="text-[11px] leading-snug text-muted">
           {{ fr ? 'Ajoute le trou à sa place. Groupez-le ensuite avec votre boîtier.' : 'Adds the hole in its place. Then group it with your enclosure.' }}
         </p>
         <div class="flex flex-wrap gap-1">
@@ -108,10 +108,10 @@
       </div>
     </template>
 
-    <div v-else-if="count > 1" class="px-3 py-2 border-b border-gray-200 dark:border-gray-800 text-gray-500">
+    <div v-else-if="count > 1" class="px-3 py-2 border-b border-default text-muted">
       {{ fr ? `${count} objets sélectionnés` : `${count} objects selected` }}
     </div>
-    <div v-else class="px-3 py-3 border-b border-gray-200 dark:border-gray-800 text-gray-500">
+    <div v-else class="px-3 py-3 border-b border-default text-muted">
       {{ fr ? 'Cliquez un objet pour voir ses cotes.' : 'Click an object to see its dimensions.' }}
     </div>
   </div>

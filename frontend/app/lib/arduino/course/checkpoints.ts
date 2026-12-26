@@ -167,7 +167,25 @@ function formatOhmsShort(ohms: number): string {
 
 // --- The program --------------------------------------------------------------
 
-export function checkCode(code: string, check: Extract<CheckpointCheck, { kind: 'code' }>, locale: Locale): CheckOutcome {
+type CodeCheck = Extract<CheckpointCheck, { kind: 'code' }>;
+
+/** Looks for a regular expression in a text; null when it takes too long to tell. */
+export type MatchFn = (pattern: string, text: string) => Promise<boolean | null>;
+
+/** A regular expression can run for ever: it is looked for by `match`, which can stop it. */
+async function checkPattern(code: string, check: CodeCheck, locale: Locale, match: MatchFn): Promise<CheckOutcome> {
+  const found = await match(check.pattern, stripComments(code));
+  if (found !== null) return codeOutcome(check, found, locale);
+  return {
+    check,
+    ok: false,
+    message: locale === 'fr'
+      ? `« ${check.label || check.pattern} » est trop long à vérifier : passez cet exercice et signalez-le à son auteur`
+      : `“${check.label || check.pattern}” takes too long to check: skip this exercise and tell its author`,
+  };
+}
+
+export function checkCode(code: string, check: CodeCheck, locale: Locale): CheckOutcome {
   const text = stripComments(code);
   let ok = false;
   if (check.regex) {
@@ -181,6 +199,10 @@ export function checkCode(code: string, check: Extract<CheckpointCheck, { kind: 
     const squash = (value: string) => value.replace(/\s+/g, '');
     ok = squash(text).includes(squash(check.pattern));
   }
+  return codeOutcome(check, ok, locale);
+}
+
+function codeOutcome(check: CodeCheck, ok: boolean, locale: Locale): CheckOutcome {
   const label = check.label || check.pattern;
   return {
     check,
@@ -330,6 +352,8 @@ export interface VerifyOptions {
   /** Indexes of the choices the learner ticked, when the checkpoint has a question. */
   answers?: number[];
   observe?: typeof observeBehaviour;
+  /** How to look for a regular expression. The page does it apart, with a time limit. */
+  match?: MatchFn;
 }
 
 /**
@@ -347,7 +371,11 @@ export async function verifyCheckpoint(
 
   for (const check of checkpoint.checks) {
     if (MONTAGE_KINDS.includes(check.kind)) outcomes.push(checkMontage(montage, check, locale)!);
-    else if (check.kind === 'code') outcomes.push(checkCode(montage.code.text, check, locale));
+    else if (check.kind === 'code') {
+      outcomes.push(check.regex && options.match
+        ? await checkPattern(montage.code.text, check, locale, options.match)
+        : checkCode(montage.code.text, check, locale));
+    }
   }
 
   const needsProgram = checkpoint.checks.some(check => check.kind === 'compiles' || BEHAVIOUR_KINDS.includes(check.kind));

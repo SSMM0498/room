@@ -1,7 +1,7 @@
 <template>
   <div
-    class="shrink-0 border-t px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs bg-white dark:bg-gray-900"
-    :class="stance === 'follow' ? 'border-gray-200 dark:border-gray-800' : 'border-amber-400 dark:border-amber-500'" data-testid="live-bar" :data-stance="stance"
+    class="shrink-0 px-3 lg:px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+    :class="[WORKSHOP_FOOT, stance === 'follow' ? 'border-default' : 'border-amber-400 dark:border-amber-500']" data-testid="live-bar" :data-stance="stance"
   >
     <DsTag color="error" variant="solid" size="sm">{{ fr ? 'En direct' : 'Live' }}</DsTag>
     <span class="min-w-0 flex-1 basis-48">
