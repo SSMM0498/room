@@ -29,7 +29,7 @@ export default defineEventHandler(async (event): Promise<CourseDetail> => {
     audio: course.audio ? `/api/courses/${course.id}/audio` : null,
     previewUntil: previewUntilFor(course, user),
     canEdit,
-    path,
+    path: toPathLink(path),
     isFollowing: !!followRow,
     progress: progressRow ? toCourseProgress(toProgressState(progressRow)) : null,
     myReview: reviewRow ? !!reviewRow.useful : null,

@@ -806,6 +806,13 @@ function openTeaching() {
   }
 }
 watch(() => route.query.teach, (teach) => { if (teach) openTeaching(); });
+// From the end of a course to the next one, in the same workshop.
+watch(() => route.query.course, async (id) => {
+  if (typeof id !== 'string' || !id || id === course.publishedId || course.mode === 'recording') return;
+  const opened = await course.openPublishedCourse(id);
+  // The finished course is still on screen: the address says so, and one can try again.
+  if (!opened && course.publishedId) void router.replace({ query: { ...route.query, course: course.publishedId } });
+});
 
 /** A live that has not begun: its author may start it, the others are told when to come back. */
 function tellPlanned(live: { title: string; starts: string; author: { id: string } }) {

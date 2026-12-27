@@ -30,7 +30,7 @@ import {
 import type {
   DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPeer, DesignPointer, DesignRecording, DesignTool, ModelPatch,
 } from '~/lib/design/course/types';
-import type { CourseProgress } from '#shared/types/school';
+import type { CourseLink, CourseProgress, CourseSuggestion } from '#shared/types/school';
 
 /**
  * Replayable courses in the 3D workshop: recording, playback, taking control,
@@ -99,6 +99,9 @@ interface RemoteCourse {
   path: { slug: string; title: string } | null;
   /** The course is shown in this path only. */
   exclusive: boolean;
+  /** The course that follows in the path; without a path, others of the same theme. */
+  next?: CourseLink | null;
+  suggestions?: CourseSuggestion[];
 }
 
 export interface DesignChapterRetake {
@@ -120,6 +123,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   const authUser = useAuthUser();
   const router = useRouter();
   const localePath = useLocalePath();
+  const { launched } = useCourseLaunch();
   const fr = () => w.locale.value === 'fr';
 
   // ------------------------------------------------------------- Library
@@ -653,7 +657,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (mode.value !== 'watch' || !publishedId.value || activeCheckpoint.value || previewUntil.value !== null) return null;
     if (duration.value <= 0 || time.value < duration.value - 50 || status.value === 'playing') return null;
     const left = checkpointMarkers.value.filter(marker => marker.state !== 'passed');
-    return { left: remote()?.progress?.completed ? [] : left, path: remote()?.path ?? null, slug: remote()?.slug ?? '', signedIn: onAccount() };
+    return { left: remote()?.progress?.completed ? [] : left, path: remote()?.path ?? null, next: remote()?.next ?? null, suggestions: remote()?.suggestions ?? [], signedIn: onAccount() };
   });
   const attemptsKey = () => `${authUser.value?.id ?? 'local'}|${opened?.key ?? ''}`;
 
@@ -948,9 +952,11 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
       // Played as it arrives: a long course does not wait for its whole voice.
       const audio = info.audio ? new VoiceDownload(info.audio, voiceLost) : null;
       await openCourse({ key: `course:${courseId}`, title: info.title, recording, audio, local: null, published: true, remote: info, startAt });
+      if (launched(courseId)) togglePlay();
       return true;
     } catch (error) {
       console.error('[Design Course] Could not open the published course', error);
+      launched(courseId); // no longer expected
       w.notify(fr() ? 'Cours indisponible' : 'Course unavailable', fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.', 'error');
       return false;
     }

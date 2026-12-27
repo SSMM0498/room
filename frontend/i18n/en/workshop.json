@@ -10,7 +10,10 @@
     "skipped": "Skipped",
     "todo": "To do",
     "path": "Back to the learning path",
-    "course": "Course page",
+    "nextIs": "Next course:",
+    "next": "Start the next course",
+    "goOn": "Go on with",
+    "catalog": "Back to the catalog",
     "close": "Close"
   }
 }

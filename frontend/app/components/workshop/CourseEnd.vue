@@ -38,22 +38,57 @@
       </template>
     </div>
 
-    <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-800">
-      <DsButton v-if="end.path" size="xs" icon="i-ri-route-line" :to="localePath(`/catalog/path/${end.path.slug}`)" data-testid="course-end-path">
-        {{ $t('courseEnd.path') }}
-      </DsButton>
-      <DsButton v-else size="xs" :to="localePath(`/catalog/course/${end.slug}`)">{{ $t('courseEnd.course') }}</DsButton>
+    <!-- What comes next: the following course of the path, or others of the same theme. -->
+    <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-800 space-y-3">
+      <p v-if="end.next" class="text-gray-700 dark:text-gray-300">
+        {{ $t('courseEnd.nextIs') }} <span class="font-semibold text-default" data-testid="course-end-next-title">{{ end.next.title }}</span>
+      </p>
+      <div v-if="end.suggestions.length" class="space-y-1.5">
+        <h4 class="font-semibold">{{ $t('courseEnd.goOn') }}</h4>
+        <ul class="space-y-1.5">
+          <li v-for="suggestion in end.suggestions" :key="suggestion.id">
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-2 py-1.5 rounded border border-gray-200 dark:border-gray-700 text-left hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-60"
+              :disabled="!!launching"
+              data-testid="course-end-suggestion"
+              @click="launch(suggestion)"
+            >
+              <Icon :name="workshopIcon(suggestion.workshop)" class="size-4 shrink-0 text-muted" />
+              <span class="flex-1 font-medium">{{ suggestion.title }}</span>
+              <span v-if="suggestion.duration" class="text-muted">{{ formatDuration(suggestion.duration) }}</span>
+              <Icon name="i-ri-play-line" class="size-4 shrink-0 text-primary" />
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <DsButton v-if="end.next" size="xs" icon="i-ri-play-line" :loading="launching === end.next.id" data-testid="course-end-next" @click="launch(end.next)">
+          {{ $t('courseEnd.next') }}
+        </DsButton>
+        <DsButton
+          v-if="end.path" size="xs" icon="i-ri-route-line" :variant="end.next ? 'soft' : 'solid'" :color="end.next ? 'neutral' : 'primary'"
+          :to="localePath(`/catalog/path/${end.path.slug}`)" data-testid="course-end-path">
+          {{ $t('courseEnd.path') }}
+        </DsButton>
+        <DsButton v-else size="xs" icon="i-ri-book-open-line" :to="localePath('/catalog')" data-testid="course-end-catalog">{{ $t('courseEnd.catalog') }}</DsButton>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { CourseLink, CourseSuggestion } from '#shared/types/school';
+
 const props = defineProps<{
   end: {
     /** Exercises not passed yet. */
     left: { id: string; t: number; title: string; state: 'open' | 'passed' | 'skipped' }[];
     path: { slug: string; title: string } | null;
-    slug: string;
+    /** The course that follows in the path, when there is one. */
+    next: CourseLink | null;
+    /** Without a path: courses of the same theme. */
+    suggestions: CourseSuggestion[];
     signedIn: boolean;
   };
   /** Small screen: the exercises cannot be done here. */
@@ -63,5 +98,11 @@ const emit = defineEmits<{ exercise: [t: number] }>();
 
 const localePath = useLocalePath();
 const closed = ref(false);
+const { ask, launching } = useCourseLaunch();
+async function launch(course: CourseLink) {
+  ask(course.id);
+  // In place of the finished course: going back leads to where one came from.
+  await navigateTo(localePath({ path: workshopPath(course.workshop), query: { course: course.id } }), { replace: true });
+}
 const done = computed(() => props.end.left.length === 0);
 </script>

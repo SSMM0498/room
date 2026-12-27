@@ -10,12 +10,17 @@ import type { RecordModel } from 'pocketbase';
 export const LISTED = 'only_in = ""';
 
 /** The path a course is kept for, when the caller may see it. */
-export async function exclusivePath(pb: PocketBase, course: RecordModel, user: RecordModel | null): Promise<{ slug: string; title: string } | null> {
+export async function exclusivePath(pb: PocketBase, course: RecordModel, user: RecordModel | null): Promise<RecordModel | null> {
   if (!course.only_in) return null;
-  const path = await pb.collection('paths').getOne(course.only_in, { fields: 'id,slug,title,status' }).catch(() => null);
-  if (!path || (path.status !== 'public' && !isAdmin(user))) return null;
-  return { slug: path.slug, title: path.title };
+  const path = await pb.collection('paths').getOne(course.only_in, { fields: PATH_FIELDS }).catch(() => null);
+  return path && (path.status === 'public' || isAdmin(user)) ? path : null;
 }
+
+/** What is read of the path of a course: its name, and what it holds. */
+export const PATH_FIELDS = 'id,slug,title,status,courses,final_project';
+
+export const toPathLink = (path: RecordModel | null | undefined): { slug: string; title: string } | null =>
+  (path ? { slug: path.slug, title: path.title } : null);
 
 const anyOf = (pb: PocketBase, field: string, ids: string[]) =>
   `(${pb.filter(ids.map((_, i) => `${field} = {:c${i}}`).join(' || '), Object.fromEntries(ids.map((id, i) => [`c${i}`, id])))})`;

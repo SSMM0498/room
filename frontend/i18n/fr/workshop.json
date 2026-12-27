@@ -10,7 +10,10 @@
     "skipped": "Passé",
     "todo": "À faire",
     "path": "Retour au parcours",
-    "course": "Page du cours",
+    "nextIs": "Cours suivant :",
+    "next": "Lancer le cours suivant",
+    "goOn": "Poursuivre avec",
+    "catalog": "Retour au catalogue",
     "close": "Fermer"
   }
 }

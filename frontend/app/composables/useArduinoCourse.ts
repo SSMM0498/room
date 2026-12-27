@@ -54,7 +54,7 @@ import type { LiveOp } from '~/lib/arduino/live/protocol';
 import { useArduinoLive } from './useArduinoLive';
 import { useRecordingDraft } from './useRecordingDraft';
 import { useUnsentWork } from './useUnsentWork';
-import type { CourseProgress } from '#shared/types/school';
+import type { CourseLink, CourseProgress, CourseSuggestion } from '#shared/types/school';
 import type {
   CircuitPatch,
   CourseChapter,
@@ -168,6 +168,9 @@ interface RemoteCourse {
   path: { slug: string; title: string } | null;
   /** The course is shown in this path only. */
   exclusive: boolean;
+  /** The course that follows in the path; without a path, others of the same theme. */
+  next?: CourseLink | null;
+  suggestions?: CourseSuggestion[];
 }
 
 /** A chapter being recorded again, in a course of this browser. */
@@ -198,6 +201,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   const authUser = useAuthUser();
   const router = useRouter();
   const localePath = useLocalePath();
+  const { launched } = useCourseLaunch();
   const fr = () => w.locale.value === 'fr';
 
   // ------------------------------------------------------------- Library
@@ -891,7 +895,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (mode.value !== 'watch' || !publishedId.value || activeCheckpoint.value || previewUntil.value !== null) return null;
     if (duration.value <= 0 || time.value < duration.value - 50 || status.value === 'playing') return null;
     const left = checkpointMarkers.value.filter(marker => marker.state !== 'passed');
-    return { left: remote()?.progress?.completed ? [] : left, path: remote()?.path ?? null, slug: remote()?.slug ?? '', signedIn: onAccount() };
+    return { left: remote()?.progress?.completed ? [] : left, path: remote()?.path ?? null, next: remote()?.next ?? null, suggestions: remote()?.suggestions ?? [], signedIn: onAccount() };
   });
 
   function attemptsKey(): string {
@@ -1444,9 +1448,11 @@ export function useArduinoCourse(w: CourseWorkshop) {
         remote: info,
         startAt,
       });
+      if (launched(courseId)) togglePlay();
       return true;
     } catch (error) {
       console.error('[Arduino Course] Could not open the published course', error);
+      launched(courseId); // no longer expected
       w.notify(
         fr() ? 'Cours indisponible' : 'Course unavailable',
         fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.',

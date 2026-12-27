@@ -163,6 +163,19 @@ export interface PathCard {
   courseCount: number;
 }
 
+/** A course to open in its workshop. */
+export interface CourseLink {
+  id: string;
+  title: string;
+  workshop: Workshop;
+}
+
+/** A course suggested at the end of another one. */
+export interface CourseSuggestion extends CourseLink {
+  /** Milliseconds. */
+  duration: number;
+}
+
 /** Where the learner is in a course of a path. */
 export interface PathMark {
   completed: boolean;
