@@ -133,7 +133,7 @@ export const courseSearchFilter = (pb: PocketBase, search: string): string =>
 /** Filter of the public courses from the query of a catalog route. */
 export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string {
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const where: string[] = ['status = "public"'];
+  const where: string[] = ['status = "public"', LISTED];
   const add = (expr: string, params: Record<string, unknown>) => where.push(pb.filter(expr, params));
 
   const shelf = str(q.shelf);
@@ -154,6 +154,20 @@ export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string
   const band = durationFilter(str(q.duration));
   if (band) where.push(`(${band})`);
 
+  return where.join(' && ');
+}
+
+/** Filter of the public paths from the same query. Null when it uses something a path does not have: no path matches. */
+export function pathFilter(pb: PocketBase, q: Record<string, unknown>): string | null {
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  if (str(q.shelf) === 'community' || ['workshop', 'language', 'duration', 'board'].some(key => str(q[key]))) return null;
+  const where: string[] = ['status = "public"'];
+  const search = str(q.q).slice(0, 100);
+  if (search) where.push(courseSearchFilter(pb, search));
+  if (str(q.theme)) where.push(pb.filter('themes.slug ?= {:v}', { v: str(q.theme) }));
+  if ((LEVELS as string[]).includes(str(q.level))) where.push(pb.filter('level = {:v}', { v: str(q.level) }));
+  if (str(q.access) === 'premium') where.push('access = "premium"');
+  else if (str(q.access) === 'free') where.push('access != "premium"');
   return where.join(' && ');
 }
 

@@ -9,7 +9,6 @@ const DOCK = 70;
 const BESIDE = GAP + DOCK + 12;
 /** The tools of the view, under the free part. */
 const TOOLS = 46;
-const CHAPTERS = 224;
 /** A piece of the dock, with the space around it. */
 const PIECE = 56;
 
@@ -22,8 +21,6 @@ type Side = 'first' | 'second';
  */
 export function useWorkshopLayout(page: {
   small: () => boolean;
-  /** The list of chapters is beside the dock. */
-  chapters: () => boolean;
   /** Another panel (the live's) stands beside the two of the workshop. */
   aside: () => boolean;
   /** A course is watched: its panels are as the instructor has them. */
@@ -46,12 +43,10 @@ export function useWorkshopLayout(page: {
       else page.folds[side].value = away;
     },
   });
-  const chaptersAway = ref(false);
-  /** The panels put away: the two on the right, and the chapters. */
+  /** The two panels on the right, put away. */
   const folded = reactive({
     first: panel('first'),
     second: panel('second'),
-    chapters: computed<boolean>({ get: () => !page.small() && chaptersAway.value, set: (away) => { chaptersAway.value = away; } }),
   });
   const zone = ref<HTMLElement | null>(null);
   const { width: zoneWidth, height: zoneHeight } = useElementSize(zone, undefined, { box: 'border-box' });
@@ -63,12 +58,12 @@ export function useWorkshopLayout(page: {
       top: TOP,
       right: away ? GAP : Math.round(zoneWidth.value) + 2 * GAP,
       bottom: TOOLS + 2 * GAP,
-      left: page.chapters() && !folded.chapters ? BESIDE + CHAPTERS + GAP : BESIDE,
+      left: BESIDE,
     };
   });
 
-  /** The tray opens beside the dock, clear of the chapters. */
-  const tray = computed(() => ({ top: page.chapters() && folded.chapters ? TOP + 56 : TOP, left: inset.value.left }));
+  /** The tray opens beside the dock. */
+  const tray = computed(() => ({ top: TOP, left: inset.value.left }));
 
   /** How many pieces the dock can show above `fixed` pixels of buttons: the others are in the tray. */
   const piecesFor = (fixed: number) => Math.max(0, Math.floor((zoneHeight.value - fixed) / PIECE));

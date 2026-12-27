@@ -10,15 +10,19 @@ export default defineEventHandler(async (event): Promise<CourseProgress> => {
     throw createError({ statusCode: 400, statusMessage: 'position must be a number of milliseconds' });
   }
 
-  const row = await findProgress(pb, user.id, course.id);
-  const duration = course.duration ?? 0;
-  const checkpoints = parseCheckpoints(course.checkpoints);
-  const next = withCompletion(
-    { duration, checkpoints },
-    withPosition(toProgressState(row), body.position, duration),
-  );
-  const data = { ...next, completed_at: next.completed_at ?? '' };
-  if (row) await pb.collection('progress').update(row.id, data);
-  else await pb.collection('progress').create({ user: user.id, course: course.id, ...data });
-  return toCourseProgress(next);
+  const position = body.position;
+  // One at a time: an exercise passed at the same moment must not be written over.
+  return oneAtATime(`progress:${user.id}:${course.id}`, async () => {
+    const row = await findProgress(pb, user.id, course.id);
+    const duration = course.duration ?? 0;
+    const checkpoints = parseCheckpoints(course.checkpoints);
+    const next = withCompletion(
+      { duration, checkpoints },
+      withPosition(toProgressState(row), position, duration),
+    );
+    const data = { ...next, completed_at: next.completed_at ?? '' };
+    if (row) await pb.collection('progress').update(row.id, data);
+    else await pb.collection('progress').create({ user: user.id, course: course.id, ...data });
+    return toCourseProgress(next);
+  });
 });

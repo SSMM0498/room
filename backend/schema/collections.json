@@ -825,6 +825,20 @@
                     "arduino",
                     "design"
                 ]
+            },
+            {
+                "cascadeDelete": false,
+                "collectionId": "pbc_1090271482",
+                "help": "",
+                "hidden": false,
+                "id": "relation3779857726",
+                "maxSelect": 1,
+                "minSelect": 0,
+                "name": "only_in",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "relation"
             }
         ],
         "indexes": [

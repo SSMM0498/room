@@ -247,6 +247,7 @@
 
       <arduino-checkpoint-panel
         v-if="course.activeCheckpoint && inCourse"
+        v-model:folded="course.checkpointFolded"
         :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
         :checkpoint="course.activeCheckpoint"
         :state="activeCheckpointState"
@@ -265,6 +266,14 @@
         @take-control="course.takeControl()"
       />
 
+      <workshop-course-end
+        v-if="course.courseEnd"
+        :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
+        :end="course.courseEnd"
+        :watch-only="smallScreen"
+        @exercise="course.seek($event)"
+      />
+
       <div v-if="course.previewReached && course.mode === 'watch'" class="absolute inset-x-0 bottom-24 z-40 flex justify-center pointer-events-none" :style="{ paddingRight: `${layout.inset.right}px` }" data-testid="course-preview-end">
         <div class="pointer-events-auto bg-default border border-primary/50 rounded-card shadow-pop px-5 py-3 text-xs text-center space-y-1 max-w-md">
           <p class="font-semibold text-sm">{{ fr ? 'Fin de l’aperçu gratuit' : 'End of the free preview' }}</p>
@@ -273,12 +282,6 @@
           </p>
         </div>
       </div>
-
-      <!-- A course being watched: its chapters, beside the view -->
-      <workshop-chapters
-        v-if="chaptersShown" v-model:folded="layout.folded.chapters" class="absolute left-[98px] top-19 z-35 max-h-[calc(100%-92px)]" :class="{ 'w-56': !layout.folded.chapters }"
-        :chapters="course.chapters" :time="course.time" :locale="uiLocale" @seek="course.seek"
-      />
 
       <!-- The shapes at hand and the tools; every shape and template is in the tray beside it -->
       <workshop-dock
@@ -670,7 +673,13 @@ const editor = useDesignEditor(kernel, () => course.frozen(), (reason) => {
 });
 const model = toRef(editor, 'model');
 
-const trail = computed(() => [{ label: fr.value ? 'atelier 3D' : '3D workshop' }]);
+/** The path after the logo: the workshop, then the course open, after the learning path it is kept for. */
+const trail = computed(() => {
+  const workshop = { label: fr.value ? 'atelier 3D' : '3D workshop' };
+  if (!inCourse.value) return [workshop];
+  const path = course.onlyPath ? [{ label: course.onlyPath.title, to: localePath(`/catalog/path/${course.onlyPath.slug}`) }] : [];
+  return [workshop, ...path, { label: course.courseTitle || (fr.value ? 'cours' : 'course') }];
+});
 
 // ------------------------------------------------------------------ Tools
 
@@ -711,10 +720,8 @@ const watching = computed(() => course.mode === 'watch');
 const pointedAt = computed(() => (watching.value && course.ghostPointer && 'on' in course.ghostPointer ? course.ghostPointer.on ?? '' : ''));
 
 // Where the floating panels are.
-const chaptersShown = computed(() => watching.value && !smallScreen.value && !course.live.role && course.chapters.length > 1);
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  chapters: () => chaptersShown.value,
   aside: () => !!course.live.role && showLivePanel.value,
   watching: () => watching.value,
   folds: { first: toRef(desk, 'foldObjects'), second: toRef(desk, 'foldProps') },

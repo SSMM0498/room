@@ -119,10 +119,10 @@
       "removed": "Retiré"
     },
     "paths": {
-      "title": "Parcours",
       "label": "Parcours",
       "count": "Aucun cours | 1 cours | {n} cours",
       "progress": "{done} sur {total} terminés",
+      "exercisesLeft": "Vu | Vu · 1 exercice à faire | Vu · {n} exercices à faire",
       "finalProject": "Projet final"
     },
     "course": {

@@ -401,6 +401,50 @@ describe('contents that are not public', () => {
   });
 });
 
+describe('a course exclusive to a path', () => {
+  const LISTS = ['courses', 'courses?sort=popular', 'catalog/home', 'catalog/sections', 'catalog/sections?q=exclusif', 'catalog/suggest?q=exclusif', 'users/author'];
+  const listed = async (id: string) => {
+    const shown: string[] = [];
+    for (const address of LISTS) if ((await call('visitor', 'get', address)).text.includes(id)) shown.push(address);
+    return shown;
+  };
+
+  it('is shown in its path and nowhere else, until it leaves it', async () => {
+    const id = await course('exclusif', { status: 'public' });
+    const [path, other] = await Promise.all(['un', 'deux'].map(slug => pb.collection('paths').create({ title: `Parcours ${slug}`, slug, status: 'public', courses: slug === 'un' ? [id] : [] })));
+    expect((await listed(id)).length).toBeGreaterThan(3);
+
+    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id, ids.foreign] })).status).toBe(200);
+    expect(await listed(id)).toEqual([]);
+    expect(await listed(ids.foreign!)).not.toEqual([]); // not a course of this path: nothing changes for it
+    expect((await call('visitor', 'get', 'paths/un')).text).toContain(id);
+    expect((await json('visitor', `courses/${id}/player`))).toMatchObject({ exclusive: true, path: { slug: 'un', title: 'Parcours un' } });
+
+    // Not in another path as long as it is kept for this one.
+    expect((await call('admin', 'patch', `admin/paths/${other!.id}`, { courses: [id] })).status).toBe(409);
+    // A change that says nothing about it leaves it exclusive.
+    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { title: 'Parcours un' })).status).toBe(200);
+    expect(await listed(id)).toEqual([]);
+
+    // The path of a draft is not named to a visitor.
+    await pb.collection('paths').update(path!.id, { status: 'draft' });
+    expect((await json('visitor', `courses/${id}/player`))).toMatchObject({ exclusive: false, path: null });
+    await pb.collection('paths').update(path!.id, { status: 'public' });
+
+    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { courses: [] })).status).toBe(200);
+    expect((await listed(id)).length).toBeGreaterThan(3);
+
+    // In two paths, it cannot be exclusive. Deleting its path gives it back to the catalog.
+    for (const one of [path!, other!]) expect((await call('admin', 'patch', `admin/paths/${one.id}`, { courses: [id] })).status).toBe(200);
+    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id] })).status).toBe(409);
+    await call('admin', 'delete', `admin/paths/${other!.id}`);
+    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id] })).status).toBe(200);
+    expect(await listed(id)).toEqual([]);
+    await call('admin', 'delete', `admin/paths/${path!.id}`);
+    expect((await listed(id)).length).toBeGreaterThan(3);
+  });
+});
+
 describe('the voice of a premium course', () => {
   const bytesOf = async (who: Who) => {
     const response = await fetch(`${SITE}/api/courses/${ids.premium}/audio`, { headers: { range: 'bytes=0-', ...(cookies[who] ? { cookie: cookies[who] } : {}) } });

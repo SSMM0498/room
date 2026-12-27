@@ -1,6 +1,29 @@
 <template>
+  <!-- Put away while the learner works on the bench: a small island, a click brings the panel back. -->
+  <button
+    v-if="folded"
+    ref="island"
+    type="button"
+    class="absolute right-2 top-2 lg:right-3 lg:top-3 z-40 max-w-[min(20rem,calc(100%-1rem))] h-11 pl-3.5 pr-3 flex items-center gap-2 rounded-pill border border-sky-300 dark:border-sky-800 bg-default hover:bg-elevated shadow-pop text-sm transition"
+    :style="beside ? { marginRight: `${beside + 8}px` } : undefined"
+    aria-expanded="false"
+    :title="unfoldLabel"
+    :aria-label="unfoldLabel"
+    data-testid="checkpoint-island"
+    @click="fold(false)"
+  >
+    <Icon
+      :name="state === 'passed' ? 'i-heroicons-check-circle' : 'i-heroicons-flag'"
+      class="size-5 shrink-0" :class="state === 'passed' ? 'text-green-600' : 'text-sky-600'"
+    />
+    <span class="font-semibold truncate">{{ checkpoint.title }}</span>
+    <Icon name="i-ri-add-line" class="size-4 shrink-0 text-muted" />
+  </button>
+
   <!-- Playback stopped at a checkpoint: the instruction, the check, the hints, skip. -->
   <div
+    v-else
+    ref="panel"
     class="absolute inset-x-2 top-2 lg:left-auto lg:right-3 lg:top-3 z-40 lg:w-96 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-card border border-sky-300 dark:border-sky-800 bg-default shadow-pop text-xs"
     data-testid="checkpoint-panel"
   >
@@ -14,6 +37,7 @@
       </div>
       <DsTag v-if="state === 'passed'" color="success">{{ fr ? 'Validé' : 'Passed' }}</DsTag>
       <DsTag v-else-if="state === 'skipped'" color="neutral">{{ fr ? 'Passé' : 'Skipped' }}</DsTag>
+      <workshop-fold :model-value="false" :what="fr ? 'Point de contrôle' : 'Checkpoint'" class="-mt-1 -mr-2" data-testid="checkpoint-fold" @update:model-value="fold(true)" />
     </div>
 
     <div class="px-4 py-3 space-y-3">
@@ -170,6 +194,8 @@ const props = defineProps<{
   locale: 'fr' | 'en';
   /** The tutor can help. */
   tutor?: boolean;
+  /** Width already taken in the top right corner (the minimap): the island stands beside it. */
+  beside?: number;
 }>();
 
 const emit = defineEmits<{
@@ -183,6 +209,19 @@ const emit = defineEmits<{
 
 const fr = computed(() => props.locale === 'fr');
 const answers = ref<number[]>([]);
+
+/** Put away in its island. */
+const folded = defineModel<boolean>('folded', { default: false });
+const island = ref<HTMLElement | null>(null);
+const panel = ref<HTMLElement | null>(null);
+const unfoldLabel = computed(() => `${fr.value ? 'Afficher l’exercice' : 'Show the exercise'} : ${props.checkpoint.title}`);
+async function fold(away: boolean) {
+  folded.value = away;
+  // The button just used is gone: the keyboard goes on from the one that takes its place.
+  await nextTick();
+  (away ? island.value : panel.value?.querySelector<HTMLElement>('[data-testid="checkpoint-fold"]'))?.focus({ preventScroll: true });
+}
+
 watch(() => props.checkpoint.id, () => { answers.value = []; });
 
 /** A question alone needs no work in the workshop: it is answered right here. */

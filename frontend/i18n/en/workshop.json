@@ -1,1 +1,16 @@
-{}
+{
+  "courseEnd": {
+    "done": "Course completed",
+    "doneText": "It is marked as completed in your courses.",
+    "doneTextPath": "It is marked as completed in your courses and in its learning path.",
+    "doneSignedOut": "Sign in to keep your progress.",
+    "reached": "You have reached the end",
+    "left": "One exercise is left to pass before the course is marked as completed. | One exercise is left to pass before the course is marked as completed. | {n} exercises are left to pass before the course is marked as completed.",
+    "small": "The exercises are done in the workshop, on a computer.",
+    "skipped": "Skipped",
+    "todo": "To do",
+    "path": "Back to the learning path",
+    "course": "Course page",
+    "close": "Close"
+  }
+}

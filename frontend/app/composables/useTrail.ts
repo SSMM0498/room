@@ -18,15 +18,15 @@ const PAGES: Record<string, string> = {
   '/privacy': 'footer.privacy',
 };
 
-const trailTitle = () => useState('trail-title', () => ({ path: '', title: '' }));
+const trailTitle = () => useState<{ path: string; title: string; parent?: Crumb | null }>('trail-title', () => ({ path: '', title: '' }));
 
-/** Called by a page about one thing (a course, a montage…): its name ends the path. */
-export function useTrailTitle(title: MaybeRefOrGetter<string | undefined>) {
+/** Called by a page about one thing (a course, a montage…): its name ends the path. `parent`: what it belongs to, before it. */
+export function useTrailTitle(title: MaybeRefOrGetter<string | undefined>, parent?: MaybeRefOrGetter<Crumb | null>) {
   const { path } = useRoute();
   const shown = trailTitle();
   watchEffect(() => {
     const name = toValue(title);
-    if (name) shown.value = { path, title: name };
+    if (name) shown.value = { path, title: name, parent: toValue(parent) ?? null };
   });
 }
 
@@ -49,6 +49,7 @@ export function useTrail() {
     }
     if (!/^\/(catalog|montage)\//.test(path)) return [];
     const catalog = { label: t('header.catalog').toLowerCase(), to: localePath('/catalog') };
-    return shown.value.path === route.path ? [catalog, { label: shown.value.title }] : [catalog];
+    if (shown.value.path !== route.path) return [catalog];
+    return [catalog, ...(shown.value.parent ? [shown.value.parent] : []), { label: shown.value.title }];
   });
 }

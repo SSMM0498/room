@@ -193,7 +193,7 @@ export function useLiveRoom<K extends LiveKinds>(o: LiveRoomOptions<K>) {
       case 'error':
         if (message.code === 'too-fast') asking = false;
         else if (message.code === 'refused' && message.what === 'ev') missed();
-        else if (message.code === 'refused') o.onRefused(message.what);
+        else if (message.code === 'refused' && message.what !== 'ev') o.onRefused(message.what);
         else if (message.code === 'full' && role.value === 'host') o.notify(say('Trois personnes ont déjà la main', 'Three people already have control'), undefined, 'warning');
         else if (message.code === 'full') over('full');
         break;

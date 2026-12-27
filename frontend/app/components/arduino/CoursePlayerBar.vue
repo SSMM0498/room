@@ -46,7 +46,7 @@
       class="px-3 lg:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5 rounded-t-card border-t border-default bg-default shadow-pop transition-[translate,opacity] duration-200 motion-reduce:transition-none"
       :class="shown ? 'pointer-events-auto' : 'translate-y-full opacity-0'"
     >
-    <!-- Timeline: chapters, checkpoints and attempts are all centred on the bar. -->
+    <!-- Timeline: chapters, checkpoints and attempts are all centred on the bar, an attempt made at a checkpoint is part of its mark. -->
     <div
       ref="trackRef"
       class="relative h-5 max-lg:h-7 flex items-center cursor-pointer group touch-none"
@@ -80,23 +80,23 @@
         :style="{ left: `${percent(previewUntil)}%` }"
         :title="fr ? 'Réservé aux membres premium' : 'For premium members'"
       />
-      <button
+      <arduino-course-checkpoint-mark
         v-for="checkpoint in checkpoints"
         :key="checkpoint.id"
-        class="absolute top-1/2 -translate-1/2 size-3 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
-        :class="checkpoint.state === 'passed' ? 'bg-green-500' : checkpoint.state === 'skipped' ? 'bg-gray-400' : 'bg-sky-500'"
-        :style="{ left: `${percent(checkpoint.t)}%` }"
-        :title="`${fr ? 'Point de contrôle' : 'Checkpoint'} · ${checkpoint.title}`"
-        :data-testid="`course-checkpoint-${checkpoint.id}`"
-        @pointerdown.stop
-        @click.stop="emit('seek', checkpoint.t)"
+        :checkpoint="checkpoint"
+        :attempts="attemptsAt(checkpoint.t)"
+        :left="`${percent(checkpoint.t)}%`"
+        :locale="locale"
+        @seek="emit('seek', $event)"
+        @open-attempt="emit('open-attempt', $event)"
       />
       <button
-        v-for="attempt in watchOnly ? [] : attempts"
+        v-for="attempt in attemptMarks"
         :key="attempt.id"
         class="absolute top-1/2 -translate-1/2 size-3 rounded-full bg-amber-500 ring-2 ring-white dark:ring-gray-900 hover:scale-125 transition-transform"
-        :style="{ left: `${percent(attempt.t)}%` }"
+        :style="{ left: attempt.left }"
         :title="fr ? `Votre essai à ${format(attempt.t)}` : `Your attempt at ${format(attempt.t)}`"
+        data-testid="course-attempt"
         @pointerdown.stop
         @click.stop="emit('open-attempt', attempt.id)"
       />
@@ -139,23 +139,13 @@
           {{ format(shownTime) }} / {{ format(duration) }}
         </span>
         <span class="text-xs font-medium truncate ml-2 hidden md:inline">{{ title }}</span>
-        <span v-if="currentChapter" class="text-xs text-gray-500 truncate hidden lg:inline">· {{ currentChapter.title }}</span>
-        <span
-          v-if="status === 'waiting' || simBehind"
-          class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 ml-2 shrink-0"
-          data-testid="course-waiting"
-        >
-          <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
-          <span v-if="voiceLoading">{{ fr ? 'Chargement de la voix…' : 'Loading the voice…' }}</span>
-          <span v-else>{{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}</span>
-        </span>
-      </div>
-
-      <div class="flex items-center gap-1 shrink-0">
-        <!-- Chapters -->
-        <DsPopover>
-          <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-list-bullet" trailing-icon="i-heroicons-chevron-up-20-solid">
-            <span class="max-sm:hidden">{{ fr ? 'Chapitres' : 'Chapters' }}</span> ({{ chapters.length }})
+        <!-- The chapter being played: a click shows them all, to go to another -->
+        <DsPopover v-if="chapters.length > 0 || canEditChapters">
+          <DsButton
+            size="xs" variant="ghost" color="neutral" trailing-icon="i-heroicons-chevron-up-20-solid" class="shrink min-w-0 max-w-40 lg:max-w-72"
+            :title="fr ? 'Choisir un chapitre' : 'Choose a chapter'" data-testid="course-chapters"
+          >
+            <span class="truncate">{{ currentChapter?.title ?? (fr ? 'Chapitres' : 'Chapters') }}</span>
           </DsButton>
           <template #content="{ close }">
             <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
@@ -168,7 +158,7 @@
                 class="flex items-center gap-1.5 px-1.5 py-1 rounded"
                 :class="index === currentChapterIndex ? 'bg-primary/10 ' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
               >
-                <button class="font-mono text-primary shrink-0" @click="emit('seek', chapter.t)">
+                <button class="font-mono text-primary shrink-0" @click="emit('seek', chapter.t); close()">
                   {{ format(chapter.t) }}
                 </button>
                 <input
@@ -179,7 +169,10 @@
                   :aria-label="fr ? 'Titre du chapitre' : 'Chapter title'"
                   @change="emit('rename-chapter', index, ($event.target as HTMLInputElement).value)"
                 >
-                <button v-else class="flex-1 min-w-0 text-left truncate" @click="emit('seek', chapter.t)">
+                <button
+                  v-else class="flex-1 min-w-0 text-left truncate" :title="chapter.title" :aria-current="index === currentChapterIndex || undefined"
+                  :data-testid="`course-chapter-${index}`" @click="emit('seek', chapter.t); close()"
+                >
                   {{ chapter.title }}
                 </button>
                 <DsButton
@@ -226,37 +219,64 @@
               >
                 {{ fr ? `Nouveau chapitre à ${format(shownTime)}` : `New chapter at ${format(shownTime)}` }}
               </DsButton>
+            </div>
+          </template>
+        </DsPopover>
+        <span
+          v-if="status === 'waiting' || simBehind"
+          class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 ml-2 shrink-0"
+          data-testid="course-waiting"
+        >
+          <Icon name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
+          <span v-if="voiceLoading">{{ fr ? 'Chargement de la voix…' : 'Loading the voice…' }}</span>
+          <span v-else>{{ fr ? 'Calcul de la simulation…' : 'Computing the simulation…' }}</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <!-- Checkpoints: how many are passed, and a click to go to one -->
+        <DsPopover v-if="checkpoints.length > 0 || canEditChapters">
+          <DsButton
+            size="xs" variant="ghost" color="neutral" icon="i-heroicons-flag" trailing-icon="i-heroicons-chevron-up-20-solid"
+            :title="fr ? 'Points de contrôle réussis' : 'Checkpoints passed'" :aria-label="`${fr ? 'Points de contrôle réussis' : 'Checkpoints passed'} : ${passedCount}/${checkpoints.length}`"
+            data-testid="course-checkpoints"
+          >
+            <span class="max-xl:hidden">{{ fr ? 'Points de contrôle' : 'Checkpoints' }}</span> ({{ passedCount }}/{{ checkpoints.length }})
+          </DsButton>
+          <template #content="{ close }">
+            <div class="p-2 w-72 max-h-72 overflow-y-auto text-xs space-y-1">
+              <p v-if="checkpoints.length === 0" class="text-gray-400 text-center py-2">
+                {{ fr ? 'Ce cours n’a pas de point de contrôle.' : 'This course has no checkpoint.' }}
+              </p>
+              <div v-for="checkpoint in checkpoints" :key="checkpoint.id" class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800">
+                <button class="flex-1 min-w-0 flex items-center gap-1.5 text-left" :title="checkpoint.title" :data-testid="`course-checkpoint-go-${checkpoint.id}`" @click="emit('seek', checkpoint.t); close()">
+                  <span class="font-mono text-sky-600 dark:text-sky-400 shrink-0">{{ format(checkpoint.t) }}</span>
+                  <span class="flex-1 min-w-0 truncate">{{ checkpoint.title }}</span>
+                  <DsTag v-if="checkpoint.state === 'passed'" color="success">{{ fr ? 'Validé' : 'Passed' }}</DsTag>
+                  <DsTag v-else-if="checkpoint.state === 'skipped'" color="neutral">{{ fr ? 'Passé' : 'Skipped' }}</DsTag>
+                </button>
+                <DsButton
+                  v-if="canEditChapters"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  icon="i-heroicons-pencil-square"
+                  :title="fr ? 'Modifier' : 'Edit'"
+                  @click="emit('edit-checkpoint', checkpoint.id); close()"
+                />
+              </div>
               <DsButton
                 v-if="canEditChapters"
                 size="xs"
                 variant="soft"
                 color="info"
-                icon="i-heroicons-flag"
+                icon="i-heroicons-plus"
                 block
                 data-testid="course-add-checkpoint"
                 @click="emit('add-checkpoint'); close()"
               >
                 {{ fr ? `Point de contrôle à ${format(shownTime)}` : `Checkpoint at ${format(shownTime)}` }}
               </DsButton>
-              <div v-if="checkpoints.length > 0" class="pt-1 mt-1 border-t border-gray-200 dark:border-gray-700 space-y-1">
-                <p class="font-semibold px-1.5">{{ fr ? 'Points de contrôle' : 'Checkpoints' }}</p>
-                <div v-for="checkpoint in checkpoints" :key="checkpoint.id" class="flex items-center gap-1.5 px-1.5">
-                  <button class="font-mono text-sky-600 dark:text-sky-400 shrink-0" @click="emit('seek', checkpoint.t)">
-                    {{ format(checkpoint.t) }}
-                  </button>
-                  <span class="flex-1 min-w-0 truncate">{{ checkpoint.title }}</span>
-                  <Icon v-if="checkpoint.state === 'passed'" name="i-heroicons-check-circle" class="size-4 text-green-500 shrink-0" />
-                  <DsButton
-                    v-if="canEditChapters"
-                    size="xs"
-                    variant="ghost"
-                    color="neutral"
-                    icon="i-heroicons-pencil-square"
-                    :title="fr ? 'Modifier' : 'Edit'"
-                    @click="emit('edit-checkpoint', checkpoint.id); close()"
-                  />
-                </div>
-              </div>
             </div>
           </template>
         </DsPopover>
@@ -390,6 +410,7 @@
 </template>
 
 <script setup lang="ts">
+import { placeMarks } from '~/lib/arduino/course/marks';
 import type { DsMenuItem } from '~/utils/ds';
 import { chapterIndexAt, PLAYBACK_RATES, type PlayerStatus } from '~/lib/arduino/course/player';
 import type { StoredAttempt } from '~/lib/arduino/course/store';
@@ -468,6 +489,8 @@ const shownTime = computed(() => (scrubbing.value ? scrubTime.value : props.time
 const currentChapterIndex = computed(() => chapterIndexAt(props.chapters, shownTime.value));
 const currentChapter = computed(() => props.chapters[currentChapterIndex.value] ?? null);
 
+const passedCount = computed(() => props.checkpoints.filter(checkpoint => checkpoint.state === 'passed').length);
+
 const rateItems = computed<DsMenuItem[][]>(() => [
   PLAYBACK_RATES.map(value => ({
     label: `${value}×`,
@@ -525,6 +548,19 @@ function percent(t: number): number {
   if (props.duration <= 0) return 0;
   return Math.min(100, Math.max(0, (t / props.duration) * 100));
 }
+
+/** The attempts made at a checkpoint have its instant, or a few milliseconds more: they share its mark. */
+const isAt = (attempt: { t: number }, t: number) => Math.abs(attempt.t - t) < 1000;
+const attemptsAt = (t: number) => (props.watchOnly ? [] : props.attempts.filter(attempt => isAt(attempt, t)));
+/** The other attempts have a mark of their own, clear of the checkpoints and of one another. */
+const { width: trackWidth } = useElementSize(trackRef);
+const attemptMarks = computed(() => {
+  if (props.watchOnly) return [];
+  const own = props.attempts.filter(attempt => !props.checkpoints.some(checkpoint => isAt(attempt, checkpoint.t)));
+  const at = (t: number) => percent(t) / 100 * trackWidth.value;
+  const places = placeMarks(own.map(attempt => at(attempt.t)), props.checkpoints.map(checkpoint => at(checkpoint.t)), trackWidth.value, 18);
+  return own.map((attempt, i) => ({ id: attempt.id, t: attempt.t, left: trackWidth.value > 0 ? `${places[i]}px` : `${percent(attempt.t)}%` }));
+});
 
 function format(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

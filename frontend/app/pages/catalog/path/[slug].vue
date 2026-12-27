@@ -29,6 +29,7 @@ class="flex size-9 shrink-0 items-center justify-center rounded-full font-semibo
             <span class="font-bold">{{ course.title }}</span>
             <span class="text-sm text-muted line-clamp-1">{{ course.description }}</span>
           </div>
+          <DsTag v-if="course.watched && !course.completed" color="info" class="shrink-0" data-testid="path-exercises-left">{{ $t('catalog.paths.exercisesLeft', course.exercisesLeft) }}</DsTag>
           <span v-if="course.duration" class="text-sm text-muted shrink-0">{{ formatDuration(course.duration) }}</span>
         </NuxtLink>
       </li>
@@ -46,6 +47,7 @@ class="flex size-9 shrink-0 items-center justify-center rounded-full font-semibo
           <span class="font-bold">{{ path.finalProject.title }}</span>
           <span class="text-sm text-muted line-clamp-1">{{ path.finalProject.description }}</span>
         </div>
+        <DsTag v-if="path.finalProject.watched && !path.finalProject.completed" color="info" class="shrink-0">{{ $t('catalog.paths.exercisesLeft', path.finalProject.exercisesLeft) }}</DsTag>
       </NuxtLink>
     </section>
     </div>

@@ -1,1 +1,16 @@
-{}
+{
+  "courseEnd": {
+    "done": "Cours terminé",
+    "doneText": "Il est noté terminé dans vos cours.",
+    "doneTextPath": "Il est noté terminé dans vos cours et dans son parcours.",
+    "doneSignedOut": "Connectez-vous pour garder votre progression.",
+    "reached": "Vous êtes arrivé à la fin",
+    "left": "Il reste un exercice à réussir pour que le cours soit noté terminé. | Il reste un exercice à réussir pour que le cours soit noté terminé. | Il reste {n} exercices à réussir pour que le cours soit noté terminé.",
+    "small": "Les exercices se font dans l’atelier, sur un ordinateur.",
+    "skipped": "Passé",
+    "todo": "À faire",
+    "path": "Retour au parcours",
+    "course": "Page du cours",
+    "close": "Fermer"
+  }
+}

@@ -1,6 +1,6 @@
 <template>
   <!-- One column of the catalog board: a sticky "#title" header with an optional
-       "see all" link, then its course cards stacked, scrolling on their own.
+       "see all" link, then the cards of its paths and courses stacked, scrolling on their own.
        When one of its courses is open, the column widens and shows only that one. -->
   <section :id="id" class="board-col" :class="{ expanded, dimmed, pinned: pinned && !openColumnId }">
     <div v-if="!expanded" class="col-head">
@@ -10,8 +10,10 @@
       </DsButton>
     </div>
 
-    <!-- The columns of paths and montages bring their own cards. -->
+    <!-- The column of montages brings its own cards. -->
     <slot />
+
+    <CatalogPathCard v-for="path in paths" v-show="!expanded" :key="path.id" :path="path" />
 
     <CatalogBoardCard
       v-for="course in courses"
@@ -21,23 +23,24 @@
       :column-id="id"
     />
 
-    <p v-if="!courses.length && !$slots.default" class="text-sm text-muted">{{ $t('catalog.empty') }}</p>
+    <p v-if="!courses.length && !paths.length && !$slots.default" class="text-sm text-muted">{{ $t('catalog.empty') }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import type { CourseCard } from '#shared/types/school';
+import type { CourseCard, PathCard } from '#shared/types/school';
 
 const props = withDefaults(defineProps<{
   title: string;
   courses?: CourseCard[];
+  paths?: PathCard[];
   /** DOM id, so the header tags can scroll this column into view. */
   id?: string;
   /** Optional "see all" link (e.g. the theme page). */
   to?: string;
   /** Stays on the left while the board scrolls sideways, until a course is open. */
   pinned?: boolean;
-}>(), { courses: () => [], id: undefined, to: undefined });
+}>(), { courses: () => [], paths: () => [], id: undefined, to: undefined });
 
 const { openColumnId, openCourseId } = useCatalogBoard();
 const expanded = computed(() => !!props.id && openColumnId.value === props.id);

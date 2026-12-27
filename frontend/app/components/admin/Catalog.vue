@@ -13,6 +13,7 @@
           <div class="grow min-w-48">
             <p class="font-medium">{{ course.title }}</p>
             <p class="text-sm text-muted">{{ course.duration ? formatDuration(course.duration) : '-' }}</p>
+            <p v-if="keptBy(course.id)" class="text-sm text-muted">{{ $t('admin.catalog.exclusiveTo', { path: keptBy(course.id)!.title }) }}</p>
           </div>
           <DsSelect :model-value="course.status" :items="statusItems" class="w-36" @update:model-value="(v: string) => act(() => admin.moveContent({ type: 'course', id: course.id }, v))" />
           <DsSelect :model-value="course.access" :items="accessItems" class="w-32" @update:model-value="(v: string) => act(() => admin.updateCourse(course.id, { access: v }))" />
@@ -60,6 +61,9 @@
             <li v-for="(id, i) in editing.courses" :key="id" class="flex items-center gap-2">
               <span class="w-6 text-muted">{{ i + 1 }}.</span>
               <span class="grow">{{ titleOf(id) }}</span>
+              <DsSwitch
+:model-value="editing.exclusive.includes(id)" :label="$t('admin.catalog.exclusive')" :disabled="elsewhere.has(id)" :title="elsewhere.has(id) ? $t('admin.catalog.inOtherPath') : undefined"
+                data-testid="path-exclusive" @update:model-value="(v: boolean) => setExclusive(id, v)" />
               <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-up-line" :disabled="i === 0" :aria-label="$t('admin.catalog.up')" @click="move(i, -1)" />
               <DsButton size="xs" variant="ghost" color="neutral" icon="i-ri-arrow-down-line" :disabled="i === editing.courses.length - 1" :aria-label="$t('admin.catalog.down')" @click="move(i, 1)" />
               <DsButton size="xs" variant="ghost" color="error" icon="i-ri-close-line" :aria-label="$t('admin.catalog.removeFromPath')" @click="editing.courses.splice(i, 1)" />
@@ -68,9 +72,14 @@
           <DsSelect
 v-if="available.length" :model-value="undefined" :items="available" :placeholder="$t('admin.catalog.addCourse')" class="mt-2 w-full"
             @update:model-value="(v: string) => editing && editing.courses.push(v)" />
+          <p class="mt-2 text-sm text-muted">{{ $t('admin.catalog.exclusiveHint') }}</p>
         </DsField>
         <DsField :label="$t('admin.catalog.finalProject')" :hint="$t('admin.catalog.finalProjectHint')">
           <DsSelect v-model="editing.final_project" :items="finalItems" class="w-full" />
+          <DsSwitch
+v-if="editing.final_project !== 'none' && !editing.courses.includes(editing.final_project)" class="mt-2"
+            :model-value="editing.exclusive.includes(editing.final_project)" :label="$t('admin.catalog.exclusive')" :disabled="elsewhere.has(editing.final_project)" :title="elsewhere.has(editing.final_project) ? $t('admin.catalog.inOtherPath') : undefined"
+            data-testid="path-exclusive-final" @update:model-value="(v: boolean) => editing && setExclusive(editing.final_project, v)" />
         </DsField>
 
         <div class="flex justify-end gap-2">
@@ -98,6 +107,8 @@ interface PathForm {
   themes: string[];
   courses: string[];
   final_project: string;
+  /** Shown in this path only. */
+  exclusive: string[];
 }
 
 const { t } = useI18n();
@@ -117,9 +128,24 @@ const levelItems = computed(() => [{ value: 'none', label: '-' }, ...(['beginner
 const allCourses = computed<CourseCard[]>(() => courses.value ?? []);
 const titleOf = (id: string) => allCourses.value.find(c => c.id === id)?.title ?? id;
 const available = computed(() => allCourses.value
-  .filter(c => !editing.value?.courses.includes(c.id))
+  .filter(c => !editing.value?.courses.includes(c.id) && !keptElsewhere(c.id))
   .map(c => ({ value: c.id, label: c.title })));
-const finalItems = computed(() => [{ value: 'none', label: '-' }, ...allCourses.value.map(c => ({ value: c.id, label: c.title }))]);
+const finalItems = computed(() => [{ value: 'none', label: '-' }, ...allCourses.value.filter(c => !keptElsewhere(c.id)).map(c => ({ value: c.id, label: c.title }))]);
+
+/** The path a course is exclusive to. */
+const keptBy = (id: string) => paths.value?.find(path => path.exclusiveIds?.includes(id));
+/** Kept for another path than the one being edited: it cannot join this one. */
+const keptElsewhere = (id: string) => {
+  const path = keptBy(id);
+  return !!path && path.id !== editing.value?.id;
+};
+/** The courses other paths hold too: they cannot be exclusive to this one. */
+const elsewhere = computed(() => new Set((paths.value ?? []).filter(path => path.id !== editing.value?.id).flatMap(path => [...path.courseIds, path.finalProjectId ?? ''])));
+function setExclusive(id: string, on: boolean) {
+  if (!editing.value) return;
+  editing.value.exclusive = editing.value.exclusive.filter(other => other !== id);
+  if (on) editing.value.exclusive.push(id);
+}
 
 function edit(path: AdminPath | null) {
   editing.value = {
@@ -133,6 +159,7 @@ function edit(path: AdminPath | null) {
     themes: path?.themes.map(th => th.id) ?? [],
     courses: [...(path?.courseIds ?? [])],
     final_project: path?.finalProjectId ?? 'none',
+    exclusive: [...(path?.exclusiveIds ?? [])],
   };
 }
 
@@ -164,6 +191,7 @@ const savePath = () => act(async () => {
     title: form.title, description: form.description, level: form.level === 'none' ? '' : form.level, access: form.access,
     status: form.status, order: form.order, themes: form.themes, courses: form.courses,
     final_project: form.final_project === 'none' ? '' : form.final_project,
+    exclusive: form.exclusive,
   };
   if (form.id) await admin.updatePath(form.id, body);
   else await admin.createPath(body);

@@ -333,6 +333,10 @@
       "down": "Descendre",
       "removeFromPath": "Retirer du parcours",
       "finalProject": "Projet final",
+      "exclusive": "Exclusif",
+      "exclusiveHint": "Un cours exclusif n’apparaît que dans ce parcours : ni dans le catalogue, ni dans la recherche. Tant que le parcours n’est pas public, personne ne le voit dans une liste.",
+      "inOtherPath": "Ce cours est aussi dans un autre parcours",
+      "exclusiveTo": "Exclusif au parcours « {path} »",
       "finalProjectHint": "Un cours avec des points de contrôle"
     },
     "audit": {

@@ -85,6 +85,7 @@ package "School" {
     type : select
     color : select
     workshop : select
+    only_in : paths
   }
   entity paths {
     * title : text
@@ -222,6 +223,7 @@ paths }o--|| users : author
 paths }o--o{ themes : themes
 paths }o--o{ courses : courses
 paths }o--|| courses : final_project
+courses }o--|| paths : only_in
 comments }o--|| users : author
 comments }o--|| courses : course
 comments }o--|| comments : replyTo

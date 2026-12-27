@@ -42,7 +42,7 @@ v-if="!showMontages" :model-value="filters.sort" :items="sortItems" class="w-ful
     </div>
     <p v-else-if="error" class="text-error">{{ $t('catalog.error') }}</p>
     <template v-else-if="current">
-      <div v-if="!current.items.length" class="flex flex-col items-start gap-4 py-8">
+      <div v-if="!current.items.length && !paths.length" class="flex flex-col items-start gap-4 py-8">
         <p class="text-muted">{{ showMontages ? $t('catalog.montages.empty') : $t('catalog.empty') }}</p>
         <!-- The search may match on the other shelf only. -->
         <DsButton v-if="hasFilters" variant="soft" color="neutral" icon="i-ri-arrow-left-right-line" @click="setShelf(otherShelf)">
@@ -54,6 +54,7 @@ v-if="!showMontages" :model-value="filters.sort" :items="sortItems" class="w-ful
           <CatalogMontageCard v-for="montage in montages?.items" :key="montage.id" :montage="montage" />
         </template>
         <template v-else>
+          <CatalogPathCard v-for="path in paths" :key="path.id" :path="path" />
           <CatalogCourseCardDS v-for="course in courses?.items" :key="course.id" :course="course" />
         </template>
       </div>
@@ -65,10 +66,10 @@ v-if="current.totalPages > 1" class="self-center" :page="current.page" :items-pe
 </template>
 
 <script setup lang="ts">
-import type { CourseCard, MontageCard, Page } from '#shared/types/school';
+import type { CourseCard, MontageCard, Page, PathCard } from '#shared/types/school';
 import { LANGUAGES, LEVELS } from '#shared/types/school';
 
-/** The courses and montages of one theme (its slug), with their filters. */
+/** The paths, courses and montages of one theme (its slug), with their filters. */
 const props = defineProps<{ theme: string }>();
 
 const { t } = useI18n();
@@ -126,11 +127,19 @@ const query = computed(() => ({
   perPage: 12,
 }));
 const { data, pending, error } = await useAsyncData('catalog-list', async () => {
-  if (!showMontages.value) return { courses: await $fetch<Page<CourseCard>>('/api/courses', { query: query.value }) };
+  if (!showMontages.value) {
+    // The paths come first, on the first page.
+    const [courses, paths] = await Promise.all([
+      $fetch<Page<CourseCard>>('/api/courses', { query: query.value }),
+      query.value.page > 1 ? [] : $fetch<PathCard[]>('/api/paths', { query: query.value }),
+    ]);
+    return { courses, paths };
+  }
   const { q, theme, page } = query.value;
   return { montages: await useMontages().community({ q, theme, page }) };
 }, { watch: [query, showMontages] });
 const courses = computed<Page<CourseCard> | undefined>(() => data.value?.courses);
+const paths = computed<PathCard[]>(() => data.value?.paths ?? []);
 const montages = computed<Page<MontageCard> | undefined>(() => data.value?.montages);
 /** The page on screen. Nothing until the first answer after a switch of list. */
 const current = computed(() => (showMontages.value ? montages.value : courses.value));

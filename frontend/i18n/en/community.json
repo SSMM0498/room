@@ -333,6 +333,10 @@
       "down": "Move down",
       "removeFromPath": "Remove from the path",
       "finalProject": "Final project",
+      "exclusive": "Exclusive",
+      "exclusiveHint": "An exclusive course is shown in this path only: neither in the catalog nor in the search. While the path is not public, no list shows it.",
+      "inOtherPath": "This course is also in another path",
+      "exclusiveTo": "Exclusive to the path “{path}”",
       "finalProjectHint": "A course with checkpoints"
     },
     "audit": {

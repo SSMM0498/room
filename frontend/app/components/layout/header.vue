@@ -6,24 +6,30 @@
     </div>
 
     <!-- Ask for something: words open the catalog (?q=), a question goes to the tutor, which
-         answers under the field. Large on the home, where it is the way in. -->
-    <div ref="searchBox" class="relative hidden md:block" :class="isHome ? 'flex-1 max-w-2xl mx-auto' : 'w-48 xl:w-64'" @focusin="openPanel" @keydown.esc="panelOpen = false">
+         answers under the field. Large on the home, where it is the way in; on the page of a
+         course or of a path, whose trail needs the room, an icon that unrolls it to the left. -->
+    <div
+      ref="searchBox" class="relative hidden md:block" :class="isHome ? 'flex-1 max-w-2xl mx-auto' : folds ? 'ml-auto -mr-3 size-8' : 'w-48 xl:w-64'"
+      @focusin="openPanel" @focusout="onSearchLeave" @keydown.esc="onSearchEsc">
+      <DsButton
+        v-if="folds && !unrolled" ref="unrollButton" size="sm" icon="i-heroicons-magnifying-glass-20-solid" color="neutral" variant="ghost"
+        :aria-label="$t('header.ask')" :aria-expanded="false" data-testid="search-unroll" @click="unroll" />
       <DsInput
-        v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : 'sm'" enterkeyhint="search" class="w-full" autocomplete="off"
+        v-if="!folds || unrolled" v-model="searchInput" icon="i-ri-sparkling-2-line" pill :size="isHome ? 'lg' : 'sm'" enterkeyhint="search" :class="folds ? 'unroll absolute right-0 top-0 z-10 w-64 rounded-pill bg-default' : 'w-full'" autocomplete="off"
         :placeholder="$t(talking && panelOpen ? 'tutor.keep_talking' : isHome ? 'header.ask' : 'header.search')" :aria-label="$t('header.ask')"
         role="combobox" aria-autocomplete="list" :aria-controls="panelId" :aria-expanded="panelShown" :aria-activedescendant="panelShown ? panel?.active : undefined"
         data-testid="search-field" @keydown="onSearchKey" @input="panelOpen = true">
-        <template v-if="isHome || searchInput" #trailing>
+        <template v-if="isHome || folds || searchInput" #trailing>
           <DsButton
             v-if="isHome" size="sm" icon="i-ri-arrow-up-line" :disabled="!searchInput.trim()"
             :aria-label="$t('header.ask_send')" @click="sendSearch" />
           <DsButton
             v-else color="neutral" variant="ghost" size="xs" icon="i-ri-close-line" class="size-6"
-            :aria-label="$t('catalog.filters.clearSearch')" @click="clearSearch" />
+            :aria-label="$t(folds ? 'catalog.close' : 'catalog.filters.clearSearch')" @click="folds ? fold() : clearSearch()" />
         </template>
       </DsInput>
       <TutorSearchPanel
-        v-if="panelShown && !searchOpen" ref="panel" class="absolute top-full mt-2" :class="isHome ? 'inset-x-0' : 'left-0 w-[min(560px,calc(100vw-2rem))]'"
+        v-if="panelShown && !searchOpen" ref="panel" class="absolute top-full mt-2" :class="isHome ? 'inset-x-0' : [folds ? 'right-0' : 'left-0', 'w-[min(560px,calc(100vw-2rem))]']"
         :text="searchInput" :list-id="panelId" @search="submitSearch" @asked="searchInput = ''" @opened="leaveSearch" />
     </div>
 
@@ -50,7 +56,7 @@
       </button>
     </nav>
 
-    <div class="ml-auto flex items-center md:gap-1">
+    <div class="flex items-center md:gap-1" :class="folds ? 'max-md:ml-auto' : 'ml-auto'">
       <!-- On a small screen the field has no room: this button opens it over the
            header. It is tinted while a search is active. -->
       <DsButton
@@ -148,6 +154,8 @@ const searchInput = ref('');
 const isHome = computed(() => (route.path.replace(/\/+$/, '') || '/') === localePath('/'));
 const isCatalogIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/catalog'));
 const isShopIndex = computed(() => route.path.replace(/\/+$/, '') === localePath('/shop'));
+/** The page of a course or of a path: the field is folded into an icon. */
+const folds = computed(() => ['course', 'path'].some(kind => route.path.startsWith(`${localePath('/catalog')}/${kind}/`)));
 const { count: cartCount } = useCart();
 const sectionTags = useCatalogTags();
 const filtersOpen = useCatalogFiltersOpen();
@@ -190,8 +198,41 @@ const panel = ref<InstanceType<typeof TutorSearchPanel> | null>(null);
 const searchBox = useTemplateRef<HTMLElement>('searchBox');
 const talking = computed(() => tutor.messages.value.length > 0);
 const panelShown = computed(() => panelOpen.value && (searchInput.value.trim() !== '' || talking.value));
-onClickOutside(searchBox, () => { panelOpen.value = false; });
-watch(() => route.fullPath, () => { panelOpen.value = false; });
+onClickOutside(searchBox, () => {
+  panelOpen.value = false;
+  if (!searchInput.value.trim()) unrolled.value = false;
+});
+watch(() => route.fullPath, () => { panelOpen.value = false; unrolled.value = false; });
+
+// On these pages the field is folded into an icon, and folds again once left empty.
+const unrolled = ref(false);
+const unrollButton = useTemplateRef<ComponentPublicInstance>('unrollButton');
+
+async function unroll() {
+  unrolled.value = true;
+  await nextTick();
+  searchBox.value?.querySelector('input')?.focus();
+}
+
+async function fold() {
+  unrolled.value = false;
+  panelOpen.value = false;
+  searchInput.value = '';
+  await nextTick();
+  (unrollButton.value?.$el as HTMLElement | undefined)?.focus();
+}
+
+function onSearchLeave(event: FocusEvent) {
+  const next = event.relatedTarget as Node | null;
+  if (!unrolled.value || !next || searchBox.value?.contains(next) || searchInput.value.trim()) return;
+  unrolled.value = false;
+  panelOpen.value = false;
+}
+
+function onSearchEsc() {
+  if (unrolled.value) void fold();
+  else panelOpen.value = false;
+}
 
 /** On the catalog, a search on screen fills the field: its list only opens once something is typed. */
 function openPanel() {
@@ -304,5 +345,9 @@ async function resend() {
 header {
   @apply h-[60px];
 }
+
+.unroll { animation: unroll 0.2s ease-out; }
+@keyframes unroll { from { width: 2rem; opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .unroll { animation: none; } }
 
 </style>

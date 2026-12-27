@@ -144,9 +144,9 @@ const plain = (value: string) => value.toLowerCase().normalize('NFD').replace(/[
 export async function findContents(pb: PocketBase, search: string, locale: 'fr' | 'en', each = 3): Promise<TutorContent[]> {
   const words = searchTerms(search.slice(0, 200));
   const match = `status = "public" && ${courseSearchFilter(pb, search.slice(0, 200))}`;
-  const list = (collection: string, sort: string) => pb.collection(collection).getList(1, each, { filter: match, sort }).then(page => page.items);
+  const list = (collection: string, sort: string, filter = match) => pb.collection(collection).getList(1, each, { filter, sort }).then(page => page.items);
   const [courses, paths, montages, products] = await Promise.all([
-    list('courses', '-featured,-published_at'), list('paths', '-featured,-created'), list('montages', MONTAGE_SORT), publicProducts(pb),
+    list('courses', '-featured,-published_at', `${match} && ${LISTED}`), list('paths', '-featured,-created'), list('montages', MONTAGE_SORT), publicProducts(pb),
   ]);
   const has = (...texts: string[]) => words.some(word => plain(texts.join(' ')).includes(plain(word)));
   const examples = ARDUINO_EXAMPLES.filter(one => has(one.titleFr, one.titleEn, one.descFr, one.descEn)).slice(0, each).map(one => toExample(one, locale));

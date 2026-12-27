@@ -11,14 +11,14 @@ export interface CatalogHome {
 export default defineEventHandler(async (): Promise<CatalogHome> => {
   const pb = await adminPb();
   const list = (filter: string, sort: string, perPage: number, expand = COURSE_EXPAND) =>
-    pb.collection('courses').getList(1, perPage, { filter, sort, expand }).then(r => r.items);
+    pb.collection('courses').getList(1, perPage, { filter: `status = "public" && ${LISTED} && ${filter}`, sort, expand }).then(r => r.items);
 
   const [featured, paths, communityFeatured, communityRecent, free] = await Promise.all([
-    list('status = "public" && kind = "course" && featured = true', '-published_at,-created', 6),
+    list('kind = "course" && featured = true', '-published_at,-created', 6),
     pb.collection('paths').getList(1, 6, { filter: 'status = "public"', sort: '-featured,order,title', expand: PATH_EXPAND }),
-    list('status = "public" && kind = "tutorial" && featured = true', '-published_at,-created', 6),
-    list('status = "public" && kind = "tutorial"', '-published_at,-created', 6),
-    list('status = "public" && kind = "course" && access != "premium"', '-featured,-published_at,-created', 1),
+    list('kind = "tutorial" && featured = true', '-published_at,-created', 6),
+    list('kind = "tutorial"', '-published_at,-created', 6),
+    list('kind = "course" && access != "premium"', '-featured,-published_at,-created', 1),
   ]);
 
   // Featured tutorials first, completed with the most recent ones.

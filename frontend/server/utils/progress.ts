@@ -1,4 +1,4 @@
-import type { CheckpointSummary, CourseProgress } from '#shared/types/school';
+import type { CheckpointSummary, CourseProgress, PathMark } from '#shared/types/school';
 import { COMPLETION_SHARE } from '#shared/types/school';
 
 /**
@@ -38,6 +38,18 @@ export function isCourseCompleted(
     return course.checkpoints.every(c => progress.passed.includes(c.id));
   }
   return course.duration > 0 && progress.furthest >= course.duration * COMPLETION_SHARE;
+}
+
+/** Where a learner is in a course of a path: completed, or watched to its end with exercises left. */
+export function pathMark(
+  course: { duration: number; checkpoints: Pick<CheckpointSummary, 'id'>[] },
+  progress: Pick<ProgressState, 'furthest' | 'passed' | 'completed'>,
+): PathMark {
+  return {
+    completed: progress.completed,
+    watched: course.duration > 0 && progress.furthest >= course.duration * COMPLETION_SHARE,
+    exercisesLeft: progress.completed ? 0 : course.checkpoints.filter(c => !progress.passed.includes(c.id)).length,
+  };
 }
 
 /** Applies the completion rule once: a completed course stays completed, with its first date. */

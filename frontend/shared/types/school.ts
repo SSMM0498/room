@@ -133,6 +133,8 @@ export interface CourseDetail extends CourseCard {
   /** For a premium course read by someone without the right: playback stops here (ms). */
   previewUntil: number | null;
   canEdit: boolean;
+  /** The path the course is kept for, when it is not in the catalog. */
+  path: { slug: string; title: string } | null;
   /** Whether the signed-in account follows the author. */
   isFollowing: boolean;
   progress: CourseProgress | null;
@@ -161,9 +163,18 @@ export interface PathCard {
   courseCount: number;
 }
 
+/** Where the learner is in a course of a path. */
+export interface PathMark {
+  completed: boolean;
+  /** They got to the end of the course. */
+  watched: boolean;
+  /** Exercises still to pass before the course is completed. */
+  exercisesLeft: number;
+}
+
 export interface PathDetail extends PathCard {
-  courses: (CourseCard & { completed: boolean })[];
-  finalProject: (CourseCard & { completed: boolean }) | null;
+  courses: (CourseCard & PathMark)[];
+  finalProject: (CourseCard & PathMark) | null;
   /** Courses completed by the learner, final project included. */
   completedCount: number;
 }

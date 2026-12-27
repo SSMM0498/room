@@ -119,10 +119,10 @@
       "removed": "Removed"
     },
     "paths": {
-      "title": "Learning paths",
       "label": "Learning path",
       "count": "No course | 1 course | {n} courses",
       "progress": "{done} of {total} completed",
+      "exercisesLeft": "Watched | Watched · 1 exercise to do | Watched · {n} exercises to do",
       "finalProject": "Final project"
     },
     "course": {

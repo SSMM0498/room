@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cutRecording, durationFilter, parseChapters, parseCheckpoints, previewLimit, searchTerms, workshopFilter } from '../../server/utils/catalog';
+import PocketBase from 'pocketbase';
+import { cutRecording, durationFilter, parseChapters, parseCheckpoints, pathFilter, previewLimit, searchTerms, workshopFilter } from '../../server/utils/catalog';
 
 const chapters = [{ title: 'One', at: 0 }, { title: 'Two', at: 60_000 }, { title: 'Three', at: 120_000 }];
 
@@ -86,5 +87,19 @@ describe('searchTerms', () => {
 
   it('falls back on the text when nothing else is left', () => {
     expect(searchTerms('comment faire')).toEqual(['comment faire']);
+  });
+});
+
+describe('pathFilter', () => {
+  const pb = new PocketBase('http://localhost');
+
+  it('keeps the filters a path has', () => {
+    expect(pathFilter(pb, {})).toBe('status = "public"');
+    expect(pathFilter(pb, { shelf: 'official', theme: 'motors', level: 'beginner', access: 'free', sort: 'recent' }))
+      .toBe('status = "public" && themes.slug ?= \'motors\' && level = \'beginner\' && access != "premium"');
+  });
+
+  it('matches no path with a filter of the courses only', () => {
+    for (const q of [{ shelf: 'community' }, { workshop: 'design' }, { language: 'fr' }, { duration: 'short' }, { board: 'uno' }]) expect(pathFilter(pb, q)).toBeNull();
   });
 });

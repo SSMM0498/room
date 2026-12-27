@@ -183,7 +183,7 @@ Le catalogue a deux rayons : les cours rOOm, relus et organisés en parcours, et
 | Type | Rayon | Ce que c'est | Phase |
 | --- | --- | --- | --- |
 | Cours | Cours rOOm | Un enregistrement rejouable, avec chapitres et points de contrôle | 1 |
-| Parcours | Cours rOOm | Une suite ordonnée de cours, conclue par un projet final. Il remplace le cursus | 1 |
+| Parcours | Cours rOOm | Une suite ordonnée de cours, conclue par un projet final. Il remplace le cursus. Un cours peut lui être exclusif : il n'apparaît alors que dans ce parcours, nommé dans le fil d'Ariane | 1 |
 | Tutoriel | Communauté | Un enregistrement rejouable publié par un utilisateur. Toujours gratuit | 1 |
 | Montage | Communauté | Un circuit et son programme, sans enregistrement | 1 |
 

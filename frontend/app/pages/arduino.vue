@@ -367,12 +367,14 @@
       <!-- A checkpoint stopped the course: the learner acts, then checks. -->
       <arduino-checkpoint-panel
         v-if="course.activeCheckpoint && inCourse"
+        v-model:folded="course.checkpointFolded"
         :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
         :checkpoint="course.activeCheckpoint"
         :state="activeCheckpointState"
         :result="course.checkpointResult"
         :verifying="course.verifying"
         :hints-shown="course.hintsShown"
+        :beside="workbenchRef?.minimapWidth"
         :trying="course.mode === 'try'"
         :can-take-control="course.canTakeControl"
         :watch-only="smallScreen"
@@ -384,6 +386,14 @@
         @continue="course.continueAfterCheckpoint()"
         @take-control="course.takeControl()"
         @tutor="askTutor($t('tutor.help_step'))"
+      />
+
+      <workshop-course-end
+        v-if="course.courseEnd"
+        :style="smallScreen ? undefined : { top: `${layout.inset.top}px`, right: `${layout.inset.right}px`, maxHeight: `calc(100% - ${layout.inset.top + layout.inset.bottom}px)` }"
+        :end="course.courseEnd"
+        :watch-only="smallScreen"
+        @exercise="course.seek($event)"
       />
 
       <!-- The free part of a premium course ends here. -->
@@ -402,12 +412,6 @@
           </p>
         </div>
       </div>
-
-      <!-- A course being watched: its chapters, beside the workbench -->
-      <workshop-chapters
-        v-if="chaptersShown" v-model:folded="layout.folded.chapters" class="absolute left-[98px] top-19 z-35 max-h-[calc(100%-92px)]" :class="{ 'w-56': !layout.folded.chapters }"
-        :chapters="course.chapters" :time="course.time" :locale="uiLocale" @seek="course.seek"
-      />
 
       <!-- The components at hand and the simulation; all the components are in the tray beside it -->
       <workshop-dock
@@ -1245,6 +1249,7 @@ const simSnap = ref<SimulationSnapshot>({
 
 const isRunning = computed(() => simSnap.value.running);
 const workbenchRef = ref<(CourseWorkbenchHandle & {
+  minimapWidth: number;
   getViewportCenterGrid: () => { x: number; y: number };
   zoomToSelection: () => void;
   exportSvgMarkup: (dark?: boolean) => string | null;
@@ -1318,10 +1323,8 @@ const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try'
 const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?.on ?? '' : ''));
 
 // Where the floating panels are.
-const chaptersShown = computed(() => course.mode === 'watch' && !smallScreen.value && !course.live.role && course.chapters.length > 1);
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  chapters: () => chaptersShown.value,
   aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value,
   watching: () => course.mode === 'watch',
   folds: { first: toRef(desk, 'foldCode'), second: toRef(desk, 'foldBottom') },
@@ -1498,11 +1501,12 @@ async function copyLiveLink() {
 /** A course linked in the address is being loaded. */
 const openingCourse = ref(false);
 const workspaceRef = ref<HTMLElement | null>(null);
-/** The path after the logo: the workshop, then the course open. */
+/** The path after the logo: the workshop, then the course open, after the learning path it is kept for. */
 const trail = computed(() => {
   if (course.mode === 'recording') return [];
   const workshop = { label: uiLocale.value === 'fr' ? 'atelier' : 'workshop' };
-  return course.mode === 'edit' ? [workshop] : [workshop, { label: course.live.title || course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course') }];
+  const path = course.onlyPath ? [{ label: course.onlyPath.title, to: localePath(`/catalog/path/${course.onlyPath.slug}`) }] : [];
+  return course.mode === 'edit' ? [workshop] : [workshop, ...path, { label: course.live.title || course.courseTitle || (uiLocale.value === 'fr' ? 'cours' : 'course') }];
 });
 /** The pointer outside the workbench, for the recording: on which element, and where in it. */
 function reportPointer(ev: PointerEvent | DragEvent) {

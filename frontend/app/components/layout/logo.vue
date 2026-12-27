@@ -201,5 +201,6 @@ defineExpose({
 @media (min-width: 1024px) { .trail { display: flex; align-items: baseline; } }
 .crumb { display: flex; align-items: baseline; }
 .crumb i { font-style: normal; margin: 0 0.15em 0 0.2em; color: var(--ds-text-dimmed); }
-.crumb b { font-weight: 600; color: var(--ds-text); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+.crumb b { font-weight: 600; color: var(--ds-text); }
+.crumb a, .crumb b { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 </style>

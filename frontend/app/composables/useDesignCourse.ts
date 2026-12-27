@@ -95,6 +95,10 @@ interface RemoteCourse {
   canEdit: boolean;
   signedIn: boolean;
   progress: CourseProgress | null;
+  /** A learning path that holds the course: its end leads back there. */
+  path: { slug: string; title: string } | null;
+  /** The course is shown in this path only. */
+  exclusive: boolean;
 }
 
 export interface DesignChapterRetake {
@@ -621,12 +625,16 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   const passedCheckpoints = ref<Set<string>>(new Set());
   const skippedCheckpoints = ref<Set<string>>(new Set());
   const activeCheckpoint = ref<DesignCheckpoint | null>(null);
+  /** Its panel is put away in a small island. It comes back each time the course waits for the exercise. */
+  const checkpointFolded = ref(false);
   const checkpointResult = ref<DesignCheckpointResult | null>(null);
   const verifying = ref(false);
   const hintsShown = ref(0);
   const editingCheckpoint = ref<DesignCheckpoint | null>(null);
   const previewUntil = ref<number | null>(null);
   const previewReached = ref(false);
+  /** The path the open course is kept for: it is named before the course, at the top. */
+  const onlyPath = ref<{ slug: string; title: string } | null>(null);
 
   const checkpointMarkers = computed(() => checkpoints.value.map(cp => ({
     id: cp.id,
@@ -637,6 +645,16 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   const remote = (): RemoteCourse | null => opened?.remote ?? null;
   const onAccount = (): boolean => !!opened?.remote?.signedIn && !!authUser.value;
+
+  // ------------------------------------------------------------ End of course
+
+  /** What the end of a published course says: completed, or the exercises left. Null anywhere else. */
+  const courseEnd = computed(() => {
+    if (mode.value !== 'watch' || !publishedId.value || activeCheckpoint.value || previewUntil.value !== null) return null;
+    if (duration.value <= 0 || time.value < duration.value - 50 || status.value === 'playing') return null;
+    const left = checkpointMarkers.value.filter(marker => marker.state !== 'passed');
+    return { left: remote()?.progress?.completed ? [] : left, path: remote()?.path ?? null, slug: remote()?.slug ?? '', signedIn: onAccount() };
+  });
   const attemptsKey = () => `${authUser.value?.id ?? 'local'}|${opened?.key ?? ''}`;
 
   /** A model that comes from a recording is read like any other document before it is shown. */
@@ -739,6 +757,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     } else if (mode.value === 'watch' && wasPlaying && player.status === 'ended') {
       // An exercise can be the last thing of a course.
       stopAtCheckpointOrPreview(lastLoopTime, player.time);
+      // The end counts at once: the learner may leave from here.
+      savePosition();
     }
     lastLoopTime = player?.time ?? 0;
   }
@@ -779,6 +799,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     player.seek(here.t);
     lastLoopTime = here.t;
     if (activeCheckpoint.value?.id !== here.id) openCheckpoint(here);
+    checkpointFolded.value = false;
     return true;
   }
 
@@ -796,6 +817,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
 
   function openCheckpoint(cp: DesignCheckpoint) {
     activeCheckpoint.value = cp;
+    checkpointFolded.value = false;
     checkpointResult.value = null;
     hintsShown.value = 0;
     savePosition();
@@ -844,6 +866,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     canEditChapters.value = course.local !== null && !course.published;
     isPublished.value = course.published;
     publishedId.value = course.remote?.id ?? null;
+    onlyPath.value = course.remote?.exclusive ? course.remote.path : null;
     localId.value = course.local?.id ?? null;
     hasVoice.value = course.audio !== null;
     failureTold = false;
@@ -977,6 +1000,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     voice = null;
     opened = null;
     publishedId.value = null;
+    onlyPath.value = null;
     localId.value = null;
     ghostPointer.value = null;
     ghostIntent.value = null;
@@ -1002,7 +1026,10 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
   function togglePlay() {
     if (!player || mode.value !== 'watch') return;
     // At a checkpoint the course waits for an attempt (or a skip); past the preview it stays put.
-    if (player.status === 'paused' && activeCheckpoint.value && isOpen(activeCheckpoint.value)) return;
+    if (player.status === 'paused' && activeCheckpoint.value && isOpen(activeCheckpoint.value)) {
+      checkpointFolded.value = false;
+      return;
+    }
     if (previewReached.value && previewUntil.value !== null && player.time >= previewUntil.value - 50) return;
     if (player.status === 'paused' || player.status === 'ended') playOn(true);
     else player.pause();
@@ -1031,8 +1058,12 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     const at = player.time;
     previewReached.value = previewUntil.value !== null && at >= previewUntil.value;
     const here = checkpoints.value.find(cp => Math.abs(cp.t - at) < 30);
-    if (here) openCheckpoint(here);
-    else activeCheckpoint.value = null;
+    if (here) {
+      // Coming back to a skipped exercise is asking to do it: it can be passed now, or skipped again.
+      const skipped = new Set(skippedCheckpoints.value);
+      if (skipped.delete(here.id)) skippedCheckpoints.value = skipped;
+      openCheckpoint(here);
+    } else activeCheckpoint.value = null;
   }
 
   function setRate(value: number) {
@@ -1276,6 +1307,8 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     if (mode.value === 'try') leaveTry();
     player.pause();
     player.seek(attempt.t);
+    // Made at an exercise: its panel comes with it, to check the attempt.
+    afterJump();
     enterTry(attempt.t, attempt.model);
     // It goes on: what follows is the same attempt.
     attemptAt = attempt.t;
@@ -1623,7 +1656,7 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     addChapterHere, renameChapter, keepChapter, removeChapter,
     takeControl, returnToCourse, openAttempt, removeAttempt,
     // Checkpoints
-    checkpoints, checkpointMarkers, activeCheckpoint, checkpointResult, verifying, hintsShown, editingCheckpoint,
+    courseEnd, onlyPath, checkpointFolded, checkpoints, checkpointMarkers, activeCheckpoint, checkpointResult, verifying, hintsShown, editingCheckpoint,
     verifyActiveCheckpoint, showNextHint, skipActiveCheckpoint, continueAfterCheckpoint,
     addCheckpointHere, editCheckpoint, saveCheckpoint, removeCheckpoint, measuredAt,
   });

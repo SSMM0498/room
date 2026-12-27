@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  emptyProgress, isCourseCompleted, toProgressState, withCheckpoint, withCompletion, withPosition,
+  emptyProgress, isCourseCompleted, pathMark, toProgressState, withCheckpoint, withCompletion, withPosition,
 } from '../../server/utils/progress';
 
 const noCheckpoints = { duration: 100_000, checkpoints: [] };
@@ -32,6 +32,18 @@ describe('completion', () => {
   it('stays completed if the course gains a checkpoint later', () => {
     const done = withCompletion(noCheckpoints, { ...emptyProgress(), furthest: 100_000 });
     expect(withCompletion(withCheckpoints, done).completed).toBe(true);
+  });
+});
+
+describe('in a path', () => {
+  it('a course watched to its end says how many exercises are left', () => {
+    const seen = { ...emptyProgress(), furthest: 100_000, passed: ['a'], skipped: ['b'] };
+    expect(pathMark(withCheckpoints, seen)).toEqual({ completed: false, watched: true, exercisesLeft: 1 });
+    expect(pathMark(withCheckpoints, { ...seen, furthest: 50_000 }).watched).toBe(false);
+  });
+
+  it('nothing is left of a completed course, even with an exercise added since', () => {
+    expect(pathMark(withCheckpoints, { ...emptyProgress(), completed: true, passed: ['a'] }).exercisesLeft).toBe(0);
   });
 });
 

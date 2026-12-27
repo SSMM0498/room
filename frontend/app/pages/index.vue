@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CatalogSections } from '~~/server/api/catalog/sections.get';
-import type { CourseCard } from '#shared/types/school';
+import type { CourseCard, PathCard } from '#shared/types/school';
 
 definePageMeta({
   alias: ["/"],
@@ -20,16 +20,18 @@ const kits = computed(() => products.value.filter(product => product.category ==
 // A few author avatars for the promo card.
 const avatars = computed(() => (sections.value?.featured ?? []).slice(0, 3).map(c => c.author));
 
-// Each section shows at most two cards on the home.
-interface Column { key: string; title: string; courses: CourseCard[]; to?: string }
+// Each section shows at most two cards on the home, its paths first.
+interface Column { key: string; title: string; paths: PathCard[]; courses: CourseCard[]; to?: string }
+const two = (paths: PathCard[] = [], courses: CourseCard[]) => ({ paths: paths.slice(0, 2), courses: courses.slice(0, Math.max(0, 2 - paths.length)) });
 const columns = computed<Column[]>(() => {
   const s = sections.value;
   if (!s) return [];
   const out: Column[] = [];
-  if (s.featured.length) out.push({ key: 'featured', title: t('catalog.sections.featured'), courses: s.featured.slice(0, 2) });
-  if (s.latest.length) out.push({ key: 'latest', title: t('catalog.sections.latest'), courses: s.latest.slice(0, 2) });
+  const featured = two(s.paths.filter(path => path.featured), s.featured);
+  if (featured.paths.length + featured.courses.length) out.push({ key: 'featured', title: t('catalog.sections.featured'), ...featured });
+  if (s.latest.length) out.push({ key: 'latest', title: t('catalog.sections.latest'), ...two([], s.latest) });
   for (const shelf of s.shelves) {
-    if (shelf.courses.length) out.push({ key: `t-${shelf.theme.id}`, title: themeName(shelf.theme, locale.value), courses: shelf.courses.slice(0, 2), to: localePath(`/catalog/theme/${shelf.theme.slug}`) });
+    out.push({ key: `t-${shelf.theme.id}`, title: themeName(shelf.theme, locale.value), ...two(shelf.paths, shelf.courses), to: localePath(`/catalog/theme/${shelf.theme.slug}`) });
   }
   return out;
 });
@@ -153,6 +155,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
             <h3 class="text-xl font-extrabold truncate" :title="col.title"><span class="text-primary">#</span>{{ col.title }}</h3>
             <NuxtLink v-if="col.to" :to="col.to" class="shrink-0 text-sm font-semibold text-muted hover:text-default">{{ $t('catalog.ds.seeAll') }}</NuxtLink>
           </div>
+          <CatalogPathCard v-for="path in col.paths" :key="col.key + path.id" :path="path" />
           <CatalogCourseCardDS v-for="course in col.courses" :key="col.key + course.id" :course="course" />
         </section>
       </div>

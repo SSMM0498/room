@@ -24,7 +24,7 @@ export const toAttemptView = (record: RecordModel): AttemptView => ({
 export async function readableCourse(pb: PocketBase, courseId: string, user: RecordModel): Promise<RecordModel> {
   let course: RecordModel;
   try {
-    course = await pb.collection('courses').getOne(courseId, { fields: 'id,status,author' });
+    course = await pb.collection('courses').getOne(courseId, { fields: 'id,status,author,workshop' });
   } catch {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }

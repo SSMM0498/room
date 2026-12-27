@@ -6,7 +6,8 @@ export default defineEventHandler(async (event): Promise<CourseDetail> => {
   const course = await findCourseBySlug(pb, getRouterParam(event, 'slug')!);
   assertReadable(course as never, user);
 
-  const [stats, progressRow, reviewRow, followRow] = await Promise.all([
+  const [path, stats, progressRow, reviewRow, followRow] = await Promise.all([
+    exclusivePath(pb, course, user),
     courseStats(pb, [course.id]),
     user ? findProgress(pb, user.id, course.id) : null,
     user
@@ -28,6 +29,7 @@ export default defineEventHandler(async (event): Promise<CourseDetail> => {
     audio: course.audio ? `/api/courses/${course.id}/audio` : null,
     previewUntil: previewUntilFor(course, user),
     canEdit,
+    path,
     isFollowing: !!followRow,
     progress: progressRow ? toCourseProgress(toProgressState(progressRow)) : null,
     myReview: reviewRow ? !!reviewRow.useful : null,

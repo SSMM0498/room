@@ -15,13 +15,17 @@ export default defineEventHandler(async (event): Promise<CourseProgress> => {
     throw createError({ statusCode: 400, statusMessage: 'result must be "passed" or "skipped"' });
   }
 
-  const row = await findProgress(pb, user.id, course.id);
-  const next = withCompletion(
-    { duration: course.duration ?? 0, checkpoints },
-    withCheckpoint(toProgressState(row), body.id, body.result),
-  );
-  const data = { ...next, completed_at: next.completed_at ?? '' };
-  if (row) await pb.collection('progress').update(row.id, data);
-  else await pb.collection('progress').create({ user: user.id, course: course.id, ...data });
-  return toCourseProgress(next);
+  const { id, result } = body;
+  // One at a time: the player saves the position in the same record.
+  return oneAtATime(`progress:${user.id}:${course.id}`, async () => {
+    const row = await findProgress(pb, user.id, course.id);
+    const next = withCompletion(
+      { duration: course.duration ?? 0, checkpoints },
+      withCheckpoint(toProgressState(row), id, result),
+    );
+    const data = { ...next, completed_at: next.completed_at ?? '' };
+    if (row) await pb.collection('progress').update(row.id, data);
+    else await pb.collection('progress').create({ user: user.id, course: course.id, ...data });
+    return toCourseProgress(next);
+  });
 });

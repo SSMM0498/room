@@ -1,12 +1,12 @@
 <template>
-  <!-- The catalog is a horizontal board of columns: Featured, Latest, the paths,
-       the montages of the Community, then one column per theme. Each column scrolls vertically on its own. A search
+  <!-- The catalog is a horizontal board of columns: Featured, Latest,
+       the montages of the Community, then one column per theme, its paths first. Each column scrolls vertically on its own. A search
        (?q=, from the header) or a filter keeps the layout: one column with every result,
        then the themes with only their matching courses. -->
   <div class="catalog-page board-page">
     <CatalogFilterPanel />
     <CatalogLiveStrip />
-    <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections, 'has-pinned': sections?.featured.length && !openColumnId }">
+    <div ref="board" class="catalog-board" :class="{ 'opacity-60': pending && sections, 'has-pinned': hasFeatured && !openColumnId }">
       <template v-if="pending && !sections">
         <section v-for="n in 4" :key="n" class="board-col-skeleton">
           <DsSkeleton class="h-8 w-40 mb-2" />
@@ -18,16 +18,18 @@
 
       <template v-else-if="sections">
         <CatalogBoardColumn
-          v-if="sections.results?.length"
+          v-if="sections.results && sections.results.length + sections.paths.length"
           :id="CATALOG_RESULTS_ID"
-          :title="$t('catalog.sections.results', { count: sections.results.length })"
+          :title="$t('catalog.sections.results', { count: sections.results.length + sections.paths.length })"
+          :paths="sections.paths"
           :courses="sections.results"
         />
         <CatalogBoardColumn
-          v-if="sections.featured.length"
+          v-if="hasFeatured"
           :id="CATALOG_FEATURED_ID"
           pinned
           :title="$t('catalog.sections.featured')"
+          :paths="featuredPaths"
           :courses="sections.featured"
         />
         <CatalogBoardColumn
@@ -36,9 +38,6 @@
           :title="$t('catalog.sections.latest')"
           :courses="sections.latest"
         />
-        <CatalogBoardColumn v-if="sections.paths.length" :id="CATALOG_PATHS_ID" :title="$t('catalog.paths.title')">
-          <CatalogPathCard v-for="path in sections.paths" :key="path.id" :path="path" />
-        </CatalogBoardColumn>
         <CatalogBoardColumn
           v-if="sections.montages.length"
           :id="CATALOG_MONTAGES_ID"
@@ -54,6 +53,7 @@
           :key="shelf.theme.id"
           :id="catalogColumnId(shelf.theme.slug)"
           :title="themeName(shelf.theme, locale)"
+          :paths="shelf.paths"
           :courses="shelf.courses"
           :to="localePath(`/catalog/theme/${shelf.theme.slug}`)"
         />
@@ -107,6 +107,10 @@ const query = computed(() => ({
 
 const { data: sections, pending, error } = await useFetch<CatalogSections>('/api/catalog/sections', { key: 'catalog-sections', query });
 
+// A search or a filter has one column of results in place of the featured one.
+const featuredPaths = computed(() => (sections.value?.results ? [] : sections.value?.paths ?? []).filter(path => path.featured));
+const hasFeatured = computed(() => (sections.value?.featured.length ?? 0) + featuredPaths.value.length > 0);
+
 // The montages after the first page, asked for with the button of their column.
 const moreMontages = ref<MontageCard[]>([]);
 const loadingMontages = ref(false);
@@ -132,11 +136,10 @@ watch(query, () => {
   board.value?.scrollTo({ left: 0 });
 });
 
-// The header shows the paths, the montages and the themes on the board as tags.
+// The header shows the montages and the themes on the board as tags.
 watchEffect(() => {
   const board = sections.value;
   tags.value = [
-    ...(board?.paths.length ? [{ id: CATALOG_PATHS_ID, name: t('catalog.paths.title') }] : []),
     ...(board?.montages.length ? [{ id: CATALOG_MONTAGES_ID, name: t('catalog.montages.title') }] : []),
     ...(board?.shelves ?? []).map(shelf => ({ id: catalogColumnId(shelf.theme.slug), name: themeName(shelf.theme, locale.value) })),
   ];

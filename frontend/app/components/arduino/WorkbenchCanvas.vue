@@ -1139,6 +1139,9 @@ const minimap = computed(() => {
   };
 });
 
+/** What the minimap takes in the top right corner of the free part, for what is shown there too. */
+const minimapWidth = computed(() => (minimap.value && !props.bare ? Math.ceil(minimap.value.width) + 18 : 0));
+
 function onMinimapClick(ev: MouseEvent) {
   const mm = minimap.value;
   if (!mm) return;
@@ -2487,7 +2490,7 @@ function autoRouteWires() {
   });
 }
 
-defineExpose({ fitToScreen, getViewportCenterGrid, zoomToSelection, exportSvgMarkup, getView, setView });
+defineExpose({ fitToScreen, getViewportCenterGrid, zoomToSelection, exportSvgMarkup, getView, setView, minimapWidth });
 </script>
 
 <style scoped>

@@ -1,5 +1,6 @@
 import type { RecordModel } from 'pocketbase';
-import type { CourseCard, PathDetail } from '#shared/types/school';
+import type { PathDetail } from '#shared/types/school';
+import type { ProgressState } from '../../utils/progress';
 
 export default defineEventHandler(async (event): Promise<PathDetail> => {
   const pb = await adminPb();
@@ -23,18 +24,22 @@ export default defineEventHandler(async (event): Promise<PathDetail> => {
   ] as RecordModel[];
 
   const cards = await toCourseCards(pb, records);
-  const done = new Set<string>();
+  const progress = new Map<string, ProgressState>();
   if (user && records.length) {
     const filter = records.map((_, i) => `course = {:c${i}}`).join(' || ');
     const params = Object.fromEntries(records.map((c, i) => [`c${i}`, c.id]));
     const rows = await pb.collection('progress').getFullList({
-      filter: pb.filter(`user = {:u} && completed = true && (${filter})`, { u: user.id, ...params }),
-      fields: 'course',
+      filter: pb.filter(`user = {:u} && (${filter})`, { u: user.id, ...params }),
     });
-    rows.forEach(r => done.add(r.course));
+    rows.forEach(r => progress.set(r.course, toProgressState(r)));
   }
-  const mark = (card: CourseCard) => ({ ...card, completed: done.has(card.id) });
-  const marked = cards.map(mark);
+  const marked = cards.map((card, i) => ({
+    ...card,
+    ...pathMark(
+      { duration: card.duration, checkpoints: parseCheckpoints(records[i]!.checkpoints) },
+      progress.get(card.id) ?? emptyProgress(),
+    ),
+  }));
   const hasFinal = !!final && cards.length > 0 && cards[cards.length - 1]!.id === final.id;
   const courses = hasFinal ? marked.slice(0, -1) : marked;
 

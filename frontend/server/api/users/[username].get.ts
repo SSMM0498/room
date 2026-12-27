@@ -22,7 +22,7 @@ export default defineEventHandler(async (event): Promise<UserPage> => {
     count('user = {:u}', { u: user.id }),
     viewer ? count('user = {:v} && following = {:u}', { v: viewer.id, u: user.id }).then(n => n > 0) : false,
     pb.collection('courses').getFullList({
-      filter: pb.filter('author = {:u} && status = "public"', { u: user.id }),
+      filter: `${pb.filter('author = {:u} && status = "public"', { u: user.id })} && ${LISTED}`,
       sort: '-published_at,-created',
       expand: COURSE_EXPAND,
     }),

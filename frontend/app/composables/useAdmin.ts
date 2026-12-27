@@ -12,6 +12,8 @@ export interface AdminTheme extends Theme {
 export interface AdminPath extends PathCard {
   courseIds: string[];
   finalProjectId: string | null;
+  /** The courses shown in this path only. */
+  exclusiveIds: string[];
   order: number;
 }
 

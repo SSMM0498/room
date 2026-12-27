@@ -1,8 +1,10 @@
 import type { CourseCard, MontageCard, PathCard, Theme } from '#shared/types/school';
-import { LEVELS, MONTAGES_PER_PAGE } from '#shared/types/school';
+import { MONTAGES_PER_PAGE } from '#shared/types/school';
 
 export interface CatalogShelf {
   theme: Theme;
+  /** The paths of the theme, shown before its courses. */
+  paths: PathCard[];
   courses: CourseCard[];
 }
 
@@ -11,6 +13,7 @@ export interface CatalogSections {
   latest: CourseCard[];
   /** Every match of a search or a filter; absent when there is neither. */
   results?: CourseCard[];
+  /** Every path that matches. They have no shelf of their own: each is in those of its themes. */
   paths: PathCard[];
   /** The first page of the montages of the Community, and how many there are. */
   montages: MontageCard[];
@@ -19,9 +22,9 @@ export interface CatalogSections {
 }
 
 /**
- * The catalog, laid out as shelves: a "featured" row, a "latest" row, the
- * paths, the montages of the Community, then one row per theme. The themes are built from a single page of public courses
- * grouped by theme, so twenty themes cost one query, not twenty.
+ * The catalog, laid out as shelves: a "featured" row, a "latest" row, the montages
+ * of the Community, then one row per theme, with its paths and its courses. The themes
+ * are built from a single page of public courses grouped by theme, so twenty themes cost one query, not twenty.
  *
  * With `?q=` or a filter, the same shelves hold only the matching courses, and one list of
  * all the matches takes the place of the featured and latest rows.
@@ -35,16 +38,11 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
   const sort = str('sort');
   const filtered = ['q', 'shelf', 'workshop', 'level', 'theme', 'language', 'access', 'duration', 'sort'].some(key => str(key));
 
-  // Paths and montages have fewer fields than courses: they leave the board when
-  // it is filtered by one they do not have, or by the shelf they are not on.
+  // Montages (and paths, see pathFilter) have fewer fields than courses: they leave the
+  // board when it is filtered by one they do not have, or by the shelf they are not on.
   const common = ['status = "public"', search && courseSearchFilter(pb, search), theme && pb.filter('themes.slug ?= {:theme}', { theme })];
-  const withPaths = str('shelf') !== 'community' && !['workshop', 'language', 'duration'].some(key => str(key));
   const withMontages = str('shelf') !== 'official' && !['level', 'language', 'access', 'duration'].some(key => str(key));
-  const pathFilter = [
-    ...common,
-    (LEVELS as string[]).includes(str('level')) && pb.filter('level = {:v}', { v: str('level') }),
-    str('access') === 'premium' ? 'access = "premium"' : str('access') === 'free' && 'access != "premium"',
-  ].filter(Boolean).join(' && ');
+  const ofPaths = pathFilter(pb, q);
 
   const [themes, records, paths, montages] = await Promise.all([
     pb.collection('themes').getFullList({ sort: 'order,name' }),
@@ -53,8 +51,8 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
       sort: '-featured,-published_at,-created',
       expand: COURSE_EXPAND,
     }),
-    !withPaths ? [] : pb.collection('paths').getFullList({
-      filter: pathFilter,
+    ofPaths === null ? [] : pb.collection('paths').getFullList({
+      filter: ofPaths,
       sort: 'order,title',
       expand: PATH_EXPAND,
     }),
@@ -64,7 +62,8 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
       expand: MONTAGE_EXPAND,
     }),
   ]);
-  const extras = { paths: paths.map(toPathCard), montages: (montages?.items ?? []).map(toMontageCard), montageCount: montages?.totalItems ?? 0 };
+  const pathCards = paths.map(toPathCard);
+  const extras = { paths: pathCards, montages: (montages?.items ?? []).map(toMontageCard), montageCount: montages?.totalItems ?? 0 };
 
   const cards = await toCourseCards(pb, records.items);
   // Without a sort, the featured courses come first, then the recent ones.
@@ -78,9 +77,10 @@ export default defineEventHandler(async (event): Promise<CatalogSections> => {
   const shelves = themes
     .map(record => ({
       theme: toTheme(record),
+      paths: pathCards.filter(path => path.themes.some(t => t.id === record.id)),
       courses: cards.filter(card => card.themes.some(t => t.id === record.id)).slice(0, 12),
     }))
-    .filter(shelf => shelf.courses.length > 0);
+    .filter(shelf => shelf.paths.length + shelf.courses.length > 0);
 
   if (filtered) return { featured: [], latest: [], results: cards, ...extras, shelves };
 
