@@ -52,9 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import type { LiveCard } from '#shared/types/live';
 import type { Workshop } from '#shared/types/school';
-import { getApiErrorMessage } from '~/utils/api-error';
 
 const props = defineProps<{ workshop: Workshop; locale: 'fr' | 'en' }>();
 /** `planned` is the id of the live announced before, when it is that one that begins. */
@@ -62,71 +60,27 @@ const emit = defineEmits<{ start: [title: string, voice: boolean, planned?: stri
 
 const fr = computed(() => props.locale === 'fr');
 const user = useAuthUser();
-const toast = useToast();
-const localePath = useLocalePath();
-const title = ref('');
-const voice = ref(true);
+const { lives, refresh, announce, cancel, copyLink } = usePlannedLives();
+// Prepared on the page "Create": its title is already there.
+const draft = useLiveDraft();
+const title = ref(draft.value?.title ?? '');
+const voice = ref(draft.value?.voice ?? true);
+draft.value = null;
 const later = ref(false);
 const at = ref('');
 const busy = ref(false);
-const mine = ref<LiveCard[]>([]);
-const planned = computed(() => mine.value.filter(live => live.workshop === props.workshop));
-
-/** What a date field takes: the time of this computer, without its zone. */
-const localTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-
-async function refresh() {
-  if (!user.value?.verified) return;
-  mine.value = await $fetch<LiveCard[]>('/api/live', { query: { mine: 1 } }).catch(() => mine.value);
-}
+const planned = computed(() => lives.value.filter(live => live.workshop === props.workshop));
 onMounted(refresh);
-
-const failed = (error: unknown) => toast.add({
-  title: fr.value ? 'Cela n’a pas marché' : 'It did not work',
-  description: getApiErrorMessage(error, fr.value ? 'Réessayez.' : 'Try again.'),
-  color: 'error',
-});
 
 async function submit() {
   const name = title.value.trim();
   if (!name || busy.value) return;
   if (!later.value) return emit('start', name, voice.value);
-  const date = new Date(at.value);
-  if (!(date.getTime() > Date.now())) {
-    toast.add({ title: fr.value ? 'Choisissez une date à venir' : 'Choose a date to come', color: 'warning' });
-    return;
-  }
   busy.value = true;
-  try {
-    await $fetch('/api/live', { method: 'POST', body: { title: name, workshop: props.workshop, starts: date.toISOString() } });
-    toast.add({
-      title: fr.value ? 'Live programmé' : 'Live scheduled',
-      description: fr.value ? 'Il est annoncé dans le catalogue. Le moment venu, démarrez-le d’ici.' : 'It is announced in the catalog. When the time comes, start it from here.',
-      color: 'success',
-    });
+  if (await announce(name, props.workshop, at.value)) {
     title.value = at.value = '';
     later.value = false;
-    await refresh();
-  } catch (error) {
-    failed(error);
-  } finally {
-    busy.value = false;
   }
-}
-
-async function cancel(live: LiveCard) {
-  if (!window.confirm(fr.value ? `Annuler le live « ${live.title} » ?` : `Cancel the live “${live.title}”?`)) return;
-  try {
-    await $fetch(`/api/live/${live.id}/end`, { method: 'POST' });
-  } catch (error) {
-    failed(error);
-  }
-  await refresh();
-}
-
-async function copyLink(live: LiveCard) {
-  const link = new URL(localePath({ path: workshopPath(live.workshop), query: { live: live.id } }), window.location.origin).href;
-  const copied = await navigator.clipboard.writeText(link).then(() => true, () => false);
-  toast.add({ title: copied ? (fr.value ? 'Lien copié' : 'Link copied') : link, color: 'success' });
+  busy.value = false;
 }
 </script>

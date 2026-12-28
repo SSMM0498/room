@@ -24,7 +24,7 @@
         <DsTag v-if="dateLabel" class="bg-white text-ink">{{ dateLabel }}</DsTag>
 
         <div class="flex items-center gap-2 ml-auto">
-          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
+          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-history-line">{{ $t('catalog.type.live') }}</DsTag>
           <CatalogBookmarkButton :course="course" />
           <DsButton
             v-if="expanded"

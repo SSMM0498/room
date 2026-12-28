@@ -5,6 +5,7 @@ export default defineEventHandler(async (event): Promise<CourseProgress> => {
   const user = await requireUser(event);
   const pb = await adminPb();
   const course = await findReadableCourse(pb, getRouterParam(event, 'courseId')!, user);
+  await assertUnlocked(pb, course, user);
   const body = await readBody<{ position?: number }>(event);
   if (typeof body?.position !== 'number' || !Number.isFinite(body.position)) {
     throw createError({ statusCode: 400, statusMessage: 'position must be a number of milliseconds' });

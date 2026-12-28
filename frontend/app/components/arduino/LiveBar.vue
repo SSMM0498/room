@@ -16,7 +16,7 @@
         <DsButton v-if="hasCopy" size="sm" variant="ghost" color="neutral" @click="emit('try', true)">{{ fr ? 'Reprendre ma copie' : 'Back to my copy' }}</DsButton>
       </template>
       <template v-if="stance === 'try'">
-        <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep')">{{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}</DsButton>
+        <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep')">{{ fr ? 'Copier dans Mes créations' : 'Copy to My creations' }}</DsButton>
         <DsButton size="sm" icon="i-heroicons-signal" data-testid="live-back" @click="emit('back')">{{ fr ? 'Revenir au direct' : 'Back to the live' }}</DsButton>
       </template>
       <DsButton v-if="stance === 'share'" size="sm" color="warning" icon="i-heroicons-stop" data-testid="live-stop-sharing" @click="emit('stopSharing')">{{ fr ? 'Arrêter de partager' : 'Stop sharing' }}</DsButton>
@@ -50,7 +50,7 @@ const emit = defineEmits<{
   sound: []; try: [resume: boolean]; back: []; keep: []; stopSharing: []; hand: [up: boolean]; panel: []; leave: []; report: []; end: [];
 }>();
 const fr = computed(() => props.locale === 'fr');
-const thing = computed(() => (props.thing === 'model' ? { fr: 'modèle', Fr: 'Modèle', en: 'model', En: 'Model' } : { fr: 'montage', Fr: 'Montage', en: 'circuit', En: 'Circuit' }));
+const thing = computed(() => (props.thing === 'model' ? { fr: 'modèle', Fr: 'Modèle', en: 'model', En: 'Model' } : { fr: 'circuit', Fr: 'Circuit', en: 'circuit', En: 'Circuit' }));
 
 const status = computed(() => {
   const say = (french: string, english: string) => (fr.value ? french : english);

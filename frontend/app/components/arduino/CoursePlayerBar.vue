@@ -26,7 +26,7 @@
     <span class="flex items-center gap-1.5 shrink-0">
       <DsButton v-if="hasComments" size="xs" variant="ghost" color="neutral" icon="i-ri-chat-3-line" :title="fr ? 'Commentaires' : 'Comments'" @click="emit('comments')" />
       <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-bookmark" @click="emit('keep-current')">
-        {{ fr ? 'Copier dans Mes montages' : 'Copy to My montages' }}
+        {{ fr ? 'Copier dans Mes créations' : 'Copy to My creations' }}
       </DsButton>
       <DsButton size="xs" color="primary" icon="i-heroicons-play" data-testid="course-return" @click="back">
         {{ fr ? 'Revenir au cours' : 'Back to the course' }}
@@ -302,7 +302,7 @@
                   variant="ghost"
                   color="neutral"
                   icon="i-heroicons-bookmark"
-                  :title="fr ? 'Copier dans Mes montages' : 'Copy to My montages'"
+                  :title="fr ? 'Copier dans Mes créations' : 'Copy to My creations'"
                   @click="emit('keep-attempt', attempt.id)"
                 />
                 <DsButton
@@ -354,7 +354,7 @@
             color="neutral"
             data-testid="course-take-control-now"
             :title="fr
-              ? 'Recevoir le montage et le programme tout de suite, et lancer la simulation soi-même'
+              ? 'Recevoir le circuit et le programme tout de suite, et lancer la simulation soi-même'
               : 'Get the circuit and the program right away, and launch the simulation yourself'"
             @click="emit('take-control-now')"
           >
@@ -377,7 +377,7 @@
           icon="i-heroicons-hand-raised"
           data-testid="course-take-control"
           :title="canTakeControl
-            ? (takeControlTitle ?? (fr ? 'Recevoir une copie du montage et du programme à cet instant' : 'Get a copy of the circuit and the program at this instant'))
+            ? (takeControlTitle ?? (fr ? 'Recevoir une copie du circuit et du programme à cet instant' : 'Get a copy of the circuit and the program at this instant'))
             : (fr ? 'Un compte est nécessaire pour reprendre la main' : 'An account is needed to take control')"
           @click="emit('take-control')"
         >

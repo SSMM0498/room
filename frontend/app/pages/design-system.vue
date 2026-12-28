@@ -62,12 +62,18 @@
           <DsHeading title="My contents" subtitle="A page title, with its actions"><DsButton icon="i-ri-add-line">New</DsButton></DsHeading>
           <DsHeading :level="2" title="Section title" />
           <DsEmpty text="Nothing here yet."><DsButton>Browse the catalog</DsButton></DsEmpty>
+          <CatalogIdeas about="creations" icon="i-ri-folder-open-line" text="An empty page always offers three ways to go on."><DsButton>Create</DsButton></CatalogIdeas>
           <CatalogBanner class="rounded-card" title="Read a temperature sensor" :themes="samples[1]!.themes">
             <template #label><DsTag class="bg-white text-ink" icon="i-ri-time-line">22 min</DsTag></template>
             <template #author>rOOm courses</template>
             <DsButton size="lg" icon="i-ri-play-line">Watch</DsButton>
           </CatalogBanner>
         </div>
+      </section>
+
+      <section>
+        <h2 class="ds-h2">What can be created</h2>
+        <CreateTypes admin verified />
       </section>
 
       <section>

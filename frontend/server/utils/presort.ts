@@ -26,8 +26,8 @@ export interface PreSortInput {
   texts: string[];
   /** Age of the author's account in milliseconds. */
   authorAgeMs: number;
-  /** 'montage' skips the checks that only make sense for a recording. */
-  subject: 'recording' | 'montage';
+  /** The others skip the checks that only make sense for a recording. */
+  subject: 'recording' | 'montage' | 'path';
 }
 
 export interface PreSortResult {
@@ -130,6 +130,14 @@ export function montageInput(montage: Record<string, any>, authorCreated: string
     texts: design ? designTexts(montage.circuit) : [montage.circuit?.code?.text ?? ''],
     authorAgeMs: accountAgeMs(authorCreated),
     subject: 'montage',
+  };
+}
+
+/** A path is its title and its description: its courses were looked at when they were published. */
+export function pathInput(path: Record<string, any>, authorCreated: string): PreSortInput {
+  return {
+    title: path.title, description: path.description ?? '', duration: 0, chapterCount: 0, partCount: 0, eventCount: 0, texts: [],
+    authorAgeMs: accountAgeMs(authorCreated), subject: 'path',
   };
 }
 

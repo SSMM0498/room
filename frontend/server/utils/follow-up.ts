@@ -1,6 +1,6 @@
 import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
-import type { CourseLink, CourseSuggestion } from '#shared/types/school';
+import type { CourseLink, CourseSuggestion, NextCourse } from '#shared/types/school';
 
 /** What to watch once a course is over: the next course of its path, or courses of the same theme. */
 
@@ -28,13 +28,16 @@ export function pickSuggestions<T extends { id: string; themes?: unknown }>(cand
 const toLink = (course: RecordModel): CourseLink => ({ id: course.id, title: course.title, workshop: workshopOf(course) });
 
 /** The next course of the path the caller can watch, or null at its end. */
-export async function nextCourse(pb: PocketBase, path: RecordModel, id: string, user: RecordModel | null): Promise<CourseLink | null> {
+export async function nextCourse(pb: PocketBase, path: RecordModel, id: string, user: RecordModel | null): Promise<NextCourse | null> {
   const ids = coursesAfter(path, id);
   if (!ids.length) return null;
   const filter = pb.filter(ids.map((_, i) => `id = {:c${i}}`).join(' || '), Object.fromEntries(ids.map((one, i) => [`c${i}`, one])));
-  const found = new Map((await pb.collection('courses').getFullList({ filter, fields: 'id,title,workshop,status,author,recording' })).map(c => [c.id, c]));
-  const next = ids.map(one => found.get(one)).find(c => c && c.recording && canRead(c, user));
-  return next ? toLink(next) : null;
+  const found = new Map((await pb.collection('courses').getFullList({ filter, fields: 'id,title,workshop,status,author,recording,only_in' })).map(c => [c.id, c]));
+  const next = ids.map(one => found.get(one)).find(c => c && c.recording && shownIn(path, c, user));
+  if (!next) return null;
+  // Step by step, it waits for this one; not for its author, nor once completed.
+  const waits = !!path.in_order && !hasFullAccess(next, user) && !(user && (await findProgress(pb, user.id, next.id))?.completed);
+  return { ...toLink(next), waits };
 }
 
 /** Up to three public courses that share a theme with this one. */

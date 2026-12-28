@@ -82,3 +82,6 @@ export interface DsFormError { name: string; message: string }
 
 /** The submit event of DsForm, with the values as the schema returned them. */
 export type DsFormSubmitEvent<T> = SubmitEvent & { data: T };
+
+/** One of the three cards of an empty list (`<DsEmpty>`). Without `to`, pressing it emits `choose`. */
+export interface DsEmptyCard { id: string; title: string; text?: string; to?: string; icon?: string; bg?: string; ink?: string }

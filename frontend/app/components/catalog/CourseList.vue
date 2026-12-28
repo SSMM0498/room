@@ -42,13 +42,15 @@ v-if="!showMontages" :model-value="filters.sort" :items="sortItems" class="w-ful
     </div>
     <p v-else-if="error" class="text-error">{{ $t('catalog.error') }}</p>
     <template v-else-if="current">
-      <div v-if="!current.items.length && !paths.length" class="flex flex-col items-start gap-4 py-8">
-        <p class="text-muted">{{ showMontages ? $t('catalog.montages.empty') : $t('catalog.empty') }}</p>
+      <CatalogIdeas
+        v-if="!current.items.length && !paths.length" :about="showMontages ? 'montages' : 'courses'" :icon="showMontages ? 'i-ri-cpu-line' : 'i-ri-search-line'"
+        :text="showMontages ? $t('catalog.montages.empty') : $t('catalog.empty')"
+      >
         <!-- The search may match on the other shelf only. -->
         <DsButton v-if="hasFilters" variant="soft" color="neutral" icon="i-ri-arrow-left-right-line" @click="setShelf(otherShelf)">
           {{ $t('catalog.shelves.lookIn', { shelf: $t(`catalog.shelves.${otherShelf}`) }) }}
         </DsButton>
-      </div>
+      </CatalogIdeas>
       <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]" :class="{ 'opacity-60': pending }">
         <template v-if="showMontages">
           <CatalogMontageCard v-for="montage in montages?.items" :key="montage.id" :montage="montage" />
@@ -90,7 +92,7 @@ const setShelf = (shelf: string | number) => setFilters({ shelf: shelf === 'offi
 /** The montages have neither level nor duration: their filters leave with the tutorials. */
 const showMontages = computed(() => filters.value.content === 'montages');
 const setContent = (content: string | number) => setFilters({
-  content: content === 'montages' ? 'montages' : null,
+  content: content === 'montages' ? 'circuits' : null,
   level: null, board: null, duration: null, language: null, access: null, sort: null,
 });
 const contentItems = computed(() => [

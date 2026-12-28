@@ -1,6 +1,6 @@
 <template>
   <CatalogLinkCard
-    :to="localePath(`/montage/${montage.id}`)" :title="montage.title" :description="montage.description" :themes="montage.themes"
+    :to="localePath(`/circuit/${montage.id}`)" :title="montage.title" :description="montage.description" :themes="montage.themes"
     :author="montage.owner.name || montage.owner.username"
     :icon="workshopIcon(montage.workshop)" :footer="$t(montage.workshop === 'design' ? 'catalog.profile.objects' : 'catalog.profile.parts', montage.partCount)"
   >

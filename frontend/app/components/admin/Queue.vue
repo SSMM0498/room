@@ -11,7 +11,7 @@
           <span class="text-sm text-muted">
             @{{ item.author.username }} · {{ new Date(item.created).toLocaleDateString(locale) }}
           </span>
-          <NuxtLink :to="localePath(item.type === 'montage' ? `/montage/${item.id}` : `/catalog/course/${item.slug}`)" class="text-sm underline">
+          <NuxtLink :to="localePath(item.type === 'montage' ? `/circuit/${item.id}` : `/catalog/${item.type}/${item.slug}`)" class="text-sm underline">
             {{ $t('admin.queue.open') }}
           </NuxtLink>
         </div>

@@ -78,7 +78,10 @@
       "now": "En direct",
       "cancel": "Annuler ce live",
       "cancelConfirm": "Annuler le live « {title} » ?",
-      "viewers": "Personne pour l'instant | 1 personne | {count} personnes"
+      "viewers": "Personne pour l'instant | 1 personne | {count} personnes",
+      "column": "Lives",
+      "join": "Rejoindre",
+      "soon": "Bientôt"
     },
     "type": {
       "single": "Cours",
@@ -123,7 +126,11 @@
       "count": "Aucun cours | 1 cours | {n} cours",
       "progress": "{done} sur {total} terminés",
       "exercisesLeft": "Vu | Vu · 1 exercice à faire | Vu · {n} exercices à faire",
-      "finalProject": "Projet final"
+      "finalProject": "Projet final",
+      "inOrder": "Pas à pas",
+      "inOrderNote": "Chaque cours s’ouvre quand le précédent est terminé.",
+      "signIn": "Connectez-vous pour avancer.",
+      "lockedBy": "Terminez « {title} » pour le débloquer"
     },
     "course": {
       "details": "Détails",
@@ -142,7 +149,8 @@
       "partsHint": "La liste de courses de ce cours.",
       "shapesHint": "Les solides de la pièce, à la fin du cours. Vous la téléchargez en STL ou 3MF depuis l'atelier.",
       "edit": "Modifier ce cours",
-      "moderationNote": "Note de modération :"
+      "moderationNote": "Note de modération :",
+      "lockedBy": "Terminez d’abord"
     },
     "review": {
       "question": "Ce cours vous a-t-il été utile ?",
@@ -173,6 +181,7 @@
       "failed": "L'action a échoué. Veuillez réessayer."
     },
     "profile": {
+      "paths": "Parcours",
       "followers": "Aucun abonné | 1 abonné | {n} abonnés",
       "following": "{n} abonnements",
       "follow": "Suivre",
@@ -180,8 +189,8 @@
       "edit": "Modifier le profil",
       "tutorials": "Tutoriels",
       "noTutorials": "Aucun tutoriel publié pour l'instant.",
-      "montages": "Montages publics",
-      "noMontages": "Aucun montage public pour l'instant.",
+      "montages": "Circuits publics",
+      "noMontages": "Aucun circuit public pour l'instant.",
       "parts": "Aucun composant | 1 composant | {n} composants",
       "objects": "Aucun objet | 1 objet | {n} objets",
       "followFailed": "L'action a échoué. Veuillez réessayer."
@@ -192,21 +201,82 @@
       "remove": "Retirer des cours enregistrés",
       "failed": "Le cours n'a pas pu être enregistré."
     },
-    "myCourses": {
-      "saved": "Enregistrés",
-      "title": "Mes cours",
+    "learning": {
+      "subtitle": "Vos cours, vos parcours et les auteurs que vous suivez.",
       "started": "En cours",
-      "completed": "Terminés",
       "noneStarted": "Vous n'avez aucun cours en cours.",
-      "browse": "Parcourir le catalogue"
+      "browse": "Parcourir le catalogue",
+      "paths": "Parcours commencés",
+      "authors": "Auteurs suivis",
+      "noAuthors": "Vous ne suivez encore aucun auteur. Suivez-en un depuis son profil : ses lives s'afficheront ici.",
+      "saved": "Enregistrés",
+      "completed": "Terminés"
     },
     "montages": {
-      "title": "Montages",
-      "tab": "Montages",
-      "label": "Montage de la Communauté",
-      "search": "Rechercher un montage...",
-      "empty": "Aucun montage ne correspond à vos filtres.",
+      "title": "Circuits",
+      "tab": "Circuits",
+      "label": "Circuit de la Communauté",
+      "search": "Rechercher un circuit...",
+      "empty": "Aucun circuit ne correspond à vos filtres.",
       "more": "Afficher plus ({count})"
+    },
+    "ideas": {
+      "model": {
+        "screen": {
+          "title": "Un boîtier pour écran",
+          "text": "Une façade à la taille du LCD 16×2."
+        },
+        "servo": {
+          "title": "Un support de servo",
+          "text": "Pour visser un SG90 bien droit."
+        },
+        "uno": {
+          "title": "Un boîtier pour Uno",
+          "text": "Avec les ouvertures USB et alimentation."
+        }
+      },
+      "tutorial": {
+        "distance": {
+          "title": "Mesurer une distance",
+          "text": "Un capteur à ultrasons et le moniteur série."
+        },
+        "led": {
+          "title": "Allumer sa première LED",
+          "text": "Une résistance, une LED, trois lignes."
+        },
+        "message": {
+          "title": "Afficher un message",
+          "text": "Un écran LCD et deux fils de données."
+        }
+      },
+      "path": {
+        "first": {
+          "title": "Premiers pas",
+          "text": "De la première LED au premier bouton."
+        },
+        "robots": {
+          "title": "Vers la robotique",
+          "text": "Des moteurs, puis un robot qui avance."
+        },
+        "sensors": {
+          "title": "Les capteurs du quotidien",
+          "text": "Lumière, température et distance."
+        }
+      },
+      "live": {
+        "lights": {
+          "title": "Un feu tricolore en direct",
+          "text": "Trois LED, et on programme ensemble."
+        },
+        "questions": {
+          "title": "Vos questions, mes réponses",
+          "text": "Une séance ouverte, sans programme."
+        },
+        "box": {
+          "title": "Un boîtier 3D de A à Z",
+          "text": "Dans l’atelier 3D, jusqu’au fichier à imprimer."
+        }
+      }
     }
   }
 }

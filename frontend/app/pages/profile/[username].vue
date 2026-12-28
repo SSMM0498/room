@@ -22,15 +22,22 @@
 
     <section class="flex flex-col gap-4">
       <DsHeading :level="2" :title="$t('catalog.profile.tutorials')" />
-      <DsEmpty v-if="!profile.tutorials.length" icon="i-ri-slideshow-line" :text="$t('catalog.profile.noTutorials')" />
+      <CatalogIdeas v-if="!profile.tutorials.length" :about="isMe ? 'tutorial' : 'courses'" icon="i-ri-slideshow-line" :text="$t('catalog.profile.noTutorials')" />
       <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
         <CatalogCourseCardDS v-for="course in profile.tutorials" :key="course.id" :course="course" />
       </div>
     </section>
 
+    <section v-if="profile.paths?.length" class="flex flex-col gap-4">
+      <DsHeading :level="2" :title="$t('catalog.profile.paths')" />
+      <div class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+        <CatalogPathCard v-for="path in profile.paths" :key="path.id" :path="path" />
+      </div>
+    </section>
+
     <section class="flex flex-col gap-4">
       <DsHeading :level="2" :title="$t('catalog.profile.montages')" />
-      <DsEmpty v-if="!profile.montages.length" icon="i-ri-cpu-line" :text="$t('catalog.profile.noMontages')" />
+      <CatalogIdeas v-if="!profile.montages.length" :about="isMe ? 'circuit' : 'montages'" icon="i-ri-cpu-line" :text="$t('catalog.profile.noMontages')" />
       <div v-else class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
         <CatalogMontageCard v-for="montage in profile.montages" :key="montage.id" :montage="montage" />
       </div>

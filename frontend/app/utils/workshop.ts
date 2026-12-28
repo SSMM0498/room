@@ -2,7 +2,7 @@ import type { Workshop } from '#shared/types/school';
 
 /** Where a montage opens: the 3D workshop for a model, the Arduino one for a circuit. */
 export function montagePath(montage: { id: string; workshop: Workshop }): string {
-  return montage.workshop === 'design' ? `/design?model=${montage.id}` : `/arduino?montage=${montage.id}`;
+  return montage.workshop === 'design' ? `/design?model=${montage.id}` : `/arduino?circuit=${montage.id}`;
 }
 
 export function workshopIcon(workshop: Workshop): string {

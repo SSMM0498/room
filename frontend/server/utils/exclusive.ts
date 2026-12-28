@@ -13,11 +13,11 @@ export const LISTED = 'only_in = ""';
 export async function exclusivePath(pb: PocketBase, course: RecordModel, user: RecordModel | null): Promise<RecordModel | null> {
   if (!course.only_in) return null;
   const path = await pb.collection('paths').getOne(course.only_in, { fields: PATH_FIELDS }).catch(() => null);
-  return path && (path.status === 'public' || isAdmin(user)) ? path : null;
+  return path && canRead(path, user) ? path : null;
 }
 
 /** What is read of the path of a course: its name, and what it holds. */
-export const PATH_FIELDS = 'id,slug,title,status,courses,final_project';
+export const PATH_FIELDS = 'id,slug,title,status,kind,author,courses,final_project,in_order';
 
 export const toPathLink = (path: RecordModel | null | undefined): { slug: string; title: string } | null =>
   (path ? { slug: path.slug, title: path.title } : null);
@@ -33,8 +33,11 @@ export const membersOf = (path: Record<string, unknown>): string[] =>
 export const wantedExclusive = (body: { exclusive?: unknown }, members: string[]): string[] | null =>
   (Array.isArray(body.exclusive) ? members.filter(id => (body.exclusive as unknown[]).includes(id)) : null);
 
-/** Refuses a course kept for another path, and to keep one that another path also holds. */
-export async function checkExclusive(pb: PocketBase, pathId: string, members: string[], wanted: string[] | null) {
+/**
+ * Refuses a course kept for another path, and to keep one that another path also holds.
+ * The Community paths of other authors do not count: they stop showing the course (shownIn).
+ */
+export async function checkExclusive(pb: PocketBase, { id: pathId, author }: { id: string; author: string }, members: string[], wanted: string[] | null) {
   if (members.length) {
     const taken = await pb.collection('courses').getFullList({
       filter: `${anyOf(pb, 'id', members)} && only_in != "" && ${pb.filter('only_in != {:p}', { p: pathId })}`, fields: 'title',
@@ -42,7 +45,7 @@ export async function checkExclusive(pb: PocketBase, pathId: string, members: st
     if (taken.length) throw createError({ statusCode: 409, statusMessage: 'A course is exclusive to another path', data: { code: 'course_exclusive', titles: taken.map(c => c.title) } });
   }
   if (wanted?.length) {
-    const others = await pb.collection('paths').getFullList({ filter: pb.filter('id != {:p}', { p: pathId }), fields: 'courses,final_project' });
+    const others = await pb.collection('paths').getFullList({ filter: pb.filter('id != {:p} && (kind != "tutorial" || author = {:a})', { p: pathId, a: author }), fields: 'courses,final_project' });
     const elsewhere = new Set(others.flatMap(path => membersOf(path)));
     if (wanted.some(id => elsewhere.has(id))) {
       throw createError({ statusCode: 409, statusMessage: 'A course of several paths cannot be exclusive', data: { code: 'course_in_paths' } });

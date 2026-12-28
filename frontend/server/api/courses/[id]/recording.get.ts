@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
   const pb = await adminPb();
   const user = await getUser(event);
   const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
+  await assertUnlocked(pb, course, user);
   if (!course.recording) throw createError({ statusCode: 404, statusMessage: 'No recording' });
 
   const response = await fetch(pb.files.getURL(course, course.recording));
@@ -19,7 +20,8 @@ export default defineEventHandler(async (event) => {
   const until = previewUntilFor(course, user);
   setResponseHeader(event, 'Content-Type', 'application/json');
   if (until === null) {
-    setResponseHeader(event, 'Cache-Control', course.status === 'public' && course.access !== 'premium' ? 'public, max-age=300' : 'private, max-age=300');
+    // A course kept for a path may be locked for the next person: no shared copy.
+    setResponseHeader(event, 'Cache-Control', course.status === 'public' && course.access !== 'premium' && !course.only_in ? 'public, max-age=300' : 'private, max-age=300');
     // Eight to twelve times smaller.
     setResponseHeader(event, 'Vary', 'Accept-Encoding');
     if (!/\bgzip\b/.test(getRequestHeader(event, 'accept-encoding') ?? '')) return sendStream(event, response.body!);

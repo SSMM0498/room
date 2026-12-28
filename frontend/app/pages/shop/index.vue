@@ -11,7 +11,7 @@
       </section>
     </template>
     <p v-else-if="error" class="p-6 text-error">{{ $t('shop.error') }}</p>
-    <p v-else-if="!products.length" class="p-6 text-muted">{{ $t('shop.empty') }}</p>
+    <div v-else-if="!products.length" class="w-full max-w-6xl mx-auto p-6"><CatalogIdeas about="courses" icon="i-ri-shopping-bag-3-line" :text="$t('shop.empty')" /></div>
     <template v-else>
       <CatalogBoardColumn v-if="kits.length" :id="KITS_ID" pinned :title="$t('shop.kits')">
         <ShopProductCard v-for="product in kits" :key="product.id" :product="product" />

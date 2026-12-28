@@ -21,10 +21,8 @@
     "sign_up": "Créer un compte",
     "account_menu": "Menu du compte",
     "menu": {
-      "my_courses": "Mes cours",
-      "my_montages": "Mes montages",
-      "publish": "Publier",
-      "my_contents": "Mes contenus",
+      "learning": "Mon apprentissage",
+      "creations": "Mes créations",
       "profile": "Profil",
       "settings": "Réglages",
       "admin": "Administration",
@@ -39,16 +37,7 @@
       "wait": "Patientez {seconds} s avant de redemander.",
       "failed": "L'e-mail n'a pas pu être envoyé. Réessayez plus tard."
     },
-    "create": {
-      "button": "Créer",
-      "montage": "Un montage",
-      "model": "Un modèle 3D",
-      "tutorial": "Un tutoriel",
-      "liveArduino": "Un live Arduino",
-      "liveDesign": "Un live 3D",
-      "course": "Un cours officiel",
-      "product": "Un produit"
-    }
+    "create": "Créer"
   },
   "footer": {
     "about": "À propos",
@@ -90,14 +79,14 @@
   },
   "community": {
     "title": "Une communauté de makers",
-    "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et montages. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
+    "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et circuits. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
     "build": {
       "title": "Montez un circuit",
       "text": "Placez de vrais composants sur une breadboard autour d'un Arduino Uno et câblez-les dans l'atelier."
     },
     "record": {
       "title": "Enregistrez votre session",
-      "text": "Racontez votre montage et votre code au fur et à mesure. L'atelier capture chaque action, prête à être rejouée."
+      "text": "Racontez votre circuit et votre code au fur et à mesure. L'atelier capture chaque action, prête à être rejouée."
     },
     "share": {
       "title": "Partagez et apprenez",
@@ -205,7 +194,7 @@
     },
     "community": {
       "title": "La Communauté",
-      "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et montages. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
+      "subtitle": "Les apprenants et les makers publient leurs propres tutoriels et circuits. Partagez ce que vous avez construit et apprenez de ce que les autres ont enregistré.",
       "publish": "Publier un tutoriel",
       "browse": "Parcourir la Communauté"
     },
@@ -226,7 +215,7 @@
         },
         {
           "q": "Mon travail est-il sauvegardé ?",
-          "a": "Dans l'atelier, votre montage est conservé dans votre navigateur. Avec un compte, votre progression dans les cours est aussi sauvegardée et vous retrouvez votre travail sur un autre appareil."
+          "a": "Dans l'atelier, votre circuit est conservé dans votre navigateur. Avec un compte, votre progression dans les cours est aussi sauvegardée et vous retrouvez votre travail sur un autre appareil."
         },
         {
           "q": "Puis-je publier mon propre cours ?",
@@ -245,7 +234,7 @@
       },
       {
         "title": "Pause, essai, retour",
-        "body": "À tout moment, vous pouvez mettre en pause et prendre la main sur une copie du montage. Vous pouvez tout changer, lancer la simulation et regarder le moniteur série. Votre essai ne touche jamais au cours : à votre retour, le cours reprend là où vous l'aviez arrêté."
+        "body": "À tout moment, vous pouvez mettre en pause et prendre la main sur une copie du circuit. Vous pouvez tout changer, lancer la simulation et regarder le moniteur série. Votre essai ne touche jamais au cours : à votre retour, le cours reprend là où vous l'aviez arrêté."
       },
       {
         "title": "Ce que couvre le simulateur",
@@ -253,7 +242,7 @@
       },
       {
         "title": "Cours et Communauté",
-        "body": "Le catalogue réunit les cours réalisés par rOOm, organisés en parcours. La Communauté réunit les tutoriels et montages publiés par ses membres, qui sont contrôlés avant ou après publication."
+        "body": "Le catalogue réunit les cours réalisés par rOOm, organisés en parcours. La Communauté réunit les tutoriels et circuits publiés par ses membres, qui sont contrôlés avant ou après publication."
       }
     ],
     "cta": "Commencer gratuitement",
@@ -274,7 +263,7 @@
         {
           "title": "1. Le service",
           "paragraphs": [
-            "rOOm est une école d'électronique en ligne. Elle propose des cours qui se rejouent dans un simulateur Arduino, un atelier pour construire et programmer des circuits, et une Communauté où les membres publient des tutoriels et des montages.",
+            "rOOm est une école d'électronique en ligne. Elle propose des cours qui se rejouent dans un simulateur Arduino, un atelier pour construire et programmer des circuits, et une Communauté où les membres publient des tutoriels et des circuits.",
             "Le service est exploité par [nom de la personne morale, adresse]."
           ]
         },
@@ -289,7 +278,7 @@
         {
           "title": "3. Contenus publiés par les membres",
           "paragraphs": [
-            "Vous restez l'auteur de ce que vous publiez. En publiant un tutoriel, un montage ou un commentaire, vous autorisez rOOm à le conserver et à le montrer aux autres utilisateurs dans le cadre du service, tant qu'il est publié.",
+            "Vous restez l'auteur de ce que vous publiez. En publiant un tutoriel, un circuit ou un commentaire, vous autorisez rOOm à le conserver et à le montrer aux autres utilisateurs dans le cadre du service, tant qu'il est publié.",
             "Vous ne publiez que des contenus que vous avez le droit de publier. Un contenu peut être refusé, masqué ou retiré s'il enfreint ces conditions, et son auteur peut en être informé. Les contenus peuvent être signalés depuis leur page."
           ]
         },
@@ -339,7 +328,7 @@
           "title": "2. Données conservées",
           "paragraphs": [
             "Compte : adresse e-mail, nom d'utilisateur, nom, photo de profil, courte biographie, langue, rôle, état de vérification de l'adresse, et mot de passe sous forme hachée.",
-            "Votre activité : les montages que vous sauvegardez, vos essais dans les cours, votre progression, vos avis et commentaires, les tutoriels que vous publiez et les signalements que vous envoyez.",
+            "Votre activité : les circuits que vous sauvegardez, vos essais dans les cours, votre progression, vos avis et commentaires, les tutoriels que vous publiez et les signalements que vous envoyez.",
             "Données techniques : l'adresse du visiteur sert à limiter les abus (limites de débit) et peut figurer dans les journaux du serveur. [Durée de conservation des journaux à définir.]"
           ]
         },
@@ -353,7 +342,7 @@
           "title": "4. Cookies et stockage du navigateur",
           "paragraphs": [
             "Un cookie de session vous garde connecté. Il est nécessaire au fonctionnement du service. Un cookie de courte durée sert pendant la connexion avec Google ou GitHub.",
-            "L'atelier conserve votre montage en cours et vos enregistrements dans votre navigateur (stockage local et IndexedDB). Ces données restent sur votre appareil tant que vous ne les sauvegardez ou ne les publiez pas."
+            "L'atelier conserve votre circuit en cours et vos enregistrements dans votre navigateur (stockage local et IndexedDB). Ces données restent sur votre appareil tant que vous ne les sauvegardez ou ne les publiez pas."
           ]
         },
         {
@@ -366,7 +355,7 @@
         {
           "title": "6. Vos droits",
           "paragraphs": [
-            "Depuis vos réglages, vous pouvez modifier votre profil, télécharger toutes vos données dans un fichier JSON et supprimer votre compte ; la suppression retire vos contenus, montages, essais, progression et commentaires.",
+            "Depuis vos réglages, vous pouvez modifier votre profil, télécharger toutes vos données dans un fichier JSON et supprimer votre compte ; la suppression retire vos contenus, circuits, essais, progression et commentaires.",
             "Pour toute autre demande, écrivez à {'contact@roomcursor.com'}. [Droits, délais et autorité de réclamation à compléter par le juriste.]"
           ]
         },

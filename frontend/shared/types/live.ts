@@ -10,6 +10,8 @@ export interface LiveCard {
   /** When an announced live is to begin; null once it is on. */
   starts: string | null;
   viewers: number;
+  /** By an author the caller follows. */
+  followed?: boolean;
   /** The workshop it takes place in. */
   workshop: Workshop;
 }

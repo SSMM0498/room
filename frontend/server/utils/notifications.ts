@@ -2,6 +2,9 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 import type { NotificationType, NotificationView } from '#shared/types/notifications';
 
+/** The collections of what is published. */
+export type Publishable = 'courses' | 'montages' | 'paths';
+
 interface Notice {
   type: NotificationType;
   /** Who did it; never told about their own action. */
@@ -38,11 +41,11 @@ export async function notifyAdmins(pb: PocketBase, notice: Notice) {
   await notify(pb, admins.map(admin => admin.id), notice);
 }
 
-export const contentLink = (collection: 'courses' | 'montages', record: RecordModel): string =>
-  collection === 'courses' ? `/catalog/course/${record.slug}` : `/montage/${record.id}`;
+export const contentLink = (collection: Publishable, record: RecordModel): string =>
+  collection === 'montages' ? `/circuit/${record.id}` : `/catalog/${collection === 'paths' ? 'path' : 'course'}/${record.slug}`;
 
-/** A course or a montage has just become public: its author's followers hear about it, once. */
-export async function announcePublication(pb: PocketBase, collection: 'courses' | 'montages', record: RecordModel) {
+/** A course, a montage or a path has just become public: its author's followers hear about it, once. */
+export async function announcePublication(pb: PocketBase, collection: Publishable, record: RecordModel) {
   const author: string = record.author ?? record.owner;
   const rows = await pb.collection('followers')
     .getFullList({ filter: pb.filter('following = {:id}', { id: author }), fields: 'user' })

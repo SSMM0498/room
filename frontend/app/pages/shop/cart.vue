@@ -3,9 +3,9 @@
     <CatalogBackLink to="/shop" :label="$t('shop.title')" />
     <DsHeading :title="$t('shop.cart.title')" />
 
-    <DsEmpty v-if="!rows.length" icon="i-ri-shopping-bag-3-line" :text="$t('shop.cart.empty')">
+    <CatalogIdeas v-if="!rows.length" about="products" icon="i-ri-shopping-bag-3-line" :text="$t('shop.cart.empty')">
       <DsButton :to="localePath('/shop')">{{ $t('shop.cart.browse') }}</DsButton>
-    </DsEmpty>
+    </CatalogIdeas>
 
     <div v-else class="grid gap-8 lg:grid-cols-[1fr_400px] items-start">
       <section class="flex flex-col gap-3">

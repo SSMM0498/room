@@ -1,29 +1,22 @@
-import { CONTENT_STATUSES } from '#shared/types/school';
-import type { AuthorContents, ContentStatus } from '#shared/types/school';
+import type { AuthorContents } from '#shared/types/school';
 
-/** Everything the signed-in author made: tutorials and montages, any status, with stats. */
+/** Everything the signed-in author made, any status: courses with their stats, montages, paths and lives to come. */
 export default defineEventHandler(async (event): Promise<AuthorContents> => {
   const user = await requireUser(event);
   const pb = await adminPb();
-  const [courses, montages] = await Promise.all([
-    pb.collection('courses').getFullList({
-      filter: pb.filter('author = {:u}', { u: user.id }),
-      sort: '-updated',
-      expand: 'author,themes',
-    }),
-    pb.collection('montages').getFullList({
-      filter: pb.filter('owner = {:u}', { u: user.id }),
-      sort: '-updated',
-      expand: 'owner,original_author,themes',
-    }),
+  const mine = (collection: string, field: string, expand: string) =>
+    pb.collection(collection).getFullList({ filter: pb.filter(`${field} = {:u}`, { u: user.id }), sort: '-updated', expand });
+  const [courses, montages, paths, planned] = await Promise.all([
+    mine('courses', 'author', COURSE_EXPAND),
+    mine('montages', 'owner', MONTAGE_EXPAND),
+    mine('paths', 'author', PATH_EXPAND),
+    plannedLives(user.id),
   ]);
-
-  const counts = Object.fromEntries(CONTENT_STATUSES.map(s => [s, 0])) as Record<ContentStatus, number>;
-  for (const item of [...courses, ...montages]) counts[item.status as ContentStatus]++;
-
+  const live = liveOf(user.id);
   return {
     courses: await toCourseCards(pb, courses),
     montages: montages.map(toMontageCard),
-    counts,
+    paths: paths.map(toPathCard),
+    lives: [...(live?.isOpen ? [toLiveCard(live)] : []), ...planned],
   };
 });

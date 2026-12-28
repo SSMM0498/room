@@ -154,7 +154,7 @@ export async function findContents(pb: PocketBase, search: string, locale: 'fr' 
     ...paths.map((one): TutorContent => ({ ref: one.id, type: 'path', title: one.title, to: `/catalog/path/${one.slug}` })),
     ...courses.map((one): TutorContent => ({ ref: one.id, type: 'course', title: one.title, to: `/catalog/course/${one.slug}` })),
     ...examples,
-    ...montages.map((one): TutorContent => ({ ref: one.id, type: 'montage', title: one.title, to: `/montage/${one.id}` })),
+    ...montages.map((one): TutorContent => ({ ref: one.id, type: 'montage', title: one.title, to: `/circuit/${one.id}` })),
     ...products.filter(one => has(one.name, one.name_fr ?? '', one.description ?? '', one.description_fr ?? '')).slice(0, each)
       .map((one): TutorContent => ({ ref: one.id, type: 'product', title: (locale === 'fr' && one.name_fr) || one.name, to: `/shop/${one.slug}` })),
   ];

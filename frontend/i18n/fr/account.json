@@ -167,12 +167,12 @@
     },
     "data": {
       "title": "Mes données",
-      "text": "Téléchargez tout ce que rOOm conserve sur votre compte dans un fichier JSON : profil, montages, essais, progression, avis, commentaires, tutoriels et échanges avec le tuteur. Le mot de passe et les clés de sécurité n'y figurent jamais.",
+      "text": "Téléchargez tout ce que rOOm conserve sur votre compte dans un fichier JSON : profil, circuits, essais, progression, avis, commentaires, tutoriels et échanges avec le tuteur. Le mot de passe et les clés de sécurité n'y figurent jamais.",
       "download": "Télécharger mes données"
     },
     "delete": {
       "title": "Supprimer le compte",
-      "text": "C'est définitif. Votre profil, vos montages, essais, progression, commentaires et tutoriels publiés sont supprimés avec le compte. Les commandes de la boutique sont conservées pour la comptabilité ; celles qui ne sont pas encore confirmées sont annulées.",
+      "text": "C'est définitif. Votre profil, vos circuits, essais, progression, commentaires et tutoriels publiés sont supprimés avec le compte. Les commandes de la boutique sont conservées pour la comptabilité ; celles qui ne sont pas encore confirmées sont annulées.",
       "button": "Supprimer mon compte",
       "reauth": "Par sécurité, reconnectez-vous d'abord avec Google ou GitHub, puis supprimez votre compte dans les 10 minutes.",
       "modal_title": "Supprimer votre compte ?",

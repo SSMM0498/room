@@ -7,10 +7,10 @@ export function useCourseWatch(course: MaybeRefOrGetter<CourseDetail | null>) {
 
   const progress = computed(() => toValue(course)?.progress ?? null);
   const resuming = computed(() => !!progress.value && !progress.value.completed && progress.value.position > 0);
-  /** Null while the course is not loaded or has nothing to play. */
+  /** Null while the course is not loaded, is locked or has nothing to play. */
   const watchUrl = computed(() => {
     const c = toValue(course);
-    if (!c?.recording) return null;
+    if (!c?.recording || c.locked) return null;
     return localePath({ path: workshopPath(c.workshop), query: { course: c.id, ...(resuming.value ? { t: progress.value!.position } : {}) } });
   });
   const watchLabel = computed(() => {

@@ -242,7 +242,7 @@ const partName = (type: string) => {
 function describe(check: CheckpointCheck): string {
   const f = fr.value;
   switch (check.kind) {
-    case 'part': return f ? `Montage : ${check.min > 1 ? `${check.min} × ` : ''}${partName(check.partType)}` : `Montage: ${check.min > 1 ? `${check.min} × ` : ''}${partName(check.partType)}`;
+    case 'part': return f ? `Circuit : ${check.min > 1 ? `${check.min} × ` : ''}${partName(check.partType)}` : `Circuit: ${check.min > 1 ? `${check.min} × ` : ''}${partName(check.partType)}`;
     case 'link': return f ? `Liaison : ${partName(check.a.partType)} (${check.a.pin}) ↔ ${partName(check.b.partType)} (${check.b.pin})` : `Connection: ${partName(check.a.partType)} (${check.a.pin}) ↔ ${partName(check.b.partType)} (${check.b.pin})`;
     case 'resistor': return f ? `Résistance entre ${check.minOhms} et ${check.maxOhms} Ω` : `Resistor between ${check.minOhms} and ${check.maxOhms} Ω`;
     case 'compiles': return f ? 'Le programme compile' : 'The program compiles';

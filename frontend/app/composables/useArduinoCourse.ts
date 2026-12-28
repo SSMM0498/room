@@ -54,7 +54,7 @@ import type { LiveOp } from '~/lib/arduino/live/protocol';
 import { useArduinoLive } from './useArduinoLive';
 import { useRecordingDraft } from './useRecordingDraft';
 import { useUnsentWork } from './useUnsentWork';
-import type { CourseLink, CourseProgress, CourseSuggestion } from '#shared/types/school';
+import type { NextCourse, CourseProgress, CourseSuggestion } from '#shared/types/school';
 import type {
   CircuitPatch,
   CourseChapter,
@@ -169,7 +169,7 @@ interface RemoteCourse {
   /** The course is shown in this path only. */
   exclusive: boolean;
   /** The course that follows in the path; without a path, others of the same theme. */
-  next?: CourseLink | null;
+  next?: NextCourse | null;
   suggestions?: CourseSuggestion[];
 }
 
@@ -275,7 +275,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     knownGaps = gaps;
     if (!gaps) return;
     console.error('[Arduino Course] The recording misses part of the montage:', gaps);
-    w.notify('Recorder: part of the montage is not recorded', gaps, 'error');
+    w.notify('Recorder: part of the circuit is not recorded', gaps, 'error');
   }
 
   /** Asked before the microphone: a voice in another format could not be published. */
@@ -1453,7 +1453,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
     } catch (error) {
       console.error('[Arduino Course] Could not open the published course', error);
       launched(courseId); // no longer expected
-      w.notify(
+      const before = lockedBy(error);
+      if (before !== null) w.notify(fr() ? 'Cours verrouillé' : 'Course locked', fr() ? `Terminez d’abord « ${before} ».` : `Complete “${before}” first.`, 'warning');
+      else w.notify(
         fr() ? 'Cours indisponible' : 'Course unavailable',
         fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.',
         'error',

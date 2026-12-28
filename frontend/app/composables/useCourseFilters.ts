@@ -18,7 +18,7 @@ export const useCourseFilters = () => {
     /** The board mixes both shelves until one is chosen. */
     boardShelf: ['official', 'community'].includes(read('shelf')) ? read('shelf') : '',
     // Inside the Community shelf: its tutorials, or its montages.
-    content: read('shelf') === 'community' && read('content') === 'montages' ? 'montages' as const : 'courses' as const,
+    content: read('shelf') === 'community' && ['circuits', 'montages'].includes(read('content')) ? 'montages' as const : 'courses' as const,
     q: read('q'),
     workshop: ['arduino', 'design'].includes(read('workshop')) ? read('workshop') : '',
     level: read('level'),

@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   if (!title || title.length > 120) throw createError({ statusCode: 400, statusMessage: 'A title of 1 to 120 characters is required' });
   const workshop = workshopNamed(body.workshop);
   const checked = validateWorkshopDocument(workshop, body.circuit);
-  if ('problem' in checked) throw createError({ statusCode: 422, statusMessage: 'Invalid montage', data: { code: checked.problem } });
+  if ('problem' in checked) throw createError({ statusCode: 422, statusMessage: 'Invalid circuit', data: { code: checked.problem } });
 
   const pb = await adminPb();
   await assertMontageQuota(pb, user.id);

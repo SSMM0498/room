@@ -7,7 +7,7 @@ import type { MontageCard, MontageDetail, Workshop } from '#shared/types/school'
  * enregistrés"): a signed-in user's montage is saved automatically; a visitor
  * keeps working in this browser only and loses the montage when leaving.
  *
- * - `open(id)` loads a montage of the account (`/arduino?montage=<id>`). One of
+ * - `open(id)` loads a montage of the account (`/arduino?circuit=<id>`). One of
  *   the user's own is then saved automatically on each change; someone else's
  *   is opened as it is, and saving it makes a copy that names its author.
  * - `saveAs(title)` creates a montage in "My montages" from the current one.

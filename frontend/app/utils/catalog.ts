@@ -6,5 +6,6 @@
 export const catalogColumnId = (slug: string): string => `cat-col-${slug}`;
 export const CATALOG_FEATURED_ID = 'cat-col-featured';
 export const CATALOG_LATEST_ID = 'cat-col-latest';
+export const CATALOG_LIVES_ID = 'cat-col-lives';
 export const CATALOG_MONTAGES_ID = 'cat-col-montages';
 export const CATALOG_RESULTS_ID = 'cat-col-results';

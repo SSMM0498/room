@@ -1853,8 +1853,11 @@
                 "type": "select",
                 "values": [
                     "draft",
+                    "review",
                     "public",
-                    "archived"
+                    "unlisted",
+                    "archived",
+                    "removed"
                 ]
             },
             {
@@ -1931,6 +1934,58 @@
                 "required": false,
                 "system": false,
                 "type": "number"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "bool3218902502",
+                "name": "in_order",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "bool"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "select1002749145",
+                "maxSelect": 1,
+                "name": "kind",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "select",
+                "values": [
+                    "course",
+                    "tutorial"
+                ]
+            },
+            {
+                "autogeneratePattern": "",
+                "help": "",
+                "hidden": false,
+                "id": "text741025286",
+                "max": 2000,
+                "min": 0,
+                "name": "moderation_note",
+                "pattern": "",
+                "presentable": false,
+                "primaryKey": false,
+                "required": false,
+                "system": false,
+                "type": "text"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "date3772055009",
+                "max": "",
+                "min": "",
+                "name": "published_at",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "date"
             },
             {
                 "hidden": false,
@@ -2391,7 +2446,8 @@
                     "montage",
                     "comment",
                     "user",
-                    "live"
+                    "live",
+                    "path"
                 ]
             },
             {

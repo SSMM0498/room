@@ -4,8 +4,8 @@
       <div class="space-y-4 text-sm" data-testid="live-copy">
         <p>
           {{ fr
-            ? `Vous avez travaillé sur une copie pendant « ${title} ». Voulez-vous la garder dans Mes montages ? Votre ${thing === 'model' ? 'modèle' : 'montage'} d’avant le live n’a pas changé.`
-            : `You worked on a copy during “${title}”. Do you want to keep it in My montages? Your ${thing === 'model' ? 'model' : 'circuit'} from before the live has not changed.` }}
+            ? `Vous avez travaillé sur une copie pendant « ${title} ». Voulez-vous la garder dans Mes créations ? Votre ${thing === 'model' ? 'modèle' : 'circuit'} d’avant le live n’a pas changé.`
+            : `You worked on a copy during “${title}”. Do you want to keep it in My creations? Your ${thing === 'model' ? 'model' : 'circuit'} from before the live has not changed.` }}
         </p>
         <div class="flex justify-end gap-2">
           <DsButton variant="ghost" color="neutral" data-testid="live-copy-drop" @click="emit('drop')">{{ fr ? 'Ne pas la garder' : 'Do not keep it' }}</DsButton>

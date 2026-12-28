@@ -1,5 +1,5 @@
 <template>
-  <!-- The tags of a closed course card, always on two rows so that the cards line up:
+  <!-- The tags of a closed card (course or path), always on two rows so that the cards line up:
        origin and level, then access and themes (the first one, and how many more). -->
   <div class="flex flex-col gap-2">
     <div class="flex gap-2">
@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import type { CourseCard } from '#shared/types/school';
 
-const props = defineProps<{ course: CourseCard }>();
+const props = defineProps<{ course: Pick<CourseCard, 'level' | 'access' | 'themes'> & { kind: CourseCard['kind'] } }>();
 const { locale } = useI18n();
 const names = computed(() => props.course.themes.map(theme => themeName(theme, locale.value)));
 </script>

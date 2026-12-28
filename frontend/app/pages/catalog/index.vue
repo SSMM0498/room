@@ -1,5 +1,5 @@
 <template>
-  <!-- The catalog is a horizontal board of columns: Featured, Latest,
+  <!-- The catalog is a horizontal board of columns: Featured, the lives, Latest,
        the montages of the Community, then one column per theme, its paths first. Each column scrolls vertically on its own. A search
        (?q=, from the header) or a filter keeps the layout: one column with every result,
        then the themes with only their matching courses. -->
@@ -32,6 +32,9 @@
           :paths="featuredPaths"
           :courses="sections.featured"
         />
+        <CatalogBoardColumn v-if="shownLives.length" :id="CATALOG_LIVES_ID" :title="$t('catalog.live.column')">
+          <CatalogLiveCard v-for="live in shownLives" :key="live.id" :live="live" />
+        </CatalogBoardColumn>
         <CatalogBoardColumn
           v-if="sections.latest.length"
           :id="CATALOG_LATEST_ID"
@@ -58,11 +61,12 @@
           :to="localePath(`/catalog/theme/${shelf.theme.slug}`)"
         />
 
-        <div v-if="!hasAnything" class="p-6 flex flex-col items-start gap-4">
-          <p class="text-muted">{{ search ? $t('catalog.noResults', { q: search }) : $t('catalog.empty') }}</p>
+        <div v-if="!hasAnything" class="w-full max-w-6xl mx-auto p-6">
+          <CatalogIdeas about="courses" icon="i-ri-search-line" :text="search ? $t('catalog.noResults', { q: search }) : $t('catalog.empty')">
           <DsButton v-if="search || activeCount" variant="soft" color="neutral" icon="i-ri-close-line" :to="localePath('/catalog')">
             {{ activeCount ? $t('catalog.filters.reset') : $t('catalog.filters.clearSearch') }}
           </DsButton>
+          </CatalogIdeas>
         </div>
       </template>
     </div>
@@ -111,6 +115,15 @@ const { data: sections, pending, error } = await useFetch<CatalogSections>('/api
 const featuredPaths = computed(() => (sections.value?.results ? [] : sections.value?.paths ?? []).filter(path => path.featured));
 const hasFeatured = computed(() => (sections.value?.featured.length ?? 0) + featuredPaths.value.length > 0);
 
+// The lives have a title and a workshop: any other filter puts them away.
+const { lives } = useOpenLives();
+const shownLives = computed(() => {
+  const { workshop, boardShelf, level, theme, language, access, duration } = filters.value;
+  if (boardShelf || level || theme || language || access || duration) return [];
+  const q = search.value.toLowerCase();
+  return lives.value.filter(live => (!workshop || live.workshop === workshop) && live.title.toLowerCase().includes(q));
+});
+
 // The montages after the first page, asked for with the button of their column.
 const moreMontages = ref<MontageCard[]>([]);
 const loadingMontages = ref(false);
@@ -140,13 +153,14 @@ watch(query, () => {
 watchEffect(() => {
   const board = sections.value;
   tags.value = [
+    ...(board && shownLives.value.length ? [{ id: CATALOG_LIVES_ID, name: t('catalog.live.column') }] : []),
     ...(board?.montages.length ? [{ id: CATALOG_MONTAGES_ID, name: t('catalog.montages.title') }] : []),
     ...(board?.shelves ?? []).map(shelf => ({ id: catalogColumnId(shelf.theme.slug), name: themeName(shelf.theme, locale.value) })),
   ];
 });
 
 const hasAnything = computed(() =>
-  !!sections.value && (sections.value.results?.length || sections.value.featured.length || sections.value.latest.length
+  !!sections.value && (shownLives.value.length || sections.value.results?.length || sections.value.featured.length || sections.value.latest.length
     || sections.value.paths.length || sections.value.montages.length || sections.value.shelves.length));
 </script>
 

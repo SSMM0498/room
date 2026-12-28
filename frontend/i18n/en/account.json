@@ -167,12 +167,12 @@
     },
     "data": {
       "title": "My data",
-      "text": "Download everything rOOm holds about your account as a JSON file: profile, montages, attempts, progress, reviews, comments, tutorials and exchanges with the tutor. The password and security keys are never included.",
+      "text": "Download everything rOOm holds about your account as a JSON file: profile, circuits, attempts, progress, reviews, comments, tutorials and exchanges with the tutor. The password and security keys are never included.",
       "download": "Download my data"
     },
     "delete": {
       "title": "Delete the account",
-      "text": "This is permanent. Your profile, montages, attempts, progress, comments and published tutorials are deleted with the account. Orders from the shop are kept for accounting; those not confirmed yet are cancelled.",
+      "text": "This is permanent. Your profile, circuits, attempts, progress, comments and published tutorials are deleted with the account. Orders from the shop are kept for accounting; those not confirmed yet are cancelled.",
       "button": "Delete my account",
       "reauth": "For your safety, first sign in again with Google or GitHub, then delete your account within 10 minutes.",
       "modal_title": "Delete your account?",

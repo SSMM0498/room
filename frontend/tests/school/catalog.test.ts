@@ -96,10 +96,14 @@ describe('pathFilter', () => {
   it('keeps the filters a path has', () => {
     expect(pathFilter(pb, {})).toBe('status = "public"');
     expect(pathFilter(pb, { shelf: 'official', theme: 'motors', level: 'beginner', access: 'free', sort: 'recent' }))
-      .toBe('status = "public" && themes.slug ?= \'motors\' && level = \'beginner\' && access != "premium"');
+      .toBe('status = "public" && kind != "tutorial" && themes.slug ?= \'motors\' && level = \'beginner\' && access != "premium"');
+  });
+
+  it('tells the shelves apart', () => {
+    expect(pathFilter(pb, { shelf: 'community' })).toBe('status = "public" && kind = "tutorial"');
   });
 
   it('matches no path with a filter of the courses only', () => {
-    for (const q of [{ shelf: 'community' }, { workshop: 'design' }, { language: 'fr' }, { duration: 'short' }, { board: 'uno' }]) expect(pathFilter(pb, q)).toBeNull();
+    for (const q of [{ workshop: 'design' }, { language: 'fr' }, { duration: 'short' }, { board: 'uno' }]) expect(pathFilter(pb, q)).toBeNull();
   });
 });

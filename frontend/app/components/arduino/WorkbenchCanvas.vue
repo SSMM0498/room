@@ -397,7 +397,7 @@
           variant="ghost"
           color="neutral"
           icon="i-heroicons-arrow-path-rounded-square"
-          :title="locale === 'fr' ? 'Réinitialiser le montage (Uno + plaque vierge)' : 'Reset workbench (Uno + blank breadboard)'"
+          :title="locale === 'fr' ? 'Réinitialiser le circuit (Uno + plaque vierge)' : 'Reset workbench (Uno + blank breadboard)'"
           @click="emit('reset-workbench')"
         />
       </div>

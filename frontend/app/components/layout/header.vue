@@ -294,10 +294,8 @@ const smallScreenItems = computed<DsMenuItem[][]>(() => [
 const menuItems = computed<DsMenuItem[][]>(() => {
   if (!user.value) return [];
   const account: DsMenuItem[] = [
-    { label: t('header.menu.my_courses'), icon: 'i-lucide-graduation-cap', to: localePath('/my-courses') },
-    { label: t('header.menu.my_montages'), icon: 'i-lucide-cpu', to: localePath('/me/montages') },
-    { label: t('header.menu.publish'), icon: 'i-lucide-upload', to: localePath('/publish') },
-    { label: t('header.menu.my_contents'), icon: 'i-lucide-folder-open', to: localePath('/me/contents') },
+    { label: t('header.menu.learning'), icon: 'i-lucide-graduation-cap', to: localePath('/me/learning') },
+    { label: t('header.menu.creations'), icon: 'i-lucide-folder-open', to: localePath('/me/creations') },
     { label: t('shop.orders.title'), icon: 'i-lucide-package', to: localePath('/me/orders') },
   ];
   const settings: DsMenuItem[] = [

@@ -6,6 +6,8 @@
  * leave it. See server/utils/school.ts for the mappers.
  */
 
+import type { LiveCard } from './live';
+
 export type Role = 'learner' | 'admin';
 export type Language = 'en' | 'fr';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
@@ -17,8 +19,7 @@ export type CourseType = 'single' | 'live';
 /** Where a montage is built and a course is given: the Arduino workshop, or the 3D one. */
 export type Workshop = 'arduino' | 'design';
 export type ContentStatus = 'draft' | 'review' | 'public' | 'unlisted' | 'archived' | 'removed';
-export type PathStatus = 'draft' | 'public' | 'archived';
-export type ReportTarget = 'course' | 'montage' | 'comment' | 'user' | 'live';
+export type ReportTarget = 'course' | 'montage' | 'path' | 'comment' | 'user' | 'live';
 
 export const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
 export const LANGUAGES: Language[] = ['en', 'fr'];
@@ -135,6 +136,8 @@ export interface CourseDetail extends CourseCard {
   canEdit: boolean;
   /** The path the course is kept for, when it is not in the catalog. */
   path: { slug: string; title: string } | null;
+  /** In a path followed step by step: the course to complete before this one opens. */
+  locked: { slug: string; title: string } | null;
   /** Whether the signed-in account follows the author. */
   isFollowing: boolean;
   progress: CourseProgress | null;
@@ -155,12 +158,54 @@ export interface PathCard {
   slug: string;
   title: string;
   description: string;
+  /** Official (course) or from the Community (tutorial). */
+  kind: CourseKind;
   access: Access;
-  status: PathStatus;
+  status: ContentStatus;
   level: Level | null;
   themes: Theme[];
   featured: boolean;
+  /** Final project included. */
   courseCount: number;
+  author: PublicUser | null;
+  /** Step by step: a course opens once the one before is completed. */
+  inOrder: boolean;
+  published_at: string | null;
+  created: string;
+}
+
+/** A path must have this many courses that its readers can see before it is published. */
+export const MIN_PATH_COURSES = 2;
+export const MAX_PATH_COURSES = 50;
+
+/** A course, in the page where a path is made. */
+export interface PathMember extends CourseLink {
+  slug: string;
+  status: ContentStatus;
+  /** Milliseconds. */
+  duration: number;
+  /** Username. */
+  author: string;
+  mine: boolean;
+}
+
+/** A path as its author or an administrator edits it. */
+export interface PathEdit extends PathCard {
+  courseIds: string[];
+  finalProjectId: string | null;
+  /** The courses shown in this path only. */
+  exclusiveIds: string[];
+  /** Its courses, final project included, in no particular order. */
+  members: PathMember[];
+  order: number;
+  moderation_note: string;
+}
+
+/** A path the learner has begun. */
+export interface FollowedPath extends PathCard {
+  /** Courses completed, of `total` that can be watched. */
+  done: number;
+  total: number;
 }
 
 /** A course to open in its workshop. */
@@ -168,6 +213,12 @@ export interface CourseLink {
   id: string;
   title: string;
   workshop: Workshop;
+}
+
+/** The course that follows in a path. */
+export interface NextCourse extends CourseLink {
+  /** It opens only once the current course is completed. */
+  waits: boolean;
 }
 
 /** A course suggested at the end of another one. */
@@ -185,11 +236,17 @@ export interface PathMark {
   exercisesLeft: number;
 }
 
+export interface PathStepCard extends CourseCard, PathMark {
+  /** Locked: the title of the course to complete first. */
+  lockedBy: string | null;
+}
+
 export interface PathDetail extends PathCard {
-  courses: (CourseCard & PathMark)[];
-  finalProject: (CourseCard & PathMark) | null;
+  courses: PathStepCard[];
+  finalProject: PathStepCard | null;
   /** Courses completed by the learner, final project included. */
   completedCount: number;
+  canEdit: boolean;
 }
 
 export interface MontageCard {
@@ -273,7 +330,9 @@ export interface PreSortResponse {
 export interface AuthorContents {
   courses: CourseCard[];
   montages: MontageCard[];
-  counts: Record<ContentStatus, number>;
+  paths: PathCard[];
+  /** The live in progress, then those announced. */
+  lives: LiveCard[];
 }
 
 export interface AdminUserRow extends SessionUser {
@@ -293,12 +352,12 @@ export interface AdminReportRow {
 }
 
 export interface AdminQueueItem {
-  type: 'course' | 'montage';
+  type: 'course' | 'montage' | 'path';
   id: string;
-  /** Address of a course, to open it; empty for a montage. */
+  /** Address of a course or a path, to open it; empty for a montage. */
   slug: string;
   title: string;
-  kind: CourseKind | 'montage';
+  kind: CourseKind | 'montage' | 'path';
   author: PublicUser;
   moderation_note: string;
   created: string;

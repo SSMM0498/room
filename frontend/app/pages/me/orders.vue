@@ -4,7 +4,7 @@
       <DsButton variant="soft" color="neutral" icon="i-ri-shopping-bag-3-line" :to="localePath('/shop')">{{ $t('shop.title') }}</DsButton>
     </DsHeading>
     <DsAlert v-if="problem || error" color="error" :title="problem || $t('shop.error')" />
-    <DsEmpty v-if="!error && status !== 'pending' && !orders.length" icon="i-ri-truck-line" :text="$t('shop.orders.empty')" />
+    <CatalogIdeas v-if="!error && status !== 'pending' && !orders.length" about="products" icon="i-ri-truck-line" :text="$t('shop.orders.empty')" />
     <ShopOrderCard v-for="order in orders" :key="order.id" :order="order">
       <DsButton v-if="order.status === 'received'" size="sm" variant="outline" color="error" :loading="busy === order.id" @click="cancel(order.id)">
         {{ $t('shop.orders.cancel') }}

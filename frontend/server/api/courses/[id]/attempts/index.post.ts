@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   let montage = body.montage;
   if (workshopOf(course) === 'design') {
     const checked = validateDesignDocument(montage);
-    if ('problem' in checked) throw createError({ statusCode: 400, statusMessage: 'Invalid montage', data: { code: checked.problem } });
+    if ('problem' in checked) throw createError({ statusCode: 400, statusMessage: 'Invalid circuit', data: { code: checked.problem } });
     montage = checked.document;
   } else {
     assertMontage(montage);

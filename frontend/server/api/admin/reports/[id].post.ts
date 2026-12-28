@@ -1,3 +1,5 @@
+const CONTENTS = ['course', 'montage', 'path'];
+
 /**
  * Closes a report: resolved or dismissed. With `action: 'remove'` the reported
  * content is also removed (a comment is hidden, an account suspended).
@@ -20,8 +22,7 @@ export default defineEventHandler(async (event) => {
   let removed = false;
   if (body.action === 'remove') {
     try {
-      if (report.target_type === 'course') await pb.collection('courses').update(report.target_id, { status: 'removed' });
-      else if (report.target_type === 'montage') await pb.collection('montages').update(report.target_id, { status: 'removed' });
+      if (CONTENTS.includes(report.target_type)) await pb.collection(`${report.target_type}s`).update(report.target_id, { status: 'removed' });
       else if (report.target_type === 'comment') await pb.collection('comments').update(report.target_id, { removed: true });
       else if (report.target_type === 'user') {
         if (report.target_id === admin.id) throw createError({ statusCode: 403, statusMessage: 'You cannot suspend yourself' });
@@ -39,11 +40,11 @@ export default defineEventHandler(async (event) => {
       // The target is already gone: the report can still be closed.
     }
   }
-  if (removed && (report.target_type === 'course' || report.target_type === 'montage')) {
+  if (removed && CONTENTS.includes(report.target_type)) {
     const target = await pb.collection(`${report.target_type}s`).getOne(report.target_id).catch(() => null);
     if (target) {
       await notify(pb, target.author ?? target.owner, {
-        type: 'removed', title: target.title, link: report.target_type === 'course' ? '/me/contents' : '/me/montages',
+        type: 'removed', title: target.title, link: '/me/creations',
       });
     }
   }

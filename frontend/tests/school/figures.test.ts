@@ -7,10 +7,10 @@ describe('audience', () => {
     expect(pageName('/fr/catalog/course/blink')).toBe('/catalog/course/blink');
     expect(pageName('/fr')).toBe('/');
     expect(pageName('/profile/alice')).toBe('/profile/…');
-    expect(pageName('/montage/abc123')).toBe('/montage/…');
+    expect(pageName('/circuit/abc123')).toBe('/circuit/…');
     expect(pageName('/auth/reset?token=secret')).toBe('/auth/…');
     expect(pageName('/arduino?course=abc')).toBe('/arduino?course');
-    expect(pageName('/arduino?montage=abc')).toBe('/arduino');
+    expect(pageName('/arduino?circuit=abc')).toBe('/arduino');
     for (const odd of ['/<script>', 'https://x', null, 12, '/catalog/course/A B', `/${'x'.repeat(2000)}`]) expect(pageName(odd)).toBe(OTHER);
   });
 

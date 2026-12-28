@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     admin.collection(collection).getFullList({ filter: admin.filter(`${field} = {:id}`, { id: user.id }), batch: 200 })
       .catch(() => [] as RecordModel[]);
 
-  const [montages, attempts, progress, reviews, comments, contents, bookmarks, orders, notifications, tutor] = await Promise.all([
+  const [montages, attempts, progress, reviews, comments, contents, bookmarks, orders, notifications, tutor, paths, lives, following] = await Promise.all([
     all('montages', 'owner'),
     all('attempts', 'owner'),
     all('progress', 'user'),
@@ -25,11 +25,20 @@ export default defineEventHandler(async (event) => {
     all('orders', 'user'),
     all('notifications', 'user'),
     all('tutor_exchanges', 'user'),
+    all('paths', 'author'),
+    all('lives', 'author'),
+    all('followers', 'user'),
   ]);
 
   const clean = (record: RecordModel) => {
     const { collectionId, collectionName, expand, ...rest } = record as RecordModel & Record<string, unknown>;
     void collectionId; void collectionName; void expand;
+    return rest;
+  };
+
+  const withoutNote = (record: RecordModel) => {
+    const { moderation_note, ...rest } = clean(record) as Record<string, unknown>;
+    void moderation_note;
     return rest;
   };
 
@@ -50,11 +59,10 @@ export default defineEventHandler(async (event) => {
     // The questions asked to the tutor in the last 30 days, and its answers.
     tutor: tutor.map(clean),
     // Metadata of the tutorials and courses written by the account.
-    tutorials: contents.map((c) => {
-      const { moderation_note, ...rest } = clean(c) as Record<string, unknown>;
-      void moderation_note;
-      return rest;
-    }),
+    tutorials: contents.map(withoutNote),
+    paths: paths.map(withoutNote),
+    lives: lives.map(clean),
+    following: following.map(clean),
   };
 
   setHeader(event, 'Content-Type', 'application/json; charset=utf-8');

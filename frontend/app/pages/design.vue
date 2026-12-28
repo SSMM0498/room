@@ -130,7 +130,7 @@
       </div>
 
       <div v-if="account.current || account.foreign || course.mode !== 'recording'" :class="WORKSHOP_BAR">
-        <span v-if="account.current" class="max-w-48 truncate pl-2.5 text-xs text-muted" :title="fr ? 'Enregistré dans Mes montages' : 'Saved in My montages'">
+        <span v-if="account.current" class="max-w-48 truncate pl-2.5 text-xs text-muted" :title="fr ? 'Enregistré dans Mes créations' : 'Saved in My creations'">
           <Icon :name="account.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-text-bottom" :class="{ 'animate-spin': account.saving }" />
           {{ account.current.title }}
         </span>
@@ -507,7 +507,7 @@
       @close="closeCourse"
     />
 
-    <DsModal v-model:open="showSave" :title="fr ? 'Enregistrer dans Mes montages' : 'Save to My montages'">
+    <DsModal v-model:open="showSave" :title="fr ? 'Enregistrer dans Mes créations' : 'Save to My creations'">
       <template #body>
         <form class="flex items-center gap-2" @submit.prevent="confirmSave">
           <DsInput v-model="saveName" size="xs" class="flex-1" :maxlength="120" :placeholder="fr ? 'Nom du modèle' : 'Model name'" autofocus data-testid="design-save-name" />
@@ -795,7 +795,7 @@ async function beginLive(title: string, withVoice: boolean, planned?: string) {
   await course.live.start(title, withVoice, planned);
 }
 
-/** From the menu "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
+/** From the page "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
 function openTeaching() {
   const { teach: _teach, live: _live, ...rest } = route.query;
   void router.replace({ query: rest });
@@ -1011,7 +1011,7 @@ async function keepInMontages(data: DesignModel, title: string): Promise<boolean
   const name = title.slice(0, 60);
   const ok = account.signedIn && await account.keepCopy(name, JSON.parse(JSON.stringify(data)) as DesignModel);
   toast.add(ok
-    ? { title: fr.value ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
+    ? { title: fr.value ? 'Copié dans Mes créations' : 'Copied to My creations', description: name, color: 'success' }
     : { title: fr.value ? 'Copie impossible' : 'Could not copy', description: account.signedIn ? undefined : (fr.value ? 'Connectez-vous pour garder une copie.' : 'Sign in to keep a copy.'), color: 'error' });
   return ok;
 }
@@ -1260,7 +1260,7 @@ async function confirmSave() {
   }
   showSave.value = false;
   void router.replace({ query: { ...route.query, model: saved.id } });
-  toast.add({ title: fr.value ? 'Enregistré dans Mes montages' : 'Saved to My montages', description: fr.value ? 'Les changements sont maintenant enregistrés tout seuls.' : 'Changes are now saved by themselves.', color: 'success' });
+  toast.add({ title: fr.value ? 'Enregistré dans Mes créations' : 'Saved to My creations', description: fr.value ? 'Les changements sont maintenant enregistrés tout seuls.' : 'Changes are now saved by themselves.', color: 'success' });
 }
 
 async function openFromAccount(id: string): Promise<boolean> {
@@ -1289,8 +1289,8 @@ const modelsMenu = computed<DsMenuItem[][]>(() => {
     return [head, [{ label: fr.value ? 'Se connecter pour enregistrer' : 'Sign in to save', icon: 'i-heroicons-arrow-right-on-rectangle', to: localePath('/login') }]];
   }
   head.push(
-    { label: fr.value ? 'Enregistrer dans Mes montages…' : 'Save to My montages…', icon: 'i-heroicons-bookmark', onSelect: openSave },
-    { label: fr.value ? 'Gérer Mes montages' : 'Manage My montages', icon: 'i-heroicons-squares-2x2', to: localePath('/me/montages') },
+    { label: fr.value ? 'Enregistrer dans Mes créations…' : 'Save to My creations…', icon: 'i-heroicons-bookmark', onSelect: openSave },
+    { label: fr.value ? 'Gérer Mes créations' : 'Manage My creations', icon: 'i-heroicons-squares-2x2', to: localePath('/me/creations?type=model') },
   );
   const list: DsMenuItem[] = account.mine.length === 0
     ? [{ label: fr.value ? '(aucun modèle)' : '(no model)', disabled: true }]
@@ -1308,19 +1308,20 @@ const modelsMenu = computed<DsMenuItem[][]>(() => {
 const SAME_TEMPLATE: Record<string, string> = { 'led-rgb': 'led' };
 
 /**
- * `?montage=<id>` or `?parts=led,servo`: starts a model with the templates of the
+ * `?circuit=<id>` (`montage` in the links made before) or `?parts=led,servo`: starts a model with the templates of the
  * parts of a circuit, in a row, to design an enclosure around them.
  */
 async function startFromCircuit() {
-  const { montage: fromMontage, parts: fromParts, ...rest } = route.query;
+  const { circuit, montage: before, parts: fromParts, ...rest } = route.query;
+  const fromCircuit = circuit ?? before;
   let types: string[] = [];
   if (typeof fromParts === 'string') types = fromParts.split(',');
-  else if (typeof fromMontage === 'string') {
+  else if (typeof fromCircuit === 'string') {
     try {
-      const detail = await $fetch<{ circuit: { parts?: Array<{ type?: unknown }> } | null }>(`/api/montages/${encodeURIComponent(fromMontage)}`);
+      const detail = await $fetch<{ circuit: { parts?: Array<{ type?: unknown }> } | null }>(`/api/montages/${encodeURIComponent(fromCircuit)}`);
       types = (detail.circuit?.parts ?? []).map(part => String(part?.type ?? ''));
     } catch {
-      toast.add({ title: fr.value ? 'Montage introuvable' : 'Montage not found', color: 'error' });
+      toast.add({ title: fr.value ? 'Circuit introuvable' : 'Circuit not found', color: 'error' });
     }
   } else return;
   void router.replace({ query: rest });
@@ -1329,11 +1330,11 @@ async function startFromCircuit() {
     .map(type => TEMPLATES.find(template => template.part === (SAME_TEMPLATE[type] ?? type)))
     .filter((template): template is NonNullable<typeof template> => !!template);
   if (found.length === 0) {
-    toast.add({ title: fr.value ? 'Aucun gabarit pour ce montage' : 'No template for this circuit', color: 'warning' });
+    toast.add({ title: fr.value ? 'Aucun gabarit pour ce circuit' : 'No template for this circuit', color: 'warning' });
     return;
   }
   if (editor.model.items.length > 0 && !window.confirm(fr.value
-    ? 'Remplacer le modèle en cours par les gabarits de ce montage ?'
+    ? 'Remplacer le modèle en cours par les gabarits de ce circuit ?'
     : 'Replace the current model with the templates of this circuit?')) return;
   account.detach();
   editor.open(rowOfTemplates(found));

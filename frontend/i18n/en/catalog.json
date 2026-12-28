@@ -78,7 +78,10 @@
       "now": "Live",
       "cancel": "Cancel this live",
       "cancelConfirm": "Cancel the live “{title}”?",
-      "viewers": "Nobody yet | 1 person | {count} people"
+      "viewers": "Nobody yet | 1 person | {count} people",
+      "column": "Lives",
+      "join": "Join",
+      "soon": "Soon"
     },
     "type": {
       "single": "Course",
@@ -123,7 +126,11 @@
       "count": "No course | 1 course | {n} courses",
       "progress": "{done} of {total} completed",
       "exercisesLeft": "Watched | Watched · 1 exercise to do | Watched · {n} exercises to do",
-      "finalProject": "Final project"
+      "finalProject": "Final project",
+      "inOrder": "Step by step",
+      "inOrderNote": "Each course opens once the one before is completed.",
+      "signIn": "Sign in to move forward.",
+      "lockedBy": "Complete “{title}” to unlock it"
     },
     "course": {
       "details": "Details",
@@ -142,7 +149,8 @@
       "partsHint": "The shopping list of this course.",
       "shapesHint": "The solids of the part, at the end of the course. You download it as STL or 3MF from the workshop.",
       "edit": "Edit this course",
-      "moderationNote": "Moderation note:"
+      "moderationNote": "Moderation note:",
+      "lockedBy": "First complete"
     },
     "review": {
       "question": "Was this course useful?",
@@ -173,6 +181,7 @@
       "failed": "The action failed. Please try again."
     },
     "profile": {
+      "paths": "Paths",
       "followers": "No follower | 1 follower | {n} followers",
       "following": "{n} following",
       "follow": "Follow",
@@ -180,8 +189,8 @@
       "edit": "Edit profile",
       "tutorials": "Tutorials",
       "noTutorials": "No tutorial published yet.",
-      "montages": "Public montages",
-      "noMontages": "No public montage yet.",
+      "montages": "Public circuits",
+      "noMontages": "No public circuit yet.",
       "parts": "No component | 1 component | {n} components",
       "objects": "No object | 1 object | {n} objects",
       "followFailed": "The action failed. Please try again."
@@ -192,21 +201,82 @@
       "remove": "Remove from saved courses",
       "failed": "The course could not be saved."
     },
-    "myCourses": {
-      "saved": "Saved",
-      "title": "My courses",
+    "learning": {
+      "subtitle": "Your courses, your paths and the authors you follow.",
       "started": "In progress",
-      "completed": "Completed",
       "noneStarted": "You have no course in progress.",
-      "browse": "Browse the catalog"
+      "browse": "Browse the catalog",
+      "paths": "Paths started",
+      "authors": "Authors followed",
+      "noAuthors": "You follow no author yet. Follow one from their profile: their lives will show here.",
+      "saved": "Saved",
+      "completed": "Completed"
     },
     "montages": {
-      "title": "Montages",
-      "tab": "Montages",
-      "label": "Community montage",
-      "search": "Search a montage...",
-      "empty": "No montage matches your filters.",
+      "title": "Circuits",
+      "tab": "Circuits",
+      "label": "Community circuit",
+      "search": "Search a circuit...",
+      "empty": "No circuit matches your filters.",
       "more": "Show more ({count})"
+    },
+    "ideas": {
+      "model": {
+        "screen": {
+          "title": "A case for a screen",
+          "text": "A front panel sized for the 16×2 LCD."
+        },
+        "servo": {
+          "title": "A servo mount",
+          "text": "To screw an SG90 in straight."
+        },
+        "uno": {
+          "title": "A case for the Uno",
+          "text": "With openings for USB and power."
+        }
+      },
+      "tutorial": {
+        "distance": {
+          "title": "Measure a distance",
+          "text": "An ultrasonic sensor and the serial monitor."
+        },
+        "led": {
+          "title": "Light your first LED",
+          "text": "A resistor, an LED, three lines."
+        },
+        "message": {
+          "title": "Show a message",
+          "text": "An LCD screen and two data wires."
+        }
+      },
+      "path": {
+        "first": {
+          "title": "First steps",
+          "text": "From the first LED to the first button."
+        },
+        "robots": {
+          "title": "Towards robotics",
+          "text": "Motors, then a robot that moves."
+        },
+        "sensors": {
+          "title": "Everyday sensors",
+          "text": "Light, temperature and distance."
+        }
+      },
+      "live": {
+        "lights": {
+          "title": "A traffic light, live",
+          "text": "Three LEDs, programmed together."
+        },
+        "questions": {
+          "title": "Your questions, my answers",
+          "text": "An open session, with no plan."
+        },
+        "box": {
+          "title": "A 3D case from A to Z",
+          "text": "In the 3D workshop, up to the file to print."
+        }
+      }
     }
   }
 }

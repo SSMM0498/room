@@ -7,6 +7,7 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 import type { H3Event } from 'h3';
 import type { ContentStatus, CourseEdit, MontageDetail } from '#shared/types/school';
+import type { Publishable } from './notifications';
 import { CONTENT_STATUSES, MAX_ACCOUNT_BYTES, MAX_UPLOAD_BYTES, UPLOAD_CHUNK_BYTES } from '#shared/types/school';
 
 /**
@@ -79,8 +80,8 @@ const isOnline = (record: RecordModel) => record.status === 'public' || record.s
  * online; the review status when an administrator must look at it, who is told.
  * What the pre-sort refuses is not written at all.
  */
-async function reviewed(pb: PocketBase, collection: 'courses' | 'montages', user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
-  const input = collection === 'courses' ? tutorialInput : montageInput;
+async function reviewed(pb: PocketBase, collection: Publishable, user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
+  const input = { courses: tutorialInput, montages: montageInput, paths: pathInput }[collection];
   const result = unheardVoice(before, await preSortChange(input(before, user.created), input({ ...before, ...changes }, user.created)));
   if (result.verdict === 'publish') return {};
   if (result.verdict === 'refuse') {
@@ -91,7 +92,7 @@ async function reviewed(pb: PocketBase, collection: 'courses' | 'montages', user
 }
 
 /** The same, for a change of the content itself. Administrators change what they want. */
-export async function reviewEdit(pb: PocketBase, collection: 'courses' | 'montages', user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
+export async function reviewEdit(pb: PocketBase, collection: Publishable, user: RecordModel, before: RecordModel, changes: Record<string, unknown>) {
   return isAdmin(user) || !isOnline(before) ? {} : await reviewed(pb, collection, user, before, changes);
 }
 
@@ -108,13 +109,13 @@ export async function holdVoice(pb: PocketBase, user: RecordModel, course: Recor
 }
 
 /**
- * Applies a status change to a course or montage, with the rules of
+ * Applies a status change to a course, a montage or a path, with the rules of
  * mayChangeStatus. Administrators' changes are audited and may carry a note.
  */
 export async function changeStatus(
   pb: PocketBase,
   user: RecordModel,
-  collection: 'courses' | 'montages',
+  collection: Publishable,
   record: RecordModel,
   to: string,
   note?: string,
@@ -123,7 +124,7 @@ export async function changeStatus(
     throw createError({ statusCode: 400, statusMessage: 'Unknown status' });
   }
   const admin = isAdmin(user);
-  const kind = collection === 'montages' ? 'montage' : record.kind;
+  const kind = collection === 'montages' ? 'montage' : collection === 'paths' ? pathKind(record) : record.kind;
   if (!admin && !isOwner(record, user)) throw createError({ statusCode: 404, statusMessage: 'Not found' });
   const allowed = mayChangeStatus({
     kind,
@@ -139,10 +140,11 @@ export async function changeStatus(
   if (admin && collection === 'courses' && (to === 'public' || to === 'unlisted')) data.voice_unheard = false;
   if (admin && typeof note === 'string') data.moderation_note = note.slice(0, 2000);
   // Taken offline, it may have become anything: it is looked at again before it returns.
+  if (!admin && collection === 'paths' && (to === 'public' || to === 'unlisted')) await assertPathReady(pb, record);
   if (!admin && (to === 'public' || to === 'unlisted')) Object.assign(data, await reviewed(pb, collection, user, record, {}));
   const updated = await pb.collection(collection).update(record.id, data);
   if (admin) {
-    await audit(pb, user, 'status', { type: collection === 'courses' ? 'course' : 'montage', id: record.id }, {
+    await audit(pb, user, 'status', { type: collection.slice(0, -1), id: record.id }, {
       from: record.status, to, note: data.moderation_note ?? null,
     });
   }
@@ -151,9 +153,8 @@ export async function changeStatus(
   const online = to === 'public' || to === 'unlisted';
   const decision = to === 'removed' ? 'removed' : record.status !== 'review' ? null : online ? 'published' : 'refused';
   if (admin && decision) {
-    const mine = collection === 'courses' ? '/me/contents' : '/me/montages';
     await notify(pb, record.author ?? record.owner, {
-      type: decision, title: record.title, link: decision === 'published' ? contentLink(collection, updated) : mine,
+      type: decision, title: record.title, link: decision === 'published' ? contentLink(collection, updated) : '/me/creations',
       ...(isOwner(record, user) ? { actor: user.id } : {}),
     });
   }
@@ -188,7 +189,7 @@ export async function loadOwnedMontage(pb: PocketBase, id: string, user: RecordM
   } catch {
     throw createError({ statusCode: 404, statusMessage: 'Not found' });
   }
-  if (!isOwner(montage, user)) throw createError({ statusCode: 403, statusMessage: 'Not your montage' });
+  if (!isOwner(montage, user)) throw createError({ statusCode: 403, statusMessage: 'Not your circuit' });
   if (montage.status === 'removed') throw createError({ statusCode: 403, statusMessage: 'This content was removed' });
   return montage;
 }
@@ -329,46 +330,6 @@ export async function openUpload(course: string, id: string, type: (meta: Upload
 }
 
 // --- Administration -----------------------------------------------------------------
-
-/** Validated fields of a path from a request body; only the keys present are returned. */
-export async function pathFields(pb: PocketBase, body: Record<string, any>, creating: boolean) {
-  const data: Record<string, unknown> = {};
-  if (typeof body.title === 'string' || creating) {
-    const title = String(body.title ?? '').trim();
-    if (!title || title.length > 120) throw createError({ statusCode: 400, statusMessage: 'A title of 1 to 120 characters is required' });
-    data.title = title;
-  }
-  if (typeof body.description === 'string') data.description = body.description.slice(0, 5000);
-  if (body.level !== undefined) data.level = (['beginner', 'intermediate', 'advanced'] as string[]).includes(body.level) ? body.level : '';
-  if (body.access !== undefined) data.access = body.access === 'premium' ? 'premium' : 'free';
-  if (body.status !== undefined || creating) {
-    data.status = (['draft', 'public', 'archived'] as string[]).includes(body.status) ? body.status : 'draft';
-  }
-  if (body.themes !== undefined) data.themes = await checkedThemes(pb, body.themes);
-  if (body.featured !== undefined) data.featured = !!body.featured;
-  if (body.order !== undefined) data.order = Number.isFinite(Number(body.order)) ? Math.trunc(Number(body.order)) : 0;
-
-  // Courses keep the order they are sent in; ids that are not courses are dropped.
-  const exists = async (ids: string[]) => {
-    if (!ids.length) return [];
-    const found = await pb.collection('courses').getFullList({
-      filter: pb.filter(ids.map((_, i) => `id = {:c${i}}`).join(' || '), Object.fromEntries(ids.map((id, i) => [`c${i}`, id]))),
-      fields: 'id',
-    });
-    const valid = new Set(found.map(c => c.id));
-    return ids.filter(id => valid.has(id));
-  };
-  if (body.courses !== undefined) {
-    const ids = Array.isArray(body.courses) ? [...new Set(body.courses.filter((v: unknown): v is string => typeof v === 'string'))] : [];
-    data.courses = await exists(ids.slice(0, 50) as string[]);
-  }
-  if (body.final_project !== undefined) {
-    data.final_project = typeof body.final_project === 'string' && body.final_project
-      ? (await exists([body.final_project]))[0] ?? ''
-      : '';
-  }
-  return data;
-}
 
 /** Shared by the create and update routes: validates the fields that are present. */
 export function themeFields(body: Record<string, any>, creating: boolean) {

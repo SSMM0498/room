@@ -10,7 +10,7 @@ import { LANGUAGES, LEVELS } from '#shared/types/school';
  */
 
 export const COURSE_EXPAND = 'author,themes';
-export const PATH_EXPAND = 'themes';
+export const PATH_EXPAND = 'author,themes';
 export const MONTAGE_EXPAND = 'owner,original_author,themes';
 /** The public montages: featured first, then recent. */
 export const MONTAGE_SORT = '-featured,-published_at';
@@ -160,8 +160,10 @@ export function courseFilter(pb: PocketBase, q: Record<string, unknown>): string
 /** Filter of the public paths from the same query. Null when it uses something a path does not have: no path matches. */
 export function pathFilter(pb: PocketBase, q: Record<string, unknown>): string | null {
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  if (str(q.shelf) === 'community' || ['workshop', 'language', 'duration', 'board'].some(key => str(q[key]))) return null;
+  if (['workshop', 'language', 'duration', 'board'].some(key => str(q[key]))) return null;
   const where: string[] = ['status = "public"'];
+  if (str(q.shelf) === 'official') where.push('kind != "tutorial"');
+  else if (str(q.shelf) === 'community') where.push('kind = "tutorial"');
   const search = str(q.q).slice(0, 100);
   if (search) where.push(courseSearchFilter(pb, search));
   if (str(q.theme)) where.push(pb.filter('themes.slug ?= {:v}', { v: str(q.theme) }));

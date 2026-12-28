@@ -23,7 +23,7 @@ async function edit(pb: PocketBase, user: RecordModel, id: string, body: Record<
   if (typeof body.description === 'string') data.description = body.description.slice(0, 5000);
   if (body.circuit !== undefined) {
     const checked = validateWorkshopDocument(workshopOf(montage), body.circuit);
-    if ('problem' in checked) throw createError({ statusCode: 422, statusMessage: 'Invalid montage', data: { code: checked.problem } });
+    if ('problem' in checked) throw createError({ statusCode: 422, statusMessage: 'Invalid circuit', data: { code: checked.problem } });
     data.circuit = checked.document;
   }
   if (body.themes !== undefined) data.themes = await checkedThemes(pb, body.themes);

@@ -76,14 +76,90 @@
         "text": "It was sent back to your drafts. Fix the following and submit again."
       }
     },
+    "create": {
+      "title": "Create",
+      "subtitle": "What do you want to create?",
+      "adminTypes": "Administration",
+      "types": {
+        "circuit": {
+          "title": "A circuit",
+          "text": "Wire, program and simulate an Arduino in the workshop."
+        },
+        "model": {
+          "title": "A 3D model",
+          "text": "Draw a part or an enclosure, ready to print."
+        },
+        "tutorial": {
+          "title": "A tutorial",
+          "text": "Record your session and your voice: others replay it step by step."
+        },
+        "path": {
+          "title": "A path",
+          "text": "Gather several courses, in the order to follow them."
+        },
+        "live": {
+          "title": "A live",
+          "text": "Teach live, right now or on an announced date."
+        },
+        "course": {
+          "title": "An official course",
+          "text": "A course by rOOm, in the official catalog."
+        },
+        "official-path": {
+          "title": "An official path",
+          "text": "A path by rOOm, free or premium."
+        },
+        "product": {
+          "title": "A product",
+          "text": "A kit or a component for the shop."
+        }
+      }
+    },
+    "path": {
+      "shelf": "Shelf",
+      "untitled": "Title of the path",
+      "coursesHint": "Your courses, and those of the catalog. At least two must be online to publish.",
+      "noCourses": "No course yet. Add some below.",
+      "search": "Search a course...",
+      "noneFound": "No other course to add.",
+      "tooFew": "It takes at least two courses online to publish a path.",
+      "officialText": "This is an official path. Publishing it makes it appear in the catalog.",
+      "keptElsewhere": "Already exclusive to another path: {titles}",
+      "inSeveral": "A course that is in several paths cannot be exclusive."
+    },
+    "live": {
+      "workshop": "Workshop",
+      "arduino": "Arduino workshop",
+      "design": "3D workshop",
+      "voice": "With my voice",
+      "when": "When?",
+      "date": "Date and time",
+      "now": "Now",
+      "nowText": "The workshop opens: prepare it, then go live.",
+      "later": "Later",
+      "laterText": "The live is announced to your followers.",
+      "toWorkshop": "Continue in the workshop",
+      "plan": "Schedule",
+      "mine": "My scheduled lives",
+      "start": "Start",
+      "copyLink": "Copy the link of the live",
+      "linkCopied": "Link copied",
+      "failed": "It did not work",
+      "past": "Choose a date to come",
+      "planned": "Live scheduled",
+      "plannedText": "When the time comes, start it from My creations."
+    },
     "publish": {
       "title": "Publish a tutorial",
       "subtitle": "Record a session in the workshop, then share it with the Community.",
       "verifyText": "Publishing needs a verified e-mail address.",
       "steps": "Steps",
       "step": {
+        "type": "Type",
         "info": "Information",
-        "montage": "Starting montage",
+        "courses": "Courses",
+        "start": "Broadcast",
+        "circuit": "Starting circuit",
         "recording": "Recording",
         "checkpoints": "Checkpoints",
         "publish": "Publication"
@@ -96,7 +172,7 @@
       "premium": "Premium",
       "create": "Create the draft",
       "saveNext": "Save and continue",
-      "montageText": "The starting montage is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
+      "montageText": "The starting circuit is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
       "recordingText": "Record your session in the workshop, with your voice. When you keep it, it is sent to this draft: all that is left is to review it.",
       "checkpointsText": "Checkpoints are the moments where the learner checks their circuit or code against yours. Add them while recording, or afterwards in the workshop.",
       "openWorkshop": "Open the workshop",
@@ -115,7 +191,7 @@
       "needsRecording": "A tutorial needs a recording before it can be published.",
       "returned": "Your submission was sent back",
       "alreadyPublished": "This content is online.",
-      "toDashboard": "My contents",
+      "toDashboard": "My creations",
       "officialText": "This is an official catalog course. Publishing it makes it appear in the catalog.",
       "officialPublish": "Publish in the catalog",
       "submit": "Submit",
@@ -123,15 +199,13 @@
       "untitled": "Tutorial title"
     },
     "dashboard": {
-      "title": "My contents",
-      "subtitle": "Your tutorials and montages, with how they are doing.",
-      "new": "New tutorial",
+      "subtitle": "Everything you created, with how it is doing.",
       "all": "All",
       "empty": "Nothing here yet.",
-      "type": {
-        "course": "Course",
-        "montage": "Montage"
-      },
+      "type": { "tutorial": "Tutorial", "path": "Path", "live": "Live", "circuit": "Circuit", "model": "3D model" },
+      "many": { "tutorial": "Tutorials", "path": "Paths", "live": "Lives", "circuit": "Circuits", "model": "3D models" },
+      "types": "Type of creation",
+      "anyStatus": "Any status",
       "reads": "Learners",
       "completed": "Completed",
       "useful": "Useful",
@@ -147,11 +221,6 @@
       "deleteText": "\"{title}\" will be deleted for good."
     },
     "montages": {
-      "title": "My montages",
-      "subtitle": "Circuits you built in the workshop.",
-      "new": "New montage",
-      "newModel": "New 3D model",
-      "empty": "You have no saved montage yet. Build one in the workshop.",
       "copiedFrom": "copied from",
       "parts": "no part | 1 part | {count} parts",
       "objects": "no object | 1 object | {count} objects",
@@ -162,25 +231,23 @@
       "linkCopied": "Link copied",
       "publish": "Publish to the Community",
       "publishTitle": "Publish to the Community",
-      "publishText": "Your montage must have at least one part besides the board and its program must compile.",
+      "publishText": "Your circuit must have at least one part besides the board and its program must compile.",
       "publishModelText": "Your model must have at least one solid to print.",
       "compileErrors": "The program does not compile. Fix these errors in the workshop first.",
       "noParts": "Add at least one part besides the board.",
       "noSolid": "Add at least one solid: a hole alone is not printed.",
-      "deleteTitle": "Delete this montage?",
-      "deleteText": "\"{title}\" will be deleted for good.",
       "openShort": "Open"
     },
     "montagePage": {
-      "title": "Montage",
-      "notFound": "This montage does not exist or is not public.",
+      "title": "Circuit",
+      "notFound": "This circuit does not exist or is not public.",
       "by": "by",
       "parts": "Parts",
       "noParts": "Only the board.",
       "shapes": "Shapes",
       "noShapes": "No solid.",
       "open": "Open in the workshop",
-      "copy": "Copy to my montages",
+      "copy": "Copy to my circuits",
       "enclosure": "Design an enclosure",
       "copyNeedsAccount": "Sign in to copy",
       "report": "Report"
@@ -260,7 +327,8 @@
       "kind": {
         "course": "Course",
         "tutorial": "Tutorial",
-        "montage": "Montage"
+        "montage": "Circuit",
+        "path": "Path"
       },
       "open": "Open",
       "why": "Why it was held:",
@@ -278,14 +346,16 @@
       "target": {
         "live": "Live",
         "course": "Course",
-        "montage": "Montage",
+        "montage": "Circuit",
+        "path": "Path",
         "comment": "Comment",
         "user": "Account"
       },
       "remove": {
         "live": "Stop the live",
         "course": "Remove the course",
-        "montage": "Remove the montage",
+        "montage": "Remove the circuit",
+        "path": "Remove the path",
         "comment": "Hide the comment",
         "user": "Suspend the account"
       }
@@ -317,17 +387,10 @@
       "featured": "Featured",
       "paths": "Learning paths",
       "newPath": "New path",
-      "editPath": "Edit the path",
       "noPaths": "No path yet.",
-      "pathStatus": {
-        "draft": "Draft",
-        "public": "Public",
-        "archived": "Archived"
-      },
       "courseCount": "no course | 1 course | {count} courses",
       "status": "Status",
       "pathCourses": "Courses, in order",
-      "pathCoursesHint": "Learners follow them in this order",
       "addCourse": "Add a course",
       "up": "Move up",
       "down": "Move down",
@@ -335,7 +398,10 @@
       "finalProject": "Final project",
       "exclusive": "Exclusive",
       "exclusiveHint": "An exclusive course is shown in this path only: neither in the catalog nor in the search. While the path is not public, no list shows it.",
-      "inOtherPath": "This course is also in another path",
+      "author": "Author",
+      "authorHint": "Their username. Empty: you",
+      "authorUnknown": "No account has this username.",
+      "inOrderHint": "Each course opens once the one before is completed. A course that is not exclusive stays open from the catalog.",
       "exclusiveTo": "Exclusive to the path “{path}”",
       "finalProjectHint": "A course with checkpoints"
     },

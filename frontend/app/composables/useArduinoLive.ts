@@ -200,7 +200,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     }
     if (what === 'share') {
       endShare();
-      w.notify(say('Partage impossible', 'Cannot share'), say('Votre montage est trop gros pour un live.', 'Your circuit is too big for a live.'), 'error');
+      w.notify(say('Partage impossible', 'Cannot share'), say('Votre circuit est trop gros pour un live.', 'Your circuit is too big for a live.'), 'error');
       return;
     }
     if (!stageTold) {
@@ -654,7 +654,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     const myself = next.people.find(person => person.id === me.value);
     if (myself?.control && stance.value !== 'control') {
       startControl();
-      w.notify(say('Vous avez la main', 'You have control'), say('Vous modifiez le montage de l’instructeur avec lui.', 'You are changing the instructor’s montage together.'));
+      w.notify(say('Vous avez la main', 'You have control'), say('Vous modifiez le circuit de l’instructeur avec lui.', 'You are changing the instructor’s circuit together.'));
     } else if (!myself?.control && stance.value === 'control') {
       follow();
       w.notify(say('Vous n’avez plus la main', 'You no longer have control'), undefined, 'warning');

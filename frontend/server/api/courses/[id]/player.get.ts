@@ -6,13 +6,15 @@ export default defineEventHandler(async (event) => {
   const pb = await adminPb();
   const user = await getUser(event);
   const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
+  await assertUnlocked(pb, course, user);
   const progressRow = user ? await findProgress(pb, user.id, course.id) : null;
   const previewUntil = previewUntilFor(course, user);
-  // The end of the course leads back to its path: the one it is kept for, else the first public one that holds it.
+  // The end of the course leads back to its path: the one it is kept for, else the first public one that holds it,
+  // official or by the same author.
   const only = await exclusivePath(pb, course, user);
   const found = only ? null : await pb.collection('paths').getList(1, 1, {
-    filter: pb.filter('status = "public" && (courses.id ?= {:id} || final_project = {:id})', { id: course.id }),
-    sort: 'order,created', fields: PATH_FIELDS, skipTotal: true,
+    filter: pb.filter('status = "public" && (kind != "tutorial" || author = {:author}) && (courses.id ?= {:id} || final_project = {:id})', { id: course.id, author: course.author }),
+    sort: 'kind,order,created', fields: PATH_FIELDS, skipTotal: true,
   });
   const path = only ?? found?.items[0] ?? null;
   const next = path ? await nextCourse(pb, path, course.id, user) : null;

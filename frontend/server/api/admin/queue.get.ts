@@ -4,9 +4,10 @@ import type { AdminQueueItem, AdminReportRow } from '#shared/types/school';
 export default defineEventHandler(async (event): Promise<{ contents: AdminQueueItem[]; reports: AdminReportRow[] }> => {
   await requireAdmin(event);
   const pb = await adminPb();
-  const [courses, montages, reports] = await Promise.all([
+  const [courses, montages, paths, reports] = await Promise.all([
     pb.collection('courses').getFullList({ filter: 'status = "review"', sort: 'updated', expand: 'author' }),
     pb.collection('montages').getFullList({ filter: 'status = "review"', sort: 'updated', expand: 'owner' }),
+    pb.collection('paths').getFullList({ filter: 'status = "review"', sort: 'updated', expand: 'author' }),
     pb.collection('reports').getFullList({ filter: 'status = "open"', sort: 'created', expand: 'reporter' }),
   ]);
 
@@ -18,6 +19,10 @@ export default defineEventHandler(async (event): Promise<{ contents: AdminQueueI
     ...montages.map(m => ({
       type: 'montage' as const, id: m.id, slug: '', title: m.title, kind: 'montage' as const, author: toPublicUser(m.expand?.owner),
       moderation_note: m.moderation_note ?? '', created: m.created,
+    })),
+    ...paths.map(p => ({
+      type: 'path' as const, id: p.id, slug: p.slug as string, title: p.title, kind: 'path' as const, author: toPublicUser(p.expand?.author),
+      moderation_note: p.moderation_note ?? '', created: p.created,
     })),
   ].sort((a, b) => a.created.localeCompare(b.created));
 
@@ -37,7 +42,7 @@ export default defineEventHandler(async (event): Promise<{ contents: AdminQueueI
 });
 
 async function reportTargetTitle(pb: Awaited<ReturnType<typeof adminPb>>, type: string, id: string): Promise<string> {
-  const collection = { course: 'courses', montage: 'montages', comment: 'comments', user: 'users', live: 'lives' }[type];
+  const collection = { course: 'courses', montage: 'montages', path: 'paths', comment: 'comments', user: 'users', live: 'lives' }[type];
   if (!collection) return '';
   try {
     const record = await pb.collection(collection).getOne(id);

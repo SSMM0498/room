@@ -9,7 +9,10 @@
     <div class="grow p-5 flex flex-col gap-4" :style="{ backgroundColor: ts.bg }">
       <div class="flex items-center justify-between">
         <DsTag class="bg-white text-ink">{{ dateLabel }}</DsTag>
-        <CatalogBookmarkButton :course="course" class="relative z-10" />
+        <div class="flex items-center gap-2">
+          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-history-line">{{ $t('catalog.type.live') }}</DsTag>
+          <CatalogBookmarkButton :course="course" class="relative z-10" />
+        </div>
       </div>
 
       <div class="flex items-start justify-between gap-3">

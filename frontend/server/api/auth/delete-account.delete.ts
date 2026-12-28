@@ -29,6 +29,9 @@ export default defineEventHandler(async (event) => {
   try {
     const waiting = await admin.collection('orders').getFullList({ filter: admin.filter('user = {:u} && status = "received"', { u: user.id }), fields: 'id' });
     for (const order of waiting) await moveOrder(admin, order.id, 'cancelled', user);
+    // An official path outlives its author; those of the Community do not.
+    const paths = await admin.collection('paths').getFullList({ filter: admin.filter('author = {:u} && kind = "tutorial"', { u: user.id }), fields: 'id' });
+    for (const path of paths) await admin.collection('paths').delete(path.id);
     await admin.collection('users').delete(user.id);
   } catch (error) {
     console.error('Account deletion failed', error instanceof Error ? error.message : error);

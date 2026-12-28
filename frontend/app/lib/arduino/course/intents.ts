@@ -36,7 +36,7 @@ const INTENTS: Record<CourseIntent | CourseNotice, { fr: string; en: string; key
   'rotate': { fr: 'Pivoter', en: 'Rotate', keys: ['R'] },
   'rotate-ccw': { fr: 'Pivoter dans l’autre sens', en: 'Rotate the other way', keys: ['shift', 'R'] },
   'example': { fr: 'Charger un exemple', en: 'Load an example' },
-  'open': { fr: 'Ouvrir un montage', en: 'Open a montage' },
+  'open': { fr: 'Ouvrir un circuit', en: 'Open a circuit' },
   'reset': { fr: 'Réinitialiser l’établi', en: 'Reset the workbench' },
   'run': { fr: 'Lancer', en: 'Run', keys: ['mod', 'enter'] },
   'restart': { fr: 'Relancer', en: 'Restart', keys: ['mod', 'enter'] },

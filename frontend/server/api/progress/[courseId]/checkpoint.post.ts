@@ -5,6 +5,7 @@ export default defineEventHandler(async (event): Promise<CourseProgress> => {
   const user = await requireUser(event);
   const pb = await adminPb();
   const course = await findReadableCourse(pb, getRouterParam(event, 'courseId')!, user);
+  await assertUnlocked(pb, course, user);
   const body = await readBody<{ id?: string; result?: string }>(event);
 
   const checkpoints = parseCheckpoints(course.checkpoints);

@@ -3,13 +3,14 @@ import type { ReportTarget } from '#shared/types/school';
 const COLLECTIONS: Record<ReportTarget, string> = {
   course: 'courses',
   montage: 'montages',
+  path: 'paths',
   comment: 'comments',
   user: 'users',
   live: 'lives',
 };
 const MAX_OPEN_REPORTS = 20;
 
-/** Anyone with an account may report a course, a montage, a comment or a person. */
+/** Anyone with an account may report a course, a montage, a path, a comment or a person. */
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   accountRateLimit(`report:${user.id}`, 30, 3600_000);

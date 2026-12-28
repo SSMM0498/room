@@ -28,7 +28,7 @@ async function publish(pb: PocketBase, user: RecordModel, id: string, body: { de
   const circuit = montage.circuit as { code?: { text?: string } };
   const design = workshopOf(montage) === 'design';
   if ((design ? designLines(circuit) : partLines(circuit)).length === 0) {
-    throw createError({ statusCode: 422, statusMessage: design ? 'The model has nothing to print' : 'The montage has no part besides the board', data: { code: 'no-parts' } });
+    throw createError({ statusCode: 422, statusMessage: design ? 'The model has nothing to print' : 'The circuit has no part besides the board', data: { code: 'no-parts' } });
   }
   if (!design) await assertCompiles(user, circuit?.code?.text ?? '');
 

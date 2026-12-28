@@ -13,7 +13,7 @@
       </h1>
       <p class="text-sm text-gray-600 dark:text-gray-400 max-w-md mb-4">
         {{ uiLocale === 'fr'
-          ? 'Câbler et simuler un montage demande un écran d’ordinateur (1024 px minimum). Les cours, eux, se regardent aussi sur tablette et téléphone.'
+          ? 'Câbler et simuler un circuit demande un écran d’ordinateur (1024 px minimum). Les cours, eux, se regardent aussi sur tablette et téléphone.'
           : 'Wiring and simulating a circuit needs a computer screen (1024 px minimum). Courses can also be watched on a tablet or a phone.' }}
       </p>
       <DsButton :to="localePath('/catalog')" icon="i-heroicons-academic-cap">
@@ -188,7 +188,7 @@
             variant="ghost"
             color="neutral"
             icon="i-ri-box-3-line"
-            :title="uiLocale === 'fr' ? 'Concevoir un boîtier en 3D autour des composants de ce montage' : 'Design a 3D enclosure around the parts of this circuit'"
+            :title="uiLocale === 'fr' ? 'Concevoir un boîtier en 3D autour des composants de ce circuit' : 'Design a 3D enclosure around the parts of this circuit'"
             :to="localePath({ path: '/design', query: { parts: montage.parts.map(part => part.type).slice(0, 60).join(',') } })"
             data-testid="design-enclosure"
            />
@@ -531,12 +531,12 @@
         >
           <!-- The program in text or in blocks. Blocks turn into text, never the other way. -->
           <template #actions>
-            <span v-if="accountMontage.current" class="mr-auto min-w-0 truncate text-xs text-muted" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes montages' : 'Saved in My montages'">
+            <span v-if="accountMontage.current" class="mr-auto min-w-0 truncate text-xs text-muted" :title="uiLocale === 'fr' ? 'Sauvegardé dans Mes créations' : 'Saved in My creations'">
               <Icon :name="accountMontage.saving ? 'i-heroicons-arrow-path' : 'i-heroicons-cloud'" class="size-3.5 align-middle" :class="{ 'animate-spin': accountMontage.saving }" />
               {{ accountMontage.current.title }}
             </span>
             <span v-else-if="accountMontage.foreign" class="mr-auto min-w-0 truncate text-xs text-muted">
-              {{ uiLocale === 'fr' ? 'Montage de' : 'Montage by' }} {{ accountMontage.foreign.owner.username }}
+              {{ uiLocale === 'fr' ? 'Circuit de' : 'Circuit by' }} {{ accountMontage.foreign.owner.username }}
             </span>
             <DsButton
               size="xs"
@@ -655,12 +655,12 @@
     />
 
     <!-- The instructor asks to show this learner's montage -->
-    <DsModal :open="askedToShare" :dismissible="false" :title="uiLocale === 'fr' ? 'Partager votre montage ?' : 'Share your circuit?'">
+    <DsModal :open="askedToShare" :dismissible="false" :title="uiLocale === 'fr' ? 'Partager votre circuit ?' : 'Share your circuit?'">
       <template #body>
         <div class="space-y-4 text-sm">
           <p>
             {{ uiLocale === 'fr'
-              ? 'L’instructeur aimerait montrer votre montage à tous et pouvoir le modifier avec vous. Votre nom et votre pointeur seront visibles, dans le live et dans sa rediffusion.'
+              ? 'L’instructeur aimerait montrer votre circuit à tous et pouvoir le modifier avec vous. Votre nom et votre pointeur seront visibles, dans le live et dans sa rediffusion.'
               : 'The instructor would like to show your circuit to everyone and change it with you. Your name and pointer will be visible, in the live and in its replay.' }}
           </p>
           <div class="flex justify-end gap-2">
@@ -740,7 +740,7 @@
           <div class="space-y-2">
             <p class="text-gray-500">
               {{ uiLocale === 'fr'
-                ? 'Un cours enregistre ce que vous faites dans l’atelier, avec votre voix. Il part du montage affiché en ce moment.'
+                ? 'Un cours enregistre ce que vous faites dans l’atelier, avec votre voix. Il part du circuit affiché en ce moment.'
                 : 'A course records what you do in the workshop, with your voice. It starts from the circuit shown right now.' }}
             </p>
             <div class="flex items-center gap-2">
@@ -861,7 +861,7 @@
         <div class="space-y-4 text-xs">
           <p class="text-gray-500">
             {{ uiLocale === 'fr'
-              ? 'Seul ce chapitre est remplacé. L’atelier reprend l’état qu’il avait à son début, et l’enregistrement attend que vous soyez prêt. Finissez avec le même montage et le même programme qu’avant : sinon, les chapitres suivants seront marqués « à refaire ».'
+              ? 'Seul ce chapitre est remplacé. L’atelier reprend l’état qu’il avait à son début, et l’enregistrement attend que vous soyez prêt. Finissez avec le même circuit et le même programme qu’avant : sinon, les chapitres suivants seront marqués « à refaire ».'
               : 'Only this chapter is replaced. The workshop goes back to how it was at its start, and the recording waits until you are ready. End with the same circuit and program as before: otherwise the next chapters are marked “to redo”.' }}
           </p>
           <div class="flex items-center gap-2">
@@ -1010,13 +1010,13 @@
     <DsModal v-model:open="showSaveModal">
       <template #header>
         <h3 class="font-bold text-sm">
-          {{ uiLocale === 'fr' ? 'Sauvegarder / gérer les montages' : 'Save / manage montages' }}
+          {{ uiLocale === 'fr' ? 'Sauvegarder / gérer les circuits' : 'Save / manage circuits' }}
         </h3>
       </template>
       <template #body>
         <div class="space-y-3">
           <form class="flex items-center gap-2" @submit.prevent="confirmSaveMontage">
-            <DsInput v-model="saveNameInput" size="xs" class="flex-1" :placeholder="uiLocale === 'fr' ? 'Nom du montage' : 'Montage name'" autofocus />
+            <DsInput v-model="saveNameInput" size="xs" class="flex-1" :placeholder="uiLocale === 'fr' ? 'Nom du circuit' : 'Circuit name'" autofocus />
             <DsButton size="xs" type="submit" icon="i-heroicons-bookmark">
               {{ uiLocale === 'fr' ? 'Sauvegarder' : 'Save' }}
             </DsButton>
@@ -1035,7 +1035,7 @@
             </div>
           </div>
           <p v-else class="text-xs text-gray-400 text-center py-2">
-            {{ uiLocale === 'fr' ? 'Aucun montage sauvegardé pour l’instant.' : 'No saved montages yet.' }}
+            {{ uiLocale === 'fr' ? 'Aucun circuit sauvegardé pour l’instant.' : 'No saved circuits yet.' }}
           </p>
         </div>
       </template>
@@ -1046,7 +1046,7 @@
       <template #header>
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-sm">
-            {{ uiLocale === 'fr' ? 'Format du montage (JSON) & Partage' : 'Montage JSON & Share' }}
+            {{ uiLocale === 'fr' ? 'Format du circuit (JSON) & Partage' : 'Circuit JSON & Share' }}
           </h3>
           <span class="text-xs text-gray-500 font-mono">
             {{ (jsonByteSize / 1024).toFixed(1) }} / 200 Ko
@@ -1431,7 +1431,7 @@ async function beginLive(title: string, withVoice: boolean, planned?: string) {
   await course.live.start(title, withVoice, planned);
 }
 
-/** From the menu "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
+/** From the page "Create" (`?teach=1`), or from the card of one's own announced live: the panel where a live starts. */
 function openTeaching() {
   const { teach: _teach, live: _live, ...rest } = route.query;
   void router.replace({ query: rest });
@@ -1713,7 +1713,7 @@ async function keepMontageCopy(data: ArduinoMontage, at: number, live = ''): Pro
   if (accountMontage.signedIn) {
     const ok = await accountMontage.keepCopy(name, JSON.parse(JSON.stringify(data)) as ArduinoMontage);
     toast.add(ok
-      ? { title: uiLocale.value === 'fr' ? 'Copié dans Mes montages' : 'Copied to My montages', description: name, color: 'success' }
+      ? { title: uiLocale.value === 'fr' ? 'Copié dans Mes créations' : 'Copied to My creations', description: name, color: 'success' }
       : { title: uiLocale.value === 'fr' ? 'Copie impossible' : 'Could not copy', color: 'error' });
     return ok;
   }
@@ -1726,7 +1726,7 @@ async function keepMontageCopy(data: ArduinoMontage, at: number, live = ''): Pro
   if (savedMontages.value.length > 30) savedMontages.value = savedMontages.value.slice(0, 30);
   persistSaves();
   toast.add({
-    title: uiLocale.value === 'fr' ? 'Copié dans Mes montages' : 'Copied to My montages',
+    title: uiLocale.value === 'fr' ? 'Copié dans Mes créations' : 'Copied to My creations',
     description: name,
     color: 'success',
   });
@@ -2266,7 +2266,7 @@ function persistSaves() {
 
 function openSaveModal() {
   if (isRunning.value) return;
-  saveNameInput.value = accountMontage.foreign?.title ?? `Montage ${new Date().toLocaleDateString()}`;
+  saveNameInput.value = accountMontage.foreign?.title ?? `Circuit ${new Date().toLocaleDateString()}`;
   showSaveModal.value = true;
 }
 
@@ -2274,7 +2274,7 @@ async function openAccountMontage(id: string) {
   stopSimulation();
   runtime?.clearEeprom();
   if (!(await accountMontage.open(id))) {
-    toast.add({ title: uiLocale.value === 'fr' ? 'Montage introuvable' : 'Montage not found', color: 'error' });
+    toast.add({ title: uiLocale.value === 'fr' ? 'Circuit introuvable' : 'Circuit not found', color: 'error' });
     return;
   }
   compilerProblems.value = [];
@@ -2293,7 +2293,7 @@ async function confirmSaveMontage() {
     const saved = await accountMontage.saveAs(name);
     showSaveModal.value = false;
     toast.add(saved
-      ? { title: uiLocale.value === 'fr' ? 'Enregistré dans Mes montages' : 'Saved to My montages', description: uiLocale.value === 'fr' ? 'Les changements suivants sont sauvegardés automatiquement.' : 'Further changes are saved automatically.', color: 'success' }
+      ? { title: uiLocale.value === 'fr' ? 'Enregistré dans Mes créations' : 'Saved to My creations', description: uiLocale.value === 'fr' ? 'Les changements suivants sont sauvegardés automatiquement.' : 'Further changes are saved automatically.', color: 'success' }
       : { title: uiLocale.value === 'fr' ? 'Enregistrement impossible' : 'Could not save', description: accountMontage.lastError ?? undefined, color: 'error' });
     return;
   }
@@ -2309,7 +2309,7 @@ async function confirmSaveMontage() {
   persistSaves();
   showSaveModal.value = false;
   toast.add({
-    title: uiLocale.value === 'fr' ? 'Montage sauvegardé' : 'Montage saved',
+    title: uiLocale.value === 'fr' ? 'Circuit sauvegardé' : 'Circuit saved',
     description: name,
     color: 'success',
   });
@@ -2341,16 +2341,16 @@ function deleteSavedMontage(id: string) {
 const savesMenuItems = computed<DsMenuItem[][]>(() => {
   if (accountMontage.signedIn) {
     const head: DsMenuItem[] = [{
-      label: uiLocale.value === 'fr' ? 'Enregistrer dans Mes montages…' : 'Save to My montages…',
+      label: uiLocale.value === 'fr' ? 'Enregistrer dans Mes créations…' : 'Save to My creations…',
       icon: 'i-heroicons-bookmark',
       onSelect: openSaveModal,
     }, {
-      label: uiLocale.value === 'fr' ? 'Gérer Mes montages' : 'Manage My montages',
+      label: uiLocale.value === 'fr' ? 'Gérer Mes créations' : 'Manage My creations',
       icon: 'i-heroicons-squares-2x2',
-      to: localePath('/me/montages'),
+      to: localePath('/me/creations?type=circuit'),
     }];
     const list: DsMenuItem[] = accountMontage.mine.length === 0
-      ? [{ label: uiLocale.value === 'fr' ? '(aucun montage)' : '(no montage)', disabled: true }]
+      ? [{ label: uiLocale.value === 'fr' ? '(aucun circuit)' : '(no circuit)', disabled: true }]
       : accountMontage.mine.slice(0, 30).map(item => ({
         label: item.title,
         icon: accountMontage.current?.id === item.id ? 'i-heroicons-check' : 'i-heroicons-cpu-chip',
@@ -2359,12 +2359,12 @@ const savesMenuItems = computed<DsMenuItem[][]>(() => {
     return [head, list];
   }
   const header: DsMenuItem[] = [{
-    label: uiLocale.value === 'fr' ? 'Sauvegarder le montage actuel…' : 'Save current montage…',
+    label: uiLocale.value === 'fr' ? 'Sauvegarder le circuit actuel…' : 'Save current circuit…',
     icon: 'i-heroicons-bookmark',
     onSelect: openSaveModal,
   }];
   const saves: DsMenuItem[] = savedMontages.value.length === 0
-    ? [{ label: uiLocale.value === 'fr' ? '(aucun montage sauvegardé)' : '(no saved montages)', disabled: true }]
+    ? [{ label: uiLocale.value === 'fr' ? '(aucun circuit sauvegardé)' : '(no saved circuits)', disabled: true }]
     : savedMontages.value.map(s => ({
       label: s.name,
       icon: 'i-heroicons-cpu-chip',
@@ -2460,7 +2460,7 @@ function openLinkedExample() {
   const now = content(montage.value);
   const kept = accountMontage.current !== null || [STARTER_MONTAGE, ...ARDUINO_EXAMPLES.map(one => one.montage)].some(one => content(one) === now);
   if (!kept && !window.confirm(uiLocale.value === 'fr'
-    ? 'Ouvrir cet exemple ? Il remplace le montage en cours, qui n’est pas enregistré.'
+    ? 'Ouvrir cet exemple ? Il remplace le circuit en cours, qui n’est pas enregistré.'
     : 'Open this example? It replaces the current circuit, which is not saved.')) return;
   if (inCourse.value) course.closeCourse();
   loadExample(example);
@@ -2535,7 +2535,7 @@ async function handleLaunchOrRestart() {
     const failure = err as { statusCode?: number; data?: { data?: { retryAfterSeconds?: number } } };
     let title = fr ? 'Service de compilation indisponible' : 'Compilation service unavailable';
     let description = fr
-      ? 'Impossible de joindre le compilateur. Votre montage est intact : réessayez dans un instant.'
+      ? 'Impossible de joindre le compilateur. Votre circuit est intact : réessayez dans un instant.'
       : 'The compiler could not be reached. Your circuit is intact: retry in a moment.';
     if (failure.statusCode === 429) {
       const wait = failure.data?.data?.retryAfterSeconds ?? 60;
@@ -2746,7 +2746,7 @@ function importJson() {
       throw new Error('Invalid format');
     }
     if (new TextEncoder().encode(jsonEditorText.value).length > MAX_MONTAGE_BYTES) {
-      throw new Error('Montage > 200 KB');
+      throw new Error('Circuit > 200 KB');
     }
     stopSimulation();
     runtime?.clearEeprom();
@@ -2917,8 +2917,9 @@ onMounted(() => {
 
   loadSavesFromStorage();
   void accountMontage.refresh();
-  // A montage of the account: /arduino?montage=<id>
-  const montageReady = typeof route.query.montage === 'string' && route.query.montage ? openAccountMontage(route.query.montage).catch(() => {}) : Promise.resolve();
+  // A montage of the account: /arduino?circuit=<id> (`montage` in the links made before)
+  const wanted = route.query.circuit ?? route.query.montage;
+  const montageReady = typeof wanted === 'string' && wanted ? openAccountMontage(wanted).catch(() => {}) : Promise.resolve();
   openLinkedExample();
   void tutor.refresh();
   // The conversation begun in the search field goes on here.

@@ -21,10 +21,8 @@
     "sign_up": "Sign up",
     "account_menu": "Account menu",
     "menu": {
-      "my_courses": "My courses",
-      "my_montages": "My montages",
-      "publish": "Publish",
-      "my_contents": "My contents",
+      "learning": "My learning",
+      "creations": "My creations",
       "profile": "Profile",
       "settings": "Settings",
       "admin": "Administration",
@@ -39,16 +37,7 @@
       "wait": "Please wait {seconds} s before asking again.",
       "failed": "The e-mail could not be sent. Try again later."
     },
-    "create": {
-      "button": "Create",
-      "montage": "A circuit",
-      "model": "A 3D model",
-      "tutorial": "A tutorial",
-      "liveArduino": "An Arduino live",
-      "liveDesign": "A 3D live",
-      "course": "An official course",
-      "product": "A product"
-    }
+    "create": "Create"
   },
   "footer": {
     "about": "About",
@@ -90,7 +79,7 @@
   },
   "community": {
     "title": "A community of makers",
-    "subtitle": "Learners and makers publish their own tutorials and montages. Share what you built, and learn from what others recorded.",
+    "subtitle": "Learners and makers publish their own tutorials and circuits. Share what you built, and learn from what others recorded.",
     "build": {
       "title": "Build a circuit",
       "text": "Place real parts on a breadboard around an Arduino Uno and wire it up in the workshop."
@@ -205,7 +194,7 @@
     },
     "community": {
       "title": "The Community",
-      "subtitle": "Learners and makers publish their own tutorials and montages. Share what you built, and learn from what others recorded.",
+      "subtitle": "Learners and makers publish their own tutorials and circuits. Share what you built, and learn from what others recorded.",
       "publish": "Publish a tutorial",
       "browse": "Browse the Community"
     },
@@ -226,7 +215,7 @@
         },
         {
           "q": "Is my work saved?",
-          "a": "In the workshop, your montage is kept in your browser. With an account, your progress in the courses is saved too, and you can find your work again on another device."
+          "a": "In the workshop, your circuit is kept in your browser. With an account, your progress in the courses is saved too, and you can find your work again on another device."
         },
         {
           "q": "Can I publish my own course?",
@@ -245,7 +234,7 @@
       },
       {
         "title": "Pause, try, come back",
-        "body": "At any moment you can pause and take control of a copy of the montage. You can change anything, run the simulation and look at the serial monitor. Your attempt never touches the course: when you return, the course resumes where you paused it."
+        "body": "At any moment you can pause and take control of a copy of the circuit. You can change anything, run the simulation and look at the serial monitor. Your attempt never touches the course: when you return, the course resumes where you paused it."
       },
       {
         "title": "What the simulator covers",
@@ -253,7 +242,7 @@
       },
       {
         "title": "Courses and Community",
-        "body": "The catalog holds the courses made by rOOm, organised in learning paths. The Community holds tutorials and montages published by its members, which are checked before or after publication."
+        "body": "The catalog holds the courses made by rOOm, organised in learning paths. The Community holds tutorials and circuits published by its members, which are checked before or after publication."
       }
     ],
     "cta": "Start for free",
@@ -274,7 +263,7 @@
         {
           "title": "1. The service",
           "paragraphs": [
-            "rOOm is an online electronics school. It offers courses that replay inside an Arduino simulator, a workshop to build and program circuits, and a Community where members publish tutorials and montages.",
+            "rOOm is an online electronics school. It offers courses that replay inside an Arduino simulator, a workshop to build and program circuits, and a Community where members publish tutorials and circuits.",
             "The service is operated by [name of the legal entity, address]."
           ]
         },
@@ -289,7 +278,7 @@
         {
           "title": "3. Content published by members",
           "paragraphs": [
-            "You remain the author of what you publish. By publishing a tutorial, a montage or a comment, you allow rOOm to store it and show it to other users as part of the service, for as long as it is published.",
+            "You remain the author of what you publish. By publishing a tutorial, a circuit or a comment, you allow rOOm to store it and show it to other users as part of the service, for as long as it is published.",
             "You publish only content you have the right to publish. Content may be refused, hidden or removed when it breaks these terms, and its author may be told why. Content can be reported from its page."
           ]
         },
@@ -339,7 +328,7 @@
           "title": "2. Data we hold",
           "paragraphs": [
             "Account: e-mail address, username, name, profile picture, short biography, language, role, whether the address is verified, and the password in hashed form.",
-            "Your activity: the montages you save, your attempts at courses, your progress, your reviews and comments, the tutorials you publish, and the reports you send.",
+            "Your activity: the circuits you save, your attempts at courses, your progress, your reviews and comments, the tutorials you publish, and the reports you send.",
             "Technical data: the address of the visitor is used to limit abuse (rate limits) and may appear in server logs. [Retention period of logs to be defined.]"
           ]
         },
@@ -353,7 +342,7 @@
           "title": "4. Cookies and browser storage",
           "paragraphs": [
             "A session cookie keeps you signed in. It is needed for the service to work. A short-lived cookie is used during sign-in with Google or GitHub.",
-            "The workshop keeps your current montage and your recordings in your browser (local storage and IndexedDB). This data stays on your device until you save or publish it."
+            "The workshop keeps your current circuit and your recordings in your browser (local storage and IndexedDB). This data stays on your device until you save or publish it."
           ]
         },
         {
@@ -366,7 +355,7 @@
         {
           "title": "6. Your rights",
           "paragraphs": [
-            "From your settings you can edit your profile, download all your data as a JSON file, and delete your account; deleting it removes your contents, montages, attempts, progress and comments.",
+            "From your settings you can edit your profile, download all your data as a JSON file, and delete your account; deleting it removes your contents, circuits, attempts, progress and comments.",
             "For any other request, write to {'contact@roomcursor.com'}. [Rights, delay and complaint authority to be completed by the lawyer.]"
           ]
         },

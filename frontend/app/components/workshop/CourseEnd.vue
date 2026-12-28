@@ -42,6 +42,9 @@
     <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-800 space-y-3">
       <p v-if="end.next" class="text-gray-700 dark:text-gray-300">
         {{ $t('courseEnd.nextIs') }} <span class="font-semibold text-default" data-testid="course-end-next-title">{{ end.next.title }}</span>
+        <span v-if="nextLocked" class="flex items-center gap-1.5 mt-1 text-gray-500" data-testid="course-end-locked">
+          <Icon name="i-ri-lock-line" class="size-4 shrink-0" />{{ end.signedIn ? $t('courseEnd.nextLocked') : $t('courseEnd.nextSignIn') }}
+        </span>
       </p>
       <div v-if="end.suggestions.length" class="space-y-1.5">
         <h4 class="font-semibold">{{ $t('courseEnd.goOn') }}</h4>
@@ -63,11 +66,11 @@
         </ul>
       </div>
       <div class="flex flex-wrap gap-2">
-        <DsButton v-if="end.next" size="xs" icon="i-ri-play-line" :loading="launching === end.next.id" data-testid="course-end-next" @click="launch(end.next)">
+        <DsButton v-if="end.next && !nextLocked" size="xs" icon="i-ri-play-line" :loading="launching === end.next.id" data-testid="course-end-next" @click="launch(end.next)">
           {{ $t('courseEnd.next') }}
         </DsButton>
         <DsButton
-          v-if="end.path" size="xs" icon="i-ri-route-line" :variant="end.next ? 'soft' : 'solid'" :color="end.next ? 'neutral' : 'primary'"
+          v-if="end.path" size="xs" icon="i-ri-route-line" :variant="end.next && !nextLocked ? 'soft' : 'solid'" :color="end.next && !nextLocked ? 'neutral' : 'primary'"
           :to="localePath(`/catalog/path/${end.path.slug}`)" data-testid="course-end-path">
           {{ $t('courseEnd.path') }}
         </DsButton>
@@ -78,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CourseLink, CourseSuggestion } from '#shared/types/school';
+import type { CourseLink, CourseSuggestion, NextCourse } from '#shared/types/school';
 
 const props = defineProps<{
   end: {
@@ -86,7 +89,7 @@ const props = defineProps<{
     left: { id: string; t: number; title: string; state: 'open' | 'passed' | 'skipped' }[];
     path: { slug: string; title: string } | null;
     /** The course that follows in the path, when there is one. */
-    next: CourseLink | null;
+    next: NextCourse | null;
     /** Without a path: courses of the same theme. */
     suggestions: CourseSuggestion[];
     signedIn: boolean;
@@ -105,4 +108,6 @@ async function launch(course: CourseLink) {
   await navigateTo(localePath({ path: workshopPath(course.workshop), query: { course: course.id } }), { replace: true });
 }
 const done = computed(() => props.end.left.length === 0);
+/** Step by step, the next course opens once this one is marked as completed on the account. */
+const nextLocked = computed(() => !!props.end.next?.waits && !(done.value && props.end.signedIn));
 </script>

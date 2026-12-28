@@ -14,6 +14,8 @@
     "next": "Start the next course",
     "goOn": "Go on with",
     "catalog": "Back to the catalog",
-    "close": "Close"
+    "close": "Close",
+    "nextLocked": "It will open once this course is completed.",
+    "nextSignIn": "Sign in to unlock it."
   }
 }

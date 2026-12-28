@@ -6,10 +6,9 @@ const PAGES: Record<string, string> = {
   '/catalog': 'header.catalog',
   '/shop': 'shop.title',
   '/me/orders': 'shop.orders.title',
-  '/my-courses': 'header.menu.my_courses',
-  '/me/montages': 'header.menu.my_montages',
-  '/me/contents': 'header.menu.my_contents',
-  '/publish': 'header.menu.publish',
+  '/me/learning': 'header.menu.learning',
+  '/me/creations': 'header.menu.creations',
+  '/publish': 'header.create',
   '/settings': 'header.menu.settings',
   '/admin': 'header.menu.admin',
   '/about': 'footer.about',
@@ -47,7 +46,7 @@ export function useTrail() {
       if (path === '/shop/cart') return [shop, { label: t('shop.cart.title').toLowerCase() }];
       return shown.value.path === route.path ? [shop, { label: shown.value.title }] : [shop];
     }
-    if (!/^\/(catalog|montage)\//.test(path)) return [];
+    if (!/^\/(catalog|circuit)\//.test(path)) return [];
     const catalog = { label: t('header.catalog').toLowerCase(), to: localePath('/catalog') };
     if (shown.value.path !== route.path) return [catalog];
     return [catalog, ...(shown.value.parent ? [shown.value.parent] : []), { label: shown.value.title }];

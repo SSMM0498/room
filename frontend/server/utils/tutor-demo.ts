@@ -38,7 +38,7 @@ export function demoAnswer(context: TutorContext): DemoAnswer {
 
   if (/dissertation|histoire|poeme|recette|essay|history|poem|recipe|homework/.test(question)) {
     return { text: say(
-      'Là, je ne peux pas vous aider : je m’occupe seulement d’électronique et de programmation.\n\nAvez-vous un montage en tête, ou une notion à éclaircir ?',
+      'Là, je ne peux pas vous aider : je m’occupe seulement d’électronique et de programmation.\n\nAvez-vous un circuit en tête, ou une notion à éclaircir ?',
       'I cannot help with that: I only deal with electronics and programming.\n\nDo you have a circuit in mind, or a notion to clear up?',
     ), calls: [] };
   }
@@ -113,7 +113,7 @@ export function demoAnswer(context: TutorContext): DemoAnswer {
       const missing = checkpoint.missing[0];
       if (level === 1 || !delays.length) {
         return { text: missing
-          ? say(`Il reste un point à régler : ${missing}\n\nRelisez la consigne, puis cherchez ce qui, dans votre montage ou votre programme, décide de cela.`, `One thing is left: ${missing}\n\nRead the instruction again, then look for what decides this in your circuit or your program.`)
+          ? say(`Il reste un point à régler : ${missing}\n\nRelisez la consigne, puis cherchez ce qui, dans votre circuit ou votre programme, décide de cela.`, `One thing is left: ${missing}\n\nRead the instruction again, then look for what decides this in your circuit or your program.`)
           : say('Commencez par vérifier votre essai : le résultat dira ce qui manque. Je pourrai alors vous aider précisément.', 'Start by checking your attempt: the result will say what is missing. I can then help you precisely.'), calls: [] };
       }
       if (level === 2 || !seconds) {
@@ -140,7 +140,7 @@ export function demoAnswer(context: TutorContext): DemoAnswer {
   // --- Questions of the course, from anywhere.
   if (/alarme|recul|distance|ultrason|parking|alarm|reversing/.test(question)) {
     return { text: say(
-      'Il vous faut trois composants : une carte Uno, un capteur de distance `HC-SR04` et un buzzer.\n\nLe principe : plus l’obstacle est proche, plus les bips sont rapides. Partez du montage qui mesure la distance, puis ajoutez le buzzer.',
+      'Il vous faut trois composants : une carte Uno, un capteur de distance `HC-SR04` et un buzzer.\n\nLe principe : plus l’obstacle est proche, plus les bips sont rapides. Partez du circuit qui mesure la distance, puis ajoutez le buzzer.',
       'You need three parts: an Uno board, an `HC-SR04` distance sensor and a buzzer.\n\nThe idea: the closer the obstacle, the faster the beeps. Start from the circuit that measures the distance, then add the buzzer.',
     ), calls: offer('ex-11-hcsr04', 'ex-09-buzzer') };
   }

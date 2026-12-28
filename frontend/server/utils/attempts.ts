@@ -36,9 +36,9 @@ export async function readableCourse(pb: PocketBase, courseId: string, user: Rec
 export function assertMontage(value: unknown) {
   const montage = value as { format?: unknown; parts?: unknown; wires?: unknown; code?: { text?: unknown } } | null;
   if (!montage || montage.format !== 1 || !Array.isArray(montage.parts) || !Array.isArray(montage.wires) || typeof montage.code?.text !== 'string') {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid montage' });
+    throw createError({ statusCode: 400, statusMessage: 'Invalid circuit' });
   }
   if (JSON.stringify(value).length > 2 * 1024 * 1024) {
-    throw createError({ statusCode: 413, statusMessage: 'Montage too large' });
+    throw createError({ statusCode: 413, statusMessage: 'Circuit too large' });
   }
 }

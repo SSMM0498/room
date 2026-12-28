@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
   const pb = await adminPb();
   const user = await getUser(event);
   const course = await findReadableCourse(pb, getRouterParam(event, 'id')!, user);
+  await assertUnlocked(pb, course, user);
   if (!course.audio) throw createError({ statusCode: 404, statusMessage: 'No audio' });
 
   const until = previewUntilFor(course, user);

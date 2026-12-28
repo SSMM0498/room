@@ -28,7 +28,7 @@ export function useAdmin() {
     resolveError: (id: string, resolved: boolean) => post(`/api/admin/errors/${id}`, { resolved }),
     queue: () => $fetch<{ contents: AdminQueueItem[]; reports: AdminReportRow[] }>('/api/admin/queue'),
     moveContent: (item: Pick<AdminQueueItem, 'type' | 'id'>, status: string, note?: string) =>
-      post(`/api/${item.type === 'course' ? 'courses' : 'montages'}/${item.id}/status`, { status, note }),
+      post(`/api/${item.type}s/${item.id}/status`, { status, note }),
     closeReport: (id: string, status: 'resolved' | 'dismissed', action?: 'remove') =>
       post(`/api/admin/reports/${id}`, { status, action }),
     users: (query: { q?: string; page?: number }) => $fetch<Page<AdminUserRow>>('/api/admin/users', { query }),
@@ -41,9 +41,6 @@ export function useAdmin() {
     courses: (kind: 'course' | 'tutorial' = 'course') => $fetch<CourseCard[]>('/api/admin/courses', { query: { kind } }),
     updateCourse: (id: string, body: Record<string, unknown>) => patch(`/api/courses/${id}`, body),
     paths: () => $fetch<AdminPath[]>('/api/admin/paths'),
-    createPath: (body: Record<string, unknown>) => post<{ id: string }>('/api/admin/paths', body),
-    updatePath: (id: string, body: Record<string, unknown>) => patch(`/api/admin/paths/${id}`, body),
-    deletePath: (id: string) => $fetch(`/api/admin/paths/${id}`, { method: 'DELETE' }),
     feature: (type: 'course' | 'montage' | 'path', id: string, featured: boolean) =>
       post('/api/admin/featured', { type, id, featured }),
     products: () => $fetch<AdminProduct[]>('/api/admin/products'),

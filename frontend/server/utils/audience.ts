@@ -19,8 +19,8 @@ export const OTHER = '(other)';
 
 /** Pages counted under their own address. What names a person or a private thing is not kept. */
 const PAGES = [
-  /^\/$/, /^\/(about|contact|terms|privacy|catalog|shop|shop\/cart|arduino|design|publish|my-courses|settings|login|register|forgot-password|design-system|admin)$/,
-  /^\/me\/(contents|montages|orders)$/, /^\/catalog\/(course|path|theme)\/[a-z0-9-]{1,100}$/, /^\/shop\/[a-z0-9-]{1,100}$/,
+  /^\/$/, /^\/(about|contact|terms|privacy|catalog|shop|shop\/cart|arduino|design|publish|settings|login|register|forgot-password|design-system|admin)$/,
+  /^\/me\/(learning|creations|contents|montages|orders)$/, /^\/catalog\/(course|path|theme)\/[a-z0-9-]{1,100}$/, /^\/shop\/[a-z0-9-]{1,100}$/,
 ];
 
 /** The name a page is counted under: without the language, nor what follows `?` except the use of a workshop. */
@@ -28,7 +28,7 @@ export function pageName(address: unknown): string {
   if (typeof address !== 'string' || address.length > 1000 || !address.startsWith('/')) return OTHER;
   const [path, query = ''] = address.split('#')[0]!.split('?');
   const page = path!.replace(/^\/fr(?=\/|$)/, '').replace(/\/+$/, '') || '/';
-  if (/^\/montage\/[^/]+$/.test(page)) return '/montage/…';
+  if (/^\/(circuit|montage)\/[^/]+$/.test(page)) return '/circuit/…';
   if (/^\/profile\/[^/]+$/.test(page)) return '/profile/…';
   if (page.startsWith('/auth/')) return '/auth/…';
   if (!PAGES.some(one => one.test(page))) return OTHER;

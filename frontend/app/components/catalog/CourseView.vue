@@ -6,7 +6,7 @@
       <CatalogBanner v-if="!embedded" :title="course.title" :themes="course.themes" :color="course.color">
         <template #label>
           <DsTag class="bg-white text-ink">{{ dateLabel }}</DsTag>
-          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-replay-line">{{ $t('catalog.type.live') }}</DsTag>
+          <DsTag v-if="course.type === 'live'" class="bg-white text-ink" icon="i-ri-history-line">{{ $t('catalog.type.live') }}</DsTag>
         </template>
         <template #actions><CatalogBookmarkButton :course="course" /></template>
         <template v-if="course.duration" #meta>

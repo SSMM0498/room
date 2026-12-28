@@ -30,7 +30,7 @@ import {
 import type {
   DesignCamera, DesignCourseState, DesignDraft, DesignEvent, DesignIntent, DesignMeasure, DesignPeer, DesignPointer, DesignRecording, DesignTool, ModelPatch,
 } from '~/lib/design/course/types';
-import type { CourseLink, CourseProgress, CourseSuggestion } from '#shared/types/school';
+import type { NextCourse, CourseProgress, CourseSuggestion } from '#shared/types/school';
 
 /**
  * Replayable courses in the 3D workshop: recording, playback, taking control,
@@ -100,7 +100,7 @@ interface RemoteCourse {
   /** The course is shown in this path only. */
   exclusive: boolean;
   /** The course that follows in the path; without a path, others of the same theme. */
-  next?: CourseLink | null;
+  next?: NextCourse | null;
   suggestions?: CourseSuggestion[];
 }
 
@@ -957,7 +957,9 @@ export function useDesignCourse(w: DesignCourseWorkshop) {
     } catch (error) {
       console.error('[Design Course] Could not open the published course', error);
       launched(courseId); // no longer expected
-      w.notify(fr() ? 'Cours indisponible' : 'Course unavailable', fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.', 'error');
+      const before = lockedBy(error);
+      if (before !== null) w.notify(fr() ? 'Cours verrouillé' : 'Course locked', fr() ? `Terminez d’abord « ${before} ».` : `Complete “${before}” first.`, 'warning');
+      else w.notify(fr() ? 'Cours indisponible' : 'Course unavailable', fr() ? 'Ce cours n’a pas pu être chargé.' : 'This course could not be loaded.', 'error');
       return false;
     }
   }

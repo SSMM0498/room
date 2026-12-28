@@ -80,7 +80,7 @@ const emit = defineEmits<{
 
 const fr = computed(() => props.locale === 'fr');
 /** What is worked on: a circuit, or a model in the 3D workshop. */
-const thing = computed(() => (props.thing === 'model' ? (fr.value ? 'modèle' : 'model') : (fr.value ? 'montage' : 'circuit')));
+const thing = computed(() => (props.thing === 'model' ? (fr.value ? 'modèle' : 'model') : ('circuit')));
 const onPhone = computed(() => (fr.value ? 'Son écran est trop petit pour l’atelier' : 'Their screen is too small for the workshop'));
 const shown = ref<'chat' | 'people'>('chat');
 const text = ref('');

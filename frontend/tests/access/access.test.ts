@@ -49,10 +49,7 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['admin/metrics.get', 'admin', 'admin/metrics'],
   ['admin/orders/[id].post', 'admin', 'admin/orders/:order', { status: 'confirmed' }],
   ['admin/orders/index.get', 'admin', 'admin/orders'],
-  ['admin/paths/[id].delete', 'admin', 'admin/paths/:path'],
-  ['admin/paths/[id].patch', 'admin', 'admin/paths/:path', { title: 'Autre' }],
   ['admin/paths/index.get', 'admin', 'admin/paths'],
-  ['admin/paths/index.post', 'admin', 'admin/paths', { title: 'Parcours' }],
   ['admin/products/[id].patch', 'admin', 'admin/products/:product', { price: 1 }],
   ['admin/products/index.get', 'admin', 'admin/products'],
   ['admin/products/index.post', 'admin', 'admin/products', { name: 'Produit' }],
@@ -118,10 +115,12 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['live/[id]/ticket.post', 'anyone', 'live/:live/ticket', {}],
   ['live/index.get', 'anyone', 'live'],
   ['live/index.post', 'verified', 'live', { title: 'Live' }],
+  ['me/addable-courses.get', 'account', 'me/addable-courses'],
   ['me/bookmarks.get', 'account', 'me/bookmarks'],
   ['me/contents.get', 'account', 'me/contents'],
   ['me/courses.get', 'account', 'me/courses'],
   ['me/export.get', 'account', 'me/export'],
+  ['me/following.get', 'account', 'me/following'],
   ['montages/[id].delete', 'owner', 'montages/:montage'],
   ['montages/[id].get', 'anyone', 'montages/:montage'],
   ['montages/[id].patch', 'owner', 'montages/:hidden', { description: 'Autre' }],
@@ -132,8 +131,14 @@ const ROUTES: Array<[route: string, level: Level, address: string, body?: unknow
   ['montages/index.post', 'account', 'montages', { title: 'Montage', circuit }],
   ['notifications/index.get', 'account', 'notifications'],
   ['notifications/read.post', 'account', 'notifications/read', {}],
-  ['paths/[slug].get', 'anyone', 'paths/public'],
+  ['paths/[id].delete', 'author', 'paths/:path'],
+  ['paths/[id].get', 'anyone', 'paths/public'],
+  ['paths/[id].patch', 'author', 'paths/:path', { title: 'Autre' }],
+  ['paths/[id]/edit.get', 'author', 'paths/:path/edit'],
+  ['paths/[id]/status.post', 'author', 'paths/:path/status', { status: 'archived' }],
+  ['paths/[id]/submit.post', 'owner', 'paths/:path/submit', { visibility: 'public' }],
   ['paths/index.get', 'anyone', 'paths'],
+  ['paths/index.post', 'verified', 'paths', { title: 'Parcours' }],
   ['progress/[courseId].get', 'anyone', 'progress/:public'],
   ['progress/[courseId].put', 'account', 'progress/:public', { position: 5 }],
   ['progress/[courseId]/checkpoint.post', 'account', 'progress/:public/checkpoint', { id: 'x', result: 'passed' }],
@@ -287,7 +292,7 @@ beforeAll(async () => {
   ids.error = (await pb.collection('errors').create({ fingerprint: 'test', source: 'server', message: 'Test', count: 1 })).id;
   ids.report = (await pb.collection('reports').create({ reporter: users.other.id, target_type: 'course', target_id: ids.public, reason: 'Test', status: 'open' })).id;
   ids.theme = (await pb.collection('themes').getList(1, 1)).items[0]!.id;
-  ids.path = (await pb.collection('paths').create({ title: 'Public', slug: 'public', status: 'public', courses: [ids.public, ids.draft] })).id;
+  ids.path = (await pb.collection('paths').create({ title: 'Public', slug: 'public', status: 'public', kind: 'tutorial', author: users.author.id, courses: [ids.public, ids.draft] })).id;
   ids.hidden = (await pb.collection('montages').create({ title: 'Brouillon', owner: users.author.id, circuit, status: 'draft' })).id;
   await pb.collection('paths').create({ title: 'Brouillon', slug: 'draft', status: 'draft' });
   ids.product = (await pb.collection('products').create({ name: 'Produit', slug: 'produit', category: 'component', price: 100, stock: 3, status: 'public' })).id;
@@ -344,6 +349,7 @@ describe('every route', () => {
       // What a call changes must not decide the next one.
       if (route.startsWith('live/')) await startLive();
       if (route === 'admin/users/[id]/role.post') await pb.collection('users').update(users.other.id, { role: 'learner' });
+      if (route.startsWith('paths/[id]') && method !== 'delete') await pb.collection('paths').update(ids.path!, { status: 'public' });
       if (/(status|submit|publish)\.post$/.test(route)) {
         await pb.collection('courses').update(ids.draft!, { status: 'draft' });
         await pb.collection('montages').update(ids.montage!, { status: 'public' });
@@ -414,16 +420,16 @@ describe('a course exclusive to a path', () => {
     const [path, other] = await Promise.all(['un', 'deux'].map(slug => pb.collection('paths').create({ title: `Parcours ${slug}`, slug, status: 'public', courses: slug === 'un' ? [id] : [] })));
     expect((await listed(id)).length).toBeGreaterThan(3);
 
-    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id, ids.foreign] })).status).toBe(200);
+    expect((await call('admin', 'patch', `paths/${path!.id}`, { exclusive: [id, ids.foreign] })).status).toBe(200);
     expect(await listed(id)).toEqual([]);
     expect(await listed(ids.foreign!)).not.toEqual([]); // not a course of this path: nothing changes for it
     expect((await call('visitor', 'get', 'paths/un')).text).toContain(id);
     expect((await json('visitor', `courses/${id}/player`))).toMatchObject({ exclusive: true, path: { slug: 'un', title: 'Parcours un' } });
 
     // Not in another path as long as it is kept for this one.
-    expect((await call('admin', 'patch', `admin/paths/${other!.id}`, { courses: [id] })).status).toBe(409);
+    expect((await call('admin', 'patch', `paths/${other!.id}`, { courses: [id] })).status).toBe(409);
     // A change that says nothing about it leaves it exclusive.
-    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { title: 'Parcours un' })).status).toBe(200);
+    expect((await call('admin', 'patch', `paths/${path!.id}`, { title: 'Parcours un' })).status).toBe(200);
     expect(await listed(id)).toEqual([]);
 
     // The path of a draft is not named to a visitor.
@@ -431,17 +437,101 @@ describe('a course exclusive to a path', () => {
     expect((await json('visitor', `courses/${id}/player`))).toMatchObject({ exclusive: false, path: null });
     await pb.collection('paths').update(path!.id, { status: 'public' });
 
-    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { courses: [] })).status).toBe(200);
+    expect((await call('admin', 'patch', `paths/${path!.id}`, { courses: [] })).status).toBe(200);
     expect((await listed(id)).length).toBeGreaterThan(3);
 
     // In two paths, it cannot be exclusive. Deleting its path gives it back to the catalog.
-    for (const one of [path!, other!]) expect((await call('admin', 'patch', `admin/paths/${one.id}`, { courses: [id] })).status).toBe(200);
-    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id] })).status).toBe(409);
-    await call('admin', 'delete', `admin/paths/${other!.id}`);
-    expect((await call('admin', 'patch', `admin/paths/${path!.id}`, { exclusive: [id] })).status).toBe(200);
+    for (const one of [path!, other!]) expect((await call('admin', 'patch', `paths/${one.id}`, { courses: [id] })).status).toBe(200);
+    expect((await call('admin', 'patch', `paths/${path!.id}`, { exclusive: [id] })).status).toBe(409);
+    await call('admin', 'delete', `paths/${other!.id}`);
+    expect((await call('admin', 'patch', `paths/${path!.id}`, { exclusive: [id] })).status).toBe(200);
     expect(await listed(id)).toEqual([]);
-    await call('admin', 'delete', `admin/paths/${path!.id}`);
+    await call('admin', 'delete', `paths/${path!.id}`);
     expect((await listed(id)).length).toBeGreaterThan(3);
+  });
+});
+
+describe('a path followed step by step', () => {
+  it('opens each course once the one before is completed, on the server too', async () => {
+    const [one, two] = [await course('pas-un', { status: 'public', checkpoints: [{ id: 'cp', title: 'Un', at: 5000 }] }), await course('pas-deux', { status: 'public', audio: voice() })];
+    const create = { title: 'Pas à pas', kind: 'course', courses: [one, two], exclusive: [one, two], in_order: true };
+    expect((await call('admin', 'post', 'paths', { ...create, author: '@nobody' })).status).toBe(400);
+    const { id, slug } = JSON.parse((await call('admin', 'post', 'paths', { ...create, author: '@author' })).text);
+    expect((await call('visitor', 'get', `paths/${slug}`)).status).toBe(404); // a draft
+    expect((await call('admin', 'post', `paths/${id}/status`, { status: 'public' })).status).toBe(200);
+    // An official path is changed by the administrators only, even when it has another author.
+    expect((await call('author', 'patch', `paths/${id}`, { title: 'Autre' })).status).toBe(403);
+    expect(await json('visitor', `paths/${slug}`)).toMatchObject({ inOrder: true, author: { username: 'author' } });
+
+    const locks = async (who: Who) => (await json(who, `paths/${slug}`)).courses.map((c: { lockedBy: string | null }) => c.lockedBy);
+    const closed = async (who: Who) => {
+      const statuses = [];
+      for (const what of ['player', 'recording', 'audio']) statuses.push((await call(who, 'get', `courses/${two}/${what}`)).status);
+      return statuses;
+    };
+    for (const who of ['visitor', 'learner'] as const) {
+      expect(await locks(who)).toEqual([null, 'pas-un']);
+      expect(await closed(who)).toEqual([403, 403, 403]);
+      expect((await call(who, 'get', `courses/${one}/player`)).status).toBe(200);
+    }
+    expect((await json('learner', 'courses/slug/pas-deux')).locked).toEqual({ slug: 'pas-un', title: 'pas-un' });
+    expect((await json('learner', `courses/${one}/player`)).next).toMatchObject({ id: two, waits: true });
+    expect((await call('learner', 'put', `progress/${two}`, { position: 20_000 })).status).toBe(403);
+    // Their author and the administrators are not held back.
+    for (const who of ['author', 'admin'] as const) {
+      expect(await locks(who)).toEqual([null, null]);
+      expect(await closed(who)).toEqual([200, 200, 200]);
+    }
+
+    // Watched to its end is not completed: its exercise is left.
+    expect((await call('learner', 'put', `progress/${one}`, { position: 20_000 })).status).toBe(200);
+    expect(await locks('learner')).toEqual([null, 'pas-un']);
+    expect((await call('learner', 'post', `progress/${one}/checkpoint`, { id: 'cp', result: 'passed' })).status).toBe(200);
+    expect(await locks('learner')).toEqual([null, null]);
+    expect(await closed('learner')).toEqual([200, 200, 200]);
+    expect(await closed('visitor')).toEqual([403, 403, 403]);
+
+    // Without the option, everything is open.
+    expect((await call('admin', 'patch', `paths/${id}`, { in_order: false })).status).toBe(200);
+    expect(await closed('visitor')).toEqual([200, 200, 200]);
+    await call('admin', 'delete', `paths/${id}`);
+  });
+});
+
+describe('a path of the Community', () => {
+  it('is made, submitted and changed by its author only', async () => {
+    const mine = [await course('com-un', { status: 'public' }), await course('com-deux', { status: 'public' })];
+    expect((await call('author', 'post', 'paths', { title: 'Officiel', kind: 'course' })).status).toBe(403);
+    // What only administrators choose is not taken from anyone else.
+    const { id, slug } = JSON.parse((await call('author', 'post', 'paths', { title: 'Mon parcours', description: 'Deux cours à suivre.', courses: mine.slice(0, 1), access: 'premium', featured: true, author: '@learner' })).text);
+    expect(await pb.collection('paths').getOne(id)).toMatchObject({ kind: 'tutorial', status: 'draft', access: 'free', featured: false, author: users.author.id });
+
+    for (const who of ['visitor', 'learner'] as const) expect((await call(who, 'get', `paths/${slug}`)).status).toBe(404);
+    for (const [method, what] of [['get', '/edit'], ['patch', ''], ['delete', ''], ['post', '/status'], ['post', '/submit']] as const) {
+      expect([403, 404], `${method} ${what}`).toContain((await call('learner', method, `paths/${id}${what}`, method === 'get' ? undefined : { title: 'Pris', status: 'public', visibility: 'public' })).status);
+    }
+
+    // One course is not a path yet, and the status route is not a way around the pre-sort.
+    expect((await call('author', 'post', `paths/${id}/submit`, { visibility: 'public' })).status).toBe(422);
+    // The course of someone else can be in it, but not kept for it.
+    expect((await call('author', 'patch', `paths/${id}`, { courses: [...mine, ids.foreign], exclusive: [mine[0], ids.foreign] })).status).toBe(200);
+    expect(await pb.collection('courses').getOne(ids.foreign!)).toMatchObject({ only_in: '' });
+    expect(await pb.collection('courses').getOne(mine[0]!)).toMatchObject({ only_in: id });
+    // Nor a draft of someone else.
+    const hidden = await course('com-cache', { status: 'draft', author: users.other.id });
+    await call('author', 'patch', `paths/${id}`, { courses: [...mine, hidden] });
+    expect((await pb.collection('paths').getOne(id)).courses).not.toContain(hidden);
+    expect((await call('author', 'post', `paths/${id}/status`, { status: 'public' })).status).toBe(403);
+    expect((await pb.collection('paths').getOne(id)).status).toBe('draft');
+
+    const sent = await call('author', 'post', `paths/${id}/submit`, { visibility: 'public' });
+    expect([200, 429]).toContain(sent.status);
+    await pb.collection('paths').update(id, { status: 'public' });
+    expect((await call('visitor', 'get', `paths/${slug}`)).status).toBe(200);
+    expect((await call('visitor', 'get', 'paths?shelf=community')).text).toContain(id);
+    expect((await call('visitor', 'get', 'paths?shelf=official')).text).not.toContain(id);
+    expect((await call('author', 'delete', `paths/${id}`)).status).toBe(200);
+    expect(await pb.collection('courses').getOne(mine[0]!)).toMatchObject({ only_in: '' });
   });
 });
 

@@ -195,19 +195,24 @@ export async function toCourseCards(pb: PocketBase, courses: RecordModel[]): Pro
   return courses.map(c => toCourseCard(c, stats.get(c.id)));
 }
 
-/** Expects the record expanded with `themes`. */
+/** Expects the record expanded with `author,themes`. */
 export function toPathCard(path: RecordModel): PathCard {
   return {
     id: path.id,
     slug: path.slug,
     title: path.title,
     description: path.description ?? '',
+    kind: pathKind(path),
     access: path.access === 'premium' ? 'premium' : 'free',
     status: path.status,
     level: path.level || null,
     themes: (path.expand?.themes ?? []).map(toTheme),
     featured: !!path.featured,
-    courseCount: (path.courses ?? []).length,
+    courseCount: membersOf(path).length,
+    author: path.expand?.author ? toPublicUser(path.expand.author) : null,
+    inOrder: !!path.in_order,
+    published_at: path.published_at || null,
+    created: path.created,
   };
 }
 
@@ -261,15 +266,16 @@ export async function uniqueSlug(pb: PocketBase, collection: 'courses' | 'paths'
   throw createError({ statusCode: 500, statusMessage: 'Could not find a free address' });
 }
 
-/** Community publications (tutorials and montages) submitted in the last 24 hours. */
+/** Community publications (tutorials, montages and paths) submitted in the last 24 hours. */
 export async function assertPublicationQuota(pb: PocketBase, userId: string) {
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace('T', ' ');
   const filter = (field: string) => pb.filter(`${field} = {:user} && published_at >= {:since}`, { user: userId, since });
-  const [tutorials, montages] = await Promise.all([
+  const [tutorials, montages, paths] = await Promise.all([
     pb.collection('courses').getList(1, 1, { filter: `${filter('author')} && kind = "tutorial"`, fields: 'id' }),
     pb.collection('montages').getList(1, 1, { filter: `${filter('owner')} && status != "draft"`, fields: 'id' }),
+    pb.collection('paths').getList(1, 1, { filter: `${filter('author')} && kind = "tutorial"`, fields: 'id' }),
   ]);
-  if (tutorials.totalItems + montages.totalItems >= COMMUNITY_DAILY_LIMIT) {
+  if (tutorials.totalItems + montages.totalItems + paths.totalItems >= COMMUNITY_DAILY_LIMIT) {
     throw createError({ statusCode: 429, statusMessage: `At most ${COMMUNITY_DAILY_LIMIT} publications per day` });
   }
 }
@@ -280,7 +286,7 @@ export async function assertMontageQuota(pb: PocketBase, userId: string) {
   accountRateLimit(`montage:${userId}`, 60, 3600_000);
   const mine = await pb.collection('montages').getList(1, 1, { filter: pb.filter('owner = {:u}', { u: userId }), fields: 'id' });
   if (mine.totalItems >= MAX_MONTAGES) {
-    throw createError({ statusCode: 429, statusMessage: `At most ${MAX_MONTAGES} montages per account`, data: { code: 'too-many' } });
+    throw createError({ statusCode: 429, statusMessage: `At most ${MAX_MONTAGES} creations per account`, data: { code: 'too-many' } });
   }
 }
 

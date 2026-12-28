@@ -76,14 +76,90 @@
         "text": "Il est revenu dans vos brouillons. Corrigez ce qui suit puis soumettez-le de nouveau."
       }
     },
+    "create": {
+      "title": "Créer",
+      "subtitle": "Que voulez-vous créer ?",
+      "adminTypes": "Administration",
+      "types": {
+        "circuit": {
+          "title": "Un circuit",
+          "text": "Câblez, programmez et simulez un Arduino dans l’atelier."
+        },
+        "model": {
+          "title": "Un modèle 3D",
+          "text": "Dessinez une pièce ou un boîtier, prêt à imprimer."
+        },
+        "tutorial": {
+          "title": "Un tutoriel",
+          "text": "Enregistrez votre séance et votre voix : on la rejoue pas à pas."
+        },
+        "path": {
+          "title": "Un parcours",
+          "text": "Réunissez plusieurs cours, dans l’ordre où les suivre."
+        },
+        "live": {
+          "title": "Un live",
+          "text": "Enseignez en direct, tout de suite ou à une date annoncée."
+        },
+        "course": {
+          "title": "Un cours officiel",
+          "text": "Un cours de rOOm, dans le catalogue officiel."
+        },
+        "official-path": {
+          "title": "Un parcours officiel",
+          "text": "Un parcours de rOOm, gratuit ou premium."
+        },
+        "product": {
+          "title": "Un produit",
+          "text": "Un kit ou un composant pour la boutique."
+        }
+      }
+    },
+    "path": {
+      "shelf": "Rayon",
+      "untitled": "Titre du parcours",
+      "coursesHint": "Vos cours, et ceux du catalogue. Il en faut au moins deux en ligne pour publier.",
+      "noCourses": "Aucun cours pour l’instant. Ajoutez-en ci-dessous.",
+      "search": "Rechercher un cours...",
+      "noneFound": "Aucun autre cours à ajouter.",
+      "tooFew": "Il faut au moins deux cours en ligne pour publier un parcours.",
+      "officialText": "C’est un parcours officiel. Le publier le fait apparaître dans le catalogue.",
+      "keptElsewhere": "Déjà exclusif à un autre parcours : {titles}",
+      "inSeveral": "Un cours présent dans plusieurs parcours ne peut pas être exclusif."
+    },
+    "live": {
+      "workshop": "Atelier",
+      "arduino": "Atelier Arduino",
+      "design": "Atelier 3D",
+      "voice": "Avec ma voix",
+      "when": "Quand ?",
+      "date": "Date et heure",
+      "now": "Maintenant",
+      "nowText": "L’atelier s’ouvre : préparez-le, puis passez en direct.",
+      "later": "Plus tard",
+      "laterText": "Le live est annoncé à vos abonnés.",
+      "toWorkshop": "Continuer dans l’atelier",
+      "plan": "Programmer",
+      "mine": "Mes lives programmés",
+      "start": "Démarrer",
+      "copyLink": "Copier le lien du live",
+      "linkCopied": "Lien copié",
+      "failed": "Cela n’a pas marché",
+      "past": "Choisissez une date à venir",
+      "planned": "Live programmé",
+      "plannedText": "Le moment venu, démarrez-le depuis Mes créations."
+    },
     "publish": {
       "title": "Publier un tutoriel",
       "subtitle": "Enregistrez une séance dans l'atelier, puis partagez-la avec la Communauté.",
       "verifyText": "Publier demande une adresse e-mail vérifiée.",
       "steps": "Étapes",
       "step": {
+        "type": "Type",
         "info": "Informations",
-        "montage": "Montage de départ",
+        "courses": "Cours",
+        "start": "Diffusion",
+        "circuit": "Circuit de départ",
         "recording": "Enregistrement",
         "checkpoints": "Points de contrôle",
         "publish": "Publication"
@@ -96,7 +172,7 @@
       "premium": "Premium",
       "create": "Créer le brouillon",
       "saveNext": "Enregistrer et continuer",
-      "montageText": "Le montage de départ est le circuit avec lequel vos apprenants commencent. Construisez-le dans l'atelier, puis lancez l'enregistrement à partir de lui. L'enregistrement, ses chapitres et ses points de contrôle se font là-bas et sont envoyés depuis là-bas.",
+      "montageText": "Le circuit de départ est le circuit avec lequel vos apprenants commencent. Construisez-le dans l'atelier, puis lancez l'enregistrement à partir de lui. L'enregistrement, ses chapitres et ses points de contrôle se font là-bas et sont envoyés depuis là-bas.",
       "recordingText": "Enregistrez votre séance dans l'atelier, avec votre voix. Quand vous la gardez, elle est envoyée à ce brouillon : il ne reste qu'à la relire.",
       "checkpointsText": "Les points de contrôle sont les moments où l'apprenant compare son circuit ou son code au vôtre. Ajoutez-les pendant l'enregistrement, ou après, dans l'atelier.",
       "openWorkshop": "Ouvrir l'atelier",
@@ -115,7 +191,7 @@
       "needsRecording": "Un tutoriel exige un enregistrement avant d'être publié.",
       "returned": "Votre soumission vous a été renvoyée",
       "alreadyPublished": "Ce contenu est en ligne.",
-      "toDashboard": "Mes contenus",
+      "toDashboard": "Mes créations",
       "officialText": "C'est un cours du catalogue officiel. Le publier le fait apparaître dans le catalogue.",
       "officialPublish": "Publier dans le catalogue",
       "submit": "Soumettre",
@@ -123,15 +199,13 @@
       "untitled": "Titre du tutoriel"
     },
     "dashboard": {
-      "title": "Mes contenus",
-      "subtitle": "Vos tutoriels et montages, et leur audience.",
-      "new": "Nouveau tutoriel",
+      "subtitle": "Tout ce que vous avez créé, et son audience.",
       "all": "Tous",
       "empty": "Rien ici pour l'instant.",
-      "type": {
-        "course": "Cours",
-        "montage": "Montage"
-      },
+      "type": { "tutorial": "Tutoriel", "path": "Parcours", "live": "Live", "circuit": "Circuit", "model": "Modèle 3D" },
+      "many": { "tutorial": "Tutoriels", "path": "Parcours", "live": "Lives", "circuit": "Circuits", "model": "Modèles 3D" },
+      "types": "Type de création",
+      "anyStatus": "Tous les statuts",
       "reads": "Apprenants",
       "completed": "Terminés",
       "useful": "Utile",
@@ -147,11 +221,6 @@
       "deleteText": "« {title} » sera supprimé définitivement."
     },
     "montages": {
-      "title": "Mes montages",
-      "subtitle": "Les circuits que vous avez construits dans l'atelier.",
-      "new": "Nouveau montage",
-      "newModel": "Nouveau modèle 3D",
-      "empty": "Vous n'avez encore aucun montage enregistré. Construisez-en un dans l'atelier.",
       "copiedFrom": "copié de",
       "parts": "aucun composant | 1 composant | {count} composants",
       "objects": "aucun objet | 1 objet | {count} objets",
@@ -162,25 +231,23 @@
       "linkCopied": "Lien copié",
       "publish": "Publier dans la Communauté",
       "publishTitle": "Publier dans la Communauté",
-      "publishText": "Votre montage doit contenir au moins un composant en plus de la carte, et son programme doit compiler.",
+      "publishText": "Votre circuit doit contenir au moins un composant en plus de la carte, et son programme doit compiler.",
       "publishModelText": "Votre modèle doit contenir au moins un solide à imprimer.",
       "compileErrors": "Le programme ne compile pas. Corrigez ces erreurs dans l'atelier d'abord.",
       "noParts": "Ajoutez au moins un composant en plus de la carte.",
       "noSolid": "Ajoutez au moins un solide : un trou seul ne s'imprime pas.",
-      "deleteTitle": "Supprimer ce montage ?",
-      "deleteText": "« {title} » sera supprimé définitivement.",
       "openShort": "Ouvrir"
     },
     "montagePage": {
-      "title": "Montage",
-      "notFound": "Ce montage n'existe pas ou n'est pas public.",
+      "title": "Circuit",
+      "notFound": "Ce circuit n'existe pas ou n'est pas public.",
       "by": "par",
       "parts": "Composants",
       "noParts": "La carte seule.",
       "shapes": "Formes",
       "noShapes": "Aucun solide.",
       "open": "Ouvrir dans l'atelier",
-      "copy": "Copier dans mes montages",
+      "copy": "Copier dans mes circuits",
       "enclosure": "Concevoir un boîtier",
       "copyNeedsAccount": "Connectez-vous pour copier",
       "report": "Signaler"
@@ -260,7 +327,8 @@
       "kind": {
         "course": "Cours",
         "tutorial": "Tutoriel",
-        "montage": "Montage"
+        "montage": "Circuit",
+        "path": "Parcours"
       },
       "open": "Ouvrir",
       "why": "Pourquoi il a été retenu :",
@@ -278,14 +346,16 @@
       "target": {
         "live": "Live",
         "course": "Cours",
-        "montage": "Montage",
+        "montage": "Circuit",
+        "path": "Parcours",
         "comment": "Commentaire",
         "user": "Compte"
       },
       "remove": {
         "live": "Arrêter le live",
         "course": "Retirer le cours",
-        "montage": "Retirer le montage",
+        "montage": "Retirer le circuit",
+        "path": "Retirer le parcours",
         "comment": "Masquer le commentaire",
         "user": "Suspendre le compte"
       }
@@ -317,17 +387,10 @@
       "featured": "À la une",
       "paths": "Parcours",
       "newPath": "Nouveau parcours",
-      "editPath": "Modifier le parcours",
       "noPaths": "Aucun parcours pour l'instant.",
-      "pathStatus": {
-        "draft": "Brouillon",
-        "public": "Public",
-        "archived": "Archivé"
-      },
       "courseCount": "aucun cours | 1 cours | {count} cours",
       "status": "Statut",
       "pathCourses": "Cours, dans l'ordre",
-      "pathCoursesHint": "Les apprenants les suivent dans cet ordre",
       "addCourse": "Ajouter un cours",
       "up": "Monter",
       "down": "Descendre",
@@ -335,7 +398,10 @@
       "finalProject": "Projet final",
       "exclusive": "Exclusif",
       "exclusiveHint": "Un cours exclusif n’apparaît que dans ce parcours : ni dans le catalogue, ni dans la recherche. Tant que le parcours n’est pas public, personne ne le voit dans une liste.",
-      "inOtherPath": "Ce cours est aussi dans un autre parcours",
+      "author": "Auteur",
+      "authorHint": "Son nom d’utilisateur. Vide : vous",
+      "authorUnknown": "Aucun compte n’a ce nom d’utilisateur.",
+      "inOrderHint": "Chaque cours s’ouvre quand le précédent est terminé. Un cours qui n’est pas exclusif reste ouvert depuis le catalogue.",
       "exclusiveTo": "Exclusif au parcours « {path} »",
       "finalProjectHint": "Un cours avec des points de contrôle"
     },

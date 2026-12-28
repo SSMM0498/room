@@ -2,7 +2,7 @@
   <div class="w-full">
     <div v-if="error" class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-16 flex flex-col gap-4">
       <CatalogBackLink />
-      <DsEmpty icon="i-ri-cpu-line" :text="$t('community.montagePage.notFound')" />
+      <CatalogIdeas about="montages" icon="i-ri-cpu-line" :text="$t('community.montagePage.notFound')" />
     </div>
     <template v-else-if="montage">
       <article>
@@ -25,7 +25,7 @@
             <DsTag v-for="theme in montage.themes" :key="theme.id" variant="outline" class="text-ink">{{ themeName(theme, locale) }}</DsTag>
           </template>
           <DsButton size="lg" :icon="workshopIcon(montage.workshop)" :to="localePath(montagePath(montage))">{{ $t('community.montagePage.open') }}</DsButton>
-          <DsButton v-if="!design" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-box-3-line" :to="localePath(`/design?montage=${montage.id}`)">
+          <DsButton v-if="!design" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-box-3-line" :to="localePath(`/design?circuit=${montage.id}`)">
             {{ $t('community.montagePage.enclosure') }}
           </DsButton>
           <DsButton v-if="user" size="lg" class="bg-white text-ink hover:bg-white/80" icon="i-ri-file-copy-line" :loading="busy" @click="copy">
@@ -103,7 +103,7 @@ async function copy() {
   problem.value = '';
   try {
     await api.copy(montage.value.id);
-    await navigateTo(localePath('/me/montages'));
+    await navigateTo(localePath('/me/creations?type=circuit'));
   } catch (e) {
     problem.value = getApiErrorMessage(e, t('community.error'));
   } finally {

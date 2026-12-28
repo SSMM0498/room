@@ -126,3 +126,11 @@ export async function userOfCookies(header: string | null): Promise<RecordModel 
   const token = tokenOfCookies(header);
   return token ? await accountOfToken(token) : null;
 }
+
+/** The ids of the authors an account follows. */
+export async function followedBy(account?: string): Promise<Set<string>> {
+  if (!account) return new Set();
+  const pb = await adminPb();
+  const rows = await pb.collection('followers').getFullList({ filter: pb.filter('user = {:account}', { account }), fields: 'following', batch: 500 });
+  return new Set(rows.map(row => String(row.following)));
+}

@@ -25,11 +25,12 @@ export default defineEventHandler(async (event): Promise<AdminMetrics> => {
 
   const contentByStatus = Object.fromEntries(CONTENT_STATUSES.map(s => [s, 0])) as Record<ContentStatus, number>;
   for (const status of CONTENT_STATUSES) {
-    const [courses, montages] = await Promise.all([
+    const [courses, montages, paths] = await Promise.all([
       count('courses', 'status = {:s}', { s: status }),
       count('montages', 'status = {:s}', { s: status }),
+      count('paths', 'status = {:s}', { s: status }),
     ]);
-    contentByStatus[status] = courses + montages;
+    contentByStatus[status] = courses + montages + paths;
   }
 
   return {

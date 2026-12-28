@@ -31,7 +31,7 @@
     "changed": "Le programme a changé depuis.",
     "useful": "Cette réponse m'a aidé",
     "not_useful": "Cette réponse ne m'a pas aidé",
-    "type": { "course": "Cours", "path": "Parcours", "montage": "Montage", "example": "Exemple à ouvrir", "product": "Boutique" },
+    "type": { "course": "Cours", "path": "Parcours", "montage": "Circuit", "example": "Exemple à ouvrir", "product": "Boutique" },
     "error": {
       "account": "Le tuteur demande un compte gratuit. La recherche et les cours restent ouverts à tous.",
       "verify": "Vérifiez d'abord votre adresse e-mail : le lien vous a été envoyé à l'inscription.",
