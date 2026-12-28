@@ -26,6 +26,8 @@ export interface PreSortInput {
   texts: string[];
   /** Age of the author's account in milliseconds. */
   authorAgeMs: number;
+  /** Its slides hold images no administrator has looked at. */
+  pictures?: boolean;
   /** The others skip the checks that only make sense for a recording. */
   subject: 'recording' | 'montage' | 'path';
 }
@@ -63,6 +65,7 @@ export function preSort(input: PreSortInput): PreSortResult {
 
   const review: string[] = [];
   if (LINK.test(text)) review.push('contains-links');
+  if (input.pictures) review.push('slides-with-images');
   if (input.title.trim().length < 5) review.push('title-too-short');
   if (input.description.trim().length < 20) review.push('description-too-short');
   if (input.subject === 'recording'
@@ -112,7 +115,8 @@ export function tutorialInput(course: Record<string, any>, authorCreated: string
     chapterCount: titles(course.chapters).length,
     partCount: (course.parts ?? []).length,
     eventCount: course.duration > 0 ? 1 : 0,
-    texts: [course.prerequisites ?? '', ...titles(course.chapters), ...titles(course.checkpoints)],
+    texts: [course.prerequisites ?? '', ...titles(course.chapters), ...titles(course.checkpoints), course.slides?.text ?? ''],
+    pictures: (course.slides?.pictures ?? []).some((id: string) => !course.slides.seen?.includes(id)),
     authorAgeMs: accountAgeMs(authorCreated),
     subject: 'recording',
   };

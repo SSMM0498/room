@@ -161,6 +161,23 @@ Un cours est l'enregistrement de ce que l'instructeur fait dans l'atelier, synch
 | Garder un essai | 1 | Un essai se copie dans Mes montages |
 | Compte requis | 1 | Un visiteur regarde. Il faut un compte pour reprendre la main |
 
+### Slides
+
+Une slide explique une notion que le montage seul ne montre pas. C'est une page HTML affichée dans l'atelier Arduino, rejouée avec la voix, que l'apprenant peut manipuler en reprenant la main.
+
+| Fonction | Phase | Règle |
+| --- | --- | --- |
+| Import | 1 | L'auteur importe un ou plusieurs fichiers HTML, avec leurs images. Une balise `<section>` donne une slide |
+| Contenu retiré | 1 | Programmes, formulaires, liens et fichiers d'un autre site sont retirés à l'import, et l'atelier le dit |
+| Affichage | 1 | Deux tailles : grande, ou en îlot à côté du montage |
+| Étapes | 1 | Les éléments d'une slide apparaissent l'un après l'autre, quand l'instructeur avance |
+| Réglages | 1 | Curseurs et choix mettent à jour valeurs, courbes et dessins. Pendant la lecture, ils se regardent seulement. Pour les bouger, l'apprenant reprend la main, comme pour le montage ; au retour au cours, il retrouve ceux de l'instructeur |
+| Limites | 1 | 60 slides par cours, 500 000 caractères par slide, 5 millions en tout |
+| Lives | 1 | Ceux qui suivent voient la slide de l'instructeur. La rediffusion la garde |
+| Tri | 1 | Les textes des slides passent par le tri automatique. Un tutoriel dont les slides ont des images attend un administrateur |
+| Éditeur, création par l'IA | À décider | Pas dans cette version |
+| Atelier 3D | À décider | Pas dans cette version |
+
 ### Points de contrôle
 
 | Fonction | Phase | Règle |

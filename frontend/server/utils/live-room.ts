@@ -299,6 +299,13 @@ export class LiveRoom {
         this.toViewers({ m: 'prog', id: message.id, program });
         break;
       }
+      case 'slide': {
+        const slide = this.bench.checkSlide(message.slide);
+        if (!this.stage || !slide) return;
+        this.bench.addSlide(this.stage, slide);
+        this.toViewers({ m: 'slide', slide });
+        break;
+      }
       case 'op': {
         const op = this.bench.checkOp(message.op);
         const target = this.sharing && this.members.get(this.sharing);

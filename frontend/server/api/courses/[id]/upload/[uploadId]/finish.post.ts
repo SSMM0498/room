@@ -28,7 +28,8 @@ export default defineEventHandler(async (event) => {
         throw error;
       }
       const { duration, chapters, checkpoints, parts, workshop, live } = summary;
-      const review = await reviewEdit(pb, 'courses', user, course, { duration, chapters, checkpoints, parts });
+      const slides = { ...summary.slides, seen: course.slides?.seen ?? [] };
+      const review = await reviewEdit(pb, 'courses', user, course, { duration, chapters, checkpoints, parts, slides });
       // The recording says which workshop plays the course.
       form.append('workshop', workshop);
       form.append('type', live ? 'live' : 'single');
@@ -36,6 +37,7 @@ export default defineEventHandler(async (event) => {
       form.append('chapters', JSON.stringify(chapters));
       form.append('checkpoints', JSON.stringify(checkpoints));
       form.append('parts', JSON.stringify(parts));
+      form.append('slides', JSON.stringify(slides));
       form.append('recording_size', String(meta.size));
       form.append('recording', blob, 'recording.json');
       for (const [key, value] of Object.entries(review)) form.append(key, value);

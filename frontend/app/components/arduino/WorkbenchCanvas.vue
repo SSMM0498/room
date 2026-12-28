@@ -55,9 +55,10 @@
             @pin-down="onPinPointerDown"
             @pin-hover="hoveredPin = $event"
             @part-hover="hoveredPartId = $event"
-            @button-state="(id, pressed) => emit('button-state', id, pressed)"
+            @button-state="onButtonState"
             @pot-change="(id, val) => emit('sensor-change', id, { value: val })"
             @uno-reset="emit('uno-reset')"
+            @set="setOnPart"
           />
         </g>
 
@@ -143,14 +144,14 @@
           />
           <!-- Current-flow animation (simulation) -->
           <path
-            v-if="isRunning && energizedWireIds.has(wire.id)"
+            v-if="isRunning && (energizedWireIds.has(wire.id) || wireCurrents.has(wire.id))"
             :d="wireDisplayPath(wire)"
             fill="none"
             stroke="#fde68a"
             stroke-width="2"
             stroke-dasharray="2 8"
             stroke-linecap="round"
-            class="arduino-current-flow"
+            class="arduino-current-flow" :class="{ 'is-back': (wireCurrents.get(wire.id) ?? 0) < 0 }"
             pointer-events="none"
           />
           <!-- Net label -->
@@ -628,6 +629,43 @@
             <option value="0x20">0x20</option>
           </select>
         </div>
+
+        <div v-if="selectedSinglePart.type === 'battery'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Tension' : 'Voltage' }}</span>
+          <select
+            :value="selectedSinglePart.props?.volts ?? 9"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, 'volts', Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="level in BATTERY_VOLTS" :key="level" :value="level">{{ String(level).replace('.', locale === 'fr' ? ',' : '.') }} V</option>
+          </select>
+        </div>
+
+        <div v-if="selectedSinglePart.type === 'multimeter'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Mesure' : 'Measures' }}</span>
+          <select
+            :value="selectedSinglePart.props?.dial ?? 0"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, 'dial', Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option :value="0">{{ locale === 'fr' ? 'Tension (V)' : 'Voltage (V)' }}</option>
+            <option :value="1">{{ locale === 'fr' ? 'Courant (mA)' : 'Current (mA)' }}</option>
+            <option :value="2">{{ locale === 'fr' ? 'Résistance (Ω)' : 'Resistance (Ω)' }}</option>
+            <option :value="3">{{ locale === 'fr' ? 'Continuité' : 'Continuity' }}</option>
+          </select>
+        </div>
+
+        <div v-if="selectedSinglePart.type === 'switch'" class="flex items-center justify-between gap-2">
+          <span>{{ locale === 'fr' ? 'Position' : 'Position' }}</span>
+          <select
+            :value="selectedSinglePart.props?.value ?? 0"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, 'value', Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option :value="0">C – 1</option>
+            <option :value="1">C – 2</option>
+          </select>
+        </div>
       </template>
 
       <!-- Single selected wire -->
@@ -693,8 +731,8 @@
       <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-anticlockwise-line" :title="locale === 'fr' ? 'Pivoter à gauche (Maj+R)' : 'Rotate left (Shift+R)'" @click="emit('rotate-selected-ccw')" />
       <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-clockwise-line" :title="locale === 'fr' ? 'Pivoter à droite (R)' : 'Rotate right (R)'" @click="emit('rotate-selected')" />
       </template>
-      <template v-if="selectedSinglePart?.type !== 'arduino-uno'">
-        <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="locale === 'fr' ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" @click="emit('duplicate-selected')" />
+      <template v-if="selectedPartIds.size + selectedWireIds.size > 0">
+        <DsButton v-if="selectedSinglePart?.type !== 'arduino-uno'" size="sm" variant="ghost" color="neutral" icon="i-ri-file-copy-line" :title="locale === 'fr' ? 'Dupliquer (Ctrl/Cmd+D)' : 'Duplicate (Ctrl/Cmd+D)'" @click="emit('duplicate-selected')" />
         <DsButton size="sm" variant="ghost" color="error" icon="i-ri-delete-bin-line" :title="locale === 'fr' ? 'Supprimer (Suppr)' : 'Delete (Del)'" @click="emit('delete-selected')" />
       </template>
     </div>
@@ -790,6 +828,7 @@ import {
   buildCircuitTopology,
   getPartPinPlacementPreview,
 } from '~/lib/arduino/circuit';
+import { BATTERY_VOLTS } from '~/lib/arduino/bench';
 
 const props = defineProps<{
   parts: ArduinoPart[];
@@ -1023,6 +1062,52 @@ const energizedWireIds = computed(() => {
   return set;
 });
 
+/** The buttons held down here: the current goes through them. */
+const heldButtons = ref(new Set<string>());
+watch(() => props.isRunning, () => { heldButtons.value = new Set(); });
+function onButtonState(id: string, pressed: boolean) {
+  const next = new Set(heldButtons.value);
+  if (pressed) next.add(id);
+  else next.delete(id);
+  heldButtons.value = next;
+  emit('button-state', id, pressed);
+}
+
+const hasBattery = computed(() => props.parts.some(part => part.type === 'battery'));
+
+/** For each wire, the pins of the parts on both of its sides once it is cut; null when they are also joined by another way. */
+const wireSides = computed(() => {
+  const sides = new Map<string, { from: string[]; to: string[] } | null>();
+  if (!props.isRunning || !hasBattery.value) return sides;
+  const held = props.pressedParts ?? heldButtons.value;
+  for (const wire of props.wires) {
+    const cut = buildCircuitTopology(props.parts, props.wires.filter(other => other !== wire), held);
+    const from = cut.pinToNode.get(wire.from);
+    const to = cut.pinToNode.get(wire.to);
+    sides.set(wire.id, from === undefined || to === undefined || from === to ? null : { from: cut.nodeToPins.get(from) ?? [], to: cut.nodeToPins.get(to) ?? [] });
+  }
+  return sides;
+});
+
+/**
+ * With a battery, the current in each wire (mA), counted from its first end to
+ * the other: what the pins on one side give has to go through it.
+ */
+const wireCurrents = computed(() => {
+  const currents = new Map<string, number>();
+  if (!props.isRunning) return currents;
+  const given = (pins: string[]) => pins.reduce((sum, ref) => {
+    const [id, pin] = ref.split(':') as [string, string];
+    return sum + (props.componentVisuals[id]?.flow?.[pin] ?? 0);
+  }, 0);
+  for (const [id, sides] of wireSides.value) {
+    if (!sides) continue;
+    const current = (given(sides.from) - given(sides.to)) / 2;
+    if (Math.abs(current) >= 0.05) currents.set(id, current);
+  }
+  return currents;
+});
+
 /** Points where 2+ wire endpoints meet (drawn as solder-junction dots). */
 const junctionPoints = computed(() => {
   const count = new Map<string, number>();
@@ -1053,10 +1138,15 @@ const netRoleByNode = computed(() => {
   const map = new Map<number, NetRole>();
   const t = topology.value;
   const unoId = props.parts.find(p => p.type === 'arduino-uno')?.id;
+  const batteryIds = new Set(props.parts.filter(p => p.type === 'battery').map(p => p.id));
   for (const [node, pins] of t.nodeToPins) {
     let has5 = false, hasG = false, hasSig = false;
     for (const ref of pins) {
       const [pid, pin] = ref.split(':');
+      if (pid && batteryIds.has(pid)) {
+        if (pin === '+') has5 = true;
+        else hasG = true;
+      }
       if (pid !== unoId || !pin) continue;
       if (pin === '5V' || pin === '3.3V') has5 = true;
       else if (pin.startsWith('GND')) hasG = true;
@@ -1200,7 +1290,7 @@ const selectedSingleWire = computed(() => {
   return props.wires.find(w => w.id === id) ?? null;
 });
 
-const WITH_SETTINGS: ArduinoPartType[] = ['led', 'led-rgb', 'resistor', 'potentiometer', 'pushbutton', 'servo', 'lcd-1602-i2c'];
+const WITH_SETTINGS: ArduinoPartType[] = ['led', 'led-rgb', 'resistor', 'potentiometer', 'pushbutton', 'servo', 'lcd-1602-i2c', 'battery', 'multimeter', 'switch'];
 const hasSettings = computed(() => !!selectedSingleWire.value || (!!selectedSinglePart.value && WITH_SETTINGS.includes(selectedSinglePart.value.type)));
 
 /** The corners of what is selected, in workbench coordinates. */
@@ -1394,14 +1484,14 @@ const hoverTooltip = computed(() => {
           detail: props.locale === 'fr' ? 'Glisser le bouton pour tourner' : 'Drag knob to rotate',
         };
       }
-      if (part.type === 'led' && props.componentVisuals[part.id]?.currentMa !== undefined) {
+      if (['led', 'resistor', 'battery'].includes(part.type) && props.componentVisuals[part.id]?.currentMa !== undefined) {
         const mA = props.componentVisuals[part.id]!.currentMa!;
         return {
           x,
           y,
           title: part.id,
           badge: `${mA.toFixed(1)} mA`,
-          badgeClass: mA > 20 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white',
+          badgeClass: part.type === 'led' && mA > 20 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white',
           detail: '',
         };
       }
@@ -1498,6 +1588,13 @@ const interactiveControls = computed<InteractiveControl[]>(() => {
   return list;
 });
 
+/** The dial of a multimeter, or a switch: they can be moved at any time. */
+function setOnPart(partId: string, patch: Record<string, number>) {
+  if (props.locked) return;
+  if (props.isRunning) emit('sensor-change', partId, patch);
+  else for (const [key, value] of Object.entries(patch)) emit('update-part-prop', partId, key, value);
+}
+
 function onInteractiveSlider(ctrl: InteractiveControl, ev: Event) {
   const num = Number((ev.target as HTMLInputElement).value);
   if (props.isRunning) {
@@ -1511,8 +1608,11 @@ function updatePartProp(partId: string, key: string, value: unknown) {
   emit('update-part-prop', partId, key, value);
 }
 
+/** A dial or a switch: the page names what is pointed at, a second report would count one press twice. */
+const hasOwnName = (ev: PointerEvent) => !!(ev.target as Element | null)?.closest?.('[data-pointer^="dial:"], [data-pointer^="switch:"]');
+
 function reportPointer(ev: PointerEvent) {
-  emit('pointer-world', clientToWorld(ev.clientX, ev.clientY));
+  if (!hasOwnName(ev)) emit('pointer-world', clientToWorld(ev.clientX, ev.clientY));
 }
 
 /** The visible area, in workbench coordinates: what a course records instead of pixels. */
@@ -1769,7 +1869,7 @@ function pointerDist(): number {
 /** Capture-phase: tracks every pointer (even those starting on a part) for pinch-zoom. */
 function onPointerDownCapture(ev: PointerEvent) {
   activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (activePointers.size === 1) emit('pointer-press', clientToWorld(ev.clientX, ev.clientY));
+  if (activePointers.size === 1 && !hasOwnName(ev)) emit('pointer-press', clientToWorld(ev.clientX, ev.clientY));
   if (activePointers.size === 2) {
     // Second finger: abandon any single-pointer interaction and begin pinch
     draggingPart.value = null;
@@ -2503,6 +2603,9 @@ defineExpose({ fitToScreen, getViewportCenterGrid, zoomToSelection, exportSvgMar
 }
 .arduino-current-flow {
   animation: arduino-flow 0.55s linear infinite;
+}
+.arduino-current-flow.is-back {
+  animation-direction: reverse;
 }
 @keyframes arduino-flow {
   to { stroke-dashoffset: -20; }

@@ -1,7 +1,6 @@
 <template>
-  <!-- Over the shield of a course being watched: the panels can still be folded. -->
   <DsButton
-    class="relative z-35" size="sm" variant="ghost" color="neutral" :icon="folded ? 'i-ri-add-line' : 'i-ri-subtract-line'" :aria-expanded="!folded"
+    size="sm" variant="ghost" color="neutral" :icon="folded ? 'i-ri-add-line' : 'i-ri-subtract-line'" :aria-expanded="!folded"
     :title="label" :aria-label="label" @click="folded = !folded"
   />
 </template>

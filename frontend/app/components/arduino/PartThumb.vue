@@ -22,6 +22,7 @@ const TINTS: Partial<Record<ArduinoPartType, string>> = {
   'photoresistor': 'bg-theme-sensors', 'tmp36': 'bg-theme-sensors', 'hc-sr04': 'bg-theme-sensors',
   'servo': 'bg-theme-motors', 'dc-motor': 'bg-theme-motors', 'relay': 'bg-theme-motors',
   'buzzer': 'bg-theme-sound',
+  'battery': 'bg-theme-lime', 'switch': 'bg-theme-lime', 'multimeter': 'bg-theme-sensors',
 };
 
 const NO_PIN = new Set<string>();

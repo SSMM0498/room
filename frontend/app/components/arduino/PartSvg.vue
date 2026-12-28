@@ -193,6 +193,11 @@
       <rect x="43.4" y="-6.5" width="3.4" height="13" :fill="resistorBands[3]" />
       <path d="M16 3.4 H48" stroke="#000" stroke-width="2.6" stroke-linecap="round" opacity="0.12" />
       <path d="M17 -3 H47" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+      <!-- Too much power in it: it smokes -->
+      <g v-if="visual?.hot" pointer-events="none">
+        <path :d="RESISTOR_BODY" fill="#ef4444" opacity="0.55" />
+        <path d="M24 -12 q-4 -5 0 -10 t0 -10 M34 -12 q4 -5 0 -10 t0 -10 M43 -12 q-4 -5 0 -10" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+      </g>
       <text :x="2 * G" y="-10" :transform="uprightAt(2 * G, -10)" class="part-label">{{ formattedOhms }}</text>
     </template>
 
@@ -457,6 +462,71 @@
       <text :x="G" y="11" class="part-label">−</text>
     </template>
 
+    <!-- BATTERY: a 9 V block, or as many round cells as it takes -->
+    <template v-else-if="part.type === 'battery'">
+      <path d="M0 0 V-10" stroke="#2b303a" stroke-width="2.6" stroke-linecap="round" />
+      <path :d="`M${2 * G} 0 V-10`" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round" />
+      <template v-if="batteryLevel >= 9">
+        <rect x="-10" y="-70" width="52" height="62" rx="5" fill="#000" opacity="0.16" transform="translate(0, 2)" />
+        <rect x="-10" y="-70" width="52" height="62" rx="5" fill="#2b303a" />
+        <path d="M-10 -52 H42 V-65 Q42 -70 37 -70 H-5 Q-10 -70 -10 -65 Z" fill="#f59e0b" />
+        <circle cx="0" cy="-73" r="6" fill="#aab6c5" stroke="#6b7a8d" stroke-width="1" />
+        <circle cx="0" cy="-73" r="2.6" fill="#5c6a7c" />
+        <circle :cx="2 * G" cy="-73" r="4.6" fill="#c9d2dd" stroke="#6b7a8d" stroke-width="1" />
+        <path d="M-6 -48 V-14" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.18" />
+      </template>
+      <template v-else>
+        <rect x="-10" y="-74" width="52" height="66" rx="5" fill="#2b303a" />
+        <g v-for="cell in batteryCells" :key="cell.x">
+          <rect :x="cell.x" y="-65" :width="cell.w" height="52" rx="3" fill="#3b82f6" />
+          <rect :x="cell.x" y="-65" :width="cell.w" height="14" rx="3" fill="#f59e0b" />
+          <rect :x="cell.x + cell.w / 2 - 2.5" y="-69" width="5" height="4" rx="1" fill="#c9d2dd" />
+        </g>
+      </template>
+      <text x="0" y="-13" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" class="select-none">−</text>
+      <text :x="2 * G" y="-13" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" class="select-none">+</text>
+      <text :x="G" y="-32" :transform="uprightAt(G, -34)" fill="#fff" font-size="13" font-weight="700" text-anchor="middle" class="select-none">{{ volts(batteryLevel) }} V</text>
+    </template>
+
+    <!-- MULTIMETER: its screen, and the dial that says what it measures -->
+    <template v-else-if="part.type === 'multimeter'">
+      <rect x="-26" y="-140" width="100" height="136" rx="12" fill="#000" opacity="0.16" transform="translate(0, 3)" />
+      <rect x="-26" y="-140" width="100" height="136" rx="12" fill="#f59e0b" />
+      <rect x="-20" y="-134" width="88" height="124" rx="8" fill="#2b303a" />
+      <rect x="-14" y="-128" width="76" height="32" rx="4" fill="#cfe0b4" />
+      <text x="40" y="-105" :fill="visual?.meter ? '#16240a' : '#93a77a'" :font-size="(visual?.meter?.text ?? '').length > 4 ? 16 : 20" font-weight="700" font-family="ui-monospace, monospace" text-anchor="end" class="select-none">{{ visual?.meter?.text ?? '---' }}</text>
+      <text x="59" y="-105" fill="#16240a" font-size="10" font-weight="700" text-anchor="end" class="select-none">{{ visual?.meter?.unit ?? METER_DIAL[dial]!.unit }}</text>
+      <circle cx="24" cy="-54" r="17" fill="#4a5262" />
+      <g v-for="(mode, index) in METER_DIAL" :key="mode.name" class="cursor-pointer" :data-pointer="`dial:${part.id}:${index}`" @pointerdown.stop="emit('set', part.id, { dial: index })">
+        <rect :x="mode.x - 13" :y="mode.y - 10" width="26" height="19" rx="6" :fill="index === dial ? '#f59e0b' : 'transparent'" />
+        <text :x="mode.x" :y="mode.y + 3.6" :fill="index === dial ? '#1c1f26' : '#c9d2dd'" font-size="10.5" font-weight="700" text-anchor="middle" class="select-none">{{ mode.name }}</text>
+        <title>{{ mode.title }}</title>
+      </g>
+      <g :transform="`translate(24, -54) rotate(${METER_DIAL[dial]!.angle})`" pointer-events="none">
+        <circle r="13" fill="#1c1f26" stroke="#6b7a8d" stroke-width="1" />
+        <path d="M0 -3 V-11" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+      </g>
+      <circle cx="0" cy="-19" r="6" fill="#0c0e13" stroke="#6b7a8d" stroke-width="1.4" />
+      <circle :cx="3 * G" cy="-19" r="6" fill="#dc2626" stroke="#fca5a5" stroke-width="1.4" />
+      <path d="M0 -19 V0" stroke="#0c0e13" stroke-width="4" stroke-linecap="round" />
+      <path :d="`M${3 * G} -19 V0`" stroke="#dc2626" stroke-width="4" stroke-linecap="round" />
+      <text x="9" y="-20" fill="#c9d2dd" font-size="7" font-weight="700" class="select-none">COM</text>
+      <text x="39" y="-13" fill="#c9d2dd" font-size="7" font-weight="700" text-anchor="end" class="select-none">VΩmA</text>
+    </template>
+
+    <!-- SLIDE SWITCH -->
+    <template v-else-if="part.type === 'switch'">
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <rect x="-7" y="-22" width="46" height="17" rx="3" fill="#aab6c5" stroke="#6b7a8d" stroke-width="1" />
+      <g class="cursor-pointer" :data-pointer="`switch:${part.id}`" @pointerdown.stop="emit('set', part.id, { value: switchOn ? 0 : 1 })">
+        <rect x="-3" y="-18.5" width="38" height="10" rx="2" fill="#2b303a" />
+        <rect :x="switchOn ? 16 : -2" y="-24" width="18" height="15" rx="2.5" fill="#1c1f26" stroke="#8593a5" stroke-width="1" />
+        <path :d="`M${switchOn ? 21 : 3} -20.5 v7 m4 -7 v7 m4 -7 v7`" stroke="#6b7a8d" stroke-width="1.2" />
+        <title>{{ part.id }}</title>
+      </g>
+    </template>
+
     <!-- Lock indicator -->
     <g v-if="part.props?.locked" :transform="`translate(${bounds.x + bounds.w + 4}, ${bounds.y - 4})`" pointer-events="none">
       <rect x="-4" y="0" width="8" height="6" rx="1" fill="#64748b" />
@@ -488,7 +558,7 @@
         <title>{{ part.id }}:{{ pin.name }} ({{ pin.label }})</title>
       </circle>
       <text
-        v-if="showPinNames && part.type !== 'breadboard-400' && part.type !== 'arduino-uno'"
+        v-if="showPinNames && part.type !== 'breadboard-400' && part.type !== 'arduino-uno' && part.type !== 'multimeter'"
         :x="pin.dx * G"
         :y="pin.dy * G + 14"
         :transform="uprightAt(pin.dx * G, pin.dy * G + 14)"
@@ -500,6 +570,7 @@
 
 <script setup lang="ts">
 import type { ArduinoPart, ComponentRuntimeVisual, LedColor } from '~/types/arduino';
+import { batteryVolts } from '~/lib/arduino/bench';
 import {
   formatOhms,
   getPartLocalBounds,
@@ -554,7 +625,27 @@ const emit = defineEmits<{
   'button-state': [partId: string, pressed: boolean];
   'pot-change': [partId: string, value: number];
   'uno-reset': [];
+  /** The dial of a multimeter was turned, or a switch moved. */
+  'set': [partId: string, patch: Record<string, number>];
 }>();
+
+/** What the dial of the multimeter offers, in the order of METER_MODES (lib/arduino/bench.ts). */
+const METER_DIAL = [
+  { name: 'V', unit: 'V', title: 'Tension · Voltage', x: -4, y: -80, angle: -47 },
+  { name: 'mA', unit: 'mA', title: 'Courant · Current', x: 52, y: -80, angle: 47 },
+  { name: 'Ω', unit: 'Ω', title: 'Résistance · Resistance', x: 52, y: -34, angle: 126 },
+  { name: '•))', unit: 'Ω', title: 'Continuité · Continuity', x: -4, y: -34, angle: 234 },
+];
+const dial = computed(() => Math.min(3, Math.max(0, Math.round(Number(props.part.props?.dial ?? 0)) || 0)));
+const switchOn = computed(() => Number(props.part.props?.value ?? 0) >= 0.5);
+const batteryLevel = computed(() => batteryVolts(props.part));
+const volts = (value: number) => String(value).replace('.', ',');
+/** The round cells side by side in their holder. */
+const batteryCells = computed(() => {
+  const count = Math.min(4, Math.max(1, Math.round(batteryLevel.value / 1.5)));
+  const w = Math.min(16, 44 / count - 2);
+  return Array.from({ length: count }, (_, i) => ({ x: G + (i - count / 2) * (w + 2) + 1, w }));
+});
 
 const pins = computed(() => getPartPins(props.part.type));
 const unoPins = UNO_PINS;

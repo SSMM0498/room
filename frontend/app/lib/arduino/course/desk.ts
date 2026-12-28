@@ -1,3 +1,4 @@
+import { shownSlideOk, slideVarsOk } from '../../slides/format';
 import type { CourseDesk, CourseFind } from './types';
 
 /**
@@ -9,14 +10,14 @@ import type { CourseDesk, CourseFind } from './types';
 export const DEFAULT_DESK: CourseDesk = {
   font: 13, auto: true, input: '', ending: 'nl', out: -1, problems: 0, raw: [], palette: '', tray: false, trayTop: 0, find: null,
   foldCode: false, foldBottom: false, folds: [], nets: false, names: false, hand: false, probe: null, menu: null, box: null, hover: null,
-  cpp: true, cppTop: 0, blocks: null, blocksTray: -1,
+  cpp: true, cppTop: 0, blocks: null, blocksTray: -1, slide: null, slideVars: {},
 };
 
 /** What only lasts the time of a gesture: put away when the workshop changes hands. */
 export const DESK_AT_REST = { menu: null, box: null, hover: null } satisfies Partial<CourseDesk>;
 
 /** Those that change many times a second. */
-export const SCROLL_KEYS = new Set<keyof CourseDesk>(['out', 'problems', 'trayTop', 'box', 'hover', 'cppTop', 'blocks']);
+export const SCROLL_KEYS = new Set<keyof CourseDesk>(['out', 'problems', 'trayTop', 'box', 'hover', 'cppTop', 'blocks', 'slideVars']);
 
 const MAX_TEXT = 1000;
 const MAX_FOLDS = 500;
@@ -61,6 +62,8 @@ const CHECKS: { [K in keyof CourseDesk]: (value: unknown) => boolean } = {
   cppTop: isPlace,
   blocks: value => isPlaced(value, view => isNumber(view.x) && isNumber(view.y) && isNumber(view.s) && view.s >= 0.1 && view.s <= 10),
   blocksTray: isPlace,
+  slide: shownSlideOk,
+  slideVars: slideVarsOk,
 };
 
 /** What a document says of the panels, without what is not well formed. */

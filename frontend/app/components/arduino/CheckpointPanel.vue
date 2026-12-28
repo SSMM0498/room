@@ -250,6 +250,8 @@ function describe(check: CheckpointCheck): string {
     case 'pin': return f ? `Broche ${check.pin} : ${check.expect === 'blinking' ? 'clignote' : check.expect === 'high' ? 'état haut' : 'état bas'}` : `Pin ${check.pin}: ${check.expect}`;
     case 'serial': return f ? `Moniteur série : « ${check.contains} »` : `Serial monitor: "${check.contains}"`;
     case 'servo': return f ? `Servo à ${check.angle}°` : `Servo at ${check.angle}°`;
+    case 'meter': return f ? `Multimètre entre ${check.min} et ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`.replace(/(\d)\.(\d)/g, '$1,$2') : `Multimeter between ${check.min} and ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`;
+    case 'lit': return f ? `${check.min} LED allumée${check.min > 1 ? 's' : ''}` : `${check.min} LED${check.min > 1 ? 's' : ''} on`;
   }
 }
 

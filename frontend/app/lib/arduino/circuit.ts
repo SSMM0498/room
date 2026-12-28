@@ -6,6 +6,7 @@ import type {
   LedColor,
   ProblemItem,
 } from '~/types/arduino';
+import { BEEP_OHMS, batteryOhms, batteryVolts, hasBoard, METER_FUSE_MA, METER_MAX_OHMS, meterMode, type MeterReading, RESISTOR_WATTS } from './bench';
 import { getPartPinWorldPositions, MAX_CODE_BYTES } from './parts';
 
 class DisjointSet {
@@ -144,6 +145,8 @@ export function buildCircuitTopology(
         dsu.union(`${part.id}:1.l`, `${part.id}:2.l`);
       }
     }
+    // Its middle pin is joined to one side or to the other.
+    if (part.type === 'switch') dsu.union(`${part.id}:C`, `${part.id}:${Number(part.props?.value ?? 0) >= 0.5 ? '2' : '1'}`);
   }
 
   // 3. Connect wires
@@ -311,7 +314,19 @@ export function runPreLaunchChecks(
   // 1. Code empty or > 100 KB (blocking)
   const codeText = montage.code.text ?? '';
   const codeBytes = new TextEncoder().encode(codeText).length;
-  if (!codeText.trim()) {
+  if (!hasBoard(montage)) {
+    // Nothing to program: only the circuit counts.
+    if (!montage.parts.some(part => part.type === 'battery' || part.type === 'multimeter')) {
+      problems.push({
+        id: 'pre:no-source',
+        severity: 'error',
+        source: 'prelaunch',
+        message: locale === 'fr'
+          ? 'Rien n’alimente ce circuit : ajoutez une pile ou une carte Arduino.'
+          : 'Nothing powers this circuit: add a battery or an Arduino board.',
+      });
+    }
+  } else if (!codeText.trim()) {
     problems.push({
       id: 'pre:empty-code',
       severity: 'error',
@@ -362,6 +377,22 @@ export function runPreLaunchChecks(
     }
   }
 
+  for (const part of montage.parts) {
+    if (part.type !== 'battery') continue;
+    const plus = topo.pinToNode.get(`${part.id}:+`);
+    if (plus === undefined || plus !== topo.pinToNode.get(`${part.id}:-`)) continue;
+    problems.push({
+      id: `pre:short-${part.id}`,
+      severity: 'error',
+      source: 'prelaunch',
+      partId: part.id,
+      pinRef: `${part.id}:+`,
+      message: locale === 'fr'
+        ? `Court-circuit détecté : le + et le − de ${part.id} sont reliés directement.`
+        : `Short circuit detected: + and − of ${part.id} are connected directly.`,
+    });
+  }
+
   // Helper: check if a pin is connected to anything other than itself (and its breadboard strip)
   const isPinConnected = (part: ArduinoPart, pinName: string): boolean => {
     const ref = `${part.id}:${pinName}`;
@@ -388,7 +419,11 @@ export function runPreLaunchChecks(
   for (const part of montage.parts) {
     if (part.type === 'arduino-uno' || part.type === 'breadboard-400') continue;
     const pins = getPartPinWorldPositions(part);
-    const disconnectedPins = pins.filter(p => !isPinConnected(part, p.name));
+    let disconnectedPins = pins.filter(p => !isPinConnected(part, p.name));
+    // One side of a switch is often left alone.
+    // A multimeter waits on the table until it is used.
+    if (part.type === 'multimeter' && disconnectedPins.length === pins.length) disconnectedPins = [];
+    if (part.type === 'switch' && disconnectedPins.length === 1 && disconnectedPins[0]!.name !== 'C') disconnectedPins = [];
 
     if (disconnectedPins.length > 0) {
       problems.push({
@@ -443,7 +478,7 @@ export function runPreLaunchChecks(
   }
 
   // 5. Components on pins 0 or 1 when Serial is used (warning)
-  const usesSerial = /\bSerial\s*\./.test(codeText);
+  const usesSerial = hasBoard(montage) && /\bSerial\s*\./.test(codeText);
   if (usesSerial && uno) {
     const rxUsed = montage.wires.some(w => w.from === `${uno.id}:0` || w.to === `${uno.id}:0`);
     const txUsed = montage.wires.some(w => w.from === `${uno.id}:1` || w.to === `${uno.id}:1`);
@@ -475,9 +510,25 @@ export interface ElectricalSolveResult {
   pinOverload: Record<string, boolean>;
   ledResults: Record<string, { brightness: number; currentMa: number; overCurrent: boolean; reversed: boolean }>;
   rgbResults: Record<string, { rgb: [number, number, number]; overCurrent: boolean; reversed: boolean }>;
+  /** What each multimeter reads. */
+  meterResults: Record<string, MeterReading>;
+  /** Current out of each battery. */
+  batteryResults: Record<string, { currentMa: number }>;
+  resistorResults: Record<string, { currentMa: number; watts: number }>;
+  /** With a battery, the current each pin gives to the wires it touches, in mA. Empty otherwise. */
+  flow: Record<string, number>;
   warnings: ProblemItem[];
   floatingInputNodes: Set<number>;
 }
+
+/** A multimeter: what it takes to measure a voltage, what it adds to measure a current, and how it looks for a resistance. */
+const METER_VOLT_OHMS = 10_000_000;
+const METER_AMP_OHMS = 1;
+/** Too low to light an LED. */
+const METER_TEST_VOLTS = 0.9;
+const METER_TEST_OHMS = 10_000;
+/** A small motor that turns, in a circuit with a battery. */
+const MOTOR_OHMS = 40;
 
 const LED_VF: Record<LedColor, number> = {
   red: 2.0,
@@ -552,6 +603,8 @@ export function solveCircuitDC(
   unoPinStates: Record<string, UnoPinDriveState>,
   locale: 'fr' | 'en',
   extraSources: ExtraSource[] = [],
+  /** A multimeter measuring a resistance that puts nothing in the circuit: what is there without it. */
+  passiveMeter: string | null = null,
 ): ElectricalSolveResult {
   const nodeIndex = new Map<number, number>();
   const nodeIds: number[] = [];
@@ -567,6 +620,10 @@ export function solveCircuitDC(
   };
 
   const uno = parts.find(p => p.type === 'arduino-uno');
+  const batteries = parts.filter(p => p.type === 'battery');
+  const meters = parts.filter(p => p.type === 'multimeter');
+  /** What leaks everywhere must be nothing beside a multimeter, or a point left in the air would read wrong. */
+  const measured = batteries.length > 0 || meters.length > 0;
 
   // Identify nodes reachable from at least one voltage source (to detect floating nodes)
   const poweredSeeds = new Set<number>();
@@ -596,19 +653,40 @@ export function solveCircuitDC(
   }
 
   // Linear resistors
-  interface ResistorSpec { i: number; j: number; g: number }
+  interface ResistorSpec { i: number; j: number; g: number; a: string; b: string; partId?: string }
   const resistors: ResistorSpec[] = [];
-  const addResistor = (refA: string, refB: string, ohms: number) => {
+  const addResistor = (refA: string, refB: string, ohms: number, partId?: string) => {
     const nA = topo.pinToNode.get(refA);
     const nB = topo.pinToNode.get(refB);
     if (nA === undefined || nB === undefined || nA === nB) return;
     const r = Math.max(0.5, ohms);
-    resistors.push({ i: indexOf(nA), j: indexOf(nB), g: 1 / r });
+    resistors.push({ i: indexOf(nA), j: indexOf(nB), g: 1 / r, a: refA, b: refB, partId });
   };
+
+  // Voltages held between two points, wherever they are: batteries, and a multimeter that looks for a resistance
+  interface LinkSpec { id: string; i: number; j: number; voltage: number; g: number }
+  const links: LinkSpec[] = [];
+  const nodeOf = (part: ArduinoPart, pin: string) => topo.pinToNode.get(`${part.id}:${pin}`);
+  const addLink = (part: ArduinoPart, plus: string, minus: string, voltage: number, ohms: number) => {
+    const a = nodeOf(part, plus);
+    const b = nodeOf(part, minus);
+    if (a === undefined || b === undefined || a === b) return;
+    links.push({ id: part.id, i: indexOf(a), j: indexOf(b), voltage, g: 1 / ohms });
+  };
+  for (const battery of batteries) {
+    addLink(battery, '+', '-', batteryVolts(battery), batteryOhms(battery));
+    for (const pin of ['+', '-']) poweredSeeds.add(nodeOf(battery, pin)!);
+  }
+  for (const meter of meters) {
+    const mode = meterMode(meter);
+    if (mode === 'V') addLink(meter, 'V', 'COM', 0, METER_VOLT_OHMS);
+    else if (mode === 'mA') addLink(meter, 'V', 'COM', 0, METER_AMP_OHMS);
+    else addLink(meter, 'V', 'COM', passiveMeter === meter.id ? 0 : METER_TEST_VOLTS, METER_TEST_OHMS);
+  }
 
   for (const part of parts) {
     if (part.type === 'resistor') {
-      addResistor(`${part.id}:1`, `${part.id}:2`, part.props?.ohms ?? 220);
+      addResistor(`${part.id}:1`, `${part.id}:2`, part.props?.ohms ?? 220, part.id);
     } else if (part.type === 'potentiometer') {
       // Two resistors in series whose sum is constant; the wiper is their common point.
       const total = Math.max(10, part.props?.ohms ?? 10_000);
@@ -622,6 +700,8 @@ export function solveCircuitDC(
       addResistor(`${part.id}:1`, `${part.id}:2`, rLdr);
     } else if (part.type === 'buzzer') {
       addResistor(`${part.id}:+`, `${part.id}:-`, 10_000);
+    } else if (part.type === 'dc-motor' && measured) {
+      addResistor(`${part.id}:+`, `${part.id}:-`, MOTOR_OHMS);
     } else if (part.type === 'lcd-1602-i2c') {
       // The I2C backpack carries the bus pull-ups.
       addResistor(`${part.id}:SDA`, `${part.id}:VCC`, 4700);
@@ -718,9 +798,9 @@ export function solveCircuitDC(
   const N = nodeIds.length;
   let V = new Array<number>(N).fill(0);
   const RD = 20; // LED dynamic on-resistance in Ohms
-  const G_LEAK = 1e-7; // weak path to 0V prevents singular matrix on floating nodes
+  const G_LEAK = measured ? 1e-10 : 1e-7; // weak path to 0V prevents singular matrix on floating nodes
 
-  for (let iter = 0; iter < 6; iter++) {
+  for (let iter = 0; iter < (measured ? 24 : 6); iter++) {
     const G: number[][] = Array.from({ length: N }, () => new Array<number>(N).fill(0));
     const I = new Array<number>(N).fill(0);
 
@@ -738,6 +818,15 @@ export function solveCircuitDC(
       G[r.j]![r.j]! += r.g;
       G[r.i]![r.j]! -= r.g;
       G[r.j]![r.i]! -= r.g;
+    }
+
+    for (const l of links) {
+      G[l.i]![l.i]! += l.g;
+      G[l.j]![l.j]! += l.g;
+      G[l.i]![l.j]! -= l.g;
+      G[l.j]![l.i]! -= l.g;
+      I[l.i]! += l.voltage * l.g;
+      I[l.j]! -= l.voltage * l.g;
     }
 
     for (const d of diodes) {
@@ -790,6 +879,7 @@ export function solveCircuitDC(
   for (const r of resistors) {
     linkNodes(nodeIds[r.i]!, nodeIds[r.j]!);
   }
+  for (const l of links) linkNodes(nodeIds[l.i]!, nodeIds[l.j]!);
   for (const d of diodes) {
     linkNodes(nodeIds[d.anodeIdx]!, nodeIds[d.cathodeIdx]!);
   }
@@ -877,6 +967,90 @@ export function solveCircuitDC(
     }
   }
 
+  // What goes through the batteries, the multimeters and the resistors
+  const warn = (id: string, partId: string, fr: string, en: string) => warnings.push({
+    id, severity: 'warning', source: 'runtime', partId, message: locale === 'fr' ? fr : en,
+  });
+  const meterResults: ElectricalSolveResult['meterResults'] = {};
+  const batteryResults: ElectricalSolveResult['batteryResults'] = {};
+  const resistorResults: ElectricalSolveResult['resistorResults'] = {};
+  const across = (l: { i: number; j: number }) => V[l.i]! - V[l.j]!;
+  for (const battery of batteries) {
+    const link = links.find(l => l.id === battery.id);
+    const currentMa = link ? (link.voltage - across(link)) * link.g * 1000 : 0;
+    batteryResults[battery.id] = { currentMa };
+    if (link && across(link) < link.voltage / 2) {
+      warn(`rt:battery-short-${battery.id}`, battery.id,
+        `Court-circuit : ${battery.id} débite ${(currentMa / 1000).toFixed(1)} A. Elle chauffe et se vide en quelques minutes : débranchez-la.`,
+        `Short circuit: ${battery.id} delivers ${(currentMa / 1000).toFixed(1)} A. It heats up and runs flat in minutes: disconnect it.`);
+    }
+  }
+  for (const meter of meters) {
+    const mode = meterMode(meter);
+    const link = links.find(l => l.id === meter.id);
+    if (mode === 'V') meterResults[meter.id] = { mode, value: link ? across(link) : 0 };
+    else if (mode === 'mA') {
+      // Positive when it comes in by the red lead.
+      const value = link ? across(link) * link.g * 1000 : 0;
+      const over = Math.abs(value) > METER_FUSE_MA;
+      meterResults[meter.id] = { mode, value, ...(over ? { fault: 'over' as const } : {}) };
+      if (over) {
+        warn(`rt:meter-fuse-${meter.id}`, meter.id,
+          `Trop de courant dans ${meter.id} : son fusible grille. Pour mesurer un courant, le multimètre se place dans la boucle, jamais aux bornes de la pile.`,
+          `Too much current through ${meter.id}: its fuse blows. To measure a current the multimeter goes inside the loop, never across the battery.`);
+      }
+    } else {
+      let ohms = 0;
+      if (link) {
+        const seen = across(link);
+        ohms = seen >= METER_TEST_VOLTS * 0.99999 ? Infinity : Math.max(0, seen / ((METER_TEST_VOLTS - seen) / METER_TEST_OHMS));
+        const live = (uno || batteries.length > 0) && passiveMeter === null
+          && Math.abs(solveCircuitDC(parts, topo, unoPinStates, locale, extraSources, meter.id).meterResults[meter.id]!.value ?? 0) > 0.01;
+        if (passiveMeter === meter.id) {
+          meterResults[meter.id] = { mode, value: seen };
+          continue;
+        }
+        if (live) {
+          meterResults[meter.id] = { mode, value: null, fault: 'live' };
+          warn(`rt:meter-live-${meter.id}`, meter.id,
+            `${meter.id} mesure une résistance dans un circuit alimenté : la mesure est fausse. Débranchez la pile d’abord.`,
+            `${meter.id} measures a resistance in a powered circuit: the reading is wrong. Disconnect the battery first.`);
+          continue;
+        }
+      }
+      meterResults[meter.id] = ohms > METER_MAX_OHMS || (mode === 'beep' && ohms > BEEP_OHMS) ? { mode, value: null, fault: 'over' } : { mode, value: ohms };
+    }
+  }
+  for (const r of resistors) {
+    if (!r.partId) continue;
+    const volts = Math.abs(across(r));
+    const watts = volts * volts * r.g;
+    resistorResults[r.partId] = { currentMa: volts * r.g * 1000, watts };
+    if (watts > RESISTOR_WATTS) {
+      warn(`rt:resistor-hot-${r.partId}`, r.partId,
+        `${r.partId} chauffe trop : ${watts.toFixed(2).replace('.', ',')} W pour une résistance de 0,25 W.`,
+        `${r.partId} gets too hot: ${watts.toFixed(2)} W for a 0.25 W resistor.`);
+    }
+  }
+
+  // With a battery, what each pin gives to the wires it touches (mA): the workbench shows it going round
+  const flow: ElectricalSolveResult['flow'] = {};
+  if (batteries.length > 0) {
+    const through = (from: string, to: string, currentMa: number) => {
+      flow[from] = (flow[from] ?? 0) - currentMa;
+      flow[to] = (flow[to] ?? 0) + currentMa;
+    };
+    for (const battery of batteries) through(`${battery.id}:-`, `${battery.id}:+`, batteryResults[battery.id]!.currentMa);
+    for (const r of resistors) through(r.a, r.b, across(r) * r.g * 1000);
+    for (const meter of meters) {
+      const link = links.find(l => l.id === meter.id);
+      if (link) through(`${meter.id}:V`, `${meter.id}:COM`, (across(link) - link.voltage) * link.g * 1000);
+    }
+    for (const part of parts) {
+      if (part.type === 'led') through(`${part.id}:A`, `${part.id}:C`, ledResults[part.id]?.currentMa ?? 0);
+    }
+  }
+
   // Check reversed power on active sensors/actuators
   for (const part of parts) {
     if (part.type === 'tmp36' || part.type === 'servo' || part.type === 'hc-sr04' || part.type === 'lcd-1602-i2c') {
@@ -902,6 +1076,10 @@ export function solveCircuitDC(
     pinOverload,
     ledResults,
     rgbResults,
+    meterResults,
+    batteryResults,
+    resistorResults,
+    flow,
     warnings,
     floatingInputNodes,
   };

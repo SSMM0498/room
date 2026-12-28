@@ -1,4 +1,5 @@
 import type { ArduinoMontage } from '~/types/arduino';
+import { usedSlides } from '../../slides/format';
 import { DEFAULT_DESK, diffDesk } from './desk';
 import { SNAPSHOT_INTERVAL_MS } from './recorder';
 import {
@@ -226,6 +227,7 @@ export function replaceChapter(
 
   // The programs of the two documents, each known once.
   const programs = clone(course.programs);
+  const slides = { ...clone(course.slides ?? {}), ...clone(take.slides ?? {}) };
   const renamed: Record<string, string> = {};
   for (const [id, program] of Object.entries(take.programs)) {
     const known = Object.entries(programs).find(([, other]) => other.hex === program.hex)?.[0];
@@ -282,15 +284,17 @@ export function replaceChapter(
   }).reverse();
 
   const duration = course.duration + delta;
+  const shown = usedSlides(slides, course.initial.ui, events.filter(event => event.a === 'ui:desk'));
   const voice = spliceVoice(course, voices, { start, end, length: take.duration });
   return {
     recording: {
-      ...clone({ ...course, events: [], snapshots: [] }),
+      ...clone({ ...course, events: [], snapshots: [], slides: undefined }),
       duration,
       events,
       snapshots: buildSnapshots(course.initial, events, [...chapters, ...checkpoints].map(mark => mark.t)),
       chapters,
       programs: usedPrograms(programs, course.initial, events),
+      ...(shown ? { slides: shown } : {}),
       checkpoints,
       voice: voice.pieces,
     },

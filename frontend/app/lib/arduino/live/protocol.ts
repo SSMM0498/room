@@ -1,5 +1,6 @@
 import type { PublicUser } from '#shared/types/school';
 import type { CourseEvent, CoursePointer, CourseProgram, CourseState } from '../course/types';
+import type { Slide } from '~/lib/slides/format';
 import type { MontageStep } from './merge';
 
 /**
@@ -19,7 +20,7 @@ export type LiveOp =
 /** The pointer and the selection in the program of someone who takes part. */
 export interface LiveTouch { pointer: CoursePointer | null; sel: [number, number] | null }
 
-export interface LiveStage { state: CourseState; programs: Record<string, CourseProgram>; rev: number }
+export interface LiveStage { state: CourseState; programs: Record<string, CourseProgram>; rev: number; /** The slide shown, and the one before. */ slides?: Slide[] }
 
 export interface LivePerson {
   id: string;
@@ -59,6 +60,8 @@ export type ToServer<K extends LiveKinds = ArduinoLive> =
   /** Owner of a montage: what happened; `ack` says whose step it comes from. */
   | { m: 'ev'; events: K['event'][]; ack?: string }
   | { m: 'prog'; id: string; program: CourseProgram }
+  /** Instructor: a slide, each time it is about to be shown. */
+  | { m: 'slide'; slide: Slide }
   /** A learner's montage, once they agreed to share it. */
   | { m: 'share'; stage: K['stage'] }
   | { m: 'share-no' }
@@ -82,6 +85,7 @@ export type FromServer<K extends LiveKinds = ArduinoLive> =
   | { m: 'open'; stage: K['stage'] }
   | { m: 'ev'; events: K['event'][]; ack?: string }
   | { m: 'prog'; id: string; program: CourseProgram }
+  | { m: 'slide'; slide: Slide }
   | { m: 'room'; room: LiveRoomView }
   | { m: 'say'; message: LiveMessage }
   | { m: 'unsay'; id: string }
@@ -109,6 +113,9 @@ export function recentPrograms(programs: Record<string, CourseProgram>, state: C
   const ids = Object.keys(programs);
   return Object.fromEntries(ids.filter((id, index) => index >= ids.length - MAX_PROGRAMS || used.includes(id)).map(id => [id, programs[id]!]));
 }
+
+/** The slides a room keeps for those who join. */
+export const LIVE_SLIDES = 2;
 
 /** How many learners may have control at once, and people in a room. */
 export const MAX_CONTROL = 3;

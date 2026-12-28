@@ -2,11 +2,12 @@ import type { Workshop } from '#shared/types/school';
 import { applyEvent } from '../../app/lib/arduino/course/state';
 import type { CourseEvent } from '../../app/lib/arduino/course/types';
 import { checkEvents, checkOp, checkProgram, checkStage, checkTouch } from '../../app/lib/arduino/live/check';
-import { type LiveStage, recentPrograms } from '../../app/lib/arduino/live/protocol';
+import { LIVE_SLIDES, type LiveStage, recentPrograms } from '../../app/lib/arduino/live/protocol';
 import { applyDesignEvent } from '../../app/lib/design/course/state';
 import type { DesignEvent } from '../../app/lib/design/course/types';
 import { checkDesignEvents, checkDesignOp, checkDesignStage, checkDesignTouch } from '../../app/lib/design/live/check';
 import type { DesignLiveStage } from '../../app/lib/design/live/protocol';
+import { checkSlide, type Slide } from '../../app/lib/slides/format';
 import { modelProblem } from '../../app/lib/design/model';
 import { MAX_DESIGN_ITEMS } from '../../app/types/design';
 
@@ -27,6 +28,9 @@ export interface LiveBench {
   /** Compiled programs: the Arduino workshop only. */
   checkProgram: (id: unknown, program: unknown) => ReturnType<typeof checkProgram>;
   addProgram: (stage: object, id: string, program: NonNullable<ReturnType<typeof checkProgram>>) => void;
+  /** The slides of the instructor. */
+  checkSlide: (slide: unknown) => Slide | null;
+  addSlide: (stage: object, slide: Slide) => void;
 }
 
 const arduino: LiveBench = {
@@ -48,6 +52,11 @@ const arduino: LiveBench = {
     const kept = stage as LiveStage;
     kept.programs = recentPrograms({ ...kept.programs, [id]: program }, kept.state);
   },
+  checkSlide: slide => checkSlide((slide as Slide | undefined)?.id, slide),
+  addSlide(stage, slide) {
+    const kept = stage as LiveStage;
+    kept.slides = [...(kept.slides ?? []).filter(known => known.id !== slide.id), slide].slice(-LIVE_SLIDES);
+  },
 };
 
 const design: LiveBench = {
@@ -66,6 +75,8 @@ const design: LiveBench = {
   size: stage => JSON.stringify((stage as DesignLiveStage).state).length,
   checkProgram: () => null,
   addProgram: () => { /* nothing is compiled in the 3D workshop */ },
+  checkSlide: () => null,
+  addSlide: () => { /* no slides there yet */ },
 };
 
 export const BENCHES: Record<Workshop, LiveBench> = { arduino, design };

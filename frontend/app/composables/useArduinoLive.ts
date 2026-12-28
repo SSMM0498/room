@@ -8,6 +8,7 @@ import { recentPrograms } from '~/lib/arduino/live/protocol';
 import type { ArduinoLive, FromServer, LiveOp, LiveRoomView, LiveStage } from '~/lib/arduino/live/protocol';
 import { LiveDelay } from '~/lib/arduino/live/delay';
 import { montageOk } from '~/lib/arduino/live/check';
+import type { Slide } from '~/lib/slides/format';
 import type { LiveStance } from './useLiveRoom';
 import type { CourseMode, CourseWorkshop } from './useArduinoCourse';
 
@@ -41,6 +42,8 @@ export interface LiveCourse {
   startRecording: (withVoice: boolean) => Promise<void>;
   finishRecording: () => Promise<void>;
   setPrograms: (programs: Record<string, CourseProgram>) => void;
+  /** A slide of the instructor's, to be shown when an event names it. */
+  addSlide: (slide: Slide) => void;
   showState: (state: CourseState) => void;
   showEvent: (event: CourseEvent, state: CourseState) => void;
   showGestures: (ui: CourseState['ui'] | null) => void;
@@ -134,6 +137,9 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       case 'prog':
         programs[message.id] = message.program;
         break;
+      case 'slide':
+        course.addSlide(message.slide);
+        break;
       case 'ev':
         arrived(message.events, message.ack);
         break;
@@ -174,6 +180,11 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
       flush();
       send({ m: 'prog', id, program });
     },
+    onSlide(slide: Slide) {
+      if (role.value !== 'host') return;
+      flush();
+      send({ m: 'slide', slide });
+    },
   };
 
   function sendStage(m: 'open' | 'share') {
@@ -182,8 +193,9 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     course.capture();
     // The state already holds what was waiting.
     link.dropQueue();
-    const { state, programs } = recorder.current;
-    send({ m, stage: { state, programs: recentPrograms(programs, state), rev: edits } });
+    const { state, programs, slides } = recorder.current;
+    const shown = slides[state.ui.desk?.slide?.id ?? ''];
+    send({ m, stage: { state, programs: recentPrograms(programs, state), rev: edits, ...(shown ? { slides: [shown] } : {}) } });
   }
 
   let stageTimer: ReturnType<typeof setTimeout> | null = null;
@@ -406,6 +418,7 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
     state = stage.state;
     programs = stage.programs;
     rev = stage.rev;
+    for (const slide of stage.slides ?? []) course.addSlide(slide);
     delay.clear();
     course.setPrograms(programs);
     if (stance.value === 'follow') follow();
@@ -475,7 +488,13 @@ export function useArduinoLive(w: CourseWorkshop, course: LiveCourse) {
   function showBesideMine(event: CourseEvent) {
     if (!state || isMontageEvent(event)) return;
     if (event.a === 'code:sel') w.editor()?.showSelection(event.p.a, event.p.h, false);
-    else if (event.a !== 'code:top' && event.a !== 'ui:desk' && event.a !== 'ui:tab' && event.a !== 'ui:select' && event.a !== 'ui:view') course.showEvent(event, state);
+    else if (event.a === 'ui:desk') {
+      // Of the panels, only the slide is the instructor's: beside the workbench, not over it.
+      const { slide, slideVars } = event.p;
+      if (slide !== undefined) w.desk.slide = slide && { ...slide, large: false };
+      if (slideVars) w.desk.slideVars = slideVars;
+    }
+    else if (event.a !== 'code:top' && event.a !== 'ui:tab' && event.a !== 'ui:select' && event.a !== 'ui:view') course.showEvent(event, state);
   }
 
   /** The others' pointers: one does not see one's own twice. */

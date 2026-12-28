@@ -10,6 +10,8 @@ import type {
 } from '~/types/arduino';
 import { translateCompileError } from '~/lib/arduino/errors';
 import type { ArduinoRuntime } from '~/lib/arduino/runtime';
+import type { Slide } from '~/lib/slides/format';
+import type { SlideDeck } from './useSlideDeck';
 import { CoursePlayer, type PlayerHost, type PlayerStatus, SKIP_MS } from '~/lib/arduino/course/player';
 import { cleanDesk, DEFAULT_DESK, DESK_AT_REST } from '~/lib/arduino/course/desk';
 import type { CourseIntent } from '~/lib/arduino/course/intents';
@@ -104,6 +106,8 @@ export interface CourseWorkshop {
   montage: Ref<ArduinoMontage>;
   /** How the panels are set: the page and its panels follow it, and change it. */
   desk: CourseDesk;
+  /** The slides of the author. */
+  deck: SlideDeck;
   selectedPartIds: Ref<Set<string>>;
   selectedWireIds: Ref<Set<string>>;
   bottomTab: Ref<'problems' | 'serial'>;
@@ -215,6 +219,10 @@ export function useArduinoCourse(w: CourseWorkshop) {
       console.error('[Arduino Course] Could not read the saved courses', error);
     }
   }
+
+  /** The slides of the course or of the live on screen, by id. */
+  const slides = shallowRef<Record<string, Slide>>({});
+  const slideOf = (id: string) => slides.value[id] ?? w.deck.slides.value.find(slide => slide.id === id);
 
   // ----------------------------------------------------------- Recording
 
@@ -330,6 +338,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       locale: w.locale.value,
       now: () => performance.now(),
       ...live.recorderHooks,
+      slide: slideOf,
       ui: {
         tab: w.bottomTab.value,
         parts: Array.from(w.selectedPartIds.value),
@@ -409,6 +418,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (!local || !chapter || !canEditChapters.value || !canRetake.value) return;
     const { start, end } = chapterSpan(local.recording, index);
     const { state } = stateAt(local.recording, start);
+    // Those of the course are at hand, to show them again.
+    await w.deck.bring(Object.values(local.recording.slides ?? {}));
     closeCourse();
     montageBeforeRetake = clone(w.montage.value);
     deskBeforeRetake = clone(w.desk);
@@ -759,7 +770,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   let ownDesk: { desk: CourseDesk; top: number } | null = null;
 
   function putOwnDeskAside() {
-    ownDesk = { desk: clone({ ...w.desk, ...DESK_AT_REST, tray: false }), top: w.editor()?.getViewState()?.top ?? 1 };
+    ownDesk = { desk: clone({ ...w.desk, ...DESK_AT_REST, tray: false, slide: null, slideVars: {} }), top: w.editor()?.getViewState()?.top ?? 1 };
   }
 
   /** The panels as the instructor had them; what the recording does not say is as in a new workshop. */
@@ -1332,6 +1343,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     w.resetHistory();
 
     opened = course;
+    slides.value = course.recording.slides ?? {};
     courseTitle.value = course.title;
     duration.value = course.recording.duration;
     chapters.value = course.recording.chapters.map(chapter => ({ ...chapter }));
@@ -1510,6 +1522,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     voice?.dispose();
     voice = null;
     opened = null;
+    slides.value = {};
     publishedId.value = null;
     onlyPath.value = null;
     localId.value = null;
@@ -2183,6 +2196,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     startRecording,
     finishRecording: () => finishRecording(),
     setPrograms: (programs) => { livePrograms = programs; },
+    addSlide: (slide) => { slides.value = { ...slides.value, [slide.id]: slide }; },
     showState: state => host.showState(state),
     showEvent: (event, state) => host.showEvent(event, state),
     showGestures,
@@ -2250,6 +2264,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   return {
     mode,
+    slides,
     // Saved courses
     courses,
     refreshCourses,

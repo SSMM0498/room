@@ -80,6 +80,17 @@
               <DsNumberInput v-model="check.tolerance" :min="0" :max="90" size="xs" class="w-20" />
             </template>
 
+            <template v-else-if="check.kind === 'meter'">
+              <DsNumberInput v-model="check.min" :min="0" :step="0.1" size="xs" class="w-24" />
+              <span>–</span>
+              <DsNumberInput v-model="check.max" :min="0" :step="0.1" size="xs" class="w-24" />
+              <DsSelect v-model="check.mode" :items="[{ label: 'V', value: 'V' }, { label: 'mA', value: 'mA' }, { label: 'Ω', value: 'ohm' }]" size="xs" class="w-20" />
+            </template>
+
+            <template v-else-if="check.kind === 'lit'">
+              <DsNumberInput v-model="check.min" :min="1" :max="60" size="xs" class="w-20" />
+            </template>
+
             <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" class="ml-auto" @click="draft.checks.splice(index, 1)" />
           </div>
           <DsField v-if="hasBehaviour" :label="fr ? 'Durée observée (secondes de simulation)' : 'Observed time (simulated seconds)'">
@@ -164,6 +175,8 @@ const KINDS: Array<{ kind: CheckKind; fr: string; en: string }> = [
   { kind: 'pin', fr: 'État d’une broche', en: 'State of a pin' },
   { kind: 'serial', fr: 'Texte sur la liaison série', en: 'Text on the serial link' },
   { kind: 'servo', fr: 'Angle du servo', en: 'Servo angle' },
+  { kind: 'meter', fr: 'Mesure au multimètre', en: 'Multimeter reading' },
+  { kind: 'lit', fr: 'LED allumées', en: 'LEDs on' },
 ];
 const kindLabel = (kind: CheckKind) => {
   const k = KINDS.find(item => item.kind === kind);
@@ -193,6 +206,8 @@ function blankCheck(kind: CheckKind): CheckpointCheck {
     case 'pin': return { kind, pin: '13', expect: 'blinking', minHz: 0.5, maxHz: 2 };
     case 'serial': return { kind, contains: '' };
     case 'servo': return { kind, angle: 90, tolerance: 5 };
+    case 'meter': return { kind, mode: 'V', min: 4.5, max: 5.5 };
+    case 'lit': return { kind, min: 1 };
   }
 }
 

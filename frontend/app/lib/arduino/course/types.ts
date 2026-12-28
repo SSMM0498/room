@@ -9,6 +9,8 @@ import type {
 } from '~/types/arduino';
 import type { CourseCheckpoint } from './checkpoints';
 import type { CourseIntent } from './intents';
+import type { SlideScope } from '~/lib/slides/expression';
+import type { ShownSlide, Slide } from '~/lib/slides/format';
 
 /**
  * A replayable course: what an instructor did in the workshop, with the voice.
@@ -118,6 +120,9 @@ export interface CourseDesk {
   cppTop: number;
   blocks: { x: number; y: number; s: number } | null;
   blocksTray: number;
+  /** The slide shown, its step and its size, and the settings moved in it (see lib/slides). */
+  slide: ShownSlide | null;
+  slideVars: SlideScope;
 }
 
 export interface CourseUiState {
@@ -311,6 +316,8 @@ export interface CourseRecording {
   chapters: CourseChapter[];
   /** The compiled programs the simulation ran, by id. */
   programs: Record<string, CourseProgram>;
+  /** The slides shown, by id. Absent when there are none. */
+  slides?: Record<string, Slide>;
   /** Where playback stops until the learner acts (see checkpoints.ts). Absent in older recordings. */
   checkpoints?: CourseCheckpoint[];
   /** How the voice is laid out in its file. Absent when the file is one recording, heard from the start. */

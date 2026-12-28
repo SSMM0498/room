@@ -299,6 +299,40 @@ export const COMPONENT_CATALOG: ComponentCatalogItem[] = [
       { name: '-', label: 'Borne −', dx: 1, dy: 0, kind: 'passive' },
     ],
   },
+  {
+    type: 'battery',
+    nameFr: 'Pile',
+    nameEn: 'Battery',
+    category: 'power',
+    defaultProps: { volts: 9 },
+    pins: [
+      { name: '-', label: 'Borne −', dx: 0, dy: 0, kind: 'ground' },
+      { name: '+', label: 'Borne +', dx: 2, dy: 0, kind: 'power' },
+    ],
+  },
+  {
+    type: 'multimeter',
+    nameFr: 'Multimètre',
+    nameEn: 'Multimeter',
+    category: 'power',
+    defaultProps: { dial: 0 },
+    pins: [
+      { name: 'COM', label: 'COM (noir)', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'V', label: 'V Ω mA (rouge)', dx: 3, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'switch',
+    nameFr: 'Interrupteur',
+    nameEn: 'Switch',
+    category: 'input',
+    defaultProps: { value: 0 },
+    pins: [
+      { name: '1', label: 'Contact 1', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'C', label: 'Commun', dx: 1, dy: 0, kind: 'passive' },
+      { name: '2', label: 'Contact 2', dx: 2, dy: 0, kind: 'passive' },
+    ],
+  },
 ];
 
 export function getPartPins(type: ArduinoPartType): PinDefinition[] {
@@ -412,6 +446,12 @@ export function getPartLocalBounds(type: ArduinoPartType): { x: number; y: numbe
       return { x: -8, y: -42, w: 7 * GRID_PX, h: 46 };
     case 'dc-motor':
       return { x: -10, y: -48, w: 2 * GRID_PX + 20, h: 52 };
+    case 'battery':
+      return { x: -14, y: -84, w: 2 * GRID_PX + 28, h: 90 };
+    case 'multimeter':
+      return { x: -28, y: -148, w: 3 * GRID_PX + 56, h: 164 };
+    case 'switch':
+      return { x: -9, y: -26, w: 2 * GRID_PX + 18, h: 32 };
     default:
       return { x: -8, y: -32, w: 4.5 * GRID_PX, h: 40 };
   }

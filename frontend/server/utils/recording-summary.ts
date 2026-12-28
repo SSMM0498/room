@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import type { ChapterSummary, CheckpointSummary, PartLine, Workshop } from '#shared/types/school';
 import { recordingProblem } from '../../app/lib/arduino/course/check';
+import { slideHasImage, slideTexts, type Slide } from '../../app/lib/slides/format';
 import { checkModel } from '../../app/lib/design/model';
 import { checkDesignRecording } from '../../app/lib/design/course/check';
 import { TEMPLATE_REFS } from '../../app/lib/design/templates';
@@ -28,6 +29,32 @@ export interface RecordingSummary {
   eventCount: number;
   /** Titles and code text, for the pre-sort. */
   texts: string[];
+  slides: SlidesSummary;
+}
+
+/** What the pre-sort must know of the slides of a course. */
+export interface SlidesSummary {
+  count: number;
+  /** All that can be read on them. */
+  text: string;
+  /** Those that hold an image, which the pre-sort cannot look at… */
+  pictures: string[];
+  /** …and those an administrator has let through. */
+  seen: string[];
+}
+
+const NO_SLIDES: SlidesSummary = { count: 0, text: '', pictures: [], seen: [] };
+/** More than any course says on its slides; past it the pre-sort reads no further. */
+const MAX_SLIDE_TEXT = 60_000;
+
+function slidesSummary(slides: Record<string, Slide> | undefined): SlidesSummary {
+  if (!slides) return { ...NO_SLIDES };
+  return {
+    count: Object.keys(slides).length,
+    text: slideTexts(slides).join('\n').slice(0, MAX_SLIDE_TEXT),
+    pictures: Object.values(slides).filter(slideHasImage).map(slide => slide.id),
+    seen: [],
+  };
 }
 
 export class RecordingError extends Error {}
@@ -75,6 +102,7 @@ function summarizeDesignRecording(json: Record<string, any>, duration: number): 
     parts: designLines(read.ended),
     eventCount: read.eventCount,
     texts: [...chapters.map(c => c.title), ...checkpoints.map(c => c.title), ...read.names],
+    slides: { ...NO_SLIDES },
   };
 }
 
@@ -106,6 +134,7 @@ export function summarizeRecording(json: unknown): RecordingSummary {
     parts: partLines(montage),
     eventCount: Array.isArray(json.events) ? json.events.length : 0,
     texts: [...chapters.map(c => c.title), ...checkpoints.map(c => c.title), code],
+    slides: slidesSummary(json.slides),
   };
 }
 

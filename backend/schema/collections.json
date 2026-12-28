@@ -839,6 +839,17 @@
                 "required": false,
                 "system": false,
                 "type": "relation"
+            },
+            {
+                "help": "",
+                "hidden": false,
+                "id": "json3099598993",
+                "maxSize": 262144,
+                "name": "slides",
+                "presentable": false,
+                "required": false,
+                "system": false,
+                "type": "json"
             }
         ],
         "indexes": [

@@ -36,6 +36,7 @@ import {
   type ExtraSource,
   type UnoPinDriveState,
 } from '../circuit';
+import { meterDisplay, meterMode, type MeterReading } from '../bench';
 import { loadIntelHex } from './hex';
 import { Lcd1602 } from './lcd';
 
@@ -111,6 +112,9 @@ const MAX_ECHO_SOURCES = 8;
 const FLOATING_JITTER_CYCLES = CYCLES_PER_MILLI;
 /** A pin left floating this long is reported in Problems. */
 const FLOATING_WARNING_CYCLES = 100 * CYCLES_PER_MILLI;
+
+/** The sound of a multimeter whose leads touch the same wire. */
+const METER_BEEP_HZ = 2700;
 
 const UART_LED_CYCLES = 30 * CYCLES_PER_MILLI;
 const MAX_CACHED_STATES = 4096;
@@ -438,6 +442,14 @@ export class ArduinoSimCore {
     if (!part) return;
     part.props = { ...(part.props ?? {}), ...patch };
     this.logAction('sim:sensor', { id: partId, ...patch });
+    if (part.type === 'switch') this.rebuildTopology();
+    if (part.type === 'multimeter' || part.type === 'switch') {
+      // What went before does not count in what the multimeter shows now, and these warnings come back if they still hold.
+      this.closeWindow();
+      for (const id of this.problems.keys()) {
+        if (/^rt:(battery-|meter-|resistor-hot-)/.test(id)) this.problems.delete(id);
+      }
+    }
     this.stateCache.clear();
     this.applyElectricalState();
   }
@@ -884,6 +896,46 @@ export class ArduinoSimCore {
     };
   }
 
+  private closeWindow(): void {
+    this.closeStateInterval();
+    this.stateTime.clear();
+    this.windowStartCycle = this.cpu.cycles;
+    this.pin13HighCycles = 0;
+  }
+
+  /** What the batteries, the multimeters and the resistors show; nothing in a circuit that has only a board. */
+  private benchVisuals(windowCycles: number): Record<string, Partial<ComponentRuntimeVisual>> {
+    const out: Record<string, Partial<ComponentRuntimeVisual>> = {};
+    for (const id of this.problems.keys()) {
+      if (id.startsWith('rt:resistor-hot-')) out[id.slice('rt:resistor-hot-'.length)] = { hot: true };
+    }
+    if (!this.montage.parts.some(part => part.type === 'battery' || part.type === 'multimeter')) return out;
+    const states = [...this.stateTime].map(([{ solve }, time]) => ({ solve, weight: time / windowCycles }));
+    const mean = (read: (solve: ElectricalSolveResult) => number) => states.reduce((sum, { solve, weight }) => sum + read(solve) * weight, 0);
+    for (const part of this.montage.parts) {
+      if (part.type === 'battery') out[part.id] = { currentMa: mean(solve => solve.batteryResults[part.id]?.currentMa ?? 0) };
+      else if (part.type === 'resistor') out[part.id] = { ...out[part.id], currentMa: mean(solve => solve.resistorResults[part.id]?.currentMa ?? 0) };
+      else if (part.type === 'multimeter') {
+        const readings = states.map(({ solve }) => solve.meterResults[part.id]).filter((one): one is MeterReading => !!one);
+        const mode = meterMode(part);
+        const fault = readings.find(one => one.fault)?.fault;
+        const value = fault || readings.length === 0 ? null : mean(solve => solve.meterResults[part.id]?.value ?? 0);
+        out[part.id] = {
+          meter: { ...meterDisplay({ mode, value, fault }), value },
+          ...(mode === 'mA' && value !== null ? { currentMa: Math.abs(value) } : {}),
+          ...(mode === 'beep' && value !== null ? { frequency: METER_BEEP_HZ } : {}),
+        };
+      }
+    }
+    const pins = new Set(states.flatMap(({ solve }) => Object.keys(solve.flow)));
+    for (const ref of pins) {
+      const [id, pin] = ref.split(':') as [string, string];
+      const visual = out[id] ??= {};
+      (visual.flow ??= {})[pin] = mean(solve => solve.flow[ref] ?? 0);
+    }
+    return out;
+  }
+
   private averageVisuals(windowCycles: number, cycles: number): Record<string, ComponentRuntimeVisual> {
     const leds: ElectricalSolveResult['ledResults'] = {};
     const rgbs: ElectricalSolveResult['rgbResults'] = {};
@@ -920,7 +972,7 @@ export class ArduinoSimCore {
     }
     const averageVolts = (ref: string) => voltSums.get(ref) ?? 0;
 
-    const extras: Record<string, Partial<ComponentRuntimeVisual>> = {};
+    const extras: Record<string, Partial<ComponentRuntimeVisual>> = this.benchVisuals(windowCycles);
     for (const buzzer of this.buzzers) {
       extras[buzzer.part.id] = { frequency: Math.round(this.buzzerFrequency(buzzer, cycles) * 10) / 10 };
     }
@@ -937,7 +989,7 @@ export class ArduinoSimCore {
     for (const part of this.montage.parts) {
       if (part.type === 'dc-motor') {
         const volts = Math.abs(averageVolts(`${part.id}:+`) - averageVolts(`${part.id}:-`));
-        extras[part.id] = { motorSpin: volts > 0.5 ? Math.min(1, volts / 5) : 0 };
+        extras[part.id] = { ...extras[part.id], motorSpin: volts > 0.5 ? Math.min(1, volts / 5) : 0 };
       } else if (part.type === 'relay') {
         extras[part.id] = { relayOn: averageVolts(`${part.id}:IN`) >= 2.5 };
       } else if (part.type === 'seg7') {

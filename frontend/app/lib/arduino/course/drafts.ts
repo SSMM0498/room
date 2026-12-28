@@ -28,6 +28,7 @@ export interface DraftRecording {
   snapshots: Array<{ t: number; i: number }>;
   chapters: CourseChapter[];
   programs?: Record<string, unknown>;
+  slides?: Record<string, unknown>;
   voice?: VoicePiece[];
 }
 
@@ -54,6 +55,7 @@ export interface DraftPart {
   events: Array<{ t: number }>;
   snapshots: Array<{ t: number; i: number }>;
   programs: Record<string, unknown>;
+  slides?: Record<string, unknown>;
   sound: Blob[];
 }
 
@@ -127,6 +129,7 @@ export function assembleDraft(head: DraftHead, parts: DraftPart[]): RecoveredDra
   const sound = ordered.flatMap(part => part.sound);
   const audio = sound.length > 0 ? new Blob(sound, { type: head.soundType || 'audio/webm' }) : null;
   const programs: Record<string, unknown> = Object.assign({}, ...ordered.map(part => part.programs));
+  const slides: Record<string, unknown> = Object.assign({}, ...ordered.map(part => part.slides));
   const recording = {
     ...base,
     duration,
@@ -134,6 +137,7 @@ export function assembleDraft(head: DraftHead, parts: DraftPart[]): RecoveredDra
     snapshots: ordered.flatMap(part => part.snapshots).filter(snapshot => snapshot.i <= events.length),
     chapters: head.chapters,
     ...(base.kind === 'room-arduino-course' || Object.keys(programs).length > 0 ? { programs } : {}),
+    ...(Object.keys(slides).length > 0 ? { slides } : {}),
     // The sound may stop a little before the actions.
     ...(audio ? { voice: voiceUntil(audio, Math.min(head.soundUntil, duration)) } : {}),
   } as unknown as DraftRecording;
@@ -153,6 +157,7 @@ export class DraftKeeper {
   private events = 0;
   private snapshots = 0;
   private programs = new Set<string>();
+  private slides = new Set<string>();
   private parts = 0;
   private sound: Blob[] = [];
   private soundUntil = 0;
@@ -192,8 +197,9 @@ export class DraftKeeper {
     let settled = recording.events.length;
     while (!whole && settled > this.events && recording.events[settled - 1]!.t > recording.duration - SETTLED_AFTER_MS) settled--;
     const snapshots = recording.snapshots.slice(this.snapshots).filter(snapshot => snapshot.i <= settled);
-    const { duration, events, snapshots: _snapshots, chapters, programs = {}, voice: _voice, ...base } = recording;
+    const { duration, events, snapshots: _snapshots, chapters, programs = {}, slides = {}, voice: _voice, ...base } = recording;
     const newPrograms = Object.entries(programs).filter(([id]) => !this.programs.has(id));
+    const newSlides = Object.entries(slides).filter(([id]) => !this.slides.has(id));
     const sound = this.sound.slice();
     // Plain data only: what the page holds may be wrapped by the framework.
     const plain = JSON.parse(JSON.stringify({
@@ -201,6 +207,7 @@ export class DraftKeeper {
       events: events.slice(this.events, settled),
       snapshots,
       programs: Object.fromEntries(newPrograms),
+      ...(newSlides.length > 0 ? { slides: Object.fromEntries(newSlides) } : {}),
     })) as Omit<DraftPart, 'draft' | 'n' | 'sound'>;
     const head: DraftHead = {
       id: this.id,
@@ -222,6 +229,7 @@ export class DraftKeeper {
     this.events = settled;
     this.snapshots += snapshots.length;
     for (const [id] of newPrograms) this.programs.add(id);
+    for (const [id] of newSlides) this.slides.add(id);
     this.sound = this.sound.slice(sound.length);
     this.savedDuration = duration;
   }

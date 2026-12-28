@@ -540,4 +540,29 @@ void loop() {
       },
     },
   },
+  {
+    id: 'ex-13-battery',
+    number: 13,
+    titleFr: '13 · Une pile, sans carte',
+    titleEn: '13 · A battery, without a board',
+    descFr: 'Pile de 9 V, interrupteur, résistance et LED ; le multimètre lit le courant de la boucle. Rien à programmer.',
+    descEn: '9 V battery, switch, resistor and LED; the multimeter reads the current of the loop. Nothing to program.',
+    montage: {
+      format: 1,
+      parts: [
+        { id: 'bb1', type: 'breadboard-400', x: 0, y: -24, rot: 0 },
+        { id: 'pile1', type: 'battery', x: -7, y: -14, rot: 0, props: { volts: 9 } },
+        { id: 'int1', type: 'switch', x: 5, y: -22, rot: 0, props: { value: 0 } },
+        { id: 'r1', type: 'resistor', x: 7, y: -21, rot: 0, props: { ohms: 470 } },
+        { id: 'led1', type: 'led', x: 11, y: -23, rot: 0, props: { color: 'red' } },
+        { id: 'mm1', type: 'multimeter', x: 34, y: -14, rot: 0, props: { dial: 1 } },
+      ],
+      wires: [
+        { id: 'w1', from: 'pile1:+', to: 'bb1:e7', color: '#ef4444', bends: [[-5, -12], [-3, -12], [-3, -19], [6, -19]] },
+        { id: 'w2', from: 'bb1:e13', to: 'mm1:V', color: '#f97316', bends: [[12, -19], [31, -19], [31, -12], [37, -12]] },
+        { id: 'w3', from: 'mm1:COM', to: 'pile1:-', color: '#111827', bends: [[34, -9], [-7, -9]] },
+      ],
+      code: { mode: 'text', text: STARTER_CODE },
+    },
+  },
 ];

@@ -1,11 +1,27 @@
 <script lang="ts" setup>
-const colorMode = useColorMode()
+import type { DsMenuItem } from '~/utils/ds';
 
-function toggleMode() {
-  colorMode.preference = colorMode.value === 'light' ? 'dark' : 'light'
-}
+const colorMode = useColorMode();
+const { t } = useI18n();
+
+/** The three theme choices, in order. */
+const modes = [
+  { value: 'light', icon: 'i-ph-sun-dim-duotone', key: 'header.light_mode' },
+  { value: 'dark', icon: 'i-ph-moon-stars-duotone', key: 'header.dark_mode' },
+  { value: 'system', icon: 'i-ph-desktop-duotone', key: 'header.system_mode' },
+] as const;
+
+const items = computed<DsMenuItem[][]>(() => [
+  modes.map(m => ({
+    label: t(m.key),
+    icon: colorMode.preference === m.value ? 'i-ri-check-line' : m.icon,
+    onSelect: () => { colorMode.preference = m.value; },
+  })),
+]);
 </script>
 
 <template>
-  <DsButton :icon="colorMode.value === 'dark'? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone' " variant="ghost" @click="toggleMode"/>
+  <DsMenu :items="items" align="end">
+    <DsButton :icon="colorMode.value === 'dark' ? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone'" variant="ghost" :aria-label="t('header.light_mode')" />
+  </DsMenu>
 </template>

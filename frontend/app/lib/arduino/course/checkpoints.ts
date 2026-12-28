@@ -18,6 +18,7 @@
  */
 import type { ArduinoMontage, ArduinoPartType } from '~/types/arduino';
 import { buildCircuitTopology } from '~/lib/arduino/circuit';
+import { hasBoard, METER_MODES, type MeterMode, NO_BOARD_HEX } from '~/lib/arduino/bench';
 import { getCatalogItem } from '~/lib/arduino/parts';
 import { ArduinoSimCore, PinDrive } from '~/lib/arduino/sim/core';
 
@@ -37,7 +38,11 @@ export type CheckpointCheck =
   /** A pin of the Uno: steady high or low, or blinking within a frequency range. */
   | { kind: 'pin'; pin: string; expect: 'high' | 'low' | 'blinking'; minHz?: number; maxHz?: number }
   | { kind: 'serial'; contains: string }
-  | { kind: 'servo'; angle: number; tolerance: number };
+  | { kind: 'servo'; angle: number; tolerance: number }
+  /** A multimeter set to `mode` that reads between two values: volts, milliamperes or ohms. */
+  | { kind: 'meter'; mode: Exclude<MeterMode, 'beep'>; min: number; max: number }
+  /** At least so many LEDs that light, none with too much current. */
+  | { kind: 'lit'; min: number };
 
 export type CheckKind = CheckpointCheck['kind'];
 
@@ -61,11 +66,13 @@ export interface CourseCheckpoint {
   seconds?: number;
 }
 
-export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo'];
+export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo', 'meter', 'lit'];
 export const PROGRAM_KINDS: CheckKind[] = ['compiles', 'code'];
 export const MONTAGE_KINDS: CheckKind[] = ['part', 'link', 'resistor'];
 export const DEFAULT_BEHAVIOUR_SECONDS = 3;
 const CYCLES_PER_MILLI = 16_000;
+/** Under this, an LED is too dim to say it lights. */
+const LIT_MA = 1;
 
 export interface CheckOutcome {
   check: CheckpointCheck;
@@ -223,6 +230,9 @@ export interface BehaviourObservation {
   serial: string;
   /** Final arm angle of each servo, by part id. */
   servoAngles: number[];
+  /** What each multimeter reads at the end; null when it reads nothing. */
+  meters?: Array<{ mode: MeterMode; value: number | null }>;
+  leds?: { lit: number; tooMuch: number };
 }
 
 /**
@@ -277,7 +287,14 @@ export async function observeBehaviour(
     .filter(part => part.type === 'servo')
     .map(part => visuals[part.id]?.servoAngle)
     .filter((angle): angle is number => typeof angle === 'number');
-  return { seconds, pins, serial, servoAngles };
+  const meters = montage.parts.filter(part => part.type === 'multimeter')
+    .map(part => ({ mode: METER_MODES[Math.round(Number(part.props?.dial ?? 0))] ?? 'V', value: visuals[part.id]?.meter?.value ?? null }));
+  const ledsShown = montage.parts.filter(part => part.type === 'led').map(part => visuals[part.id]);
+  const leds = {
+    lit: ledsShown.filter(led => (led?.currentMa ?? 0) >= LIT_MA && !led?.overCurrent).length,
+    tooMuch: ledsShown.filter(led => led?.overCurrent).length,
+  };
+  return { seconds, pins, serial, servoAngles, meters, leds };
 }
 
 export function checkBehaviour(observation: BehaviourObservation, check: CheckpointCheck, locale: Locale): CheckOutcome | null {
@@ -339,6 +356,39 @@ export function checkBehaviour(observation: BehaviourObservation, check: Checkpo
           : (fr ? `Le servo doit finir à ${check.angle}° ± ${check.tolerance}${measured}` : `The servo must end at ${check.angle}° ± ${check.tolerance}${measured}`),
     };
   }
+  if (check.kind === 'meter') {
+    const unit = { V: 'V', mA: 'mA', ohm: 'Ω' }[check.mode];
+    const n = (value: number) => `${+value.toFixed(2)}`.replace('.', fr ? ',' : '.');
+    const range = fr ? `entre ${n(check.min)} et ${n(check.max)} ${unit}` : `between ${n(check.min)} and ${n(check.max)} ${unit}`;
+    const same = (observation.meters ?? []).filter(meter => meter.mode === check.mode);
+    // The leads the other way round give the same value with a minus sign: it is right.
+    const ok = same.some(({ value }) => value !== null && Math.abs(value) >= check.min && Math.abs(value) <= check.max);
+    const read = same.map(({ value }) => (value === null ? 'OL' : `${n(value)} ${unit}`)).join(', ');
+    const what = { V: fr ? 'une tension' : 'a voltage', mA: fr ? 'un courant' : 'a current', ohm: fr ? 'une résistance' : 'a resistance' }[check.mode];
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Le multimètre lit ${what} ${range}` : `The multimeter reads ${what} ${range}`)
+        : same.length === 0
+          ? (fr ? `Ajoutez un multimètre réglé sur ${unit}` : `Add a multimeter set to ${unit}`)
+          : (fr ? `Le multimètre doit lire ${what} ${range} (il lit ${read})` : `The multimeter must read ${what} ${range} (it reads ${read})`),
+    };
+  }
+  if (check.kind === 'lit') {
+    const { lit, tooMuch } = observation.leds ?? { lit: 0, tooMuch: 0 };
+    const ok = lit >= check.min && tooMuch === 0;
+    const count = fr ? `${check.min} LED allumée${check.min > 1 ? 's' : ''}` : `${check.min} LED${check.min > 1 ? 's' : ''} on`;
+    return {
+      check,
+      ok,
+      message: ok
+        ? count
+        : tooMuch > 0
+          ? (fr ? 'Une LED reçoit trop de courant (plus de 20 mA)' : 'An LED gets too much current (more than 20 mA)')
+          : (fr ? `Il faut ${count} (vous en avez ${lit})` : `${count} needed (you have ${lit})`),
+    };
+  }
   return null;
 }
 
@@ -380,7 +430,9 @@ export async function verifyCheckpoint(
 
   const needsProgram = checkpoint.checks.some(check => check.kind === 'compiles' || BEHAVIOUR_KINDS.includes(check.kind));
   if (needsProgram) {
-    const compiled = await options.compile(montage.code.text);
+    // Without a board there is no program: the circuit alone is run.
+    const compiled = hasBoard(montage) || checkpoint.checks.some(check => check.kind === 'compiles')
+      ? await options.compile(montage.code.text) : { ok: true as const, hex: NO_BOARD_HEX };
     for (const check of checkpoint.checks.filter(c => c.kind === 'compiles')) {
       outcomes.push({
         check,

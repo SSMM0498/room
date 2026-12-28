@@ -137,7 +137,10 @@ export async function changeStatus(
 
   const data: Record<string, unknown> = { status: to };
   if ((to === 'public' || to === 'unlisted') && !record.published_at) data.published_at = new Date().toISOString();
-  if (admin && collection === 'courses' && (to === 'public' || to === 'unlisted')) data.voice_unheard = false;
+  if (admin && collection === 'courses' && (to === 'public' || to === 'unlisted')) {
+    data.voice_unheard = false;
+    if (record.slides?.pictures?.length) data.slides = { ...record.slides, seen: record.slides.pictures };
+  }
   if (admin && typeof note === 'string') data.moderation_note = note.slice(0, 2000);
   // Taken offline, it may have become anything: it is looked at again before it returns.
   if (!admin && collection === 'paths' && (to === 'public' || to === 'unlisted')) await assertPathReady(pb, record);

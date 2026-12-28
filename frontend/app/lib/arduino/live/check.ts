@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
-import { type LiveOp, type LiveStage, type LiveTouch, recentPrograms } from './protocol';
+import { checkSlide, type Slide } from '../../slides/format';
+import { LIVE_SLIDES, type LiveOp, type LiveStage, type LiveTouch, recentPrograms } from './protocol';
 import { deskOk } from '../course/desk';
 import type { CourseProgram, CourseState } from '../course/types';
 import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
@@ -138,7 +139,9 @@ export function checkStage(stage: unknown): LiveStage | null {
     const checked = checkProgram(id, program);
     if (checked) programs[id] = checked;
   }
-  return { state: clean, programs, rev };
+  const slides = Array.isArray(stage.slides)
+    ? stage.slides.slice(-LIVE_SLIDES).map((slide: unknown) => (isObject(slide) ? checkSlide(slide.id, slide) : null)).filter((slide): slide is Slide => slide !== null) : [];
+  return { state: clean, programs, rev, ...(slides.length > 0 ? { slides } : {}) };
 }
 
 const EVENTS = new Set([

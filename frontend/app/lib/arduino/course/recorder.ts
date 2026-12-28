@@ -1,5 +1,6 @@
 import type { ActionLogEntry, ArduinoMontage, CompileErrorItem, SimulationSnapshot } from '~/types/arduino';
 import { diffDesk, SCROLL_KEYS } from './desk';
+import type { Slide } from '~/lib/slides/format';
 import type { CourseIntent } from './intents';
 import { applyEvent, clone, diffCircuit, diffText, diffView, emptiesOutput, initialCourseState, montageGaps, viewOf } from './state';
 import type {
@@ -39,6 +40,10 @@ export interface RecorderOptions {
   onEvent?: (event: CourseEvent) => void;
   /** Told of each program before the events that name it. */
   onProgram?: (id: string, program: CourseProgram) => void;
+  /** Gives a slide by its id, when one is shown. */
+  slide?: (id: string) => Slide | undefined;
+  /** Told of each slide before the event that shows it, every time it is shown. */
+  onSlide?: (slide: Slide) => void;
 }
 
 /** `Omit` applied to each member of a union, so every kind of event keeps its own fields. */
@@ -64,12 +69,15 @@ export class CourseRecorder {
   private readonly locale: 'fr' | 'en';
   private readonly onEvent: RecorderOptions['onEvent'];
   private readonly onProgram: RecorderOptions['onProgram'];
+  private readonly findSlide: RecorderOptions['slide'];
+  private readonly onSlide: RecorderOptions['onSlide'];
   private readonly initial: CourseState;
   private readonly state: CourseState;
   private readonly events: CourseEvent[] = [];
   private readonly snapshots: CourseSnapshot[] = [];
   private readonly chapters: CourseChapter[] = [];
   private readonly programs: Record<string, CourseProgram> = {};
+  private readonly slides: Record<string, Slide> = {};
 
   private running = false;
   private finished = false;
@@ -101,9 +109,12 @@ export class CourseRecorder {
     this.locale = options.locale;
     this.onEvent = options.onEvent;
     this.onProgram = options.onProgram;
+    this.findSlide = options.slide;
+    this.onSlide = options.onSlide;
     this.initial = initialCourseState(options.montage, options.out ?? '');
     Object.assign(this.initial.ui, clone(options.ui ?? {}));
     this.state = clone(this.initial);
+    this.keepSlide(this.initial.ui.desk?.slide?.id);
   }
 
   // -------------------------------------------------------------------- Clock
@@ -122,8 +133,8 @@ export class CourseRecorder {
   }
 
   /** Everything recorded so far, as it stands: what someone who joins a live needs. */
-  get current(): { state: CourseState; programs: Record<string, CourseProgram> } {
-    return { state: clone(this.state), programs: { ...this.programs } };
+  get current(): { state: CourseState; programs: Record<string, CourseProgram>; slides: Record<string, Slide> } {
+    return { state: clone(this.state), programs: { ...this.programs }, slides: { ...this.slides } };
   }
 
   /** Everything recorded so far, as a recording that would end now. The recording goes on. */
@@ -138,6 +149,7 @@ export class CourseRecorder {
       snapshots: this.snapshots,
       chapters: this.chapters,
       programs: this.programs,
+      ...(Object.keys(this.slides).length > 0 ? { slides: this.slides } : {}),
     };
   }
 
@@ -176,6 +188,7 @@ export class CourseRecorder {
       snapshots: this.snapshots.slice(),
       chapters: this.chapters.map(chapter => ({ ...chapter })),
       programs: { ...this.programs },
+      ...(Object.keys(this.slides).length > 0 ? { slides: { ...this.slides } } : {}),
     };
   }
 
@@ -427,6 +440,7 @@ export class CourseRecorder {
 
   private emit(event: NewEvent): void {
     if (!this.running) return;
+    if (event.a === 'ui:desk' && event.p.slide && event.p.slide.id !== this.state.ui.desk?.slide?.id) this.keepSlide(event.p.slide.id);
     const dated = { ...event, t: this.time } as CourseEvent;
     this.events.push(dated);
     applyEvent(this.state, dated);
@@ -490,6 +504,15 @@ export class CourseRecorder {
     // The serial monitor's text would weigh on every snapshot: it is read again from the events.
     const { out: _out, ...state } = this.state;
     this.snapshots.push({ t, i: this.events.length, state: clone(state), outFrom: this.outFrom });
+  }
+
+  /** A slide goes with the recording from the moment it is shown. */
+  private keepSlide(id: string | undefined): void {
+    if (!id) return;
+    const slide = this.slides[id] ?? this.findSlide?.(id);
+    if (!slide) return;
+    this.slides[id] ??= clone(slide);
+    this.onSlide?.(this.slides[id]);
   }
 
   private programId(program: CourseProgram): string {

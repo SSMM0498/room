@@ -86,7 +86,10 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [ ] Subtitles, generated then corrected by the author
 * [x] Notifications on the site (comments, followed authors, moderation, orders)
 * [ ] E-mail notifications and feed of followed authors
-* [ ] Remaining parts (motion sensor, LED ring), multimeter, serial plotter
+* [x] Circuits without a board: battery, switch, multimeter (2026-12-28)
+* [x] Slides in Arduino courses, imported from HTML pages, with steps and settings (2026-12-28)
+* [ ] Slides: an editor, slides made by the AI, slides in the 3D workshop
+* [ ] Remaining parts (motion sensor, LED ring), serial plotter
 * [x] Shop: kits and components, cart, orders, parts of a course added in one click
 * [ ] Shop: online payment, delivery costs, invoices and terms of sale
 

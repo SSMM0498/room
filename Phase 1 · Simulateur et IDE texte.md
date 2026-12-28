@@ -350,7 +350,18 @@ Ce lot calcule les tensions utiles au programme et repère les erreurs de câbla
 | Composant à l'envers | LED polarisée en inverse sans avoir jamais conduit ; capteur, servo ou écran alimenté à l'envers | Message d'aide ; le composant reste inactif |
 | Entrée en l'air | Broche en entrée, câblée, dont le nœud n'est relié à aucune source | Message d'aide ; la broche lit une valeur instable |
 
-Ne sont pas simulés dans ce lot : condensateurs, bobines, transistors, régimes transitoires, mesures au multimètre. Le multimètre de la phase 2 lira les tensions et les courants de ce même calcul.
+Ne sont pas simulés dans ce lot : condensateurs, bobines, transistors, régimes transitoires.
+
+### Montages sans carte
+
+La carte se retire du plan de travail. Un montage peut alors s'étudier avec une pile, un interrupteur et un multimètre, sans programme.
+
+| Composant | Règle |
+| --- | --- |
+| Pile | 1,5, 3, 4,5 ou 9 V, avec sa petite résistance interne. Branchée en court-circuit, elle empêche le lancement |
+| Interrupteur | À trois broches, il relie celle du milieu à l'une des deux autres. Il se bascule pendant la simulation |
+| Multimètre | Volts, milliampères, ohms et continuité, lus dans le même calcul que le reste. Au-delà de 500 mA son fusible saute ; une mesure en ohms demande un circuit éteint |
+| Résistance | Au-delà d'un quart de watt, elle est signalée en surchauffe |
 
 ## Moniteur série
 

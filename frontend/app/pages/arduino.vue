@@ -108,11 +108,20 @@
           <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
         </DsButton>
 
+        <!-- Slides: those of the author, or the last one of the course for a learner on their copy -->
+        <DsButton
+          v-if="!smallScreen && (course.mode === 'edit' || course.mode === 'recording')" size="sm" :variant="showSlides ? 'soft' : 'ghost'" color="neutral" icon="i-ri-slideshow-3-line"
+          :aria-pressed="showSlides" :title="$t('slides.open_list')" data-testid="slides-toggle" @click="showSlides = !showSlides"
+        >
+          <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">{{ $t('slides.title') }}</span>
+        </DsButton>
+        <DsButton v-else-if="canReopenSlide" size="sm" variant="ghost" color="neutral" icon="i-ri-slideshow-3-line" data-testid="slide-reopen" @click="reopenSlide">{{ $t('slides.show') }}</DsButton>
+
         <!-- Examples Picker -->
         <DsMenu v-if="!inCourse" :items="exampleMenuItems">
           <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
-              {{ uiLocale === 'fr' ? 'Exemples (12)' : 'Examples (12)' }}
+              {{ uiLocale === 'fr' ? 'Exemples' : 'Examples' }} ({{ ARDUINO_EXAMPLES.length }})
             </span>
           </DsButton>
         </DsMenu>
@@ -121,7 +130,7 @@
         <DsMenu v-if="!inCourse" :items="savesMenuItems">
           <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-bookmark" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="isRunning || course.recPaused">
             <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">
-              Montages
+              Circuits
               <span v-if="savedMontages.length > 0" class="opacity-60">({{ savedMontages.length }})</span>
             </span>
           </DsButton>
@@ -232,10 +241,13 @@
         v-for="(peer, id) in course.peers" :key="id" still :pointer="peer.pointer" :click="0" :container="workspaceRef" :name="peer.name" :colour="peerColour(peer.n)"
       />
       <arduino-intent-badge v-if="course.mode === 'watch'" :intent="course.ghostIntent" :locale="uiLocale" />
-      <!-- A course is replayed: the workshop shows it and cannot be changed. A click is play / pause. -->
+      <!--
+        A course is replayed: a clear veil lies over the whole workshop, which shows it and cannot be changed. A click is play / pause.
+        Above it: the header, the player bar, the exercises, the comments and the pointer of the instructor (z-39 and more).
+      -->
       <div
         v-if="course.mode === 'watch'"
-        class="absolute inset-0 z-30"
+        class="absolute inset-0 z-38"
         :class="{ 'cursor-pointer': !course.live.role }"
         data-testid="course-watch-shield"
         :title="course.live.role ? undefined : uiLocale === 'fr' ? 'Cliquez pour lire ou mettre en pause' : 'Click to play or pause'"
@@ -244,7 +256,7 @@
       <!-- The recording is paused: nothing may change until it goes on. -->
       <div
         v-if="course.mode === 'recording' && course.recPaused"
-        class="absolute inset-0 z-30 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
+        class="absolute inset-0 z-38 bg-black/35 backdrop-blur-[1px] flex items-center justify-center"
       >
         <!-- A chapter is about to be recorded again: the workshop is as the course has it there. -->
         <div
@@ -413,6 +425,14 @@
         </div>
       </div>
 
+      <!-- A slide over the workbench, and the list its author takes it from -->
+      <slides-slide-panel v-if="slidePanel?.large" v-bind="slidePanel" @vars="show.set" @large="show.setLarge" @go="show.go" @close="show.close()" />
+      <slides-slide-deck-panel
+        v-if="showSlides && !smallScreen && !course.recPaused && (course.mode === 'edit' || course.mode === 'recording')" class="left-4 top-19 bottom-4"
+        :slides="deck.slides.value" :shown="desk.slide?.id ?? null" :importing="importingSlides"
+        @open="show.open($event)" @move="deck.move" @remove="removeSlide" @files="importSlides" @download="deck.exportPage($t('slides.title'))" @clear="clearSlides" @close="showSlides = false"
+      />
+
       <!-- The components at hand and the simulation; all the components are in the tray beside it -->
       <workshop-dock
         v-model:open="trayOpen" data-pointer="dock"
@@ -449,6 +469,14 @@
               <DsInput v-model="desk.palette" data-testid="palette-search" size="sm" class="ml-auto w-56" icon="i-heroicons-magnifying-glass" :placeholder="uiLocale === 'fr' ? 'Rechercher…' : 'Search…'" />
             </div>
             <div ref="trayList" class="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2" data-testid="palette-list" @scroll.passive="onTrayScroll">
+              <button
+                v-if="!withBoard" type="button" data-pointer="add-board" data-testid="add-board" :disabled="isRunning"
+                class="w-full flex items-center gap-2.5 p-1.5 rounded-2xl text-left text-xs font-semibold cursor-pointer bg-elevated outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/35 disabled:opacity-50 disabled:cursor-not-allowed"
+                @click="addBoard"
+              >
+                <arduino-part-thumb type="arduino-uno" class="size-10 shrink-0 rounded-[14px]" />
+                <span class="min-w-0">{{ uiLocale === 'fr' ? 'Ajouter la carte Arduino Uno' : 'Add the Arduino Uno board' }}</span>
+              </button>
               <div v-for="group in paletteGroups" :key="group.category">
                 <h3 class="px-2 py-1 text-xs font-semibold text-muted">{{ group.label }}</h3>
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-1">
@@ -515,16 +543,22 @@
       />
 
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
-      <section :inert="course.recPaused" class="max-lg:flex-1 lg:w-[420px] xl:w-[480px] min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
+      <section :inert="course.recPaused" :class="slideBeside ? 'lg:w-[min(43vw,700px)]' : 'lg:w-[420px] xl:w-[480px]'" class="max-lg:flex-1 min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
-        <div class="lg:hidden relative z-35 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-default bg-default">
+        <div class="lg:hidden pointer-events-auto relative z-39 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-default bg-default">
           <DsButton size="sm" color="neutral" :variant="smallPane === 'code' ? 'soft' : 'ghost'" icon="i-heroicons-code-bracket" data-testid="small-pane-code" @click="smallPane = 'code'">
             {{ uiLocale === 'fr' ? 'Programme' : 'Program' }}
           </DsButton>
           <DsButton size="sm" color="neutral" :variant="smallPane === 'bottom' ? 'soft' : 'ghost'" icon="i-ph-terminal-window-duotone" data-testid="small-pane-bottom" @click="smallPane = 'bottom'">
             {{ uiLocale === 'fr' ? 'Moniteur' : 'Monitor' }}
           </DsButton>
+          <DsButton v-if="slideBeside" size="sm" color="neutral" :variant="smallPane === 'slide' ? 'soft' : 'ghost'" icon="i-ri-slideshow-3-line" data-testid="small-pane-slide" @click="smallPane = 'slide'">
+            {{ $t('slides.show') }}
+          </DsButton>
         </div>
+        <slides-slide-panel
+          v-if="slidePanel && !slidePanel.large" v-bind="slidePanel" :class="{ 'max-lg:hidden': smallPane !== 'slide' }" @vars="show.set" @large="show.setLarge" @go="show.go" @close="show.close()"
+        />
         <workshop-island
           v-model:folded="layout.folded.first" data-pointer="code" class="flex-1 pointer-events-auto" :class="{ 'max-lg:hidden': smallPane !== 'code' }"
           :title="uiLocale === 'fr' ? 'Programme' : 'Program'"
@@ -539,6 +573,7 @@
               {{ uiLocale === 'fr' ? 'Circuit de' : 'Circuit by' }} {{ accountMontage.foreign.owner.username }}
             </span>
             <DsButton
+              v-if="withBoard"
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'ghost' : 'soft'"
               color="neutral"
@@ -549,6 +584,7 @@
               {{ montage.code.mode === 'blocks' ? (uiLocale === 'fr' ? 'Convertir en texte' : 'Convert to text') : (uiLocale === 'fr' ? 'Texte' : 'Text') }}
             </DsButton>
             <DsButton
+              v-if="withBoard"
               size="xs"
               :variant="montage.code.mode === 'blocks' ? 'soft' : 'ghost'"
               color="neutral"
@@ -560,7 +596,11 @@
               {{ uiLocale === 'fr' ? 'Blocs' : 'Blocks' }}
             </DsButton>
           </template>
-          <div v-if="montage.code.mode === 'blocks'" class="flex-1 min-h-0">
+          <DsEmpty
+            v-if="!withBoard" class="flex-1 min-h-0" icon="i-ri-battery-2-charge-line" data-testid="no-board"
+            :text="uiLocale === 'fr' ? 'Ce circuit n’a pas de carte : il n’y a rien à programmer. Cliquez sur Lancer pour le mettre sous tension.' : 'This circuit has no board: there is nothing to program. Click Run to power it.'"
+          />
+          <div v-else-if="montage.code.mode === 'blocks'" class="flex-1 min-h-0">
             <ClientOnly>
               <arduino-blocks-editor
                 v-model="montage.code.blocks"
@@ -1098,12 +1138,15 @@ import type {
 import {
   COMPONENT_CATALOG,
   getCatalogItem,
+  getPartWorldBounds,
   getPinWorldPosition,
+  GRID_PX,
   MAX_MONTAGE_BYTES,
   MAX_PARTS,
   MAX_WIRES,
 } from '~/lib/arduino/parts';
 import { ARDUINO_EXAMPLES, STARTER_MONTAGE } from '~/lib/arduino/examples';
+import { hasBoard, NO_BOARD_PROGRAM } from '~/lib/arduino/bench';
 import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
 import { loadBlocks } from '~/lib/arduino/load-blocks';
@@ -1159,6 +1202,7 @@ const billOfMaterials = computed(() => {
     else if (p.type === 'led-rgb') detail = ` · ${p.props?.common === 'anode' ? 'anode' : 'cathode'}`;
     else if (p.type === 'lcd-1602-i2c') detail = ` · ${p.props?.address ?? '0x27'}`;
     else if (p.type === 'pushbutton') detail = ` · ${p.props?.color ?? 'blue'}`;
+    else if (p.type === 'battery') detail = ` · ${p.props?.volts ?? 9} V`;
     const cat = p.type === 'arduino-uno' ? null : getCatalogItem(p.type);
     const base = p.type === 'arduino-uno' ? 'Arduino Uno' : (uiLocale.value === 'fr' ? cat?.nameFr : cat?.nameEn) ?? p.type;
     const label = `${base}${detail}`;
@@ -1173,12 +1217,15 @@ const billOfMaterials = computed(() => {
 // Palette search + categories (#21)
 /** How the panels are set: recorded in a course, and shown again by its replay (lib/arduino/course/desk.ts). */
 const desk = reactive<CourseDesk>(clone(DEFAULT_DESK));
+/** The slides of the author, kept in this browser. */
+const deck = useSlideDeck();
 const PALETTE_CATEGORY_ORDER: Array<{ key: string; fr: string; en: string }> = [
   { key: 'board', fr: 'Cartes', en: 'Boards' },
   { key: 'output', fr: 'Sorties', en: 'Outputs' },
   { key: 'input', fr: 'Entrées', en: 'Inputs' },
   { key: 'sensor', fr: 'Capteurs', en: 'Sensors' },
   { key: 'passive', fr: 'Passifs', en: 'Passive' },
+  { key: 'power', fr: 'Alimenter et mesurer', en: 'Power and measure' },
 ];
 const paletteGroups = computed(() => {
   const q = desk.palette.trim().toLowerCase();
@@ -1259,12 +1306,13 @@ const editorRef = ref<(CourseEditorHandle & { jumpToLine: (l: number, c?: number
 /** Too small for the workshop (spec: 1024 px): courses are only watched. */
 const smallScreen = useMediaQuery('(max-width: 1023.98px)');
 /** What the lower half of a small screen shows. */
-const smallPane = ref<'code' | 'bottom'>('code');
+const smallPane = ref<'code' | 'bottom' | 'slide'>('code');
 
 // Replayable courses: recording, playback, taking control (see useArduinoCourse).
 const course = reactive(useArduinoCourse({
   montage,
   desk,
+  deck,
   selectedPartIds,
   selectedWireIds,
   bottomTab,
@@ -1314,8 +1362,69 @@ const course = reactive(useArduinoCourse({
   watchOnly: () => smallScreen.value,
 }));
 watch(() => course.ghostPointer?.on, (on) => {
-  if (on === 'code' || on === 'bottom') smallPane.value = on;
+  if (on === 'code' || on === 'bottom' || (on === 'slide' && slideBeside.value)) smallPane.value = on;
 });
+/** The slide on show, chosen by the author or by the course. */
+const show = reactive(useSlideShow({
+  desk,
+  deck,
+  mode: () => course.mode,
+  courseSlides: () => course.slides,
+  benchNeeded: () => activeCheckpointState.value === 'open' && (course.activeCheckpoint?.checks.length ?? 0) > 0,
+}));
+/** Beside the circuit, above the program. */
+const slideBeside = computed(() => show.slide !== null && !show.large);
+watch(() => [desk.slide?.id, slideBeside.value, desk.slide?.step] as const, ([, beside]) => {
+  if (beside) smallPane.value = 'slide';
+  else if (smallPane.value === 'slide') smallPane.value = 'code';
+});
+const slidePanel = computed(() => (show.slide && desk.slide ? {
+  slide: show.slide, step: desk.slide.step, steps: show.steps, vars: show.vars, large: show.large,
+  watching: course.mode === 'watch', course: inCourse.value, author: course.mode === 'edit' || course.mode === 'recording',
+  playing: course.mode !== 'watch' || course.live.role !== null || course.status === 'playing',
+  place: show.place, count: deck.slides.value.length, canBack: show.canGo(-1), canForward: show.canGo(1),
+} : null));
+
+/** The list of the author's slides. */
+const showSlides = ref(false);
+const importingSlides = ref(false);
+async function importSlides(files: File[]) {
+  importingSlides.value = true;
+  try {
+    const { added, notices, left, kept } = await deck.importFiles(files);
+    if (added.length === 0 && notices.length === 0) {
+      toast.add({ title: t('slides.nothing'), description: t('slides.nothing_text'), color: 'warning' });
+      return;
+    }
+    const said = notices.map(({ kind, count, names }) => `${count} ${t(`slides.notices.${kind}`)}${names.length ? ` (${names.join(', ')})` : ''}`);
+    if (left > 0) said.push(t('slides.too_many', { count: left }, left));
+    toast.add({
+      title: added.length > 0 ? t('slides.imported', { count: added.length }, added.length) : t('slides.nothing'),
+      description: said.join(' · ') || undefined,
+      color: added.length === 0 ? 'error' : said.length > 0 ? 'warning' : 'success',
+    });
+    if (!kept) toast.add({ title: t('slides.not_kept'), description: t('slides.not_kept_text'), color: 'error' });
+  } finally {
+    importingSlides.value = false;
+  }
+}
+function removeSlide(id: string) {
+  if (desk.slide?.id === id) show.close();
+  void deck.remove(id);
+}
+function clearSlides() {
+  if (!window.confirm(t('slides.clear_ask'))) return;
+  show.close();
+  void deck.clear();
+}
+/** A learner on their copy: the slide of the instant they left the course at, to look at it again. */
+const lastSlide = ref<{ id: string; step: number } | null>(null);
+watch(() => desk.slide, (slide) => { if (slide) lastSlide.value = { id: slide.id, step: slide.step }; });
+const canReopenSlide = computed(() => course.mode === 'try' && !desk.slide && lastSlide.value !== null && !!course.slides[lastSlide.value.id]);
+function reopenSlide() {
+  if (lastSlide.value) desk.slide = { ...lastSlide.value, large: false };
+}
+
 /** A course is open: being watched, or paused with the viewer in control. */
 const inCourse = computed(() => course.mode === 'watch' || course.mode === 'try');
 
@@ -1325,7 +1434,7 @@ const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?
 // Where the floating panels are.
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value,
+  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value || (slideBeside.value && !smallScreen.value),
   watching: () => course.mode === 'watch',
   folds: { first: toRef(desk, 'foldCode'), second: toRef(desk, 'foldBottom') },
   pointed: side => pointedAt.value === (side === 'first' ? 'code' : 'bottom'),
@@ -1389,7 +1498,10 @@ function applyTutorFix({ fix }: TutorMessage) {
 const DOCK_PARTS: ArduinoPartType[] = [
   'breadboard-400', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer', 'servo', 'hc-sr04', 'photoresistor', 'tmp36', 'lcd-1602-i2c', 'led-rgb', 'seg7', 'relay', 'dc-motor',
 ];
-const dockParts = computed(() => DOCK_PARTS.slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
+/** Without a board, one powers and measures. */
+const BENCH_PARTS: ArduinoPartType[] = ['breadboard-400', 'battery', 'led', 'resistor', 'multimeter', 'switch', 'pushbutton', 'potentiometer', 'dc-motor'];
+const withBoard = computed(() => hasBoard(montage.value));
+const dockParts = computed(() => (withBoard.value ? DOCK_PARTS : BENCH_PARTS).slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
 /** In a course being watched, the tray opens when the instructor's does (`pointed`). */
 const trayOpen = computed({
   get: () => course.mode !== 'watch' && desk.tray,
@@ -1529,7 +1641,9 @@ function pointIn(ev: PointerEvent | DragEvent) {
   const target = (ev.target as Element | null)?.closest<HTMLElement>('[data-pointer]');
   if (!target) return null;
   const box = target.getBoundingClientRect();
-  return { x: ev.clientX - box.left, y: ev.clientY - box.top, on: target.dataset.pointer };
+  // On a slide, in its own units: it falls on the same thing whatever its size.
+  const unit = target.dataset.pointerWidth && box.width > 0 ? Number(target.dataset.pointerWidth) / box.width : 1;
+  return { x: (ev.clientX - box.left) * unit, y: (ev.clientY - box.top) * unit, on: target.dataset.pointer };
 }
 /** Opening the comments pauses the course: one does not write and watch at once. */
 function toggleComments() {
@@ -1855,6 +1969,9 @@ function allocatePartId(type: ArduinoPartType): string {
     'seg7': 'seg',
     'relay': 'rly',
     'dc-motor': 'mot',
+    'battery': 'pile',
+    'multimeter': 'mm',
+    'switch': 'int',
   };
   const used = new Set(montage.value.parts.map(p => p.id));
   let candidate = `${prefixMap[type]}${nextPartNum.value++}`;
@@ -1876,6 +1993,18 @@ function allocateWireId(): string {
 function onPaletteDragStart(ev: DragEvent, type: Exclude<ArduinoPartType, 'arduino-uno'>) {
   draggingPaletteType.value = type;
   ev.dataTransfer?.setData('application/x-arduino-part', type);
+}
+
+/** Puts the board back in a circuit that had none, clear of the rest. */
+function addBoard() {
+  if (isRunning.value || withBoard.value) return;
+  if (montage.value.parts.length >= MAX_PARTS) return;
+  pushUndoSnapshot();
+  const bottom = Math.max(-1, ...montage.value.parts.map((part) => { const box = getPartWorldBounds(part); return (box.y + box.h) / GRID_PX; }));
+  const used = new Set(montage.value.parts.map(part => part.id));
+  montage.value.parts.unshift({ id: used.has('uno') ? allocatePartId('arduino-uno') : 'uno', type: 'arduino-uno', x: 0, y: Math.ceil(bottom) + 1, rot: 0 });
+  recordAction('part:add', { type: 'arduino-uno' });
+  nextTick(() => workbenchRef.value?.fitToScreen());
 }
 
 function addPartAtDefault(type: Exclude<ArduinoPartType, 'arduino-uno'>) {
@@ -2142,7 +2271,7 @@ function deleteSelected() {
   if (isRunning.value) return;
   const deletableParts = Array.from(selectedPartIds.value).filter((id) => {
     const p = montage.value.parts.find(x => x.id === id);
-    return p && p.type !== 'arduino-uno';
+    return !!p;
   });
   const deletableWires = Array.from(selectedWireIds.value);
   if (deletableParts.length === 0 && deletableWires.length === 0) return;
@@ -2389,7 +2518,7 @@ function exportMontageSvg() {
     toast.add({ title: uiLocale.value === 'fr' ? 'Rien à exporter' : 'Nothing to export', color: 'warning' });
     return;
   }
-  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'montage-arduino.svg');
+  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'circuit-arduino.svg');
 }
 
 function exportMontagePng() {
@@ -2411,7 +2540,7 @@ function exportMontagePng() {
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0);
     canvas.toBlob((png) => {
-      if (png) downloadBlob(png, 'montage-arduino.png');
+      if (png) downloadBlob(png, 'circuit-arduino.png');
     }, 'image/png');
   };
   img.onerror = () => {
@@ -2488,10 +2617,10 @@ async function handleLaunchOrRestart() {
 
   compiling.value = true;
   try {
-    const res = await $fetch<CompileResponse>('/api/arduino/compile', {
-      method: 'POST',
-      body: { board: 'uno', code: montage.value.code.text },
-    });
+    // Without a board there is nothing to compile: the circuit is simply powered.
+    const res = withBoard.value
+      ? await $fetch<CompileResponse>('/api/arduino/compile', { method: 'POST', body: { board: 'uno', code: montage.value.code.text } })
+      : NO_BOARD_PROGRAM;
     if (course.recPaused) {
       // Paused meanwhile: the launch is for when the recording goes on, or it would not hold it.
       await until(() => course.recPaused).toBe(false);
@@ -2734,7 +2863,7 @@ function downloadJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'montage-arduino.json';
+  a.download = 'circuit-arduino.json';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -2809,6 +2938,10 @@ function onGlobalKeyDown(ev: KeyboardEvent) {
     return;
   }
   if (course.mode === 'recording' && course.recPaused) return;
+  if (!inInput && !ev.metaKey && !ev.ctrlKey && !ev.altKey && show.key(ev.key)) {
+    ev.preventDefault();
+    return;
+  }
 
   if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
     ev.preventDefault();

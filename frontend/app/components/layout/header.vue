@@ -286,9 +286,15 @@ function clearSearch() {
 
 const smallScreenItems = computed<DsMenuItem[][]>(() => [
   ...(isCatalogIndex.value ? [[{ label: t('catalog.filters.title'), icon: 'i-ri-equalizer-line', onSelect: () => { filtersOpen.value = !filtersOpen.value; } }]] : []),
-  [colorMode.value === 'dark'
-    ? { label: t('header.light_mode'), icon: 'i-ri-sun-line', onSelect: () => { colorMode.preference = 'light'; } }
-    : { label: t('header.dark_mode'), icon: 'i-ri-moon-line', onSelect: () => { colorMode.preference = 'dark'; } }],
+  ([
+    { value: 'light', icon: 'i-ri-sun-line', key: 'header.light_mode' },
+    { value: 'dark', icon: 'i-ri-moon-line', key: 'header.dark_mode' },
+    { value: 'system', icon: 'i-ri-computer-line', key: 'header.system_mode' },
+  ] as const).map(m => ({
+    label: t(m.key),
+    icon: colorMode.preference === m.value ? 'i-ri-check-line' : m.icon,
+    onSelect: () => { colorMode.preference = m.value; },
+  })),
 ]);
 
 const menuItems = computed<DsMenuItem[][]>(() => {

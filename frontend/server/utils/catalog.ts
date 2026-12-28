@@ -3,6 +3,7 @@ import type { RecordModel } from 'pocketbase';
 import type { CourseStats } from './school';
 import type { ChapterSummary, CheckpointSummary, CommentView, PartLine } from '#shared/types/school';
 import { LANGUAGES, LEVELS } from '#shared/types/school';
+import { type Slide, usedSlides } from '../../app/lib/slides/format';
 
 /**
  * Helpers of the catalog routes. The functions of the first part are pure
@@ -66,14 +67,15 @@ interface CuttableRecording {
   chapters?: Timed[];
   checkpoints?: Timed[];
   programs?: Record<string, unknown>;
+  slides?: Record<string, Slide>;
   [key: string]: unknown;
 }
 
 /**
  * Drops from a recording everything after `until`, so that the part a visitor
  * may not watch never leaves the server. The snapshot at t = 0 stays, so the
- * player always has a state to start from. Of the compiled programs, only those
- * that what is left names are kept.
+ * player always has a state to start from. Of the compiled programs and
+ * the slides, only those that what is left names are kept.
  */
 export function cutRecording<T extends CuttableRecording>(recording: T, until: number): T {
   const keep = <E extends Timed>(list: E[] | undefined) => list?.filter(e => e.t <= until);
@@ -89,6 +91,7 @@ export function cutRecording<T extends CuttableRecording>(recording: T, until: n
     });
     cut.programs = Object.fromEntries(Object.entries(recording.programs).filter(([id]) => named.has(id)));
   }
+  if (recording.slides) cut.slides = usedSlides(recording.slides, [recording.initial, cut.events, cut.snapshots]);
   return cut as T;
 }
 

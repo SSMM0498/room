@@ -44,7 +44,7 @@
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-clipboard" :title="locale === 'fr' ? 'Copier' : 'Copy'" @click="copySerial" />
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-trash" :disabled="replaying" :title="locale === 'fr' ? 'Effacer' : 'Clear'" @click="emit('clear-serial')" />
       </div>
-      <div v-else-if="compileInfo && !folded" class="ml-auto truncate text-[11px] font-mono text-muted">
+      <div v-else-if="compileInfo?.flash.used && !folded" class="ml-auto truncate text-[11px] font-mono text-muted">
         Flash: {{ compileInfo.flash.used }}/{{ compileInfo.flash.max }} B · RAM: {{ compileInfo.ram.used }}/{{ compileInfo.ram.max }} B
         <span v-if="compileInfo.cached" class="ml-1 text-emerald-600 dark:text-emerald-400">(cache)</span>
       </div>

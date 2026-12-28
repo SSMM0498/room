@@ -51,6 +51,7 @@
       "empty-recording": "L'enregistrement est vide.",
       "recording-too-short": "L'enregistrement dure moins de 20 secondes.",
       "blocked-words": "Le texte contient des mots interdits.",
+      "slides-with-images": "Des slides contiennent des images : elles sont à regarder.",
       "contains-links": "Le texte contient des liens.",
       "title-too-short": "Le titre est très court.",
       "description-too-short": "La description est très courte.",

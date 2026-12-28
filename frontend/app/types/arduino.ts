@@ -14,7 +14,10 @@ export type ArduinoPartType =
   | 'lcd-1602-i2c'
   | 'seg7'
   | 'relay'
-  | 'dc-motor';
+  | 'dc-motor'
+  | 'battery'
+  | 'multimeter'
+  | 'switch';
 
 export type RotationDeg = 0 | 90 | 180 | 270;
 
@@ -25,7 +28,9 @@ export interface ArduinoPartProps {
   common?: 'cathode' | 'anode';
   ohms?: number;
   bounce?: boolean;
-  value?: number; // potentiometer 0..1
+  value?: number; // potentiometer 0..1, or side of a switch (0 or 1)
+  volts?: number; // battery 1.5..9
+  dial?: number; // multimeter: index in METER_MODES (lib/arduino/bench.ts)
   light?: number; // photoresistor 0..100 (%)
   tempC?: number; // TMP36 -40..125
   angle?: number; // Servo initial angle 0..180
@@ -97,7 +102,7 @@ export interface ComponentCatalogItem {
   type: Exclude<ArduinoPartType, 'arduino-uno'>;
   nameFr: string;
   nameEn: string;
-  category: 'board' | 'output' | 'input' | 'sensor' | 'passive';
+  category: 'board' | 'output' | 'input' | 'sensor' | 'passive' | 'power';
   defaultProps: ArduinoPartProps;
   pins: PinDefinition[];
 }
@@ -164,6 +169,12 @@ export interface ComponentRuntimeVisual {
   echo?: boolean;
   /** DC motor spin intensity 0..1 (0 = stopped) */
   motorSpin?: number;
+  /** What the screen of a multimeter shows */
+  meter?: { text: string; unit: string; value: number | null };
+  /** In a circuit with a battery: the current each of its pins gives to the wires, in mA */
+  flow?: Record<string, number>;
+  /** A resistor that takes more power than it can */
+  hot?: boolean;
   /** Relay energized (coil active) */
   relayOn?: boolean;
   /** 7-segment lit segments [a,b,c,d,e,f,g,dp] */

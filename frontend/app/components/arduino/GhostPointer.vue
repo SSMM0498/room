@@ -54,9 +54,11 @@ function update() {
     return;
   }
   const origin = container.getBoundingClientRect();
+  // A slide says where one is in its own units, whatever its size.
+  const scale = target.dataset.pointerWidth ? box.width / Number(target.dataset.pointerWidth) : 1;
   place.value = {
-    x: box.left - origin.left + Math.min(Math.max(pointer.x, 0), box.width),
-    y: box.top - origin.top + Math.min(Math.max(pointer.y, 0), box.height),
+    x: box.left - origin.left + Math.min(Math.max(pointer.x * scale, 0), box.width),
+    y: box.top - origin.top + Math.min(Math.max(pointer.y * scale, 0), box.height),
   };
 }
 

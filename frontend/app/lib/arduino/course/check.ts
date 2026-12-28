@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
+import { slidesOk } from '../../slides/format';
 import { checkEvent, checkProgram, montageOk } from '../live/check';
 import { isCourseRecording } from './state';
 import type { CourseChapter, CourseRecording, VoicePiece } from './types';
@@ -52,6 +53,7 @@ export function recordingProblem(json: unknown): string | null {
   for (const [id, program] of Object.entries(programs)) {
     if (!checkProgram(id, program) || !isMemory(program.flash) || !isMemory(program.ram)) return 'bad-programs';
   }
+  if (!slidesOk((json as unknown as Record<string, any>).slides)) return 'bad-slides';
   const starting = stateProblem(initial, programs, false);
   if (starting) return starting;
 

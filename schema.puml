@@ -86,6 +86,7 @@ package "School" {
     color : select
     workshop : select
     only_in : paths
+    slides : json
   }
   entity paths {
     * title : text
