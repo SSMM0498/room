@@ -58,7 +58,7 @@
       "failed": "La commande n'a pas pu être envoyée. Réessayez plus tard."
     },
     "orders": {
-      "title": "Mes commandes",
+      "title": "Mes achats",
       "subtitle": "Ce que vous avez commandé dans la boutique, et où ça en est.",
       "empty": "Aucune commande pour l'instant.",
       "cancel": "Annuler la commande",
