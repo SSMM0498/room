@@ -1,5 +1,5 @@
 <template>
-  <!-- The catalog is a horizontal board of columns: Featured, the lives, Latest,
+  <!-- The catalog is a horizontal board of columns: Featured, Latest with the lives first,
        the montages of the Community, then one column per theme, its paths first. Each column scrolls vertically on its own. A search
        (?q=, from the header) or a filter keeps the layout: one column with every result,
        then the themes with only their matching courses. -->
@@ -18,12 +18,16 @@
 
       <template v-else-if="sections">
         <CatalogBoardColumn
-          v-if="sections.results && sections.results.length + sections.paths.length"
+          v-if="sections.results && resultCount"
           :id="CATALOG_RESULTS_ID"
-          :title="$t('catalog.sections.results', { count: sections.results.length + sections.paths.length })"
+          :title="$t('catalog.sections.results', { count: resultCount })"
           :paths="sections.paths"
           :courses="sections.results"
-        />
+        >
+          <template v-if="openColumnId !== CATALOG_RESULTS_ID">
+            <CatalogLiveCard v-for="live in shownLives" :key="live.id" :live="live" />
+          </template>
+        </CatalogBoardColumn>
         <CatalogBoardColumn
           v-if="hasFeatured"
           :id="CATALOG_FEATURED_ID"
@@ -32,15 +36,16 @@
           :paths="featuredPaths"
           :courses="sections.featured"
         />
-        <CatalogBoardColumn v-if="shownLives.length" :id="CATALOG_LIVES_ID" :title="$t('catalog.live.column')">
-          <CatalogLiveCard v-for="live in shownLives" :key="live.id" :live="live" />
-        </CatalogBoardColumn>
         <CatalogBoardColumn
-          v-if="sections.latest.length"
+          v-if="!sections.results && sections.latest.length + shownLives.length"
           :id="CATALOG_LATEST_ID"
           :title="$t('catalog.sections.latest')"
           :courses="sections.latest"
-        />
+        >
+          <template v-if="openColumnId !== CATALOG_LATEST_ID">
+            <CatalogLiveCard v-for="live in shownLives" :key="live.id" :live="live" />
+          </template>
+        </CatalogBoardColumn>
         <CatalogBoardColumn
           v-if="sections.montages.length"
           :id="CATALOG_MONTAGES_ID"
@@ -115,7 +120,8 @@ const { data: sections, pending, error } = await useFetch<CatalogSections>('/api
 const featuredPaths = computed(() => (sections.value?.results ? [] : sections.value?.paths ?? []).filter(path => path.featured));
 const hasFeatured = computed(() => (sections.value?.featured.length ?? 0) + featuredPaths.value.length > 0);
 
-// The lives have a title and a workshop: any other filter puts them away.
+// The lives have no theme, so no column of their own: they come first among the latest,
+// or the results. They have a title and a workshop: any other filter puts them away.
 const { lives } = useOpenLives();
 const shownLives = computed(() => {
   const { workshop, boardShelf, level, theme, language, access, duration } = filters.value;
@@ -123,6 +129,9 @@ const shownLives = computed(() => {
   const q = search.value.toLowerCase();
   return lives.value.filter(live => (!workshop || live.workshop === workshop) && live.title.toLowerCase().includes(q));
 });
+
+const resultCount = computed(() =>
+  (sections.value?.results?.length ?? 0) + (sections.value?.paths.length ?? 0) + shownLives.value.length);
 
 // The montages after the first page, asked for with the button of their column.
 const moreMontages = ref<MontageCard[]>([]);
@@ -153,7 +162,6 @@ watch(query, () => {
 watchEffect(() => {
   const board = sections.value;
   tags.value = [
-    ...(board && shownLives.value.length ? [{ id: CATALOG_LIVES_ID, name: t('catalog.live.column') }] : []),
     ...(board?.montages.length ? [{ id: CATALOG_MONTAGES_ID, name: t('catalog.montages.title') }] : []),
     ...(board?.shelves ?? []).map(shelf => ({ id: catalogColumnId(shelf.theme.slug), name: themeName(shelf.theme, locale.value) })),
   ];

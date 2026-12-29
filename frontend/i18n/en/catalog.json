@@ -79,7 +79,6 @@
       "cancel": "Cancel this live",
       "cancelConfirm": "Cancel the live “{title}”?",
       "viewers": "Nobody yet | 1 person | {count} people",
-      "column": "Lives",
       "join": "Join",
       "soon": "Soon"
     },

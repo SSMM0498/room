@@ -10,7 +10,7 @@
       </DsButton>
     </div>
 
-    <!-- The column of montages brings its own cards. -->
+    <!-- Cards other than courses and paths: montages, lives. -->
     <slot />
 
     <CatalogPathCard v-for="path in paths" v-show="!expanded" :key="path.id" :path="path" />

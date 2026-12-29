@@ -79,7 +79,6 @@
       "cancel": "Annuler ce live",
       "cancelConfirm": "Annuler le live « {title} » ?",
       "viewers": "Personne pour l'instant | 1 personne | {count} personnes",
-      "column": "Lives",
       "join": "Rejoindre",
       "soon": "Bientôt"
     },
