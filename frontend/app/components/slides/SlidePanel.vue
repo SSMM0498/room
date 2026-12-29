@@ -25,6 +25,7 @@
         </template>
         <span v-else class="text-xs font-semibold truncate px-2">{{ slide.title }}</span>
         <span class="flex-1" />
+        <DsButton v-if="author" size="sm" variant="ghost" color="neutral" icon="i-ri-list-unordered" :aria-label="$t('slides.open_list')" :title="$t('slides.open_list')" data-testid="slide-list" @click="emit('list')" />
         <DsButton
           size="sm" variant="ghost" color="neutral" :icon="large ? 'i-ri-collapse-diagonal-line' : 'i-ri-expand-diagonal-line'"
           :aria-label="$t(large ? 'slides.reduce' : 'slides.enlarge')" :title="$t(large ? 'slides.reduce' : 'slides.enlarge')" data-testid="slide-size" @click="emit('large', !large)"
@@ -59,5 +60,5 @@ defineProps<{
   canBack: boolean;
   canForward: boolean;
 }>();
-const emit = defineEmits<{ vars: [vars: SlideScope]; large: [large: boolean]; go: [by: 1 | -1]; close: [] }>();
+const emit = defineEmits<{ vars: [vars: SlideScope]; large: [large: boolean]; go: [by: 1 | -1]; list: []; close: [] }>();
 </script>

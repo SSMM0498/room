@@ -1,18 +1,21 @@
 <template>
   <!-- The slides of the author. What they do here is not recorded: a course shows the slides, not how they are chosen. -->
-  <aside class="absolute z-45 w-80 flex flex-col pointer-events-auto" :class="WORKSHOP_ISLAND" :aria-label="$t('slides.title')" data-testid="slides-panel" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
-    <header class="shrink-0 h-11 pl-4 pr-1.5 flex items-center gap-1 text-sm">
-      <h2 class="font-bold">{{ $t('slides.title') }}</h2>
-      <span v-if="slides.length > 0" class="text-xs font-semibold text-muted">{{ slides.length }}</span>
-      <span class="flex-1" />
+  <workshop-island
+    v-model:folded="folded" icon="i-ri-slideshow-3-line" :title="$t('slides.title')" :count="slides.length || undefined" data-testid="slides-panel"
+    @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop"
+  >
+    <template #actions>
+      <DsButton v-if="slides.length > 0" size="xs" variant="soft" icon="i-ri-upload-2-line" :loading="importing" :title="$t('slides.import_help')" data-testid="slides-import" @click="input?.click()">
+        {{ $t(over ? 'slides.drop' : 'slides.import') }}
+      </DsButton>
       <DsMenu v-if="slides.length > 0" :items="more">
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-more-fill" :aria-label="$t('slides.more')" :title="$t('slides.more')" />
       </DsMenu>
-      <DsButton size="sm" variant="ghost" color="neutral" icon="i-ri-close-line" :aria-label="$t('slides.close_list')" :title="$t('slides.close_list')" @click="emit('close')" />
-    </header>
+    </template>
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-2">
-      <div v-if="slides.length === 0" class="py-6 px-3 text-center space-y-2" data-testid="slides-empty">
+    <!-- Drawn only when it is unfolded: there can be sixty slides. -->
+    <div v-if="!folded" class="flex-1 min-h-0 overflow-y-auto px-3 pt-0.5 pb-3 grid content-start gap-2 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+      <div v-if="slides.length === 0" class="col-span-full py-6 px-3 text-center space-y-2" data-testid="slides-empty">
         <p class="font-bold">{{ $t('slides.empty_title') }}</p>
         <p class="text-sm text-muted">{{ $t('slides.empty_text') }}</p>
       </div>
@@ -33,19 +36,20 @@
       </div>
     </div>
 
-    <div class="shrink-0 p-3 border-t border-default space-y-2">
+    <div v-if="slides.length === 0" class="shrink-0 p-3 space-y-2">
       <DsButton block size="sm" icon="i-ri-upload-2-line" :loading="importing" data-testid="slides-import" @click="input?.click()">{{ $t('slides.import') }}</DsButton>
       <p class="text-[11px] text-muted text-center">{{ $t(over ? 'slides.drop' : 'slides.import_help') }}</p>
-      <input ref="input" type="file" multiple accept=".html,.htm,text/html,image/*" class="hidden" data-testid="slides-file" @change="onChosen">
     </div>
-  </aside>
+    <input ref="input" type="file" multiple accept=".html,.htm,text/html,image/*" class="hidden" data-testid="slides-file" @change="onChosen">
+  </workshop-island>
 </template>
 
 <script setup lang="ts">
 import { type Slide, stepCount } from '~/lib/slides/format';
 
 defineProps<{ slides: Slide[]; shown: string | null; importing: boolean }>();
-const emit = defineEmits<{ open: [id: string]; move: [id: string, by: 1 | -1]; remove: [id: string]; files: [files: File[]]; download: []; clear: []; close: [] }>();
+const emit = defineEmits<{ open: [id: string]; move: [id: string, by: 1 | -1]; remove: [id: string]; files: [files: File[]]; download: []; clear: [] }>();
+const folded = defineModel<boolean>('folded', { required: true });
 const { t } = useI18n();
 const input = ref<HTMLInputElement | null>(null);
 const over = ref(false);

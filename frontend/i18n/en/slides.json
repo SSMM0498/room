@@ -2,7 +2,6 @@
   "slides": {
     "title": "Slides",
     "open_list": "Your slides",
-    "close_list": "Close the list",
     "slide_named": "Slide: {title}",
     "empty_title": "No slide",
     "empty_text": "Import an HTML page: it becomes a slide. A page that holds several “section” tags gives one slide per tag.",

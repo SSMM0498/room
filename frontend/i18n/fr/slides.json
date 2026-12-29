@@ -2,7 +2,6 @@
   "slides": {
     "title": "Slides",
     "open_list": "Vos slides",
-    "close_list": "Fermer la liste",
     "slide_named": "Slide : {title}",
     "empty_title": "Aucune slide",
     "empty_text": "Importez une page HTML : elle devient une slide. Une page qui contient plusieurs balises « section » donne une slide par balise.",

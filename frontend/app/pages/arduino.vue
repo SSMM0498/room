@@ -108,15 +108,6 @@
           <span v-if="course.courses.length > 0" class="opacity-60">({{ course.courses.length }})</span>
         </DsButton>
 
-        <!-- Slides: those of the author, or the last one of the course for a learner on their copy -->
-        <DsButton
-          v-if="!smallScreen && (course.mode === 'edit' || course.mode === 'recording')" size="sm" :variant="showSlides ? 'soft' : 'ghost'" color="neutral" icon="i-ri-slideshow-3-line"
-          :aria-pressed="showSlides" :title="$t('slides.open_list')" data-testid="slides-toggle" @click="showSlides = !showSlides"
-        >
-          <span :class="{ 'hidden xl:inline': course.mode === 'recording' }">{{ $t('slides.title') }}</span>
-        </DsButton>
-        <DsButton v-else-if="canReopenSlide" size="sm" variant="ghost" color="neutral" icon="i-ri-slideshow-3-line" data-testid="slide-reopen" @click="reopenSlide">{{ $t('slides.show') }}</DsButton>
-
         <!-- Examples Picker -->
         <DsMenu v-if="!inCourse" :items="exampleMenuItems">
           <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-book-open" trailing-icon="i-heroicons-chevron-down-20-solid" :disabled="course.recPaused">
@@ -175,12 +166,6 @@
 
       <!-- Right Controls: Action Log, Share/JSON, i18n, Theme -->
       <div :class="WORKSHOP_BAR">
-        <DsButton
-          v-if="tutorReady" size="sm" :variant="showTutor ? 'soft' : 'ghost'" :color="showTutor ? 'primary' : 'neutral'" icon="i-ri-sparkling-2-line"
-          :aria-pressed="showTutor" :aria-label="$t('tutor.name')" :title="$t('tutor.name')" data-testid="tutor-toggle" @click="showTutor = !showTutor"
-        >
-          <span class="max-xl:hidden">{{ $t('tutor.name') }}</span>
-        </DsButton>
         <!-- A recording does not capture these windows: they are put away while it runs. -->
         <template v-if="course.mode !== 'recording' && !smallScreen">
           <DsButton
@@ -426,13 +411,8 @@
         </div>
       </div>
 
-      <!-- A slide over the workbench, and the list its author takes it from -->
-      <slides-slide-panel v-if="slidePanel?.large" v-bind="slidePanel" @vars="show.set" @large="show.setLarge" @go="show.go" @close="show.close()" />
-      <slides-slide-deck-panel
-        v-if="showSlides && !smallScreen && !course.recPaused && (course.mode === 'edit' || course.mode === 'recording')" class="left-4 top-19 bottom-4"
-        :slides="deck.slides.value" :shown="desk.slide?.id ?? null" :importing="importingSlides"
-        @open="show.open($event)" @move="deck.move" @remove="removeSlide" @files="importSlides" @download="deck.exportPage($t('slides.title'))" @clear="clearSlides" @close="showSlides = false"
-      />
+      <!-- A slide over the workbench -->
+      <slides-slide-panel v-if="slidePanel?.large" v-bind="slidePanel" @vars="show.set" @large="show.setLarge" @go="show.go" @list="showSlides = !showSlides" @close="show.close()" />
 
       <!-- The components at hand and the simulation; all the components are in the tray beside it -->
       <workshop-dock
@@ -547,11 +527,6 @@
         @expel="course.live.expel"
       />
 
-      <tutor-workshop-panel
-        v-if="tutorShown" class="z-40 relative w-80 shrink-0 pointer-events-auto" :class="WORKSHOP_ISLAND"
-        :bench="tutorBench" :exercise="!!tutorCheckpoint" @close="showTutor = false" @show="showTutorPlace" @apply="applyTutorFix"
-      />
-
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
       <section :inert="course.recPaused" :class="slideBeside ? 'lg:w-[min(43vw,700px)]' : 'lg:w-[420px] xl:w-[480px]'" class="max-lg:flex-1 min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
@@ -566,8 +541,20 @@
             {{ $t('slides.show') }}
           </DsButton>
         </div>
+        <!-- The slides, at the top: the list of their author, or the slide a learner put away. The list takes the place of the slide on show. -->
+        <slides-slide-deck-panel
+          v-if="slidesReady && (showSlides || !slideBeside)" v-model:folded="slidesFolded" class="pointer-events-auto"
+          :class="!showSlides ? 'shrink-0' : slidePanel?.large ? 'relative z-45 self-end w-80 flex-[4]' : 'flex-[1.5] lg:min-h-56'"
+          :slides="deck.slides.value" :shown="desk.slide?.id ?? null" :importing="importingSlides"
+          @open="pickSlide" @move="deck.move" @remove="removeSlide" @files="importSlides" @download="deck.exportPage($t('slides.title'))" @clear="clearSlides"
+        />
+        <workshop-island
+          v-else-if="canReopenSlide && !smallScreen" folded class="shrink-0 pointer-events-auto" icon="i-ri-slideshow-3-line" :title="$t('slides.show')"
+          data-testid="slide-reopen" @update:folded="reopenSlide"
+        />
         <slides-slide-panel
-          v-if="slidePanel && !slidePanel.large" v-bind="slidePanel" :class="{ 'max-lg:hidden': smallPane !== 'slide' }" @vars="show.set" @large="show.setLarge" @go="show.go" @close="show.close()"
+          v-if="slidePanel && !slidePanel.large" v-bind="slidePanel" :class="{ 'max-lg:hidden': smallPane !== 'slide', 'lg:hidden': slidesReady && showSlides }"
+          @vars="show.set" @large="show.setLarge" @go="show.go" @list="showSlides = true" @close="putSlideAway"
         />
         <workshop-island
           v-model:folded="layout.folded.first" data-pointer="code" class="flex-1 pointer-events-auto" :class="{ 'max-lg:hidden': smallPane !== 'code' }"
@@ -650,7 +637,7 @@
         </workshop-island>
         <div
           data-pointer="bottom" class="max-lg:flex-1 min-h-0 pointer-events-auto"
-          :class="[WORKSHOP_ISLAND, { 'max-lg:hidden': smallPane !== 'bottom' }, layout.folded.second ? 'lg:self-end' : layout.folded.first ? 'lg:flex-1' : 'lg:h-56 lg:shrink-0']"
+          :class="[WORKSHOP_ISLAND, { 'max-lg:hidden': smallPane !== 'bottom' }, layout.folded.second ? 'lg:self-end' : layout.folded.first ? 'lg:flex-1' : tutorShown || (tutorReady && (slideBeside || showSlides)) ? 'lg:h-44' : 'lg:h-56 lg:shrink-0']"
         >
           <arduino-bottom-panel
             v-model:active-tab="bottomTab"
@@ -673,6 +660,11 @@
             @clear-serial="onClearSerial"
           />
         </div>
+        <!-- The tutor, at the bottom: a pill until it is needed -->
+        <tutor-workshop-panel
+          v-if="tutorReady" v-model:folded="tutorFolded" class="pointer-events-auto" :class="tutorFolded ? 'mt-auto shrink-0' : 'flex-1 lg:min-h-56'"
+          :bench="tutorBench" :exercise="!!tutorCheckpoint" @show="showTutorPlace" @apply="applyTutorFix"
+        />
       </section>
       </div>
     </div>
@@ -1410,6 +1402,12 @@ const slidePanel = computed(() => (show.slide && desk.slide ? {
 
 /** The list of the author's slides. */
 const showSlides = ref(false);
+const slidesFolded = computed({ get: () => !showSlides.value, set: (folded) => { showSlides.value = !folded; } });
+const slidesReady = computed(() => !smallScreen.value && !course.recPaused && (course.mode === 'edit' || course.mode === 'recording'));
+function pickSlide(id: string) {
+  show.open(id);
+  showSlides.value = false;
+}
 const importingSlides = ref(false);
 async function importSlides(files: File[]) {
   importingSlides.value = true;
@@ -1442,10 +1440,18 @@ function clearSlides() {
 }
 /** A learner on their copy: the slide of the instant they left the course at, to look at it again. */
 const lastSlide = ref<{ id: string; step: number } | null>(null);
+/** Its settings, as they were when it was put away. */
+let lastSettings: { id: string; vars: typeof desk.slideVars } | null = null;
 watch(() => desk.slide, (slide) => { if (slide) lastSlide.value = { id: slide.id, step: slide.step }; });
+function putSlideAway() {
+  if (desk.slide) lastSettings = { id: desk.slide.id, vars: { ...desk.slideVars } };
+  show.close();
+}
 const canReopenSlide = computed(() => course.mode === 'try' && !desk.slide && lastSlide.value !== null && !!course.slides[lastSlide.value.id]);
 function reopenSlide() {
-  if (lastSlide.value) desk.slide = { ...lastSlide.value, large: false };
+  if (!lastSlide.value) return;
+  desk.slideVars = lastSettings?.id === lastSlide.value.id ? lastSettings.vars : {};
+  desk.slide = { ...lastSlide.value, large: false };
 }
 
 /** A course is open: being watched, or paused with the viewer in control. */
@@ -1457,17 +1463,25 @@ const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?
 // Where the floating panels are.
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value || (slideBeside.value && !smallScreen.value),
+  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value || (slidesReady.value && showSlides.value) || (slideBeside.value && !smallScreen.value),
   watching: () => course.mode === 'watch',
   folds: { first: toRef(desk, 'foldCode'), second: toRef(desk, 'foldBottom') },
   pointed: side => pointedAt.value === (side === 'first' ? 'code' : 'bottom'),
 }));
 
-// The tutor, beside the program: for one's own work, not for a course being watched, recorded or taught.
+// The tutor, under the program: for one's own work, not for a course being watched, recorded or taught.
 const tutor = useTutor();
 const showTutor = ref(false);
 const tutorReady = computed(() => tutor.enabled.value && !smallScreen.value && !course.live.role && !course.retake && (course.mode === 'edit' || course.mode === 'try'));
 const tutorShown = computed(() => tutorReady.value && showTutor.value);
+const tutorFolded = computed({ get: () => !showTutor.value, set: folded => (folded ? showTutor.value = false : openTutor()) });
+/** The column has no room for the program between the slides and the tutor: one gives way to the other. */
+function openTutor() {
+  showSlides.value = false;
+  if (slideBeside.value) putSlideAway();
+  showTutor.value = true;
+}
+watch(() => tutorShown.value && (slideBeside.value || showSlides.value), (both) => { if (both) showTutor.value = false; });
 const tutorCheckpoint = computed(() => (course.mode === 'try' && activeCheckpointState.value === 'open' ? course.activeCheckpoint : null));
 
 function tutorBench(): TutorBench {
@@ -1485,7 +1499,7 @@ function tutorBench(): TutorBench {
 }
 
 function askTutor(question: string, explain = false) {
-  showTutor.value = true;
+  openTutor();
   if (!tutor.busy.value) tutor.ask(question, { bench: tutorBench(), explain });
 }
 

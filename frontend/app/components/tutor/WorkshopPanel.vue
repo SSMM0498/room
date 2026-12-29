@@ -1,12 +1,9 @@
 <template>
-  <aside class="flex flex-col min-h-0 bg-default" data-testid="tutor-panel" @keydown.stop>
-    <header class="shrink-0 flex items-center gap-2 pl-4 pr-1.5 h-11">
-      <Icon name="i-ri-sparkling-2-line" class="size-4 shrink-0 text-primary" />
-      <h2 class="font-bold text-sm">{{ $t('tutor.name') }}</h2>
-      <TutorLeft class="ml-auto" />
+  <workshop-island v-model:folded="folded" icon="i-ri-sparkling-2-line" :title="$t('tutor.name')" data-testid="tutor-panel" @keydown.stop>
+    <template #actions>
+      <TutorLeft />
       <DsButton v-if="messages.length" size="xs" variant="ghost" color="neutral" icon="i-ri-refresh-line" :aria-label="$t('tutor.restart')" :title="$t('tutor.restart')" @click="restart" />
-      <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid" :aria-label="$t('tutor.close')" @click="emit('close')" />
-    </header>
+    </template>
     <div ref="list" class="flex-1 min-h-0 overflow-y-auto px-4 py-2">
       <div v-if="!messages.length" class="space-y-3 text-sm">
         <p class="text-muted">{{ $t('tutor.welcome') }}</p>
@@ -27,20 +24,22 @@
       </DsInput>
       <p class="px-2 text-[11px] text-muted">{{ $t('tutor.can_be_wrong') }}</p>
     </form>
-  </aside>
+  </workshop-island>
 </template>
 
 <script setup lang="ts">
 import type { TutorBench, TutorMessage } from '~/composables/useTutor';
 
-/** The tutor beside the program, in the Arduino workshop. */
+/** The tutor under the program, in the Arduino workshop: a panel that folds like the others. */
 const props = defineProps<{
   /** What is on the workbench when a question is asked. */
   bench: () => TutorBench;
   /** The learner is stopped at an exercise. */
   exercise: boolean;
 }>();
-const emit = defineEmits<{ close: []; show: [message: TutorMessage]; apply: [message: TutorMessage] }>();
+const emit = defineEmits<{ show: [message: TutorMessage]; apply: [message: TutorMessage] }>();
+
+const folded = defineModel<boolean>('folded', { required: true });
 
 const { t } = useI18n();
 const { messages, busy, ask, more, retry, restart } = useTutor();
@@ -54,7 +53,7 @@ function submit() {
 }
 
 const list = useTemplateRef<HTMLElement>('list');
-watch(() => [messages.value.length, messages.value.at(-1)?.text.length, messages.value.at(-1)?.state], () => {
+watch(() => [messages.value.length, messages.value.at(-1)?.text.length, messages.value.at(-1)?.state, folded.value], () => {
   if (list.value) list.value.scrollTop = list.value.scrollHeight;
 }, { flush: 'post', immediate: true });
 </script>
