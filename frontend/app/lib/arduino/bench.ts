@@ -17,7 +17,7 @@ export const NO_BOARD_PROGRAM: CompileSuccessResponse = {
 
 // ----------------------------------------------------------------- Batteries
 
-export const BATTERY_VOLTS = [1.5, 3, 4.5, 9];
+export const BATTERY_VOLTS = [1.5, 3, 4.5, 6, 9, 12];
 export const batteryVolts = (part: ArduinoPart) => Math.min(24, Math.max(0.1, Number(part.props?.volts ?? 9) || 9));
 /** What it holds back by itself: a 9 V block much more than round cells. */
 export const batteryOhms = (part: ArduinoPart) => (batteryVolts(part) >= 9 ? 1.5 : 0.2 * Math.max(1, Math.round(batteryVolts(part) / 1.5)));

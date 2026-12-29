@@ -17,7 +17,14 @@ export type ArduinoPartType =
   | 'dc-motor'
   | 'battery'
   | 'multimeter'
-  | 'switch';
+  | 'switch'
+  | 'diode'
+  | 'zener'
+  | 'capacitor'
+  | 'npn'
+  | 'mosfet'
+  | 'regulator'
+  | 'relay-coil';
 
 export type RotationDeg = 0 | 90 | 180 | 270;
 
@@ -29,7 +36,8 @@ export interface ArduinoPartProps {
   ohms?: number;
   bounce?: boolean;
   value?: number; // potentiometer 0..1, or side of a switch (0 or 1)
-  volts?: number; // battery 1.5..9
+  volts?: number; // battery 1.5..9, threshold of a Zener diode, output of a regulator
+  uf?: number; // capacitor, in microfarads
   dial?: number; // multimeter: index in METER_MODES (lib/arduino/bench.ts)
   light?: number; // photoresistor 0..100 (%)
   tempC?: number; // TMP36 -40..125
@@ -173,8 +181,10 @@ export interface ComponentRuntimeVisual {
   meter?: { text: string; unit: string; value: number | null };
   /** In a circuit with a battery: the current each of its pins gives to the wires, in mA */
   flow?: Record<string, number>;
-  /** A resistor that takes more power than it can */
+  /** A component that takes more power than it can */
   hot?: boolean;
+  /** Voltage across a capacitor */
+  volts?: number;
   /** Relay energized (coil active) */
   relayOn?: boolean;
   /** 7-segment lit segments [a,b,c,d,e,f,g,dp] */

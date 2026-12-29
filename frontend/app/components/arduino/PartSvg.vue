@@ -527,6 +527,93 @@
       </g>
     </template>
 
+    <!-- DIODES: the band is the cathode -->
+    <template v-else-if="part.type === 'diode' || part.type === 'zener'">
+      <path d="M0 0 H64" class="part-leg" />
+      <path d="M0 -0.4 H64" class="part-leg-shine" />
+      <rect x="16" y="-7" width="32" height="14" rx="3" :fill="part.type === 'zener' ? '#c2622d' : '#2b303a'" />
+      <rect x="40" y="-7" width="4.5" height="14" :fill="part.type === 'zener' ? '#1c1f26' : '#e8edf3'" />
+      <path d="M19 -4 H37" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity="0.35" />
+      <!-- Its sign: the way the current goes -->
+      <path d="M23 -2.6 L29.5 1 L23 4.6 Z M31 -2.6 V4.6" fill="#fff" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" opacity="0.85" />
+      <text v-if="part.type === 'zener'" :x="2 * G" :y="part.rot % 180 ? -24 : -10" :transform="uprightAt(2 * G, part.rot % 180 ? -24 : -10)" class="part-label">{{ volts(zenerVolts(part)) }} V</text>
+    </template>
+
+    <!-- CAPACITOR: an aluminium can, or a ceramic disc for the small ones -->
+    <template v-else-if="part.type === 'capacitor'">
+      <template v-if="isPolarised(part)">
+        <path :d="legs(-6)" class="part-leg" />
+        <path :d="legs(-6)" class="part-leg-shine" />
+        <rect x="0" y="-46" width="32" height="42" rx="4" fill="#1d3f8f" />
+        <rect x="0" y="-46" width="32" height="5" rx="2.5" fill="#cfd7e1" />
+        <path d="M23 -41 H32 V-8 Q32 -4 28 -4 H23 Z" fill="#dbe4f0" />
+        <path d="M27.5 -36 v.01 M25.5 -31 h4 M25.5 -21 h4 M25.5 -11 h4" stroke="#1d3f8f" stroke-width="2" stroke-linecap="round" />
+        <path d="M4 -38 V-9" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.35" />
+        <!-- How full it is -->
+        <rect v-if="visual?.volts !== undefined" x="8" :y="-8 - 28 * chargeLevel" width="11" :height="28 * chargeLevel" rx="2" fill="#38bdf8" opacity="0.85" />
+      </template>
+      <template v-else>
+        <path d="M0 0 L9 -14 M32 0 L23 -14" class="part-leg" />
+        <path d="M0 0 L9 -14 M32 0 L23 -14" class="part-leg-shine" />
+        <circle cx="16" cy="-20" r="12" fill="#c98a2e" />
+        <circle cx="16" cy="-21" r="11.4" fill="#e6a94a" />
+        <path d="M8.5 -24 A8.6 8.6 0 0 1 15 -29" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.6" />
+      </template>
+      <text :x="G" :y="isPolarised(part) ? -50 : -36" :transform="uprightAt(G, isPolarised(part) ? -50 : -36)" class="part-label">{{ formatFarads(capacitorUf(part)) }}</text>
+      <template v-if="isPolarised(part)">
+        <text x="0" y="11" class="part-label">+</text>
+        <text :x="2 * G" y="11" class="part-label">−</text>
+      </template>
+    </template>
+
+    <!-- NPN TRANSISTOR: its flat side in front -->
+    <template v-else-if="part.type === 'npn'">
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <path d="M-3 -6 V-24 Q-3 -33 16 -33 Q35 -33 35 -24 V-6 Z" fill="#1c1f26" />
+      <rect x="-3" y="-25" width="38" height="19" rx="2" fill="#343a46" />
+      <path d="M1 -22 V-10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.25" />
+      <text :x="G" y="-13" text-anchor="middle" font-size="7.5" font-weight="700" font-family="monospace" fill="#dbe4f0" class="select-none">2N2222</text>
+      <text v-for="pin in pins" :key="pin.name" :x="pin.dx * G" y="11" class="part-label">{{ pin.name }}</text>
+      <path v-if="visual?.hot" d="M8 -38 q-4 -5 0 -10 M16 -38 q4 -5 0 -10 M24 -38 q-4 -5 0 -10" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" />
+    </template>
+
+    <!-- MOSFET AND REGULATOR: the same case, with its metal tab -->
+    <template v-else-if="part.type === 'mosfet' || part.type === 'regulator'">
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <rect x="-6" y="-56" width="44" height="26" rx="2.5" fill="#93a1b3" />
+      <rect x="-6" y="-56" width="44" height="22" rx="2.5" fill="#c3cdd9" />
+      <circle cx="16" cy="-46" r="5" fill="#5c6a7c" />
+      <rect x="-6" y="-36" width="44" height="30" rx="2.5" fill="#1c1f26" />
+      <rect x="-6" y="-36" width="44" height="27" rx="2.5" fill="#343a46" />
+      <text :x="G" y="-23" text-anchor="middle" font-size="7.5" font-weight="700" font-family="monospace" fill="#dbe4f0" class="select-none">{{ part.type === 'mosfet' ? 'IRLZ44N' : regulatorVolts(part) === 5 ? 'L7805' : 'REG' }}</text>
+      <text :x="G" y="-14" text-anchor="middle" font-size="7" font-family="monospace" fill="#93a1b3" class="select-none">{{ part.type === 'mosfet' ? 'MOSFET' : `${volts(regulatorVolts(part))} V` }}</text>
+      <text v-for="pin in pins" :key="pin.name" :x="pin.dx * G" y="11" class="part-label" :font-size="part.type === 'regulator' ? 6.5 : undefined">{{ pin.name }}</text>
+      <path v-if="visual?.hot" d="M6 -60 q-4 -5 0 -10 M16 -60 q4 -5 0 -10 M26 -60 q-4 -5 0 -10" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" />
+    </template>
+
+    <!-- RELAY: seen through its case, the coil pulls the contact -->
+    <template v-else-if="part.type === 'relay-coil'">
+      <path :d="legs(-6)" class="part-leg" />
+      <path :d="legs(-6)" class="part-leg-shine" />
+      <rect x="-7" y="-54" width="142" height="48" rx="5" fill="#1743a0" />
+      <rect x="-7" y="-55.5" width="142" height="46" rx="5" fill="#2f6fe4" />
+      <rect x="-3" y="-51" width="134" height="37" rx="3" fill="#dbe8ff" />
+      <!-- The coil -->
+      <path d="M0 -14 V-22 M32 -14 V-22" stroke="#5c6a7c" stroke-width="2" />
+      <rect x="1" y="-41" width="30" height="20" rx="2" fill="#b45309" />
+      <path d="M5 -41 V-21 M10 -41 V-21 M15 -41 V-21 M20 -41 V-21 M25 -41 V-21" stroke="#f59e0b" stroke-width="2.6" />
+      <rect x="-1" y="-45" width="34" height="4" rx="1" fill="#6b7a8d" />
+      <path v-if="visual?.relayOn" d="M38 -40 q6 9 0 18 M43 -44 q9 13 0 26" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+      <!-- The contact: from COM to NC at rest, to NO when it is pulled -->
+      <path :d="`M${4 * G} -14 V-24 M${6 * G} -14 V-24 M${8 * G} -14 V-24`" stroke="#5c6a7c" stroke-width="2.4" stroke-linecap="round" />
+      <path v-if="visual?.relayOn" :d="`M${4 * G} -24 L${4 * G} -32 L${6 * G} -26`" fill="none" stroke="#16a34a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+      <path v-else :d="`M${4 * G} -24 L${4 * G} -38 H${8 * G} V-26`" fill="none" stroke="#475569" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+      <circle v-for="x in [4, 6, 8]" :key="x" :cx="x * G" cy="-24" r="2.8" fill="#334155" />
+      <text v-for="pin in pins" :key="pin.name" :x="pin.dx * G" y="11" class="part-label">{{ pin.name }}</text>
+    </template>
+
     <!-- Lock indicator -->
     <g v-if="part.props?.locked" :transform="`translate(${bounds.x + bounds.w + 4}, ${bounds.y - 4})`" pointer-events="none">
       <rect x="-4" y="0" width="8" height="6" rx="1" fill="#64748b" />
@@ -570,6 +657,7 @@
 
 <script setup lang="ts">
 import type { ArduinoPart, ComponentRuntimeVisual, LedColor } from '~/types/arduino';
+import { capacitorUf, formatFarads, isPolarised, regulatorVolts, zenerVolts } from '~/lib/arduino/analog';
 import { batteryVolts } from '~/lib/arduino/bench';
 import {
   formatOhms,
@@ -639,6 +727,8 @@ const METER_DIAL = [
 const dial = computed(() => Math.min(3, Math.max(0, Math.round(Number(props.part.props?.dial ?? 0)) || 0)));
 const switchOn = computed(() => Number(props.part.props?.value ?? 0) >= 0.5);
 const batteryLevel = computed(() => batteryVolts(props.part));
+/** How full a capacitor is, against 9 V. */
+const chargeLevel = computed(() => Math.min(1, Math.abs(props.visual?.volts ?? 0) / 9));
 const volts = (value: number) => String(value).replace('.', ',');
 /** The round cells side by side in their holder. */
 const batteryCells = computed(() => {

@@ -333,6 +333,89 @@ export const COMPONENT_CATALOG: ComponentCatalogItem[] = [
       { name: '2', label: 'Contact 2', dx: 2, dy: 0, kind: 'passive' },
     ],
   },
+  {
+    type: 'diode',
+    nameFr: 'Diode',
+    nameEn: 'Diode',
+    category: 'power',
+    defaultProps: {},
+    pins: [
+      { name: 'A', label: 'Anode (+)', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'K', label: 'Cathode (anneau)', dx: 4, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'zener',
+    nameFr: 'Diode Zener',
+    nameEn: 'Zener Diode',
+    category: 'power',
+    defaultProps: { volts: 5.1 },
+    pins: [
+      { name: 'A', label: 'Anode', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'K', label: 'Cathode (anneau)', dx: 4, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'capacitor',
+    nameFr: 'Condensateur',
+    nameEn: 'Capacitor',
+    category: 'power',
+    defaultProps: { uf: 100 },
+    pins: [
+      { name: '+', label: '+', dx: 0, dy: 0, kind: 'passive' },
+      { name: '-', label: '−', dx: 2, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'npn',
+    nameFr: 'Transistor NPN',
+    nameEn: 'NPN Transistor',
+    category: 'power',
+    defaultProps: {},
+    pins: [
+      { name: 'E', label: 'Émetteur (E)', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'B', label: 'Base (B)', dx: 1, dy: 0, kind: 'passive' },
+      { name: 'C', label: 'Collecteur (C)', dx: 2, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'mosfet',
+    nameFr: 'Transistor MOSFET',
+    nameEn: 'MOSFET Transistor',
+    category: 'power',
+    defaultProps: {},
+    pins: [
+      { name: 'G', label: 'Grille (G)', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'D', label: 'Drain (D)', dx: 1, dy: 0, kind: 'passive' },
+      { name: 'S', label: 'Source (S)', dx: 2, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'regulator',
+    nameFr: 'Régulateur de tension',
+    nameEn: 'Voltage Regulator',
+    category: 'power',
+    defaultProps: { volts: 5 },
+    pins: [
+      { name: 'IN', label: 'Entrée (IN)', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'GND', label: 'GND', dx: 1, dy: 0, kind: 'passive' },
+      { name: 'OUT', label: 'Sortie (OUT)', dx: 2, dy: 0, kind: 'passive' },
+    ],
+  },
+  {
+    type: 'relay-coil',
+    nameFr: 'Relais',
+    nameEn: 'Relay',
+    category: 'output',
+    defaultProps: {},
+    pins: [
+      { name: 'A1', label: 'Bobine 1', dx: 0, dy: 0, kind: 'passive' },
+      { name: 'A2', label: 'Bobine 2', dx: 2, dy: 0, kind: 'passive' },
+      { name: 'COM', label: 'Commun', dx: 4, dy: 0, kind: 'passive' },
+      { name: 'NO', label: 'Normalement ouvert', dx: 6, dy: 0, kind: 'passive' },
+      { name: 'NC', label: 'Normalement fermé', dx: 8, dy: 0, kind: 'passive' },
+    ],
+  },
 ];
 
 export function getPartPins(type: ArduinoPartType): PinDefinition[] {
@@ -452,6 +535,18 @@ export function getPartLocalBounds(type: ArduinoPartType): { x: number; y: numbe
       return { x: -28, y: -148, w: 3 * GRID_PX + 56, h: 164 };
     case 'switch':
       return { x: -9, y: -26, w: 2 * GRID_PX + 18, h: 32 };
+    case 'diode':
+    case 'zener':
+      return { x: -4, y: -20, w: 4 * GRID_PX + 8, h: 32 };
+    case 'capacitor':
+      return { x: -4, y: -52, w: 2 * GRID_PX + 8, h: 58 };
+    case 'npn':
+      return { x: -5, y: -36, w: 2 * GRID_PX + 10, h: 42 };
+    case 'mosfet':
+    case 'regulator':
+      return { x: -9, y: -58, w: 2 * GRID_PX + 18, h: 64 };
+    case 'relay-coil':
+      return { x: -9, y: -56, w: 8 * GRID_PX + 18, h: 62 };
     default:
       return { x: -8, y: -32, w: 4.5 * GRID_PX, h: 40 };
   }

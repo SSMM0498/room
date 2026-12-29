@@ -1146,6 +1146,7 @@ import {
   MAX_WIRES,
 } from '~/lib/arduino/parts';
 import { ARDUINO_EXAMPLES, STARTER_MONTAGE } from '~/lib/arduino/examples';
+import { capacitorUf, formatFarads, regulatorVolts, zenerVolts } from '~/lib/arduino/analog';
 import { hasBoard, NO_BOARD_PROGRAM } from '~/lib/arduino/bench';
 import { canPlacePartAt, runPreLaunchChecks } from '~/lib/arduino/circuit';
 import { translateCompileError } from '~/lib/arduino/errors';
@@ -1203,6 +1204,9 @@ const billOfMaterials = computed(() => {
     else if (p.type === 'lcd-1602-i2c') detail = ` · ${p.props?.address ?? '0x27'}`;
     else if (p.type === 'pushbutton') detail = ` · ${p.props?.color ?? 'blue'}`;
     else if (p.type === 'battery') detail = ` · ${p.props?.volts ?? 9} V`;
+    else if (p.type === 'zener') detail = ` · ${zenerVolts(p)} V`;
+    else if (p.type === 'regulator') detail = ` · ${regulatorVolts(p)} V`;
+    else if (p.type === 'capacitor') detail = ` · ${formatFarads(capacitorUf(p))}`;
     const cat = p.type === 'arduino-uno' ? null : getCatalogItem(p.type);
     const base = p.type === 'arduino-uno' ? 'Arduino Uno' : (uiLocale.value === 'fr' ? cat?.nameFr : cat?.nameEn) ?? p.type;
     const label = `${base}${detail}`;
@@ -1496,10 +1500,10 @@ function applyTutorFix({ fix }: TutorMessage) {
 
 /** The components of the dock, the most used first; as many as there is room for. */
 const DOCK_PARTS: ArduinoPartType[] = [
-  'breadboard-400', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer', 'servo', 'hc-sr04', 'photoresistor', 'tmp36', 'lcd-1602-i2c', 'led-rgb', 'seg7', 'relay', 'dc-motor',
+  'breadboard-400', 'led', 'resistor', 'pushbutton', 'potentiometer', 'buzzer', 'servo', 'hc-sr04', 'photoresistor', 'tmp36', 'lcd-1602-i2c', 'led-rgb', 'seg7', 'relay', 'dc-motor', 'npn', 'diode', 'capacitor', 'mosfet', 'relay-coil', 'regulator', 'zener', 'battery', 'multimeter', 'switch',
 ];
 /** Without a board, one powers and measures. */
-const BENCH_PARTS: ArduinoPartType[] = ['breadboard-400', 'battery', 'led', 'resistor', 'multimeter', 'switch', 'pushbutton', 'potentiometer', 'dc-motor'];
+const BENCH_PARTS: ArduinoPartType[] = ['breadboard-400', 'battery', 'led', 'resistor', 'multimeter', 'switch', 'pushbutton', 'potentiometer', 'diode', 'capacitor', 'npn', 'dc-motor', 'photoresistor', 'relay-coil', 'mosfet', 'regulator', 'zener'];
 const withBoard = computed(() => hasBoard(montage.value));
 const dockParts = computed(() => (withBoard.value ? DOCK_PARTS : BENCH_PARTS).slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
 /** In a course being watched, the tray opens when the instructor's does (`pointed`). */
@@ -1895,8 +1899,9 @@ function onClearSerial() {
 const preLaunchProblems = computed(() => runPreLaunchChecks(montage.value, uiLocale.value));
 const allProblems = computed<ProblemItem[]>(() => [
   ...compilerProblems.value,
-  ...preLaunchProblems.value,
+  // What happens while it runs comes before the legs left unconnected.
   ...simSnap.value.problems,
+  ...preLaunchProblems.value,
 ]);
 
 const jsonByteSize = computed(() => new TextEncoder().encode(JSON.stringify(montage.value)).length);
@@ -1972,6 +1977,13 @@ function allocatePartId(type: ArduinoPartType): string {
     'battery': 'pile',
     'multimeter': 'mm',
     'switch': 'int',
+    'diode': 'd',
+    'zener': 'dz',
+    'capacitor': 'c',
+    'npn': 'q',
+    'mosfet': 'q',
+    'regulator': 'reg',
+    'relay-coil': 'k',
   };
   const used = new Set(montage.value.parts.map(p => p.id));
   let candidate = `${prefixMap[type]}${nextPartNum.value++}`;

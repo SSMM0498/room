@@ -91,6 +91,13 @@
               <DsNumberInput v-model="check.min" :min="1" :max="60" size="xs" class="w-20" />
             </template>
 
+            <template v-else-if="check.kind === 'capacitor'">
+              <DsNumberInput v-model="check.minUf" :min="0" size="xs" class="w-28" />
+              <span>–</span>
+              <DsNumberInput v-model="check.maxUf" :min="0" size="xs" class="w-28" />
+              <span>µF</span>
+            </template>
+
             <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" class="ml-auto" @click="draft.checks.splice(index, 1)" />
           </div>
           <DsField v-if="hasBehaviour" :label="fr ? 'Durée observée (secondes de simulation)' : 'Observed time (simulated seconds)'">
@@ -177,6 +184,8 @@ const KINDS: Array<{ kind: CheckKind; fr: string; en: string }> = [
   { kind: 'servo', fr: 'Angle du servo', en: 'Servo angle' },
   { kind: 'meter', fr: 'Mesure au multimètre', en: 'Multimeter reading' },
   { kind: 'lit', fr: 'LED allumées', en: 'LEDs on' },
+  { kind: 'capacitor', fr: 'Valeur de condensateur', en: 'Capacitor value' },
+  { kind: 'nightlight', fr: 'Allumée la nuit seulement', en: 'On at night only' },
 ];
 const kindLabel = (kind: CheckKind) => {
   const k = KINDS.find(item => item.kind === kind);
@@ -208,6 +217,8 @@ function blankCheck(kind: CheckKind): CheckpointCheck {
     case 'servo': return { kind, angle: 90, tolerance: 5 };
     case 'meter': return { kind, mode: 'V', min: 4.5, max: 5.5 };
     case 'lit': return { kind, min: 1 };
+    case 'capacitor': return { kind, minUf: 100, maxUf: 1000 };
+    case 'nightlight': return { kind };
   }
 }
 

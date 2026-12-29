@@ -87,6 +87,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Notifications on the site (comments, followed authors, moderation, orders)
 * [ ] E-mail notifications and feed of followed authors
 * [x] Circuits without a board: battery, switch, multimeter (2026-12-28)
+* [x] Analog parts: diode, zener, capacitor, transistors, relay, regulator (2026-12-29)
 * [x] Slides in Arduino courses, imported from HTML pages, with steps and settings (2026-12-28)
 * [ ] Slides: an editor, slides made by the AI, slides in the 3D workshop
 * [ ] Remaining parts (motion sensor, LED ring), serial plotter

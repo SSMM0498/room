@@ -641,6 +641,17 @@
           </select>
         </div>
 
+        <div v-if="VALUES[selectedSinglePart.type]" class="flex items-center justify-between gap-2">
+          <span>{{ VALUES[selectedSinglePart.type]![locale === 'fr' ? 'fr' : 'en'] }}</span>
+          <select
+            :value="valueOf(selectedSinglePart)"
+            class="h-8 px-2.5 rounded-pill border border-field bg-default"
+            @change="updatePartProp(selectedSinglePart.id, VALUES[selectedSinglePart.type]!.prop, Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="level in VALUES[selectedSinglePart.type]!.levels" :key="level" :value="level">{{ VALUES[selectedSinglePart.type]!.prop === 'uf' ? formatFarads(level) : `${String(level).replace('.', locale === 'fr' ? ',' : '.')} V` }}</option>
+          </select>
+        </div>
+
         <div v-if="selectedSinglePart.type === 'multimeter'" class="flex items-center justify-between gap-2">
           <span>{{ locale === 'fr' ? 'Mesure' : 'Measures' }}</span>
           <select
@@ -828,6 +839,7 @@ import {
   buildCircuitTopology,
   getPartPinPlacementPreview,
 } from '~/lib/arduino/circuit';
+import { ANALOG_PARTS, CAPACITOR_UF, capacitorUf, formatFarads, REGULATOR_VOLTS, regulatorVolts, ZENER_VOLTS, zenerVolts } from '~/lib/arduino/analog';
 import { BATTERY_VOLTS } from '~/lib/arduino/bench';
 
 const props = defineProps<{
@@ -1290,7 +1302,14 @@ const selectedSingleWire = computed(() => {
   return props.wires.find(w => w.id === id) ?? null;
 });
 
-const WITH_SETTINGS: ArduinoPartType[] = ['led', 'led-rgb', 'resistor', 'potentiometer', 'pushbutton', 'servo', 'lcd-1602-i2c', 'battery', 'multimeter', 'switch'];
+const WITH_SETTINGS: ArduinoPartType[] = ['led', 'led-rgb', 'resistor', 'potentiometer', 'pushbutton', 'servo', 'lcd-1602-i2c', 'battery', 'multimeter', 'switch', 'zener', 'capacitor', 'regulator'];
+/** The components set by choosing one of the values they are sold in. */
+const VALUES: Partial<Record<ArduinoPartType, { prop: 'volts' | 'uf'; levels: number[]; fr: string; en: string }>> = {
+  zener: { prop: 'volts', levels: ZENER_VOLTS, fr: 'Seuil', en: 'Threshold' },
+  capacitor: { prop: 'uf', levels: CAPACITOR_UF, fr: 'Capacité', en: 'Capacitance' },
+  regulator: { prop: 'volts', levels: REGULATOR_VOLTS, fr: 'Sortie', en: 'Output' },
+};
+const valueOf = (part: ArduinoPart) => (part.type === 'zener' ? zenerVolts(part) : part.type === 'regulator' ? regulatorVolts(part) : capacitorUf(part));
 const hasSettings = computed(() => !!selectedSingleWire.value || (!!selectedSinglePart.value && WITH_SETTINGS.includes(selectedSinglePart.value.type)));
 
 /** The corners of what is selected, in workbench coordinates. */
@@ -1484,7 +1503,11 @@ const hoverTooltip = computed(() => {
           detail: props.locale === 'fr' ? 'Glisser le bouton pour tourner' : 'Drag knob to rotate',
         };
       }
-      if (['led', 'resistor', 'battery'].includes(part.type) && props.componentVisuals[part.id]?.currentMa !== undefined) {
+      if (part.type === 'capacitor' && props.componentVisuals[part.id]?.volts !== undefined) {
+        const held = props.componentVisuals[part.id]!.volts!.toFixed(2).replace(/^-0\.00$/, '0.00');
+        return { x, y, title: part.id, badge: `${props.locale === 'fr' ? held.replace('.', ',') : held} V`, badgeClass: 'bg-emerald-600 text-white', detail: '' };
+      }
+      if (['led', 'resistor', 'battery', ...ANALOG_PARTS].includes(part.type) && props.componentVisuals[part.id]?.currentMa !== undefined) {
         const mA = props.componentVisuals[part.id]!.currentMa!;
         return {
           x,

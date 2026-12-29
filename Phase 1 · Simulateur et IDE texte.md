@@ -350,7 +350,7 @@ Ce lot calcule les tensions utiles au programme et repère les erreurs de câbla
 | Composant à l'envers | LED polarisée en inverse sans avoir jamais conduit ; capteur, servo ou écran alimenté à l'envers | Message d'aide ; le composant reste inactif |
 | Entrée en l'air | Broche en entrée, câblée, dont le nœud n'est relié à aucune source | Message d'aide ; la broche lit une valeur instable |
 
-Ne sont pas simulés dans ce lot : condensateurs, bobines, transistors, régimes transitoires.
+Les condensateurs, diodes, transistors, relais et régulateurs ont été ajoutés ensuite : voir « Composants analogiques ».
 
 ### Montages sans carte
 
@@ -358,10 +358,24 @@ La carte se retire du plan de travail. Un montage peut alors s'étudier avec une
 
 | Composant | Règle |
 | --- | --- |
-| Pile | 1,5, 3, 4,5 ou 9 V, avec sa petite résistance interne. Branchée en court-circuit, elle empêche le lancement |
+| Pile | 1,5, 3, 4,5, 6, 9 ou 12 V, avec sa petite résistance interne. Branchée en court-circuit, elle empêche le lancement |
 | Interrupteur | À trois broches, il relie celle du milieu à l'une des deux autres. Il se bascule pendant la simulation |
 | Multimètre | Volts, milliampères, ohms et continuité, lus dans le même calcul que le reste. Au-delà de 500 mA son fusible saute ; une mesure en ohms demande un circuit éteint |
 | Résistance | Au-delà d'un quart de watt, elle est signalée en surchauffe |
+
+### Composants analogiques
+
+| Composant | Règle |
+| --- | --- |
+| Diode | Laisse passer dans un seul sens, avec une chute d'environ 0,7 V |
+| Diode Zener | Comme une diode, et conduit à l'envers au-delà de sa tension marquée |
+| Condensateur | Se charge et se décharge au fil du temps simulé. Un modèle polarisé monté à l'envers est signalé |
+| Transistor NPN | Commandé par le courant de sa base. Une base sans résistance est signalée |
+| MOSFET | Commandé par la tension de sa grille. Une grille en l'air est signalée |
+| Relais | Sa bobine déplace un contact, avec un court délai. Coupée sans diode à ses bornes, elle est signalée |
+| Régulateur | Donne une tension fixe tant que son entrée est assez haute ; sinon il le dit |
+
+Deux exercices de plus peuvent être vérifiés : la valeur d'un condensateur, et une lampe qui s'allume dans le noir et s'éteint au jour.
 
 ## Moniteur série
 

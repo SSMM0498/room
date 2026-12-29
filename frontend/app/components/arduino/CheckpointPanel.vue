@@ -159,6 +159,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatFarads } from '~/lib/arduino/analog';
 import {
   BEHAVIOUR_KINDS,
   MONTAGE_KINDS,
@@ -251,6 +252,8 @@ function describe(check: CheckpointCheck): string {
     case 'serial': return f ? `Moniteur série : « ${check.contains} »` : `Serial monitor: "${check.contains}"`;
     case 'servo': return f ? `Servo à ${check.angle}°` : `Servo at ${check.angle}°`;
     case 'meter': return f ? `Multimètre entre ${check.min} et ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`.replace(/(\d)\.(\d)/g, '$1,$2') : `Multimeter between ${check.min} and ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`;
+    case 'capacitor': return f ? `Condensateur entre ${formatFarads(check.minUf)} et ${formatFarads(check.maxUf)}` : `Capacitor between ${formatFarads(check.minUf)} and ${formatFarads(check.maxUf)}`;
+    case 'nightlight': return f ? 'La LED s’allume seulement dans le noir' : 'The LED lights in the dark only';
     case 'lit': return f ? `${check.min} LED allumée${check.min > 1 ? 's' : ''}` : `${check.min} LED${check.min > 1 ? 's' : ''} on`;
   }
 }

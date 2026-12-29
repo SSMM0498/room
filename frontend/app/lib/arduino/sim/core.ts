@@ -31,11 +31,13 @@ import {
   buildCircuitTopology,
   buildComponentVisuals,
   solveCircuitDC,
+  type CircuitMemory,
   type CircuitTopology,
   type ElectricalSolveResult,
   type ExtraSource,
   type UnoPinDriveState,
 } from '../circuit';
+import { CAPACITOR_OHMS, capacitorUf, hasAnalog, RELAY } from '../analog';
 import { meterDisplay, meterMode, type MeterReading } from '../bench';
 import { loadIntelHex } from './hex';
 import { Lcd1602 } from './lcd';
@@ -119,6 +121,23 @@ const METER_BEEP_HZ = 2700;
 const UART_LED_CYCLES = 30 * CYCLES_PER_MILLI;
 const MAX_CACHED_STATES = 4096;
 
+/** Both legs of a component on the same point of the circuit. */
+function isShorted(part: ArduinoPart, topo: CircuitTopology): boolean {
+  const plus = topo.pinToNode.get(`${part.id}:+`);
+  return plus !== undefined && plus === topo.pinToNode.get(`${part.id}:-`);
+}
+
+/** A capacitor is followed closely enough for its voltage to move by this much at a time. */
+const CHARGE_STEP_VOLTS = 0.05;
+const CHARGE_MIN_CYCLES = Math.round(0.1 * CYCLES_PER_MILLI);
+const CHARGE_MAX_CYCLES = 2 * CYCLES_PER_MILLI;
+/** Slower than this (volts per second), it no longer changes. */
+const CHARGE_STILL = 1e-4;
+/** While capacitors fill, a strong current is a passing thing: it is a problem after this long. */
+const LASTING_CYCLES = 50 * CYCLES_PER_MILLI;
+/** A coil that loses at least this current at once answers with a spike of voltage. */
+const COIL_MA = 5;
+
 export interface SimCoreOptions {
   montage: ArduinoMontage;
   /** Compiled program, Intel HEX. */
@@ -169,6 +188,10 @@ interface ElectricalState {
   pinFloating: Uint8Array;
   /** Voltage measured by each probe (see `Probe`). */
   probeVolts: Float64Array;
+  /** What it was calculated from, to know how the capacitors moved meanwhile. */
+  pinStates: Record<string, UnoPinDriveState>;
+  extraSources: ExtraSource[];
+  topo: CircuitTopology;
 }
 
 /** A component input: the voltage between two points, turned into edges. */
@@ -261,6 +284,17 @@ export class ArduinoSimCore {
   private echoBits = 0;
   private jitterScheduled = false;
   private pendingBounces: Array<() => void> = [];
+  /** The capacitors with their charge, and the relays that are closed: what the circuit remembers. */
+  private readonly capacitors: ArduinoPart[];
+  private readonly charge = new Map<string, number>();
+  private readonly relays: ArduinoPart[];
+  private readonly relaysOn = new Set<string>();
+  private readonly relaysMoving = new Set<string>();
+  private chargedUntil = 0;
+  private cancelCharge: (() => void) | null = null;
+  /** With capacitors, since when a problem has been there. */
+  private readonly lasting = new Map<string, number>();
+  private readonly analog: boolean;
 
   // --- Averages over the window between two snapshots
   private windowStartCycle = 0;
@@ -297,6 +331,11 @@ export class ArduinoSimCore {
     this.onAction = options.onAction;
     this.onPinDrive = options.onPinDrive;
     this.unoId = this.montage.parts.find(p => p.type === 'arduino-uno')?.id ?? 'uno';
+
+    this.capacitors = this.montage.parts.filter(p => p.type === 'capacitor');
+    for (const part of this.capacitors) this.charge.set(part.id, 0);
+    this.relays = this.montage.parts.filter(p => p.type === 'relay-coil');
+    this.analog = hasAnalog(this.montage.parts);
 
     const cpu = new CPU(new Uint16Array(FLASH_BYTES / 2));
     loadIntelHex(options.hex, cpu.progBytes);
@@ -447,7 +486,7 @@ export class ArduinoSimCore {
       // What went before does not count in what the multimeter shows now, and these warnings come back if they still hold.
       this.closeWindow();
       for (const id of this.problems.keys()) {
-        if (/^rt:(battery-|meter-|resistor-hot-)/.test(id)) this.problems.delete(id);
+        if (/^rt:(battery-|meter-|resistor-hot-|hot-|base-|dropout-)/.test(id)) this.problems.delete(id);
       }
     }
     this.stateCache.clear();
@@ -545,8 +584,10 @@ export class ArduinoSimCore {
 
   /** Called whenever something electrical changed: a pin, a button, a sensor, an Echo output. */
   private applyElectricalState(): void {
+    this.moveCharges();
     const key = this.driveKey * 2 ** MAX_ECHO_SOURCES + this.echoBits;
-    let state = this.stateCache.get(key);
+    // The charge of a capacitor makes each instant a new situation.
+    let state = this.capacitors.length > 0 ? undefined : this.stateCache.get(key);
     if (!state) {
       state = this.computeState();
       if (this.stateCache.size >= MAX_CACHED_STATES) this.stateCache.clear();
@@ -554,8 +595,11 @@ export class ArduinoSimCore {
     }
     if (state !== this.current) {
       this.closeStateInterval();
+      if (this.analog && this.current) this.checkCoils(this.current.solve, state.solve);
       this.current = state;
     }
+    if (this.relays.length > 0) this.moveRelays(state.solve);
+    if (this.capacitors.length > 0) this.scheduleCharge(state.solve);
     this.applyInputs(state);
 
     const cycles = this.cpu.cycles;
@@ -567,6 +611,108 @@ export class ArduinoSimCore {
         probe.level = level;
         probe.onEdge(level, cycles);
       }
+    }
+  }
+
+  private memory(step: CircuitMemory['step']): CircuitMemory {
+    return { capacitors: this.charge, step, relaysOn: this.relaysOn };
+  }
+
+  /**
+   * Brings the capacitors to the present, from the situation that has held
+   * since the last time. The implicit Euler method stays right even when one of
+   * them fills much faster than the step.
+   */
+  private moveCharges(): void {
+    const cycles = this.cpu.cycles;
+    const seconds = (cycles - this.chargedUntil) / F_CPU;
+    this.chargedUntil = cycles;
+    if (this.capacitors.length === 0 || seconds <= 0 || !this.current) return;
+    const { pinStates, extraSources, topo } = this.current;
+    const { capacitorResults } = solveCircuitDC(
+      this.montage.parts, topo, pinStates, this.locale, extraSources, null,
+      this.memory(part => seconds / (capacitorUf(part) * 1e-6)),
+    );
+    for (const part of this.capacitors) {
+      const moved = capacitorResults[part.id];
+      if (moved) this.charge.set(part.id, moved.volts);
+      else if (isShorted(part, topo)) {
+        // Its two legs joined, by a button for instance: it empties at once, with only its own resistance to slow it.
+        this.charge.set(part.id, this.charge.get(part.id)! * Math.exp(-seconds / (CAPACITOR_OHMS * capacitorUf(part) * 1e-6)));
+      }
+    }
+  }
+
+  /** Comes back when a capacitor will have moved enough; never, once they are all still. */
+  private scheduleCharge(solve: ElectricalSolveResult): void {
+    this.cancelCharge?.();
+    this.cancelCharge = null;
+    let fastest = 0;
+    for (const part of this.capacitors) {
+      const amps = solve.capacitorResults[part.id]?.amps
+        ?? (isShorted(part, this.topo) ? this.charge.get(part.id)! / CAPACITOR_OHMS : 0);
+      fastest = Math.max(fastest, Math.abs(amps) / (capacitorUf(part) * 1e-6));
+    }
+    if (fastest < CHARGE_STILL && this.lasting.size === 0) return;
+    const wait = Math.min(CHARGE_MAX_CYCLES, Math.max(CHARGE_MIN_CYCLES, Math.round(CHARGE_STEP_VOLTS / Math.max(fastest, 1e-9) * F_CPU)));
+    const callback = this.cpu.addClockEvent(() => {
+      this.cancelCharge = null;
+      this.applyElectricalState();
+    }, wait);
+    this.cancelCharge = () => this.cpu.clearClockEvent(callback);
+  }
+
+  /** The coil of a relay pulls its contact, or lets it go, a few milliseconds later. */
+  private moveRelays(solve: ElectricalSolveResult): void {
+    for (const { id } of this.relays) {
+      if (this.relaysMoving.has(id)) continue;
+      const on = this.relaysOn.has(id);
+      if (this.relayWants(solve, id) === on) continue;
+      this.relaysMoving.add(id);
+      this.cpu.addClockEvent(() => {
+        this.relaysMoving.delete(id);
+        const now = this.current && this.relayWants(this.current.solve, id);
+        if (now === null || now === this.relaysOn.has(id)) return;
+        this.moveCharges();
+        if (now) this.relaysOn.add(id);
+        else this.relaysOn.delete(id);
+        this.stateCache.clear();
+        this.applyElectricalState();
+      }, (on ? RELAY.openMs : RELAY.closeMs) * CYCLES_PER_MILLI);
+    }
+  }
+
+  private relayWants(solve: ElectricalSolveResult, id: string): boolean {
+    const volts = Math.abs(solve.coilResults[id]?.volts ?? 0);
+    return volts >= RELAY.on || (volts > RELAY.off && this.relaysOn.has(id));
+  }
+
+  /** A coil whose current is cut at once, with no diode to let it go on turning, sends a spike to what cut it. */
+  private checkCoils(before: ElectricalSolveResult, after: ElectricalSolveResult): void {
+    const { parts } = this.montage;
+    const transistor = parts.some(part => part.type === 'npn' || part.type === 'mosfet');
+    for (const part of parts) {
+      const coil = part.type === 'relay-coil' ? ['A1', 'A2'] : part.type === 'dc-motor' && transistor ? ['+', '-'] : null;
+      if (!coil || this.problems.has(`rt:kickback-${part.id}`)) continue;
+      const [a, b] = coil.map(pin => this.topo.pinToNode.get(`${part.id}:${pin}`));
+      if (a === undefined || b === undefined) continue;
+      const across = (solve: ElectricalSolveResult) => (solve.nodeVoltages.get(a) ?? 0) - (solve.nodeVoltages.get(b) ?? 0);
+      const ohms = part.type === 'relay-coil' ? RELAY.coilOhms : 40;
+      const was = across(before);
+      if (Math.abs(was) / ohms * 1000 < COIL_MA || Math.abs(across(after)) / ohms * 1000 > COIL_MA / 10) continue;
+      const [plus, minus] = was > 0 ? [a, b] : [b, a];
+      const safe = parts.some(one => (one.type === 'diode' || one.type === 'zener')
+        && this.topo.pinToNode.get(`${one.id}:K`) === plus && this.topo.pinToNode.get(`${one.id}:A`) === minus);
+      if (safe) continue;
+      this.problems.set(`rt:kickback-${part.id}`, {
+        id: `rt:kickback-${part.id}`,
+        severity: 'warning',
+        source: 'runtime',
+        partId: part.id,
+        message: this.locale === 'fr'
+          ? `Quand on coupe ${part.id}, sa bobine renvoie un pic de plusieurs dizaines de volts, qui abîme ce qui la commande. Ajoutez une diode à ses bornes, l’anneau du côté du plus.`
+          : `When ${part.id} is switched off, its coil sends back a spike of tens of volts, which damages what drives it. Put a diode across it, its band on the plus side.`,
+      });
     }
   }
 
@@ -583,7 +729,7 @@ export class ArduinoSimCore {
       }
     }
 
-    const solve = solveCircuitDC(this.montage.parts, this.topo, pinStates, this.locale, extraSources);
+    const solve = solveCircuitDC(this.montage.parts, this.topo, pinStates, this.locale, extraSources, null, this.memory(() => 0));
     const voltsAt = (ref: string): number => {
       const node = this.topo.pinToNode.get(ref);
       return node === undefined ? 0 : solve.nodeVoltages.get(node) ?? 0;
@@ -607,7 +753,7 @@ export class ArduinoSimCore {
     });
 
     this.recordProblems(solve);
-    return { solve, pinVolts, pinFloating, probeVolts };
+    return { solve, pinVolts, pinFloating, probeVolts, pinStates, extraSources, topo: this.topo };
   }
 
   /** Gives the processor what its input pins and its analog converter see. */
@@ -655,8 +801,19 @@ export class ArduinoSimCore {
   }
 
   private recordProblems(solve: ElectricalSolveResult): void {
+    if (this.capacitors.length > 0) {
+      const now = new Set(solve.warnings.map(warning => warning.id));
+      for (const id of this.lasting.keys()) if (!now.has(id)) this.lasting.delete(id);
+    }
     for (const warning of solve.warnings) {
-      if (!this.problems.has(warning.id)) this.problems.set(warning.id, warning);
+      if (this.problems.has(warning.id)) continue;
+      if (this.capacitors.length > 0) {
+        const since = this.lasting.get(warning.id);
+        if (since === undefined) this.lasting.set(warning.id, this.cpu.cycles);
+        if (since === undefined || this.cpu.cycles - since < LASTING_CYCLES) continue;
+        this.lasting.delete(warning.id);
+      }
+      this.problems.set(warning.id, warning);
     }
     // An LED the wrong way round: reverse-biased without ever having conducted.
     for (const [id, led] of Object.entries(solve.ledResults)) {
@@ -907,9 +1064,10 @@ export class ArduinoSimCore {
   private benchVisuals(windowCycles: number): Record<string, Partial<ComponentRuntimeVisual>> {
     const out: Record<string, Partial<ComponentRuntimeVisual>> = {};
     for (const id of this.problems.keys()) {
-      if (id.startsWith('rt:resistor-hot-')) out[id.slice('rt:resistor-hot-'.length)] = { hot: true };
+      const heated = /^rt:(?:resistor-)?hot-(.+)$/.exec(id)?.[1];
+      if (heated) out[heated] = { hot: true };
     }
-    if (!this.montage.parts.some(part => part.type === 'battery' || part.type === 'multimeter')) return out;
+    if (!this.analog && !this.montage.parts.some(part => part.type === 'battery' || part.type === 'multimeter')) return out;
     const states = [...this.stateTime].map(([{ solve }, time]) => ({ solve, weight: time / windowCycles }));
     const mean = (read: (solve: ElectricalSolveResult) => number) => states.reduce((sum, { solve, weight }) => sum + read(solve) * weight, 0);
     for (const part of this.montage.parts) {
@@ -924,6 +1082,16 @@ export class ArduinoSimCore {
           meter: { ...meterDisplay({ mode, value, fault }), value },
           ...(mode === 'mA' && value !== null ? { currentMa: Math.abs(value) } : {}),
           ...(mode === 'beep' && value !== null ? { frequency: METER_BEEP_HZ } : {}),
+        };
+      }
+    }
+    for (const part of this.analog ? this.montage.parts : []) {
+      if (part.type === 'capacitor') out[part.id] = { volts: mean(solve => solve.capacitorResults[part.id]?.volts ?? 0) || 0 };
+      else if (states[0]?.solve.analogResults[part.id]) {
+        out[part.id] = {
+          ...out[part.id],
+          currentMa: mean(solve => solve.analogResults[part.id]?.currentMa ?? 0),
+          ...(part.type === 'relay-coil' ? { relayOn: this.relaysOn.has(part.id) } : {}),
         };
       }
     }

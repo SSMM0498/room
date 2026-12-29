@@ -7,6 +7,9 @@ import type {
   ProblemItem,
 } from '~/types/arduino';
 import { BEEP_OHMS, batteryOhms, batteryVolts, hasBoard, METER_FUSE_MA, METER_MAX_OHMS, meterMode, type MeterReading, RESISTOR_WATTS } from './bench';
+import {
+  CAPACITOR_OHMS, DIODE, hasAnalog, isPolarised, MOSFET, NPN, REGULATOR, regulatorVolts, RELAY, ZENER, zenerVolts,
+} from './analog';
 import { getPartPinWorldPositions, MAX_CODE_BYTES } from './parts';
 
 class DisjointSet {
@@ -423,6 +426,8 @@ export function runPreLaunchChecks(
     // One side of a switch is often left alone.
     // A multimeter waits on the table until it is used.
     if (part.type === 'multimeter' && disconnectedPins.length === pins.length) disconnectedPins = [];
+    // A relay is often used by one side of its contact, or tried with nothing on it.
+    if (part.type === 'relay-coil') disconnectedPins = disconnectedPins.filter(p => p.name.startsWith('A'));
     if (part.type === 'switch' && disconnectedPins.length === 1 && disconnectedPins[0]!.name !== 'C') disconnectedPins = [];
 
     if (disconnectedPins.length > 0) {
@@ -515,6 +520,12 @@ export interface ElectricalSolveResult {
   /** Current out of each battery. */
   batteryResults: Record<string, { currentMa: number }>;
   resistorResults: Record<string, { currentMa: number; watts: number }>;
+  /** Current through each diode, transistor and regulator (its main path), and what it heats. */
+  analogResults: Record<string, { currentMa: number; watts: number }>;
+  /** Current into the + pin of each capacitor, and the voltage across it. */
+  capacitorResults: Record<string, { amps: number; volts: number }>;
+  /** Voltage across the coil of each relay. */
+  coilResults: Record<string, { volts: number }>;
   /** With a battery, the current each pin gives to the wires it touches, in mA. Empty otherwise. */
   flow: Record<string, number>;
   warnings: ProblemItem[];
@@ -581,6 +592,16 @@ function solveLinearSystem(A: number[][], b: number[]): number[] {
   return x;
 }
 
+/** What the time has made of the circuit, kept by the simulation between two calculations. */
+export interface CircuitMemory {
+  /** Voltage held by each capacitor. One that is not there is left out of the circuit. */
+  capacitors: Map<string, number>;
+  /** How far the capacitors are moved, in seconds over farads, by part: 0 for the instant itself. */
+  step: (part: ArduinoPart) => number;
+  /** The relays whose coil holds the contact. */
+  relaysOn: Set<string>;
+}
+
 /** A voltage source a simulated component adds to the circuit (e.g. the Echo output of an HC-SR04). */
 export interface ExtraSource {
   /** Pin the source drives, e.g. `us1:Echo`. */
@@ -605,6 +626,7 @@ export function solveCircuitDC(
   extraSources: ExtraSource[] = [],
   /** A multimeter measuring a resistance that puts nothing in the circuit: what is there without it. */
   passiveMeter: string | null = null,
+  memory: CircuitMemory | null = null,
 ): ElectricalSolveResult {
   const nodeIndex = new Map<number, number>();
   const nodeIds: number[] = [];
@@ -623,7 +645,8 @@ export function solveCircuitDC(
   const batteries = parts.filter(p => p.type === 'battery');
   const meters = parts.filter(p => p.type === 'multimeter');
   /** What leaks everywhere must be nothing beside a multimeter, or a point left in the air would read wrong. */
-  const measured = batteries.length > 0 || meters.length > 0;
+  const analog = hasAnalog(parts);
+  const measured = batteries.length > 0 || meters.length > 0 || analog;
 
   // Identify nodes reachable from at least one voltage source (to detect floating nodes)
   const poweredSeeds = new Set<number>();
@@ -664,14 +687,14 @@ export function solveCircuitDC(
   };
 
   // Voltages held between two points, wherever they are: batteries, and a multimeter that looks for a resistance
-  interface LinkSpec { id: string; i: number; j: number; voltage: number; g: number }
+  interface LinkSpec { id: string; i: number; j: number; voltage: number; g: number; a: string; b: string }
   const links: LinkSpec[] = [];
   const nodeOf = (part: ArduinoPart, pin: string) => topo.pinToNode.get(`${part.id}:${pin}`);
   const addLink = (part: ArduinoPart, plus: string, minus: string, voltage: number, ohms: number) => {
     const a = nodeOf(part, plus);
     const b = nodeOf(part, minus);
     if (a === undefined || b === undefined || a === b) return;
-    links.push({ id: part.id, i: indexOf(a), j: indexOf(b), voltage, g: 1 / ohms });
+    links.push({ id: part.id, i: indexOf(a), j: indexOf(b), voltage, g: 1 / ohms, a: `${part.id}:${plus}`, b: `${part.id}:${minus}` });
   };
   for (const battery of batteries) {
     addLink(battery, '+', '-', batteryVolts(battery), batteryOhms(battery));
@@ -682,6 +705,18 @@ export function solveCircuitDC(
     if (mode === 'V') addLink(meter, 'V', 'COM', 0, METER_VOLT_OHMS);
     else if (mode === 'mA') addLink(meter, 'V', 'COM', 0, METER_AMP_OHMS);
     else addLink(meter, 'V', 'COM', passiveMeter === meter.id ? 0 : METER_TEST_VOLTS, METER_TEST_OHMS);
+  }
+
+  for (const part of parts) {
+    if (part.type === 'capacitor') {
+      const held = memory?.capacitors.get(part.id);
+      if (held !== undefined) addLink(part, '+', '-', held, CAPACITOR_OHMS + memory!.step(part));
+    } else if (part.type === 'relay-coil') {
+      addResistor(`${part.id}:A1`, `${part.id}:A2`, RELAY.coilOhms);
+      addLink(part, 'COM', memory?.relaysOn.has(part.id) ? 'NO' : 'NC', 0, RELAY.contactOhms);
+    } else if (part.type === 'regulator') {
+      addResistor(`${part.id}:IN`, `${part.id}:GND`, REGULATOR.idleOhms);
+    }
   }
 
   for (const part of parts) {
@@ -749,11 +784,46 @@ export function solveCircuitDC(
     cathodeIdx: number;
     vf: number;
     conducting: boolean;
+    /** Not an LED: a diode, a Zener diode one way or the other, the diode inside a MOSFET. */
+    kind?: 'diode' | 'zener' | 'body';
+    ohms?: number;
+    a?: string;
+    b?: string;
   }
   const diodes: DiodeSpec[] = [];
+  const addDiode = (part: ArduinoPart, from: string, to: string, vf: number, ohms: number, kind: DiodeSpec['kind']) => {
+    const a = nodeOf(part, from);
+    const b = nodeOf(part, to);
+    if (a === undefined || b === undefined || a === b) return;
+    diodes.push({ id: part.id, anodeIdx: indexOf(a), cathodeIdx: indexOf(b), vf, ohms, kind, conducting: false, a: `${part.id}:${from}`, b: `${part.id}:${to}` });
+  };
+
+  /**
+   * Transistors and regulators. Each works in one of a few ways, linear in
+   * itself; the right one is looked for like the state of a diode.
+   *   - transistor: `off`; `partly`, its current set by its base or its gate;
+   *     `on`, closed like a switch; `base`, an NPN whose collector gives nothing;
+   *   - regulator: `off`; `on`, its output held; `partly`, not enough at its input.
+   */
+  interface ActiveSpec { part: ArduinoPart; mode: 'off' | 'partly' | 'on' | 'base'; ctl: number; ref: number; out: number }
+  const actives: ActiveSpec[] = [];
+  const addActive = (part: ArduinoPart, ctl: string, ref: string, out: string) => {
+    const nodes = [ctl, ref, out].map(pin => nodeOf(part, pin));
+    if (nodes.some(node => node === undefined)) return;
+    actives.push({ part, mode: 'off', ctl: indexOf(nodes[0]!), ref: indexOf(nodes[1]!), out: indexOf(nodes[2]!) });
+  };
 
   for (const part of parts) {
-    if (part.type === 'led') {
+    if (part.type === 'diode') addDiode(part, 'A', 'K', DIODE.vf, DIODE.ohms, 'diode');
+    else if (part.type === 'zener') {
+      addDiode(part, 'A', 'K', DIODE.vf, DIODE.ohms, 'diode');
+      addDiode(part, 'K', 'A', zenerVolts(part), ZENER.ohms, 'zener');
+    } else if (part.type === 'npn') addActive(part, 'B', 'E', 'C');
+    else if (part.type === 'mosfet') {
+      addActive(part, 'G', 'S', 'D');
+      addDiode(part, 'S', 'D', DIODE.vf, 0.05, 'body');
+    } else if (part.type === 'regulator') addActive(part, 'IN', 'GND', 'OUT');
+    else if (part.type === 'led') {
       const nA = topo.pinToNode.get(`${part.id}:A`);
       const nC = topo.pinToNode.get(`${part.id}:C`);
       if (nA !== undefined && nC !== undefined && nA !== nC) {
@@ -800,7 +870,8 @@ export function solveCircuitDC(
   const RD = 20; // LED dynamic on-resistance in Ohms
   const G_LEAK = measured ? 1e-10 : 1e-7; // weak path to 0V prevents singular matrix on floating nodes
 
-  for (let iter = 0; iter < (measured ? 24 : 6); iter++) {
+  const tries = analog ? 200 : measured ? 24 : 6;
+  for (let iter = 0; iter < tries; iter++) {
     const G: number[][] = Array.from({ length: N }, () => new Array<number>(N).fill(0));
     const I = new Array<number>(N).fill(0);
 
@@ -831,7 +902,7 @@ export function solveCircuitDC(
 
     for (const d of diodes) {
       if (d.conducting) {
-        const g = 1 / RD;
+        const g = 1 / (d.ohms ?? RD);
         G[d.anodeIdx]![d.anodeIdx]! += g;
         G[d.cathodeIdx]![d.cathodeIdx]! += g;
         G[d.anodeIdx]![d.cathodeIdx]! -= g;
@@ -841,7 +912,7 @@ export function solveCircuitDC(
         I[d.anodeIdx]! += d.vf * g;
         I[d.cathodeIdx]! -= d.vf * g;
       } else {
-        const g = 1e-7;
+        const g = d.kind ? 1e-9 : 1e-7;
         G[d.anodeIdx]![d.anodeIdx]! += g;
         G[d.cathodeIdx]![d.cathodeIdx]! += g;
         G[d.anodeIdx]![d.cathodeIdx]! -= g;
@@ -849,13 +920,45 @@ export function solveCircuitDC(
       }
     }
 
+    // A current `g × (V[p] − V[m] − at)` from one point to another
+    const current = (from: number, to: number, g: number, p: number, m: number, at: number) => {
+      G[from]![p]! += g;
+      G[from]![m]! -= g;
+      G[to]![p]! -= g;
+      G[to]![m]! += g;
+      I[from]! += g * at;
+      I[to]! -= g * at;
+    };
+    for (const { part, mode, ctl, ref, out } of actives) {
+      if (mode === 'off') continue;
+      if (part.type === 'npn') {
+        current(ctl, ref, 1 / NPN.baseOhms, ctl, ref, NPN.vbe);
+        if (mode === 'partly') current(out, ref, NPN.gain / NPN.baseOhms, ctl, ref, NPN.vbe);
+        else if (mode === 'on') current(out, ref, 1 / NPN.satOhms, out, ref, NPN.vceSat);
+      } else if (part.type === 'mosfet') {
+        if (mode === 'partly') current(out, ref, MOSFET.siemens, ctl, ref, MOSFET.vth);
+        else current(out, ref, 1 / MOSFET.onOhms, out, ref, 0);
+      } else if (mode === 'on') current(ctl, out, 1 / REGULATOR.outOhms, ref, out, -regulatorVolts(part));
+      else current(ctl, out, 1 / REGULATOR.dropOhms, ctl, out, REGULATOR.dropout);
+    }
+
     V = solveLinearSystem(G, I);
 
+    // Once in a while the changes chase one another: they are then made one at a time.
+    const single = iter >= 12;
     let changed = false;
+    for (const active of actives) {
+      if (single && changed) break;
+      const next = nextMode(active, V);
+      if (next !== active.mode) {
+        active.mode = next;
+        changed = true;
+      }
+    }
     for (const d of diodes) {
       const vd = V[d.anodeIdx]! - V[d.cathodeIdx]!;
       const shouldConduct = vd > d.vf;
-      if (shouldConduct !== d.conducting) {
+      if (shouldConduct !== d.conducting && !(single && changed)) {
         d.conducting = shouldConduct;
         changed = true;
       }
@@ -882,6 +985,11 @@ export function solveCircuitDC(
   for (const l of links) linkNodes(nodeIds[l.i]!, nodeIds[l.j]!);
   for (const d of diodes) {
     linkNodes(nodeIds[d.anodeIdx]!, nodeIds[d.cathodeIdx]!);
+  }
+  for (const active of actives) {
+    linkNodes(nodeIds[active.out]!, nodeIds[active.ref]!);
+    // Nothing goes from the gate of a MOSFET to the rest.
+    if (active.part.type !== 'mosfet') linkNodes(nodeIds[active.ctl]!, nodeIds[active.ref]!);
   }
   const queue = Array.from(poweredSeeds);
   while (queue.length > 0) {
@@ -938,6 +1046,7 @@ export function solveCircuitDC(
   const rgbResults: ElectricalSolveResult['rgbResults'] = {};
 
   for (const d of diodes) {
+    if (d.kind) continue;
     const vd = V[d.anodeIdx]! - V[d.cathodeIdx]!;
     const currentMa = d.conducting ? Math.max(0, ((vd - d.vf) / RD) * 1000) : 0;
     const brightness = Math.min(1, currentMa / 15);
@@ -1005,7 +1114,7 @@ export function solveCircuitDC(
         const seen = across(link);
         ohms = seen >= METER_TEST_VOLTS * 0.99999 ? Infinity : Math.max(0, seen / ((METER_TEST_VOLTS - seen) / METER_TEST_OHMS));
         const live = (uno || batteries.length > 0) && passiveMeter === null
-          && Math.abs(solveCircuitDC(parts, topo, unoPinStates, locale, extraSources, meter.id).meterResults[meter.id]!.value ?? 0) > 0.01;
+          && Math.abs(solveCircuitDC(parts, topo, unoPinStates, locale, extraSources, meter.id, memory).meterResults[meter.id]!.value ?? 0) > 0.01;
         if (passiveMeter === meter.id) {
           meterResults[meter.id] = { mode, value: seen };
           continue;
@@ -1033,6 +1142,88 @@ export function solveCircuitDC(
     }
   }
 
+  // Diodes, transistors, regulators, capacitors and coils
+  const analogResults: ElectricalSolveResult['analogResults'] = {};
+  const capacitorResults: ElectricalSolveResult['capacitorResults'] = {};
+  const coilResults: ElectricalSolveResult['coilResults'] = {};
+  /** The current from a pin to another, for the workbench. */
+  const passing: Array<[string, string, number]> = [];
+  const hot = (part: ArduinoPart, watts: number) => {
+    warn(`rt:hot-${part.id}`, part.id,
+      `${part.id} chauffe trop : ${watts.toFixed(1).replace('.', ',')} W à évacuer.`,
+      `${part.id} gets too hot: ${watts.toFixed(1)} W to get rid of.`);
+  };
+  for (const d of diodes) {
+    if (!d.kind) continue;
+    const part = parts.find(one => one.id === d.id)!;
+    const amps = d.conducting ? Math.max(0, (V[d.anodeIdx]! - V[d.cathodeIdx]! - d.vf) / d.ohms!) : 0;
+    passing.push([d.a!, d.b!, amps * 1000]);
+    if (d.kind === 'body') continue;
+    const before = analogResults[d.id] ?? { currentMa: 0, watts: 0 };
+    const watts = amps * (V[d.anodeIdx]! - V[d.cathodeIdx]!);
+    analogResults[d.id] = { currentMa: before.currentMa + amps * 1000, watts: before.watts + watts };
+    if (d.kind === 'zener' ? watts > ZENER.watts : amps * 1000 > DIODE.maxMa) hot(part, watts);
+  }
+  for (const { part, mode, ctl, ref, out } of actives) {
+    const vCtl = V[ctl]! - V[ref]!;
+    const vOut = V[out]! - V[ref]!;
+    const pin = (name: string) => `${part.id}:${name}`;
+    let amps = 0;
+    let watts = 0;
+    if (part.type === 'npn') {
+      const base = mode === 'off' ? 0 : Math.max(0, (vCtl - NPN.vbe) / NPN.baseOhms);
+      amps = mode === 'partly' ? base * NPN.gain : mode === 'on' ? (vOut - NPN.vceSat) / NPN.satOhms : 0;
+      watts = amps * vOut;
+      passing.push([pin('B'), pin('E'), base * 1000], [pin('C'), pin('E'), amps * 1000]);
+      if (base * 1000 > NPN.maxBaseMa) {
+        warn(`rt:base-${part.id}`, part.id,
+          `Trop de courant dans la base de ${part.id} (${(base * 1000).toFixed(0)} mA) : ajoutez une résistance devant elle, 1 kΩ par exemple.`,
+          `Too much current into the base of ${part.id} (${(base * 1000).toFixed(0)} mA): put a resistor before it, 1 kΩ for instance.`);
+      }
+      if (watts > NPN.watts || amps * 1000 > NPN.maxMa) hot(part, watts);
+    } else if (part.type === 'mosfet') {
+      amps = mode === 'partly' ? MOSFET.siemens * (vCtl - MOSFET.vth) : mode === 'on' ? vOut / MOSFET.onOhms : 0;
+      watts = amps * vOut;
+      passing.push([pin('D'), pin('S'), amps * 1000]);
+      if (watts > MOSFET.watts) hot(part, watts);
+      if (!reachable.has(nodeIds[ctl]!)) {
+        warn(`rt:gate-${part.id}`, part.id,
+          `La grille de ${part.id} est en l’air : reliez-la aussi à la masse par une résistance de 10 kΩ, sinon le transistor conduit au hasard.`,
+          `The gate of ${part.id} is left in the air: also connect it to ground through 10 kΩ, or the transistor conducts at random.`);
+      }
+    } else {
+      const drop = V[ctl]! - V[out]!;
+      amps = mode === 'on' ? (regulatorVolts(part) - vOut) / REGULATOR.outOhms : mode === 'partly' ? (drop - REGULATOR.dropout) / REGULATOR.dropOhms : 0;
+      watts = amps * drop;
+      passing.push([pin('IN'), pin('OUT'), amps * 1000]);
+      if (watts > REGULATOR.watts || amps * 1000 > REGULATOR.maxMa) hot(part, watts);
+      if (mode === 'partly' && vCtl > REGULATOR.dropout) {
+        warn(`rt:dropout-${part.id}`, part.id,
+          `${part.id} n’a pas assez de tension à son entrée : il lui en faut environ 2 V de plus qu’à sa sortie.`,
+          `${part.id} does not get enough voltage at its input: it needs about 2 V more than its output.`);
+      }
+    }
+    analogResults[part.id] = { currentMa: amps * 1000, watts };
+  }
+  for (const part of parts) {
+    if (part.type === 'capacitor') {
+      const link = links.find(l => l.id === part.id);
+      if (!link) continue;
+      const amps = (across(link) - link.voltage) * link.g;
+      capacitorResults[part.id] = { amps, volts: link.voltage + amps * (memory?.step(part) ?? 0) };
+      if (isPolarised(part) && link.voltage < -1) {
+        warn(`rt:capacitor-reversed-${part.id}`, part.id,
+          `${part.id} est monté à l’envers : un condensateur polarisé gonfle et peut éclater. Son + va du côté du plus.`,
+          `${part.id} is the wrong way round: a polarised capacitor swells and may burst. Its + goes on the plus side.`);
+      }
+    } else if (part.type === 'relay-coil') {
+      const volts = (V[nodeIndex.get(nodeOf(part, 'A1') ?? -1) ?? -1] ?? 0) - (V[nodeIndex.get(nodeOf(part, 'A2') ?? -1) ?? -1] ?? 0);
+      coilResults[part.id] = { volts };
+      analogResults[part.id] = { currentMa: Math.abs(volts) / RELAY.coilOhms * 1000, watts: volts * volts / RELAY.coilOhms };
+      if (Math.abs(volts) > 2 * RELAY.on) hot(part, volts * volts / RELAY.coilOhms);
+    }
+  }
+
   // With a battery, what each pin gives to the wires it touches (mA): the workbench shows it going round
   const flow: ElectricalSolveResult['flow'] = {};
   if (batteries.length > 0) {
@@ -1045,6 +1236,11 @@ export function solveCircuitDC(
     for (const meter of meters) {
       const link = links.find(l => l.id === meter.id);
       if (link) through(`${meter.id}:V`, `${meter.id}:COM`, (across(link) - link.voltage) * link.g * 1000);
+    }
+    for (const [from, to, currentMa] of passing) if (Math.abs(currentMa) > 1e-3) through(from, to, currentMa);
+    for (const l of links) {
+      const type = parts.find(part => part.id === l.id)?.type;
+      if (type === 'capacitor' || type === 'relay-coil') through(l.a, l.b, (across(l) - l.voltage) * l.g * 1000);
     }
     for (const part of parts) {
       if (part.type === 'led') through(`${part.id}:A`, `${part.id}:C`, ledResults[part.id]?.currentMa ?? 0);
@@ -1079,10 +1275,44 @@ export function solveCircuitDC(
     meterResults,
     batteryResults,
     resistorResults,
+    analogResults,
+    capacitorResults,
+    coilResults,
     flow,
     warnings,
     floatingInputNodes,
   };
+}
+
+/** How a transistor or a regulator should be working, at these voltages. */
+function nextMode(
+  { part, mode, ctl, ref, out }: { part: ArduinoPart; mode: 'off' | 'partly' | 'on' | 'base'; ctl: number; ref: number; out: number },
+  V: number[],
+): 'off' | 'partly' | 'on' | 'base' {
+  const vCtl = V[ctl]! - V[ref]!;
+  const vOut = V[out]! - V[ref]!;
+  if (part.type === 'npn') {
+    if (vCtl <= NPN.vbe) return 'off';
+    const most = NPN.gain * (vCtl - NPN.vbe) / NPN.baseOhms;
+    if (mode === 'off') return 'partly';
+    if (mode === 'base') return vOut > NPN.vceSat ? 'on' : 'base';
+    if (mode === 'on') {
+      const amps = (vOut - NPN.vceSat) / NPN.satOhms;
+      return amps < 0 ? 'base' : amps > most ? 'partly' : 'on';
+    }
+    return vOut < NPN.vceSat + most * NPN.satOhms ? 'on' : 'partly';
+  }
+  if (part.type === 'mosfet') {
+    if (vCtl <= MOSFET.vth) return 'off';
+    const most = MOSFET.siemens * (vCtl - MOSFET.vth);
+    if (mode === 'on') return vOut / MOSFET.onOhms > most ? 'partly' : 'on';
+    return mode === 'off' || vOut >= most * MOSFET.onOhms ? 'partly' : 'on';
+  }
+  const drop = V[ctl]! - V[out]!;
+  const held = regulatorVolts(part);
+  if (mode === 'off') return drop > REGULATOR.dropout && vOut < held ? 'partly' : 'off';
+  if (mode === 'partly') return drop <= REGULATOR.dropout ? 'off' : vOut > held ? 'on' : 'partly';
+  return vOut > held ? 'off' : drop < REGULATOR.dropout + REGULATOR.dropOhms * (held - vOut) / REGULATOR.outOhms ? 'partly' : 'on';
 }
 
 export function buildComponentVisuals(

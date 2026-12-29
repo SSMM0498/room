@@ -18,6 +18,7 @@
  */
 import type { ArduinoMontage, ArduinoPartType } from '~/types/arduino';
 import { buildCircuitTopology } from '~/lib/arduino/circuit';
+import { capacitorUf, formatFarads } from '~/lib/arduino/analog';
 import { hasBoard, METER_MODES, type MeterMode, NO_BOARD_HEX } from '~/lib/arduino/bench';
 import { getCatalogItem } from '~/lib/arduino/parts';
 import { ArduinoSimCore, PinDrive } from '~/lib/arduino/sim/core';
@@ -42,7 +43,11 @@ export type CheckpointCheck =
   /** A multimeter set to `mode` that reads between two values: volts, milliamperes or ohms. */
   | { kind: 'meter'; mode: Exclude<MeterMode, 'beep'>; min: number; max: number }
   /** At least so many LEDs that light, none with too much current. */
-  | { kind: 'lit'; min: number };
+  | { kind: 'lit'; min: number }
+  /** A capacitor whose value is in a range, in microfarads. */
+  | { kind: 'capacitor'; minUf: number; maxUf: number }
+  /** An LED that lights in the dark and goes out in daylight, by the photoresistor of the circuit. */
+  | { kind: 'nightlight' };
 
 export type CheckKind = CheckpointCheck['kind'];
 
@@ -66,9 +71,9 @@ export interface CourseCheckpoint {
   seconds?: number;
 }
 
-export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo', 'meter', 'lit'];
+export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo', 'meter', 'lit', 'nightlight'];
 export const PROGRAM_KINDS: CheckKind[] = ['compiles', 'code'];
-export const MONTAGE_KINDS: CheckKind[] = ['part', 'link', 'resistor'];
+export const MONTAGE_KINDS: CheckKind[] = ['part', 'link', 'resistor', 'capacitor'];
 export const DEFAULT_BEHAVIOUR_SECONDS = 3;
 const CYCLES_PER_MILLI = 16_000;
 /** Under this, an LED is too dim to say it lights. */
@@ -163,6 +168,18 @@ export function checkMontage(montage: ArduinoMontage, check: CheckpointCheck, lo
           : (fr ? `Aucune résistance n'a une valeur entre ${range}` : `No resistor has a value between ${range}`),
     };
   }
+  if (check.kind === 'capacitor') {
+    const values = montage.parts.filter(part => part.type === 'capacitor').map(capacitorUf);
+    const ok = values.some(uf => uf >= check.minUf && uf <= check.maxUf);
+    const range = check.minUf === check.maxUf ? formatFarads(check.minUf) : `${formatFarads(check.minUf)} – ${formatFarads(check.maxUf)}`;
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Condensateur de ${range}` : `Capacitor of ${range}`)
+        : (fr ? `Il faut un condensateur de ${range}` : `A capacitor of ${range} is needed`),
+    };
+  }
   return null;
 }
 
@@ -233,6 +250,8 @@ export interface BehaviourObservation {
   /** What each multimeter reads at the end; null when it reads nothing. */
   meters?: Array<{ mode: MeterMode; value: number | null }>;
   leds?: { lit: number; tooMuch: number };
+  /** Lit LEDs in the dark and in daylight; null without a photoresistor. */
+  nightlight?: { dark: number; day: number } | null;
 }
 
 /**
@@ -245,6 +264,8 @@ export async function observeBehaviour(
   hex: string,
   seconds = DEFAULT_BEHAVIOUR_SECONDS,
   yieldToPage: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 0)),
+  /** Also look at the circuit in the dark and in daylight. */
+  watchLight = false,
 ): Promise<BehaviourObservation> {
   const levels = new Map<string, { high: boolean; since: number; highCycles: number; changes: number }>();
   const core = new ArduinoSimCore({
@@ -294,7 +315,21 @@ export async function observeBehaviour(
     lit: ledsShown.filter(led => (led?.currentMa ?? 0) >= LIT_MA && !led?.overCurrent).length,
     tooMuch: ledsShown.filter(led => led?.overCurrent).length,
   };
-  return { seconds, pins, serial, servoAngles, meters, leds };
+  return { seconds, pins, serial, servoAngles, meters, leds, nightlight: watchLight ? await observeLight(montage, hex) : null };
+}
+
+/** Long enough for a lamp made patient by a capacitor. */
+const LIGHT_SECONDS = 5;
+
+/** The LEDs that light when the photoresistor is in the dark, then in daylight. */
+async function observeLight(montage: ArduinoMontage, hex: string): Promise<BehaviourObservation['nightlight']> {
+  if (!montage.parts.some(part => part.type === 'photoresistor')) return null;
+  const litAt = async (light: number) => {
+    const parts = montage.parts.map(part => (part.type === 'photoresistor' ? { ...part, props: { ...part.props, light } } : part));
+    const { leds } = await observeBehaviour({ ...montage, parts }, hex, LIGHT_SECONDS);
+    return leds!.lit;
+  };
+  return { dark: await litAt(5), day: await litAt(90) };
 }
 
 export function checkBehaviour(observation: BehaviourObservation, check: CheckpointCheck, locale: Locale): CheckOutcome | null {
@@ -389,6 +424,21 @@ export function checkBehaviour(observation: BehaviourObservation, check: Checkpo
           : (fr ? `Il faut ${count} (vous en avez ${lit})` : `${count} needed (you have ${lit})`),
     };
   }
+  if (check.kind === 'nightlight') {
+    const seen = observation.nightlight;
+    const ok = !!seen && seen.dark > 0 && seen.day === 0;
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? 'La LED s’allume dans le noir et s’éteint au jour' : 'The LED lights in the dark and goes out in daylight')
+        : !seen
+          ? (fr ? 'Ajoutez une photorésistance' : 'Add a photoresistor')
+          : seen.dark === 0
+            ? (fr ? 'La LED doit s’allumer dans le noir' : 'The LED must light in the dark')
+            : (fr ? 'La LED doit s’éteindre en plein jour' : 'The LED must go out in daylight'),
+    };
+  }
   return null;
 }
 
@@ -457,6 +507,8 @@ export async function verifyCheckpoint(
           montage,
           compiled.hex,
           checkpoint.seconds ?? DEFAULT_BEHAVIOUR_SECONDS,
+          undefined,
+          behaviour.some(check => check.kind === 'nightlight'),
         );
         for (const check of behaviour) outcomes.push(checkBehaviour(observation, check, locale)!);
       }
