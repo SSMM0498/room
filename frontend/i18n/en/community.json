@@ -173,7 +173,7 @@
       "premium": "Premium",
       "create": "Create the draft",
       "saveNext": "Save and continue",
-      "montageText": "The starting circuit is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
+      "circuitText": "The starting circuit is the circuit your learners begin with. Build it in the workshop, then start recording from it. The recording, its chapters and its checkpoints are all made there and sent from there.",
       "recordingText": "Record your session in the workshop, with your voice. When you keep it, it is sent to this draft: all that is left is to review it.",
       "checkpointsText": "Checkpoints are the moments where the learner checks their circuit or code against yours. Add them while recording, or afterwards in the workshop.",
       "openWorkshop": "Open the workshop",

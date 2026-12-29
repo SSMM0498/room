@@ -6,7 +6,7 @@
       v-bind="{ ...field, ...$attrs }"
       :value="model ?? ''"
       :type="secret && shown ? 'text' : type"
-      :class="cn(DS_FIELD, DS_FIELD_SIZE[size], icon && (size === 'xs' ? 'pl-8' : 'pl-9'), ($slots.trailing || secret) && 'pr-10', pill && 'rounded-pill')"
+      :class="cn(DS_FIELD, DS_FIELD_SIZE[size], size === 'md' && DS_FIELD_TYPED, icon && (size === 'xs' ? 'pl-8' : 'pl-9'), ($slots.trailing || secret) && 'pr-10', pill && 'rounded-pill')"
       @input="onInput"
       @blur="context?.touch('blur')"
     >

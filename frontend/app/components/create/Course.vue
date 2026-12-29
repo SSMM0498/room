@@ -6,7 +6,7 @@
     <DsAlert v-if="problem" color="error" :title="problem" />
     <p v-if="loading" class="text-muted">{{ $t('community.loading') }}</p>
 
-    <div v-else class="grid gap-6 lg:grid-cols-[1fr_340px] items-start">
+    <div v-else class="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
       <DsCard>
       <!-- 1. Information -->
       <form v-if="step === 'info'" class="flex flex-col gap-5" @submit.prevent="saveInfo">

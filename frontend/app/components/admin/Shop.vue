@@ -12,7 +12,7 @@
       </span>
       <div class="grow basis-48 min-w-0">
         <h3 class="font-extrabold">{{ productName(product, locale) }}</h3>
-        <DsTag size="sm" :color="product.status === 'public' ? 'success' : 'neutral'">{{ $t(`admin.catalog.pathStatus.${product.status}`) }}</DsTag>
+        <DsTag size="sm" :color="product.status === 'public' ? 'success' : 'neutral'">{{ $t(`community.status.${product.status}`) }}</DsTag>
       </div>
       <p class="font-extrabold w-24 text-right">{{ formatPrice(product.price, locale) }}</p>
       <p class="text-sm w-28 text-right" :class="product.stock ? 'text-muted' : 'text-error-ink font-semibold'">{{ $t('shop.admin.inStock', product.stock) }}</p>
@@ -85,7 +85,7 @@ const nameOf = (slug: string) => {
   return found ? productName(found, locale.value) : slug;
 };
 const categoryItems = computed(() => PRODUCT_CATEGORIES.map(value => ({ value, label: t(`shop.category.${value}`) })));
-const statusItems = computed(() => PRODUCT_STATUSES.map(value => ({ value, label: t(`admin.catalog.pathStatus.${value}`) })));
+const statusItems = computed(() => PRODUCT_STATUSES.map(value => ({ value, label: t(`community.status.${value}`) })));
 const partItems = computed(() => [
   { value: 'arduino-uno', label: 'Arduino Uno' },
   ...COMPONENT_CATALOG.map(item => ({ value: item.type as string, label: locale.value === 'fr' ? item.nameFr : item.nameEn })),

@@ -6,7 +6,7 @@
     :min="min"
     :max="max"
     :step="step"
-    :class="cn(DS_FIELD, DS_FIELD_SIZE[size], 'tabular-nums', props.class)"
+    :class="cn(DS_FIELD, DS_FIELD_SIZE[size], size === 'md' && DS_FIELD_TYPED, 'tabular-nums', props.class)"
     @change="onChange"
   >
 </template>

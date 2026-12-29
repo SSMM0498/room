@@ -31,10 +31,10 @@ const getMessage = (statusCode?: number) =>
       {{ getTitle(error?.statusCode) }}
     </h2>
 
-    <p class="mt-2 max-w-xl text-2xl text-gray-500 dark:text-gray-400">
+    <p class="mt-2 max-w-full sm:max-w-xl break-words text-2xl text-gray-500 dark:text-gray-400">
       {{ getMessage(error?.statusCode) }}
     </p>
-    <p class="mt-2 max-w-xl text-2xl text-gray-500 dark:text-gray-400">
+    <p class="mt-2 max-w-full sm:max-w-xl break-words text-2xl text-gray-500 dark:text-gray-400">
       {{ error }}
     </p>
 

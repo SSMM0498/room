@@ -3,7 +3,7 @@
   <div class="flex flex-col gap-6">
     <CreateSteps :steps="steps" :current="step" @go="goTo" />
 
-    <div class="grid gap-6 lg:grid-cols-[1fr_340px] items-start">
+    <div class="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
       <DsCard>
         <form v-if="step === 'info'" class="flex flex-col gap-5" @submit.prevent="step = 'start'">
           <DsField :label="$t('community.fields.title')" required>

@@ -7,7 +7,7 @@
       <DsButton :to="localePath('/shop')">{{ $t('shop.cart.browse') }}</DsButton>
     </CatalogIdeas>
 
-    <div v-else class="grid gap-8 lg:grid-cols-[1fr_400px] items-start">
+    <div v-else class="grid gap-8 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] items-start">
       <section class="flex flex-col gap-3">
         <article v-for="{ product, count } in rows" :key="product.slug" class="flex flex-wrap items-center gap-4 rounded-card bg-default dark:bg-elevated shadow-card p-4" data-testid="cart-line">
           <span class="grid place-items-center size-20 shrink-0 rounded-2xl p-2" :style="{ backgroundColor: COURSE_COLOR_STYLES[product.color].bg }">
@@ -26,7 +26,7 @@
         </article>
       </section>
 
-      <aside class="flex flex-col gap-5 rounded-card border border-default p-6">
+      <aside class="flex flex-col gap-5 rounded-card border border-default p-4 sm:p-6">
         <div class="flex items-baseline justify-between gap-4">
           <h2 class="text-lg font-extrabold">{{ $t('shop.cart.total') }}</h2>
           <p class="text-2xl font-extrabold" data-testid="cart-total">{{ formatPrice(total, locale) }}</p>
@@ -38,7 +38,7 @@
         <DsForm v-else :schema="schema" :state="state" class="flex flex-col gap-4" @submit="order">
           <DsField :label="$t('shop.checkout.name')" name="name" required><DsInput v-model="state.name" autocomplete="name" :maxlength="120" /></DsField>
           <DsField :label="$t('shop.checkout.address')" name="address" required><DsInput v-model="state.address" autocomplete="street-address" :maxlength="300" /></DsField>
-          <div class="grid gap-4 grid-cols-[7rem_1fr]">
+          <div class="grid gap-4 grid-cols-[7rem_minmax(0,1fr)]">
             <DsField :label="$t('shop.checkout.postal')" name="postal"><DsInput v-model="state.postal" autocomplete="postal-code" :maxlength="20" /></DsField>
             <DsField :label="$t('shop.checkout.city')" name="city" required><DsInput v-model="state.city" autocomplete="address-level2" :maxlength="120" /></DsField>
           </div>

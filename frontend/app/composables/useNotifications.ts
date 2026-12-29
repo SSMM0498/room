@@ -1,7 +1,7 @@
 import type { NotificationList } from '#shared/types/notifications';
 
-/** The notifications of the signed-in account, looked up again every minute while the page is on screen. */
-export function useNotifications() {
+/** The notifications of the signed-in account. The bell asks to `watch`: they are looked up again every minute while the page is on screen. */
+export function useNotifications({ watch = false } = {}) {
   const list = useState<NotificationList>('notifications', () => ({ items: [], unread: 0 }));
 
   async function refresh() {
@@ -19,18 +19,27 @@ export function useNotifications() {
     await $fetch('/api/notifications/read', { method: 'POST' }).catch(() => undefined);
   }
 
+  /** The list was opened: all are read, and the new ones keep their dot until it is closed. */
+  async function look(open: boolean) {
+    if (!open) return list.value.items.forEach((item) => { item.read = true; });
+    await refresh();
+    await markRead();
+  }
+
+  if (!watch) return { list, look };
+
   let timer: ReturnType<typeof setInterval> | undefined;
-  const look = () => { if (!document.hidden) void refresh(); };
+  const poll = () => { if (!document.hidden) void refresh(); };
   onMounted(() => {
     list.value = { items: [], unread: 0 };
-    look();
-    timer = setInterval(look, 60_000);
-    document.addEventListener('visibilitychange', look);
+    poll();
+    timer = setInterval(poll, 60_000);
+    document.addEventListener('visibilitychange', poll);
   });
   onBeforeUnmount(() => {
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', look);
+    document.removeEventListener('visibilitychange', poll);
   });
 
-  return { list, refresh, markRead };
+  return { list, look };
 }

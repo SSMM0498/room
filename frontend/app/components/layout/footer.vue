@@ -1,23 +1,19 @@
 <template>
   <footer
     class="fixed bottom-0 left-0 z-20 w-full flex items-center justify-between gap-4 border-t bg-default px-2 py-1 text-xs border-gray-200 dark:border-gray-800">
-    <nav class="flex items-center gap-x-3 sm:gap-x-5 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap max-sm:text-[11px]">
-      <nuxt-link class="hover:underline" :to="localePath('/catalog')">{{ $t('catalog.title') }}</nuxt-link>
-      <nuxt-link class="hover:underline" :to="localePath('/shop')">{{ $t('shop.title') }}</nuxt-link>
-      <nuxt-link class="hover:underline" :to="localePath('/about')">{{ $t('footer.about') }}</nuxt-link>
-      <nuxt-link class="hover:underline" :to="localePath('/contact')">{{ $t('footer.contact') }}</nuxt-link>
-      <nuxt-link class="hover:underline" :to="localePath('/terms')">{{ $t('footer.terms') }}</nuxt-link>
-      <nuxt-link class="hover:underline" :to="localePath('/privacy')">{{ $t('footer.privacy') }}</nuxt-link>
+    <!-- On a small screen these links are in the menu of the header. -->
+    <nav class="hidden lg:flex items-center gap-x-5 min-w-0 whitespace-nowrap">
+      <nuxt-link v-for="link in links" :key="link.to" class="hover:underline" :to="link.to">{{ link.label }}</nuxt-link>
     </nav>
-    <div class="flex items-center gap-3 shrink-0">
-      <span class="hidden sm:inline text-gray-500">made with <span class="heart">❤️</span> by ssmm0498</span>
+    <div class="flex items-center gap-3 shrink-0 max-lg:w-full max-lg:justify-between">
+      <span class="text-gray-500">made with <span class="heart">❤️</span> by ssmm0498</span>
       <layout-lang-switch class="h-5" />
     </div>
   </footer>
 </template>
 
 <script setup lang="ts">
-const localePath = useLocalePath();
+const links = useSiteLinks();
 </script>
 
 <style scoped lang="css">

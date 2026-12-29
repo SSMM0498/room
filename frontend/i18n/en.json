@@ -6,6 +6,9 @@
     "info": "More information"
   },
   "header": {
+    "menu_title": "Menu",
+    "back": "Back to the menu",
+    "theme": "Theme",
     "open_menu": "Open the menu",
     "light_mode": "Light mode",
     "dark_mode": "Dark mode",

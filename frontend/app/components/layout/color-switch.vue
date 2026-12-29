@@ -1,6 +1,9 @@
 <script lang="ts" setup>
 import type { DsMenuItem } from '~/utils/ds';
 
+// The menu has no element of its own: a class given to this component goes to its button.
+defineOptions({ inheritAttrs: false });
+
 const colorMode = useColorMode();
 const { t } = useI18n();
 
@@ -22,6 +25,6 @@ const items = computed<DsMenuItem[][]>(() => [
 
 <template>
   <DsMenu :items="items" align="end">
-    <DsButton :icon="colorMode.value === 'dark' ? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone'" variant="ghost" :aria-label="t('header.light_mode')" />
+    <DsButton v-bind="$attrs" :icon="colorMode.value === 'dark' ? 'i-ph-moon-stars-duotone' : 'i-ph-sun-dim-duotone'" variant="ghost" :aria-label="t('header.light_mode')" />
   </DsMenu>
 </template>

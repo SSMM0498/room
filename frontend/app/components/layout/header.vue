@@ -1,7 +1,7 @@
 <template>
   <header
-    class="fixed left-0 top-0 z-50 w-full flex items-center gap-2 md:gap-4 border-gray-200 dark:border-gray-800 border-b bg-default text-gray-900 dark:text-white px-3">
-    <div class="text-gray-900 dark:text-white text-3xl font-bold font-inter shrink-0">
+    class="fixed left-0 top-0 z-50 w-full flex items-center gap-1 sm:gap-2 md:gap-4 border-gray-200 dark:border-gray-800 border-b bg-default text-gray-900 dark:text-white px-2 sm:px-3">
+    <div class="text-gray-900 dark:text-white text-2xl sm:text-3xl font-bold font-inter shrink-0">
       <LayoutLogo ref="logo" :to="localePath('/')" :trail="trail" />
     </div>
 
@@ -79,26 +79,25 @@
         </template>
       </DsPopover>
 
-      <span class="relative">
+      <!-- Empty, it leaves its room on a phone: the shop is in the menu. -->
+      <span class="relative" :class="{ 'max-sm:hidden': !cartCount }">
         <DsButton
           icon="i-ri-shopping-bag-3-line" color="neutral" variant="ghost" data-testid="cart"
           :to="localePath(cartCount ? '/shop/cart' : '/shop')" :aria-label="cartCount ? $t('shop.cart.button', cartCount) : $t('shop.title')" />
         <LayoutCount v-if="cartCount" :count="cartCount" />
       </span>
       <template v-if="user">
-        <LayoutNotifications :key="user.id" />
-        <LayoutCreate class="mx-1" />
+        <!-- On a phone, both are in the menu. -->
+        <LayoutNotifications :key="user.id" class="max-sm:hidden" />
+        <LayoutCreate class="mx-1 max-sm:hidden" />
       </template>
 
       <layout-color-switch class="hidden lg:inline-flex" />
-      <!-- On a small screen, the filters and the theme share one menu. -->
-      <DsMenu align="end" :items="smallScreenItems">
-        <DsButton class="lg:hidden" icon="i-ri-menu-line" color="neutral" variant="ghost" :aria-label="$t('header.open_menu')" />
-      </DsMenu>
+      <LayoutMenu class="lg:hidden" :filters="isCatalogIndex" />
 
       <LayoutAccount v-if="user" :key="user.id" ref="account" :user="user" :items="menuItems" :logo="logo" />
       <template v-else>
-        <DsButton variant="outline" color="neutral" :to="localePath('/login')" class="max-md:h-9 max-md:px-3">{{ $t('header.sign_in') }}</DsButton>
+        <DsButton variant="outline" color="neutral" :to="localePath('/login')" class="max-md:h-9 max-md:px-3" :class="{ 'max-[359px]:hidden': cartCount > 0 }">{{ $t('header.sign_in') }}</DsButton>
         <DsButton variant="solid" color="primary" :to="localePath('/register')" class="hidden sm:max-md:inline-flex lg:inline-flex">
           {{ $t('header.sign_up') }}
         </DsButton>
@@ -138,7 +137,6 @@ import type LayoutLogo from './logo.vue';
 import type TutorSearchPanel from '~/components/tutor/SearchPanel.vue';
 
 const { t } = useI18n();
-const colorMode = useColorMode();
 const localePath = useLocalePath();
 const route = useRoute();
 const user = useAuthUser();
@@ -283,19 +281,6 @@ function clearSearch() {
   searchInput.value = '';
   if (isCatalogIndex.value && route.query.q) submitSearch();
 }
-
-const smallScreenItems = computed<DsMenuItem[][]>(() => [
-  ...(isCatalogIndex.value ? [[{ label: t('catalog.filters.title'), icon: 'i-ri-equalizer-line', onSelect: () => { filtersOpen.value = !filtersOpen.value; } }]] : []),
-  ([
-    { value: 'light', icon: 'i-ri-sun-line', key: 'header.light_mode' },
-    { value: 'dark', icon: 'i-ri-moon-line', key: 'header.dark_mode' },
-    { value: 'system', icon: 'i-ri-computer-line', key: 'header.system_mode' },
-  ] as const).map(m => ({
-    label: t(m.key),
-    icon: colorMode.preference === m.value ? 'i-ri-check-line' : m.icon,
-    onSelect: () => { colorMode.preference = m.value; },
-  })),
-]);
 
 const menuItems = computed<DsMenuItem[][]>(() => {
   if (!user.value) return [];

@@ -4,7 +4,7 @@
     v-bind="field"
     :value="model ?? ''"
     :rows="rows"
-    :class="cn(DS_FIELD, 'rounded-xl px-3.5 py-2.5 resize-y', size === 'xl' ? 'text-base' : 'text-sm', props.class)"
+    :class="cn(DS_FIELD, 'rounded-xl px-3.5 py-2.5 resize-y', size === 'xl' ? 'text-base' : ['text-sm', DS_FIELD_TYPED], props.class)"
     @input="onInput"
     @blur="context?.touch('blur')"
   />

@@ -59,6 +59,9 @@ export const DS_FIELD_SIZE: Record<DsSize, string> = {
   xl: 'h-12 px-4 text-base rounded-xl',
 };
 
+/** Under 16px, iPhones zoom the page when something is typed in a field: the size of the forms is larger on a phone. */
+export const DS_FIELD_TYPED = 'max-sm:text-base';
+
 /** The floating surface of menus, lists and popovers. */
 export const DS_POPUP
   = 'z-[80] rounded-2xl border border-default bg-default text-default shadow-pop outline-none '
