@@ -254,6 +254,13 @@ function describe(check: CheckpointCheck): string {
     case 'meter': return f ? `Multimètre entre ${check.min} et ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`.replace(/(\d)\.(\d)/g, '$1,$2') : `Multimeter between ${check.min} and ${check.max} ${check.mode === 'ohm' ? 'Ω' : check.mode}`;
     case 'capacitor': return f ? `Condensateur entre ${formatFarads(check.minUf)} et ${formatFarads(check.maxUf)}` : `Capacitor between ${formatFarads(check.minUf)} and ${formatFarads(check.maxUf)}`;
     case 'nightlight': return f ? 'La LED s’allume seulement dans le noir' : 'The LED lights in the dark only';
+    case 'press': {
+      const presses = check.times > 1 ? (f ? `${check.times} appuis rapides` : `${check.times} quick presses`) : (f ? 'un appui' : 'one press');
+      const effect = check.then === 'serial'
+        ? (f ? `le moniteur affiche « ${check.contains} »` : `the monitor shows "${check.contains}"`)
+        : (f ? `la broche ${check.pin} passe à l’état ${check.then === 'high' ? 'haut' : 'bas'}` : `pin ${check.pin} goes ${check.then}`);
+      return f ? `Après ${presses} : ${effect}` : `After ${presses}: ${effect}`;
+    }
     case 'lit': return f ? `${check.min} LED allumée${check.min > 1 ? 's' : ''}` : `${check.min} LED${check.min > 1 ? 's' : ''} on`;
   }
 }

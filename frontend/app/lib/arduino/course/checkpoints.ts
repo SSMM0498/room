@@ -9,7 +9,8 @@
  *     value is in a range;
  *   - the program: it compiles, it contains an expected call or structure;
  *   - the behaviour, over a few seconds of simulation: state or frequency of a
- *     pin, text sent on the serial link, angle of a servo;
+ *     pin, text sent on the serial link, angle of a servo, what follows when
+ *     a button is pressed;
  * and optionally a multiple-choice question. The result is "passed", or the
  * list, in plain words, of what is still missing.
  *
@@ -47,7 +48,13 @@ export type CheckpointCheck =
   /** A capacitor whose value is in a range, in microfarads. */
   | { kind: 'capacitor'; minUf: number; maxUf: number }
   /** An LED that lights in the dark and goes out in daylight, by the photoresistor of the circuit. */
-  | { kind: 'nightlight' };
+  | { kind: 'nightlight' }
+  /**
+   * What pressing a button does, after a second without touching it: a pin of the Uno goes
+   * to a level it did not have, or the program sends a text. `color` says which button (the
+   * first one with 'any'). The presses are quick: a program that sleeps in delay() misses some.
+   */
+  | { kind: 'press'; color: string; times: number; then: 'high' | 'low' | 'serial'; pin: string; contains: string };
 
 export type CheckKind = CheckpointCheck['kind'];
 
@@ -71,7 +78,7 @@ export interface CourseCheckpoint {
   seconds?: number;
 }
 
-export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo', 'meter', 'lit', 'nightlight'];
+export const BEHAVIOUR_KINDS: CheckKind[] = ['pin', 'serial', 'servo', 'meter', 'lit', 'nightlight', 'press'];
 export const PROGRAM_KINDS: CheckKind[] = ['compiles', 'code'];
 export const MONTAGE_KINDS: CheckKind[] = ['part', 'link', 'resistor', 'capacitor'];
 export const DEFAULT_BEHAVIOUR_SECONDS = 3;
@@ -252,6 +259,97 @@ export interface BehaviourObservation {
   leds?: { lit: number; tooMuch: number };
   /** Lit LEDs in the dark and in daylight; null without a photoresistor. */
   nightlight?: { dark: number; day: number } | null;
+}
+
+type PressCheck = Extract<CheckpointCheck, { kind: 'press' }>;
+
+/** What followed the presses on a button; null when the circuit has no such button. */
+export interface PressObservation {
+  /** Levels each pin had once the button was pressed, and the one it had just before. */
+  pins: Record<string, { before: boolean; high: boolean; low: boolean }>;
+  /** What the program sent from the first press on. */
+  serial: string;
+}
+
+const BEFORE_PRESS_MS = 1000;
+const PRESSED_MS = 80;
+const RELEASED_MS = 120;
+export const MAX_PRESSES = 20;
+
+/** Runs the program, presses the button and looks at what follows for `seconds`. */
+export async function observePress(
+  montage: ArduinoMontage,
+  hex: string,
+  check: PressCheck,
+  seconds = DEFAULT_BEHAVIOUR_SECONDS,
+  yieldToPage: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 0)),
+): Promise<PressObservation | null> {
+  const button = montage.parts.find(part => part.type === 'pushbutton' && (check.color === 'any' || (part.props?.color ?? 'blue') === check.color));
+  if (!button) return null;
+  const level = new Map<string, boolean>();
+  const seen: PressObservation['pins'] = {};
+  let pressed = false;
+  const core = new ArduinoSimCore({
+    montage,
+    hex,
+    locale: 'fr',
+    seed: 1,
+    onPinDrive: (pin, drive) => {
+      const high = drive === PinDrive.OutputHigh;
+      if (pressed) (seen[pin] ??= { before: level.get(pin) ?? false, high: false, low: false })[high ? 'high' : 'low'] = true;
+      level.set(pin, high);
+    },
+  });
+  const decoder = new TextDecoder();
+  let serial = '';
+  const run = async (ms: number) => {
+    const end = core.cycles + ms * CYCLES_PER_MILLI;
+    while (core.cycles < end) {
+      core.runUntil(Math.min(end, core.cycles + 100 * CYCLES_PER_MILLI));
+      serial += decoder.decode(core.takeSerialOutput(), { stream: true });
+      await yieldToPage();
+    }
+  };
+  await run(BEFORE_PRESS_MS);
+  pressed = true;
+  serial = '';
+  const times = Math.min(MAX_PRESSES, Math.max(1, Math.round(Number(check.times) || 1)));
+  for (let i = 0; i < times; i++) {
+    core.setButtonPressed(button.id, true);
+    await run(PRESSED_MS);
+    core.setButtonPressed(button.id, false);
+    await run(RELEASED_MS);
+  }
+  await run(Math.round(seconds * 1000));
+  return { pins: seen, serial };
+}
+
+export function checkPress(seen: PressObservation | null, check: PressCheck, locale: Locale): CheckOutcome {
+  const fr = locale === 'fr';
+  if (!seen) return { check, ok: false, message: fr ? 'Ajoutez et branchez le bouton' : 'Add and connect the button' };
+  const presses = check.times > 1 ? (fr ? `${check.times} appuis rapides` : `${check.times} quick presses`) : (fr ? 'un appui' : 'one press');
+  if (check.then === 'serial') {
+    const ok = seen.serial.includes(check.contains);
+    return {
+      check,
+      ok,
+      message: ok
+        ? (fr ? `Après ${presses}, le moniteur série affiche « ${check.contains} »` : `After ${presses}, the serial monitor shows "${check.contains}"`)
+        : (fr ? `Après ${presses}, le moniteur série doit afficher « ${check.contains} »` : `After ${presses}, the serial monitor must show "${check.contains}"`),
+    };
+  }
+  const pin = seen.pins[check.pin];
+  const wantHigh = check.then === 'high';
+  const ok = !!pin && pin.before !== wantHigh && (wantHigh ? pin.high : pin.low);
+  const label = /^\d+$/.test(check.pin) ? `D${check.pin}` : check.pin;
+  const level = wantHigh ? (fr ? 'haut' : 'HIGH') : (fr ? 'bas' : 'LOW');
+  return {
+    check,
+    ok,
+    message: ok
+      ? (fr ? `Après ${presses}, ${label} passe à l'état ${level}` : `After ${presses}, ${label} goes ${level}`)
+      : (fr ? `Après ${presses}, ${label} doit passer à l'état ${level}` : `After ${presses}, ${label} must go ${level}`),
+  };
 }
 
 /**
@@ -503,14 +601,17 @@ export async function verifyCheckpoint(
           });
         }
       } else {
-        const observation = await (options.observe ?? observeBehaviour)(
-          montage,
-          compiled.hex,
-          checkpoint.seconds ?? DEFAULT_BEHAVIOUR_SECONDS,
-          undefined,
-          behaviour.some(check => check.kind === 'nightlight'),
-        );
-        for (const check of behaviour) outcomes.push(checkBehaviour(observation, check, locale)!);
+        const seconds = checkpoint.seconds ?? DEFAULT_BEHAVIOUR_SECONDS;
+        const watched = behaviour.filter(check => check.kind !== 'press');
+        const observation = watched.length > 0
+          ? await (options.observe ?? observeBehaviour)(montage, compiled.hex, seconds, undefined, watched.some(check => check.kind === 'nightlight'))
+          : null;
+        for (const check of behaviour) {
+          // A run of its own: the other checks look at a circuit nobody touches.
+          outcomes.push(check.kind === 'press'
+            ? checkPress(await observePress(montage, compiled.hex, check, seconds), check, locale)
+            : checkBehaviour(observation!, check, locale)!);
+        }
       }
     }
   }

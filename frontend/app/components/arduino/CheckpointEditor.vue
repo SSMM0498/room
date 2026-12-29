@@ -98,6 +98,16 @@
               <span>µF</span>
             </template>
 
+            <template v-else-if="check.kind === 'press'">
+              <DsSelect v-model="check.color" :items="buttonItems" size="xs" class="w-40" :aria-label="fr ? 'Quel bouton' : 'Which button'" />
+              <span>×</span>
+              <DsNumberInput v-model="check.times" :min="1" :max="MAX_PRESSES" size="xs" class="w-20" />
+              <span>→</span>
+              <DsSelect v-model="check.then" :items="pressItems" size="xs" class="w-40" />
+              <DsInput v-if="check.then === 'serial'" v-model="check.contains" size="xs" class="w-40 font-mono" :placeholder="fr ? 'Texte attendu' : 'Expected text'" />
+              <DsSelect v-else v-model="check.pin" :items="unoPins" size="xs" class="w-24" />
+            </template>
+
             <DsButton size="xs" variant="ghost" color="error" icon="i-heroicons-trash" class="ml-auto" @click="draft.checks.splice(index, 1)" />
           </div>
           <DsField v-if="hasBehaviour" :label="fr ? 'Durée observée (secondes de simulation)' : 'Observed time (simulated seconds)'">
@@ -156,7 +166,7 @@
 <script setup lang="ts">
 import type { DsMenuItem } from '~/utils/ds';
 import type { ArduinoPartType } from '~/types/arduino';
-import { BEHAVIOUR_KINDS, type CheckKind, type CheckpointCheck, type CourseCheckpoint } from '~/lib/arduino/course/checkpoints';
+import { BEHAVIOUR_KINDS, MAX_PRESSES, type CheckKind, type CheckpointCheck, type CourseCheckpoint } from '~/lib/arduino/course/checkpoints';
 import { COMPONENT_CATALOG, getPartPins } from '~/lib/arduino/parts';
 
 const props = defineProps<{ checkpoint: CourseCheckpoint; locale: 'fr' | 'en' }>();
@@ -186,6 +196,7 @@ const KINDS: Array<{ kind: CheckKind; fr: string; en: string }> = [
   { kind: 'lit', fr: 'LED allumées', en: 'LEDs on' },
   { kind: 'capacitor', fr: 'Valeur de condensateur', en: 'Capacitor value' },
   { kind: 'nightlight', fr: 'Allumée la nuit seulement', en: 'On at night only' },
+  { kind: 'press', fr: 'Appui sur un bouton', en: 'Button pressed' },
 ];
 const kindLabel = (kind: CheckKind) => {
   const k = KINDS.find(item => item.kind === kind);
@@ -204,6 +215,18 @@ const expectItems = computed(() => [
   { label: fr.value ? 'état haut' : 'HIGH', value: 'high' },
   { label: fr.value ? 'état bas' : 'LOW', value: 'low' },
 ]);
+const buttonItems = computed(() => [
+  { label: fr.value ? 'premier bouton' : 'first button', value: 'any' },
+  { label: fr.value ? 'bleu' : 'blue', value: 'blue' },
+  { label: fr.value ? 'vert' : 'green', value: 'green' },
+  { label: fr.value ? 'rouge' : 'red', value: 'red' },
+  { label: fr.value ? 'jaune' : 'yellow', value: 'yellow' },
+]);
+const pressItems = computed(() => [
+  { label: fr.value ? 'passe à l’état haut' : 'goes HIGH', value: 'high' },
+  { label: fr.value ? 'passe à l’état bas' : 'goes LOW', value: 'low' },
+  { label: fr.value ? 'le moniteur affiche' : 'the monitor shows', value: 'serial' },
+]);
 
 function blankCheck(kind: CheckKind): CheckpointCheck {
   switch (kind) {
@@ -219,6 +242,7 @@ function blankCheck(kind: CheckKind): CheckpointCheck {
     case 'lit': return { kind, min: 1 };
     case 'capacitor': return { kind, minUf: 100, maxUf: 1000 };
     case 'nightlight': return { kind };
+    case 'press': return { kind, color: 'any', times: 1, then: 'high', pin: '13', contains: '' };
   }
 }
 
@@ -239,7 +263,7 @@ function save() {
     error.value = fr.value ? 'Donnez un titre au point de contrôle.' : 'Give the checkpoint a title.';
     return;
   }
-  if (draft.checks.some(check => (check.kind === 'code' && !check.pattern.trim()) || (check.kind === 'serial' && !check.contains))) {
+  if (draft.checks.some(check => (check.kind === 'code' && !check.pattern.trim()) || (check.kind === 'serial' && !check.contains) || (check.kind === 'press' && check.then === 'serial' && !check.contains))) {
     error.value = fr.value ? 'Une vérification est incomplète.' : 'A check is incomplete.';
     return;
   }

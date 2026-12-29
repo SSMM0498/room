@@ -154,3 +154,36 @@ describe('a whole checkpoint', () => {
     expect(list[0]!.hints).toHaveLength(3);
   });
 });
+
+describe('checks on the buttons', () => {
+  const start = exampleMontage('ex-05-interrupt-counter');
+  const press = { kind: 'press' as const, color: 'any', times: 5, then: 'serial' as const, pin: '13', contains: 'Total 5' };
+  const verify = (text: string, check: Partial<typeof press> | { then: 'high' | 'low' }, montage = start) =>
+    verifyCheckpoint({ ...newCheckpoint(0, 'x'), checks: [{ ...press, ...check }], seconds: 1 }, { ...montage, code: { mode: 'text', text } }, { locale: 'fr', compile });
+  const counter = (loop: string) => `volatile int total = 0;
+void more() { total++; }
+void setup() { Serial.begin(9600); pinMode(13, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), more, FALLING); }
+void loop() { ${loop} }`;
+
+  it('presses quickly: an interrupt counts them all, a program that sleeps does not', async () => {
+    const good = await verify(counter('Serial.print("Total "); Serial.println(total); delay(300);'), {});
+    expect(good.ok, good.outcomes[0]!.message).toBe(true);
+    const slow = await verify(`int total = 0;
+void setup() { Serial.begin(9600); pinMode(2, INPUT_PULLUP); }
+void loop() { if (digitalRead(2) == LOW) total++; Serial.print("Total "); Serial.println(total); delay(300); }`, {});
+    expect(slow.ok).toBe(false);
+    expect(slow.outcomes[0]!.message).toContain('5 appuis rapides');
+  });
+
+  it('asks for a pin that changes because of the press', async () => {
+    expect((await verify(counter('digitalWrite(13, total > 0);'), { times: 1, then: 'high' })).ok).toBe(true);
+    expect((await verify(counter('digitalWrite(13, HIGH);'), { times: 1, then: 'high' })).ok).toBe(false);
+    expect((await verify(counter('digitalWrite(13, total == 0);'), { times: 1, then: 'low' })).ok).toBe(true);
+  });
+
+  it('says when the button is missing', async () => {
+    const result = await verify(counter(''), { color: 'none' });
+    expect(result.ok).toBe(false);
+    expect(result.outcomes[0]!.message).toMatch(/bouton/);
+  });
+});

@@ -377,6 +377,8 @@ La carte se retire du plan de travail. Un montage peut alors s'étudier avec une
 
 Deux exercices de plus peuvent être vérifiés : la valeur d'un condensateur, et une lampe qui s'allume dans le noir et s'éteint au jour.
 
+Un exercice peut aussi vérifier l'effet d'un bouton : l'atelier fait tourner le programme à part, appuie une ou plusieurs fois, puis regarde si une broche change d'état ou si un texte arrive au moniteur série. Les appuis sont rapides : un programme bloqué dans un `delay()` en manque.
+
 ## Moniteur série
 
 Le moniteur série affiche ce que le programme envoie avec `Serial` et lui transmet ce que l'apprenant tape.
