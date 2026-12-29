@@ -13,8 +13,7 @@
             <DsButton :to="localePath('/catalog')">{{ $t('catalog.learning.browse') }}</DsButton>
           </CatalogIdeas>
           <div v-else :class="GRID">
-            <CatalogCourseCardDS v-for="course in data.started" :key="course.id" :course="course">
-              <DsProgress :model-value="share(course)" :max="100" />
+            <CatalogCourseCardDS v-for="course in data.started" :key="course.id" :course="course" :progress="share(course)">
               <DsButton block icon="i-ri-play-circle-line" :to="resumeUrl(course)">{{ $t('catalog.course.resume') }}</DsButton>
             </CatalogCourseCardDS>
           </div>
@@ -24,8 +23,7 @@
           <DsHeading :level="2" :title="$t('catalog.learning.paths')" />
           <div :class="GRID">
             <div v-for="path in data.paths" :key="path.id" class="flex flex-col gap-3">
-              <CatalogPathCard :path="path" />
-              <DsProgress :model-value="path.done" :max="path.total || 1" />
+              <CatalogPathCard :path="path" :progress="path.done" :progress-max="path.total || 1" />
               <p class="text-sm text-muted">{{ $t('catalog.paths.progress', { done: path.done, total: path.total }) }}</p>
             </div>
           </div>

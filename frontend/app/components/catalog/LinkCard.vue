@@ -18,6 +18,8 @@
       <p v-if="description" class="text-sm text-ink/75 line-clamp-2">{{ description }}</p>
       <div v-if="$slots.tags" class="flex flex-wrap gap-2 mt-auto"><slot name="tags" /></div>
     </div>
+    <!-- The progress sits on the seam between the header and the footer. -->
+    <CatalogProgressSeam v-if="progress != null" :value="progress" :max="progressMax" />
     <div v-if="$slots.footer" class="p-5"><slot name="footer" /></div>
     <p v-else class="p-5 text-base font-extrabold">{{ footer }}</p>
   </article>
@@ -35,6 +37,9 @@ const props = defineProps<{
   author?: string;
   /** Its first theme gives the colour. */
   themes: Theme[];
+  /** When set, a progress bar sits on the seam between the header and the footer. */
+  progress?: number;
+  progressMax?: number;
 }>();
 
 const ts = computed(() => themeStyle(props.themes[0] ?? props.title));

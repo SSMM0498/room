@@ -2,7 +2,8 @@
   "ds": {
     "close": "Close",
     "show_password": "Show password",
-    "hide_password": "Hide password"
+    "hide_password": "Hide password",
+    "info": "More information"
   },
   "header": {
     "open_menu": "Open the menu",

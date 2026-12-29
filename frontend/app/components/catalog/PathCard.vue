@@ -4,6 +4,7 @@
   <CatalogLinkCard
     :to="localePath(`/catalog/path/${path.slug}`)" :title="path.title" :description="path.description" :themes="path.themes"
     icon="i-ri-route-line" :footer="$t('catalog.paths.count', path.courseCount)"
+    :progress="progress" :progress-max="progressMax"
   >
     <template #label>
       <DsTag class="bg-white text-ink" icon="i-ri-route-line">{{ $t('catalog.paths.label') }}</DsTag>
@@ -22,7 +23,7 @@
 <script setup lang="ts">
 import type { PathCard } from '#shared/types/school';
 
-const props = defineProps<{ path: PathCard }>();
+const props = defineProps<{ path: PathCard; progress?: number; progressMax?: number }>();
 const localePath = useLocalePath();
 /** The colour of the card, as LinkCard chooses it. */
 const sheet = computed(() => themeStyle(props.path.themes[0] ?? props.path.title).bg);

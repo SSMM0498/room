@@ -2,7 +2,8 @@
   "ds": {
     "close": "Fermer",
     "show_password": "Afficher le mot de passe",
-    "hide_password": "Masquer le mot de passe"
+    "hide_password": "Masquer le mot de passe",
+    "info": "Plus d’informations"
   },
   "header": {
     "open_menu": "Ouvrir le menu",

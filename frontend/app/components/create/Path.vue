@@ -38,7 +38,10 @@
         <form v-else-if="step === 'courses'" class="flex flex-col gap-5" @submit.prevent="saveCourses">
           <div class="flex flex-col gap-1">
             <h2 class="text-xl font-semibold">{{ $t('admin.catalog.pathCourses') }}</h2>
-            <p class="text-sm text-muted">{{ $t('community.path.coursesHint') }}</p>
+            <p class="flex items-start gap-1.5 text-sm text-muted">
+              <span>{{ $t('community.path.coursesHint') }}</span>
+              <DsInfoHint class="mt-0.5">{{ $t('admin.catalog.exclusiveHint') }}</DsInfoHint>
+            </p>
           </div>
           <DsEmpty v-if="!chosen.length" icon="i-ri-route-line" :text="$t('community.path.noCourses')" :cards="proposed" @choose="id => add(offered.find(course => course.id === id)!)" />
           <ol v-else class="flex flex-col gap-2">
@@ -77,10 +80,9 @@
           <DsField v-if="chosen.length > 1" :label="$t('admin.catalog.finalProject')" :hint="$t('admin.catalog.finalProjectHint')">
             <DsSelect v-model="final" :items="finalItems" class="w-full" />
           </DsField>
-          <div class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-1.5">
             <DsSwitch v-model="inOrder" :label="$t('catalog.paths.inOrder')" data-testid="path-in-order" />
-            <p class="text-sm text-muted">{{ $t('admin.catalog.inOrderHint') }}</p>
-            <p class="text-sm text-muted">{{ $t('admin.catalog.exclusiveHint') }}</p>
+            <DsInfoHint>{{ $t('admin.catalog.inOrderHint') }}</DsInfoHint>
           </div>
           <div class="flex justify-end"><DsButton type="submit" :loading="busy">{{ $t('community.publish.saveNext') }}</DsButton></div>
         </form>

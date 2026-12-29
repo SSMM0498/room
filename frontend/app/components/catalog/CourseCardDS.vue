@@ -32,6 +32,9 @@
       <CatalogCardTags :course="course" />
     </div>
 
+    <!-- The progress sits on the seam between the header and the footer. -->
+    <CatalogProgressSeam v-if="progress != null" :value="progress" :max="progressMax" />
+
     <div class="flex items-center justify-between gap-3 p-5">
       <CatalogCourseAuthor :course="course" />
       <DsButton :to="detailLink" color="neutral" variant="solid" class="relative z-10 shrink-0">
@@ -46,7 +49,7 @@
 <script setup lang="ts">
 import type { CourseCard } from '#shared/types/school';
 
-const props = defineProps<{ course: CourseCard }>();
+const props = defineProps<{ course: CourseCard; progress?: number; progressMax?: number }>();
 const { locale } = useI18n();
 const localePath = useLocalePath();
 
