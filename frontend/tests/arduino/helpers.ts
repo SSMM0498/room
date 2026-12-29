@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ArduinoMontage } from '~/types/arduino';
-import type { ArduinoCompileResult } from '~~/shared/utils/arduino';
+import type { ArduinoCompileResult, ArduinoDebugInfo } from '~~/shared/utils/arduino';
 import { ARDUINO_EXAMPLES } from '~/lib/arduino/examples';
 import { ArduinoSimCore, CYCLES_PER_MICRO, CYCLES_PER_MILLI, PinDrive, type CoreSnapshot } from '~/lib/arduino/sim/core';
 
@@ -14,16 +14,18 @@ export const COMPILER_URL = (process.env.ARDUINO_COMPILER_URL ?? 'http://127.0.0
  * other binaries. Set ARDUINO_CORE_PATCH to read the programs of another one.
  */
 export const CORE_PATCH = process.env.ARDUINO_CORE_PATCH ?? 'delay-sleep-1';
+/** To raise when docker/arduino-compiler/debug.go gives something else for the same sketch. */
+const DEBUG_FORMAT = 'debug-2';
 const CACHE_DIR = fileURLToPath(new URL(`./.hex-cache/${CORE_PATCH}/`, import.meta.url));
 
 /** Calls the compilation service directly (docker/arduino-compiler). */
-export async function compileWithService(code: string): Promise<ArduinoCompileResult> {
+export async function compileWithService(code: string, debug = false): Promise<ArduinoCompileResult> {
   let response: Response;
   try {
     response = await fetch(`${COMPILER_URL}/compile`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ board: 'uno', code }),
+      body: JSON.stringify({ board: 'uno', code, ...(debug ? { debug } : {}) }),
     });
   } catch {
     throw new Error(`The compilation service does not answer on ${COMPILER_URL}. Start it with: make dev-compiler`);
@@ -46,6 +48,18 @@ export async function compileHex(code: string): Promise<string> {
   mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(file, result.hex);
   return result.hex;
+}
+
+/** Compiles a sketch to be run line by line. Kept on disk too. */
+export async function compileSteps(code: string): Promise<{ hex: string; debug: ArduinoDebugInfo }> {
+  const file = `${CACHE_DIR}${createHash('sha256').update(code).digest('hex')}.${DEBUG_FORMAT}.json`;
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as { hex: string; debug: ArduinoDebugInfo };
+  const result = await compileWithService(code, true);
+  if (!result.ok) throw new Error(`The sketch does not compile: ${result.errors.map(e => `${e.line}: ${e.raw}`).join('; ')}`);
+  if (!result.debug) throw new Error(`The compilation service on ${COMPILER_URL} is too old to run a program line by line. Rebuild it with: make build-compiler`);
+  mkdirSync(CACHE_DIR, { recursive: true });
+  writeFileSync(file, JSON.stringify({ hex: result.hex, debug: result.debug }));
+  return { hex: result.hex, debug: result.debug };
 }
 
 export function exampleMontage(id: string): ArduinoMontage {

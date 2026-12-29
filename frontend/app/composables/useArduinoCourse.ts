@@ -68,6 +68,7 @@ import type {
   CourseProgram,
   CourseRecording,
   CourseState,
+  CourseTab,
   SimView,
   ViewRect,
   CoursePointer,
@@ -110,7 +111,7 @@ export interface CourseWorkshop {
   deck: SlideDeck;
   selectedPartIds: Ref<Set<string>>;
   selectedWireIds: Ref<Set<string>>;
-  bottomTab: Ref<'problems' | 'serial'>;
+  bottomTab: Ref<CourseTab>;
   compilerProblems: Ref<ProblemItem[]>;
   compileResult: Ref<CompileSuccessResponse | null>;
   simSnap: Ref<SimulationSnapshot>;
@@ -745,7 +746,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
   function onSimStarted(result: CompileSuccessResponse) {
     if (!capturing()) return;
     capture();
-    recorder!.simStarted({ hex: result.hex, flash: result.flash, ram: result.ram }, result.warnings);
+    recorder!.simStarted({ hex: result.hex, flash: result.flash, ram: result.ram, ...(result.debug ? { debug: result.debug } : {}) }, result.warnings);
   }
 
   function onSimStopped() {
@@ -779,7 +780,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     Object.assign(w.desk, { ...clone(DEFAULT_DESK), font: ownDesk?.desk.font ?? w.desk.font, ...cleanDesk(desk) });
   }
   /** Where the replayed simulation is; null when it is stopped. */
-  let simPosition: { epoch: number; cycles: number } | null = null;
+  let simPosition: { epoch: number; cycles: number; gestures?: number } | null = null;
   /** Launches asked for and not yet confirmed: snapshots received meanwhile belong to an older run. */
   let pendingStarts = 0;
   let lastPositionSave = 0;
@@ -961,6 +962,8 @@ export function useArduinoCourse(w: CourseWorkshop) {
           componentVisuals: {},
           pinOverload: {},
           problems: [],
+          trace: undefined,
+          vars: undefined,
         };
       }
       runtime.playSound(null);
@@ -988,6 +991,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       pinOverload: view?.overload ?? {},
       componentVisuals: view?.parts ?? {},
       problems: view?.problems ?? [],
+      ...(view?.trace ? { trace: view.trace, vars: view.vars ?? {} } : {}),
     };
     w.simSnap.value = snapshot;
     runtime.playSound(snapshot);
@@ -1112,7 +1116,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
       w.getRuntime().startScripted(run.montage, program.hex, w.locale.value, {
         items: run.items,
         eeprom: run.eeprom ? base64ToBytes(run.eeprom) : null,
-      });
+      }, program.debug);
     },
 
     simStop() {
@@ -1120,9 +1124,9 @@ export function useArduinoCourse(w: CourseWorkshop) {
       if (!simSkipped) w.stopSimulation();
     },
 
-    simTarget(epoch, cycles) {
+    simTarget(epoch, cycles, gestures) {
       if (simSkipped) return;
-      w.getRuntime().setTarget(epoch, cycles);
+      w.getRuntime().setTarget(epoch, cycles, gestures);
     },
 
     simPosition() {
@@ -1173,12 +1177,12 @@ export function useArduinoCourse(w: CourseWorkshop) {
 
   function onSimSnapshot(snapshot: SimulationSnapshot) {
     if (capturing()) {
-      if (snapshot.running && !snapshot.paused) recorder!.simClock(snapshot.epoch, snapshot.cycles);
+      if (snapshot.running && !snapshot.paused) recorder!.simClock(snapshot.epoch, snapshot.cycles, snapshot.trace?.held);
       recorder!.simView(snapshot);
       return;
     }
     if (mode.value === 'watch' && simPosition && pendingStarts === 0 && snapshot.running) {
-      simPosition = { epoch: snapshot.epoch, cycles: snapshot.cycles };
+      simPosition = { epoch: snapshot.epoch, cycles: snapshot.cycles, gestures: snapshot.gestures };
     }
   }
 
@@ -1732,6 +1736,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     if (!player || mode.value !== 'watch') return;
     preparing.value = false;
     const held = player.currentState.sim?.pressed ?? [];
+    const trace = player.currentState.sim?.view?.trace;
     const hidden = simHidden.value;
     const at = player.time;
     player.handOverSimulation();
@@ -1740,7 +1745,7 @@ export function useArduinoCourse(w: CourseWorkshop) {
     // What the program has really printed up to this instant, to the last character.
     if (hidden) w.setSerial(followerOut);
     const runtime = w.getRuntime();
-    runtime.goLive();
+    runtime.goLive(trace);
     // The instructor's finger is not the viewer's: the buttons that were held are released.
     for (const id of held) runtime.setButtonPressed(id, false);
   }

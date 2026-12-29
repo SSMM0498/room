@@ -379,6 +379,21 @@ Deux exercices de plus peuvent être vérifiés : la valeur d'un condensateur, e
 
 Un exercice peut aussi vérifier l'effet d'un bouton : l'atelier fait tourner le programme à part, appuie une ou plusieurs fois, puis regarde si une broche change d'état ou si un texte arrive au moniteur série. Les appuis sont rapides : un programme bloqué dans un `delay()` en manque.
 
+### Pas à pas
+
+À côté de « Lancer », « Pas à pas » exécute le programme une ligne à la fois, pour comprendre ce qu'il fait.
+
+| Règle | Détail |
+| --- | --- |
+| Ligne en cours | Surlignée dans le programme. Elle n'a pas encore été exécutée. Entre deux lignes, le temps et le circuit sont figés |
+| Commandes | Ligne suivante (F10), lecture lente (une ligne par seconde), continuer à la vitesse normale, s'arrêter à la prochaine ligne |
+| Variables | Un onglet à côté du moniteur série donne leur nom, leur type et leur valeur. Un tableau est montré case par case. Ce qui vient de changer ressort |
+| Attentes et bibliothèques | `delay(500)` compte pour une ligne. L'intérieur des bibliothèques n'est pas montré |
+| Bouton poussoir | Un clic l'enfonce, un autre le relâche : la souris est libre pour avancer |
+| Pendant ce temps | Le programme ne se modifie pas |
+| Dans un cours | La ligne et les valeurs sont rejouées avec la voix. L'élève qui reprend la main continue à la même ligne, à son rythme |
+| Pas disponible | Avec les blocs, sans carte, et pour ceux qui suivent un live |
+
 ## Moniteur série
 
 Le moniteur série affiche ce que le programme envoie avec `Serial` et lui transmet ce que l'apprenant tape.

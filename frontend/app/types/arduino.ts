@@ -1,3 +1,5 @@
+import type { ArduinoDebugInfo } from '~~/shared/utils/arduino';
+
 export type ArduinoPartType =
   | 'arduino-uno'
   | 'breadboard-400'
@@ -129,6 +131,8 @@ export interface CompileSuccessResponse {
   hex: string;
   flash: { used: number; max: number };
   ram: { used: number; max: number };
+  /** The program was compiled to be run line by line. */
+  debug?: ArduinoDebugInfo;
   warnings: CompileErrorItem[];
   cached: boolean;
 }
@@ -205,6 +209,35 @@ export interface ComponentRuntimeVisual {
   };
 }
 
+/** What a variable holds, as it is shown. */
+export interface TraceVar {
+  /** Its place in the list. */
+  o: number;
+  n: string;
+  /** Its type, as written in the program. */
+  t: string;
+  /** Its value; one per cell for an array, one per field for a struct. */
+  v: string | string[];
+  /** The names of the fields. */
+  f?: string[];
+  /** It belongs to the function in progress. */
+  s?: 1;
+  /** The cells that have just changed. */
+  c?: number[];
+}
+
+/** Where a program run line by line is. */
+export interface SimTrace {
+  /** Stopping at each line until told to go on, one line a second, or without stopping. */
+  mode: 'step' | 'slow' | 'free';
+  /** Stopped before a line; otherwise the line is being executed. */
+  held: boolean;
+  /** 0 before the first line, and while the program runs freely. */
+  line: number;
+  /** The function in progress. */
+  fn: string;
+}
+
 export interface SimulationSnapshot {
   running: boolean;
   paused: boolean;
@@ -224,4 +257,9 @@ export interface SimulationSnapshot {
   pinOverload: Record<string, boolean>;
   componentVisuals: Record<string, ComponentRuntimeVisual>;
   problems: ProblemItem[];
+  /** The program is run line by line. */
+  trace?: SimTrace;
+  /** Replay of a course: how many of its gestures have been applied. */
+  gestures?: number;
+  vars?: Record<string, TraceVar>;
 }

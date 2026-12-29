@@ -51,6 +51,7 @@
             :has-warning="warningPartIds.has(part.id)"
             :show-pin-names="showPinNames"
             :force-pressed="pressedParts ? pressedParts.has(part.id) : undefined"
+            :latching="latching"
             @pin-click="handlePinClick"
             @pin-down="onPinPointerDown"
             @pin-hover="hoveredPin = $event"
@@ -876,6 +877,8 @@ const props = defineProps<{
   ghostDraft?: CourseDraft | null;
   /** Replay of a course: the push buttons shown held down. */
   pressedParts?: Set<string> | null;
+  /** The program is run line by line: a click presses a push button until the next one. */
+  latching?: boolean;
   /** The circuit alone, without the tools around it: a course watched on a small screen. */
   bare?: boolean;
 }>();

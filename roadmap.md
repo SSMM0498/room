@@ -89,6 +89,8 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Circuits without a board: battery, switch, multimeter (2026-12-28)
 * [x] Analog parts: diode, zener, capacitor, transistors, relay, regulator (2026-12-29)
 * [x] Slides in Arduino courses, imported from HTML pages, with steps and settings (2026-12-28)
+* [x] Arduino program run line by line, with its variables, recorded in the courses (2026-12-29)
+* [ ] Line by line: stops chosen in the margin, binary values and place in memory, blocks, learners of a live
 * [ ] Slides: an editor, slides made by the AI, slides in the 3D workshop
 * [ ] Remaining parts (motion sensor, LED ring), serial plotter
 * [x] Shop: kits and components, cart, orders, parts of a course added in one click

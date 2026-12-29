@@ -33,6 +33,8 @@ const (
 type compileRequest struct {
 	Board string `json:"board"`
 	Code  string `json:"code"`
+	// Debug asks for a program that can be run line by line (see debug.go).
+	Debug bool `json:"debug"`
 }
 
 type compileIssue struct {
@@ -53,6 +55,7 @@ type compileResponse struct {
 	Hex      string         `json:"hex,omitempty"`
 	Flash    *sizeInfo      `json:"flash,omitempty"`
 	RAM      *sizeInfo      `json:"ram,omitempty"`
+	Debug    *debugInfo     `json:"debug,omitempty"`
 	Warnings []compileIssue `json:"warnings"`
 	Errors   []compileIssue `json:"errors,omitempty"`
 }
@@ -146,8 +149,8 @@ func (s *server) handleCompile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
-	resp, status := s.compile(r.Context(), req.Code)
-	log.Printf("compile ok=%t bytes=%d ms=%d", resp.OK, len(req.Code), time.Since(started).Milliseconds())
+	resp, status := s.compile(r.Context(), req.Code, req.Debug)
+	log.Printf("compile ok=%t debug=%t bytes=%d ms=%d", resp.OK, req.Debug, len(req.Code), time.Since(started).Milliseconds())
 	writeJSON(w, status, resp)
 }
 
@@ -166,7 +169,7 @@ type cliOutput struct {
 	Error string `json:"error"`
 }
 
-func (s *server) compile(parent context.Context, code string) (compileResponse, int) {
+func (s *server) compile(parent context.Context, code string, debug bool) (compileResponse, int) {
 	jobDir, err := os.MkdirTemp(s.workDir, "job-")
 	if err != nil {
 		return failure(compileIssue{Line: 1, Column: 1, Code: "internal", Raw: "could not create the work folder"}), http.StatusInternalServerError
@@ -182,14 +185,18 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		}
 	}
 	sketchFile := filepath.Join(sketchDir, sketchName+".ino")
-	if err := os.WriteFile(sketchFile, []byte(code), 0o600); err != nil {
+	source := code
+	if debug {
+		source = debugPrefix + code
+	}
+	if err := os.WriteFile(sketchFile, []byte(source), 0o600); err != nil {
 		return failure(compileIssue{Line: 1, Column: 1, Code: "internal", Raw: "could not write the sketch"}), http.StatusInternalServerError
 	}
 
 	ctx, cancel := context.WithTimeout(parent, s.timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, s.cliPath,
+	args := []string{
 		"compile",
 		"--config-file", s.configFile,
 		"--fqbn", "arduino:avr:uno",
@@ -198,8 +205,11 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		"--jobs", "1",
 		"--no-color",
 		"--json",
-		sketchDir,
-	)
+	}
+	if debug {
+		args = append(args, "--build-property", debugLinkOption)
+	}
+	cmd := exec.CommandContext(ctx, s.cliPath, append(args, sketchDir)...)
 	// Nothing of the service's own environment reaches the toolchain.
 	cmd.Env = []string{
 		"PATH=/usr/local/bin:/usr/bin:/bin",
@@ -232,6 +242,17 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		return strings.ReplaceAll(text, jobDir+string(os.PathSeparator), "")
 	}
 
+	// The lines of the sketch as it was sent, without the one added for debug.
+	diagnose := func(text, severity string) []compileIssue {
+		issues := parseDiagnostics(scrub(text), source, severity)
+		if debug {
+			for i := range issues {
+				issues[i].Line = max(1, issues[i].Line-debugShift)
+			}
+		}
+		return issues
+	}
+
 	if runErr != nil || !parsed || !out.Success {
 		raw := out.CompilerErr
 		if out.Error != "" {
@@ -240,7 +261,7 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		if !parsed {
 			raw = stdout.String() + "\n" + stderr.String()
 		}
-		issues := parseDiagnostics(scrub(raw), code, "error")
+		issues := diagnose(raw, "error")
 		if len(issues) == 0 {
 			// The compiler was killed (out of memory) or failed without a
 			// message the service understands.
@@ -264,7 +285,7 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		Hex:      string(hex),
 		Flash:    &sizeInfo{Max: 32256},
 		RAM:      &sizeInfo{Max: 2048},
-		Warnings: parseDiagnostics(scrub(out.CompilerErr), code, "warning"),
+		Warnings: diagnose(out.CompilerErr, "warning"),
 	}
 	for _, section := range out.BuilderResult.Sections {
 		switch section.Name {
@@ -273,6 +294,14 @@ func (s *server) compile(parent context.Context, code string) (compileResponse, 
 		case "data":
 			resp.RAM = &sizeInfo{Used: section.Size, Max: section.MaxSize}
 		}
+	}
+	if debug {
+		info, err := readDebugInfo(filepath.Join(buildDir, sketchName+".ino.elf"), sketchFile)
+		if err != nil {
+			log.Printf("debug information: %v", err)
+			return failure(compileIssue{Line: 1, Column: 1, Code: "internal", Raw: "the debug information could not be read"}), http.StatusInternalServerError
+		}
+		resp.Debug = info
 	}
 	return resp, http.StatusOK
 }

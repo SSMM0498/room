@@ -1,13 +1,16 @@
-import type { ActionLogEntry, ArduinoMontage, SimulationSnapshot } from '~/types/arduino';
-import type { RunnerScript } from './runner';
+import type { ArduinoDebugInfo } from '~~/shared/utils/arduino';
+import type { ActionLogEntry, ArduinoMontage, SimTrace, SimulationSnapshot } from '~/types/arduino';
+import type { RunnerScript, StepCommand } from './runner';
 
 /** Messages the page sends to the simulation worker. */
 export type SimRequest =
-  | { type: 'start'; montage: ArduinoMontage; hex: string; locale: 'fr' | 'en'; script?: RunnerScript }
+  | { type: 'start'; montage: ArduinoMontage; hex: string; locale: 'fr' | 'en'; script?: RunnerScript; debug?: ArduinoDebugInfo }
   /** Replay of a course: where the simulation must be now. */
-  | { type: 'target'; epoch: number; cycles: number }
+  | { type: 'target'; epoch: number; cycles: number; gestures?: number }
   /** Replay of a course: the simulation leaves its script and goes on in real time, for the viewer. */
-  | { type: 'live' }
+  | { type: 'live'; trace?: SimTrace }
+  /** A program run line by line: what to do next. */
+  | { type: 'step'; command: StepCommand }
   | { type: 'stop' }
   | { type: 'reset' }
   | { type: 'pause'; reason: 'hidden' | 'idle' | null }

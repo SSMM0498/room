@@ -118,6 +118,16 @@ const FLOATING_WARNING_CYCLES = 100 * CYCLES_PER_MILLI;
 /** The sound of a multimeter whose leads touch the same wire. */
 const METER_BEEP_HZ = 2700;
 
+/** The pins a timer can drive by itself: where its mode is set (2 bits), and for how long out of 255 it is high. */
+const PWM_PINS = [
+  { pin: 6, control: 0x44, shift: 6, level: 0x47 },
+  { pin: 5, control: 0x44, shift: 4, level: 0x48 },
+  { pin: 9, control: 0x80, shift: 6, level: 0x88 },
+  { pin: 10, control: 0x80, shift: 4, level: 0x8a },
+  { pin: 11, control: 0xb0, shift: 6, level: 0xb3 },
+  { pin: 3, control: 0xb0, shift: 4, level: 0xb4 },
+];
+
 const UART_LED_CYCLES = 30 * CYCLES_PER_MILLI;
 const MAX_CACHED_STATES = 4096;
 
@@ -394,13 +404,16 @@ export class ArduinoSimCore {
    * and they only change at their own timed events: time jumps from one event to
    * the next instead of being spent instruction by instruction. avr8js treats
    * SLEEP as an instruction that does nothing; the sleep is handled here.
+   *
+   * With `stops` (1 at the address of an instruction), it also stops when it
+   * comes to one of them, after at least one instruction. Returns whether it did.
    */
-  runUntil(targetCycles: number): void {
+  runUntil(targetCycles: number, stops?: Uint8Array): boolean {
     const cpu = this.cpu;
     const program = cpu.progMem;
     while (cpu.cycles < targetCycles) {
       if (this.sleeping) {
-        if (!this.sleepUntil(targetCycles)) return;
+        if (!this.sleepUntil(targetCycles)) return false;
         continue;
       }
       if (program[cpu.pc] === SLEEP_OPCODE && (cpu.data[SMCR_ADDRESS]! & SMCR_SE) !== 0) {
@@ -413,7 +426,9 @@ export class ArduinoSimCore {
       }
       avrInstruction(cpu);
       cpu.tick();
+      if (stops !== undefined && stops[cpu.pc] === 1) return true;
     }
+    return false;
   }
 
   /** Whether the processor is asleep, waiting for an interrupt. */
@@ -585,14 +600,7 @@ export class ArduinoSimCore {
   /** Called whenever something electrical changed: a pin, a button, a sensor, an Echo output. */
   private applyElectricalState(): void {
     this.moveCharges();
-    const key = this.driveKey * 2 ** MAX_ECHO_SOURCES + this.echoBits;
-    // The charge of a capacitor makes each instant a new situation.
-    let state = this.capacitors.length > 0 ? undefined : this.stateCache.get(key);
-    if (!state) {
-      state = this.computeState();
-      if (this.stateCache.size >= MAX_CACHED_STATES) this.stateCache.clear();
-      this.stateCache.set(key, state);
-    }
+    const state = this.presentState();
     if (state !== this.current) {
       this.closeStateInterval();
       if (this.analog && this.current) this.checkCoils(this.current.solve, state.solve);
@@ -612,6 +620,19 @@ export class ArduinoSimCore {
         probe.onEdge(level, cycles);
       }
     }
+  }
+
+  /** The electrical situation of the pins as they are driven. */
+  private presentState(): ElectricalState {
+    const key = this.driveKey * 2 ** MAX_ECHO_SOURCES + this.echoBits;
+    // The charge of a capacitor makes each instant a new situation.
+    let state = this.capacitors.length > 0 ? undefined : this.stateCache.get(key);
+    if (!state) {
+      state = this.computeState();
+      if (this.stateCache.size >= MAX_CACHED_STATES) this.stateCache.clear();
+      this.stateCache.set(key, state);
+    }
+    return state;
   }
 
   private memory(step: CircuitMemory['step']): CircuitMemory {
@@ -997,14 +1018,20 @@ export class ArduinoSimCore {
    * What the workbench shows. Brightness and voltages are averaged over the
    * time elapsed since the previous snapshot: this is how a PWM signal, which
    * only ever alternates between two solved states, dims an LED.
+   *
+   * `held`: the program is stopped at a line. The few microseconds since the
+   * line before say nothing: the workbench shows the present instant.
    */
-  snapshot(): CoreSnapshot {
+  snapshot(held = false): CoreSnapshot {
     const cycles = this.cpu.cycles;
     this.closeStateInterval();
     const windowCycles = cycles - this.windowStartCycle;
     const state = this.current;
 
-    if (windowCycles > 0 && state) {
+    if (held && state) {
+      this.lastVisuals = this.averageVisuals(this.spreadPresent(), cycles);
+      this.lastLedL = this.pin13HighCycles >= 0.1;
+    } else if (windowCycles > 0 && state) {
       this.lastVisuals = this.averageVisuals(windowCycles, cycles);
       this.lastLedL = this.pin13HighCycles / windowCycles >= 0.1;
     } else if (state && Object.keys(this.lastVisuals).length === 0) {
@@ -1051,6 +1078,43 @@ export class ArduinoSimCore {
       componentVisuals: this.lastVisuals,
       problems: Array.from(this.problems.values()),
     };
+  }
+
+  /**
+   * Fills the averages with the present instant alone. A pin whose timer makes a
+   * PWM signal counts as high for the part of the time it is. Returns the length
+   * of this imaginary window.
+   */
+  private spreadPresent(): number {
+    this.stateTime.clear();
+    this.pin13HighCycles = this.drive[PIN_13] === PinDrive.OutputHigh ? 1 : 0;
+    // With capacitors each solve is a step in time: the present state is enough.
+    const pwm = this.capacitors.length > 0 ? [] : PWM_PINS
+      .filter(one => this.drive[one.pin]! >= PinDrive.OutputLow && (this.cpu.data[one.control]! >> one.shift & 3) === 2)
+      .map(one => ({ pin: one.pin, duty: Math.min(1, this.cpu.data[one.level]! / 255) }))
+      .sort((a, b) => a.duty - b.duty);
+    if (pwm.length === 0) {
+      this.stateTime.set(this.current!, 1);
+      return 1;
+    }
+    const drives = pwm.map(({ pin }) => this.drive[pin]!);
+    const put = (pin: number, drive: number) => {
+      this.driveKey += (drive - this.drive[pin]!) * 4 ** pin;
+      this.drive[pin] = drive;
+    };
+    // They all rise together and fall one after the other, the shortest first.
+    for (const { pin } of pwm) put(pin, PinDrive.OutputHigh);
+    let from = 0;
+    for (const { pin, duty } of [...pwm, { pin: -1, duty: 1 }]) {
+      if (duty > from) {
+        const state = this.presentState();
+        this.stateTime.set(state, (this.stateTime.get(state) ?? 0) + duty - from);
+        from = duty;
+      }
+      if (pin >= 0) put(pin, PinDrive.OutputLow);
+    }
+    pwm.forEach(({ pin }, index) => put(pin, drives[index]!));
+    return 1;
   }
 
   private closeWindow(): void {

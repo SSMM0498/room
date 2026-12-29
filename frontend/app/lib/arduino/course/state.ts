@@ -190,6 +190,7 @@ export function viewOf(snapshot: SimulationSnapshot): SimView {
     overload: { ...snapshot.pinOverload },
     parts: rounded(snapshot.componentVisuals),
     problems: clone(snapshot.problems),
+    ...(snapshot.trace ? { trace: { ...snapshot.trace }, vars: clone(snapshot.vars ?? {}) } : {}),
   };
 }
 
@@ -230,6 +231,9 @@ export function diffView(before: SimView | undefined, after: SimView): SimViewPa
   const parts = diffMap(from.parts, after.parts);
   if (parts) patch.parts = clone(parts);
   if (JSON.stringify(from.problems) !== JSON.stringify(after.problems)) patch.problems = clone(after.problems);
+  if (after.trace && JSON.stringify(from.trace) !== JSON.stringify(after.trace)) patch.trace = { ...after.trace };
+  const vars = after.vars && diffMap(from.vars ?? {}, after.vars);
+  if (vars) patch.vars = clone(vars);
   if (Object.keys(patch).length > 0) return patch;
   // The very first view is recorded even when everything is off: it says the simulation is showing.
   return before ? null : {};
@@ -238,6 +242,8 @@ export function diffView(before: SimView | undefined, after: SimView): SimViewPa
 /** The view after a patch. Returns a new view and leaves `before` as it was. */
 export function applyViewPatch(before: SimView | undefined, patch: SimViewPatch): SimView {
   const from = before ?? EMPTY_VIEW;
+  const trace = patch.trace ? { ...patch.trace } : from.trace;
+  const vars = patch.vars ? patchMap(from.vars ?? {}, clone(patch.vars)) : from.vars;
   return {
     ledL: patch.ledL ?? from.ledL,
     ledTX: patch.ledTX ?? from.ledTX,
@@ -247,6 +253,8 @@ export function applyViewPatch(before: SimView | undefined, patch: SimViewPatch)
     overload: patch.overload ? { ...patch.overload } : from.overload,
     parts: patch.parts ? patchMap(from.parts, clone(patch.parts)) : from.parts,
     problems: patch.problems ? clone(patch.problems) : from.problems,
+    ...(trace ? { trace } : {}),
+    ...(vars ? { vars } : {}),
   };
 }
 
@@ -416,6 +424,7 @@ export function indexSimRuns(recording: CourseRecording): SimRun[] {
           montage: clone(state.montage),
           eeprom: event.p.eeprom ?? null,
           items: [],
+          times: [],
           clock: [{ t: event.t, e: 0, c: 0 }],
         };
         runs.push(open);
@@ -427,16 +436,20 @@ export function indexSimRuns(recording: CourseRecording): SimRun[] {
       case 'sim:press':
       case 'sim:release':
         open?.items.push({ c: event.c, kind: event.a === 'sim:press' ? 'press' : 'release', id: event.p.id });
+        open?.times.push(event.t);
         break;
       case 'sim:sensor':
         open?.items.push({ c: event.c, kind: 'sensor', id: event.p.id, patch: event.p.patch });
+        open?.times.push(event.t);
         break;
       case 'sim:serial':
         open?.items.push({ c: event.c, kind: 'serial', bytes: event.p.bytes });
+        open?.times.push(event.t);
         break;
       case 'sim:reset':
         if (open) {
           open.items.push({ c: event.c, kind: 'reset' });
+          open.times.push(event.t);
           open.clock.push({ t: event.t, e: epoch, c: event.c });
           epoch++;
           open.clock.push({ t: event.t, e: epoch, c: 0 });
@@ -446,7 +459,7 @@ export function indexSimRuns(recording: CourseRecording): SimRun[] {
         if (open && event.e === epoch) {
           const last = open.clock[open.clock.length - 1]!;
           // The clock never goes back: a late report is dropped.
-          if (event.c >= last.c || last.e !== epoch) open.clock.push({ t: event.t, e: epoch, c: event.c });
+          if (event.c >= last.c || last.e !== epoch) open.clock.push({ t: event.t, e: epoch, c: event.c, ...(event.h ? { h: event.h } : {}) });
         }
         break;
       default:
@@ -467,9 +480,10 @@ export function runAt(runs: SimRun[], t: number): SimRun | null {
 /**
  * Where the simulation of a run was at time `t`: the number of resets so far and
  * the processor cycle. Between two reports the simulation is taken to run at
- * real speed, without passing the next report.
+ * real speed, without passing the next report; a program stopped at a line
+ * (`held`) stays there, and `gestures` counts what had been done by then.
  */
-export function simTargetAt(run: SimRun, t: number): { epoch: number; cycles: number } {
+export function simTargetAt(run: SimRun, t: number): { epoch: number; cycles: number; held?: true; gestures?: number } {
   const clock = run.clock;
   let at = 0;
   for (let i = 0; i < clock.length; i++) {
@@ -477,6 +491,7 @@ export function simTargetAt(run: SimRun, t: number): { epoch: number; cycles: nu
     else break;
   }
   const point = clock[at]!;
+  if (point.h) return { epoch: point.e, cycles: point.c, held: true, gestures: run.times.filter(time => time <= t).length };
   let cycles = point.c + Math.max(0, t - point.t) * CYCLES_PER_MILLI;
   const next = clock[at + 1];
   if (next && next.e === point.e) cycles = Math.min(cycles, next.c);

@@ -2,6 +2,7 @@
 import { checkSlide, type Slide } from '../../slides/format';
 import { LIVE_SLIDES, type LiveOp, type LiveStage, type LiveTouch, recentPrograms } from './protocol';
 import { deskOk } from '../course/desk';
+import { traceOk } from '../sim/debug';
 import type { CourseProgram, CourseState } from '../course/types';
 import { COMPONENT_CATALOG, MAX_PARTS, MAX_WIRES } from '../parts';
 
@@ -163,6 +164,8 @@ function checkChange(event: Record<string, any>): boolean {
   if (a === 'code') return isObject(p) && isOffset(p.o) && isOffset(p.d) && typeof p.s === 'string';
   if (a === 'blocks') return checkBlocks(p) !== null;
   if (a === 'ui:desk') return deskOk(p);
+  if (a === 'sim:view') return isObject(p) && traceOk(p, true);
+  if (a === 'sim:clock') return event.h === undefined || event.h === 1;
   if (a !== 'circuit') return true;
   return isObject(p) && isOrder(p.po) && isOrder(p.wo)
     && !!all(p.ps, MAX_PARTS, checkPart) && !!all(p.ws, MAX_WIRES, checkWire) && !!all(p.pd, MAX_PARTS, id) && !!all(p.wd, MAX_WIRES, id);

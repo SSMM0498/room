@@ -118,9 +118,12 @@ async function makeRoom(key: string): Promise<void> {
   }
 }
 
-/** Fingerprint of a compilation: the board, the toolchain version and the sketch. */
-export function compileCacheKey(board: string, toolchain: string, code: string): string {
-  return createHash('sha256').update(`${board}\n${toolchain}\n${code}`).digest('hex');
+/** To raise when the service gives something else for a program run line by line (docker/arduino-compiler/debug.go). */
+const DEBUG_FORMAT = 'debug-2';
+
+/** Fingerprint of a compilation: the board, the toolchain version and the sketch, and whether it is to be run line by line. */
+export function compileCacheKey(board: string, toolchain: string, code: string, debug = false): string {
+  return createHash('sha256').update(`${board}\n${toolchain}\n${debug ? `${DEBUG_FORMAT}\n` : ''}${code}`).digest('hex');
 }
 
 export async function readCompileCache(key: string): Promise<ArduinoCompileResult | null> {
@@ -185,21 +188,22 @@ export async function compilerToolchain(): Promise<string> {
   }
 }
 
-export async function callCompilerService(board: string, code: string): Promise<ArduinoCompileResult> {
+export async function callCompilerService(board: string, code: string, debug = false): Promise<ArduinoCompileResult> {
   return await $fetch<ArduinoCompileResult>(`${serviceUrl()}/compile`, {
     method: 'POST',
-    body: { board, code },
+    body: { board, code, ...(debug ? { debug } : {}) },
     timeout: SERVICE_TIMEOUT_MS,
   });
 }
 
 /** Compiles a sketch, or takes the result of the same one from the cache. Throws when the service cannot be reached. */
-export async function compileSketch(board: string, code: string) {
-  const key = compileCacheKey(board, await compilerToolchain(), code);
+export async function compileSketch(board: string, code: string, debug = false) {
+  const key = compileCacheKey(board, await compilerToolchain(), code, debug);
   const cached = await readCompileCache(key);
   if (cached) return { ...cached, cached: true };
 
-  const result = await callCompilerService(board, code);
-  await writeCompileCache(key, result);
+  const result = await callCompilerService(board, code, debug);
+  // A service of before the runs line by line ignores the request: its answer is not the one to keep.
+  if (!debug || !result.ok || result.debug) await writeCompileCache(key, result);
   return { ...result, cached: false };
 }

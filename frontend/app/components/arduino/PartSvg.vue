@@ -218,7 +218,7 @@
         <circle :cx="G" :cy="G" r="11" fill="#000" opacity="0.35" />
         <circle :cx="G" :cy="isPressed || forcePressed ? G : G - 1" :r="isPressed || forcePressed ? 8.4 : 9.8" :fill="buttonColor" />
         <path v-if="!(isPressed || forcePressed)" d="M9.5 13 A7.2 7.2 0 0 1 16 8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.65" />
-        <title>Clic = appuyer · Maj+Clic = verrouiller</title>
+        <title>{{ latching ? 'Clic = enfoncer, puis relâcher' : 'Clic = appuyer · Maj+Clic = verrouiller' }}</title>
       </g>
       <circle v-if="latched" :cx="G" :cy="G" r="4" fill="#ffffff" pointer-events="none" />
     </template>
@@ -703,6 +703,8 @@ const props = defineProps<{
   showPinNames?: boolean;
   /** Replay of a course: shows a push button held down (or released), whatever the pointer does. */
   forcePressed?: boolean;
+  /** The program is stopped at a line: a click presses the button until the next click, as the mouse is needed to go on. */
+  latching?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -809,7 +811,7 @@ watch(() => props.isRunning, (running) => {
 
 function handleButtonDown(ev: MouseEvent) {
   if (!props.isRunning) return;
-  if (ev.shiftKey) {
+  if (ev.shiftKey || props.latching || latched.value) {
     latched.value = !latched.value;
     isPressed.value = latched.value;
     emit('button-state', props.part.id, latched.value);

@@ -19,7 +19,11 @@ export type CourseIntent =
   | 'open'
   | 'reset'
   | 'run'
-  | 'restart';
+  | 'restart'
+  | 'step'
+  | 'step-slow'
+  | 'step-free'
+  | 'step-hold';
 
 /** What a recording shows by itself: nobody has to name it, so older ones have it too. */
 export type CourseNotice = 'started' | 'stopped' | 'compile-failed' | 'board-reset' | 'serial-sent' | 'serial-cleared';
@@ -40,6 +44,10 @@ const INTENTS: Record<CourseIntent | CourseNotice, { fr: string; en: string; key
   'reset': { fr: 'Réinitialiser l’établi', en: 'Reset the workbench' },
   'run': { fr: 'Lancer', en: 'Run', keys: ['mod', 'enter'] },
   'restart': { fr: 'Relancer', en: 'Restart', keys: ['mod', 'enter'] },
+  'step': { fr: 'Pas à pas', en: 'Step by step' },
+  'step-slow': { fr: 'Lecture lente', en: 'Slow reading' },
+  'step-free': { fr: 'Continuer', en: 'Continue' },
+  'step-hold': { fr: 'S’arrêter à la prochaine ligne', en: 'Stop at the next line' },
   'started': { fr: 'Simulation lancée', en: 'Simulation started' },
   'stopped': { fr: 'Simulation arrêtée', en: 'Simulation stopped' },
   'compile-failed': { fr: 'Le programme ne compile pas', en: 'The program does not compile' },

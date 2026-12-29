@@ -47,10 +47,10 @@ export interface PlayerHost {
   /** Starts the replay of a run of the simulation, from its beginning. */
   simStart(run: SimRun, program: CourseProgram): void;
   simStop(): void;
-  /** Where the simulation must be now: number of resets, then cycle. */
-  simTarget(epoch: number, cycles: number): void;
+  /** Where the simulation must be now: number of resets, then cycle; and how many gestures were made, when the program is stopped at a line. */
+  simTarget(epoch: number, cycles: number, gestures?: number): void;
   /** Where the simulation is, as last reported; null when it is not running. */
-  simPosition(): { epoch: number; cycles: number } | null;
+  simPosition(): { epoch: number; cycles: number; gestures?: number } | null;
   /** Plays the voice from this time (milliseconds) at this speed. */
   audioPlay(atMs: number, rate: number): void;
   audioPause(): void;
@@ -101,7 +101,7 @@ export class CoursePlayer {
   private speed = 1;
   private lastNow: number | null = null;
   private run: SimRun | null = null;
-  private lastTarget: { epoch: number; cycles: number } | null = null;
+  private lastTarget: { epoch: number; cycles: number; gestures?: number } | null = null;
   /** The current wait comes from a jump, not from a machine that is too slow. */
   private waitAfterJump = false;
   private lastSlowWaitAt = -Infinity;
@@ -341,9 +341,9 @@ export class CoursePlayer {
   private postTarget(): void {
     if (!this.run) return;
     const target = simTargetAt(this.run, this.t);
-    if (this.lastTarget && this.lastTarget.epoch === target.epoch && this.lastTarget.cycles === target.cycles) return;
+    if (this.lastTarget && this.lastTarget.epoch === target.epoch && this.lastTarget.cycles === target.cycles && this.lastTarget.gestures === target.gestures) return;
     this.lastTarget = target;
-    this.host.simTarget(target.epoch, target.cycles);
+    this.host.simTarget(target.epoch, target.cycles, target.gestures);
   }
 
   /** Whether the course must hold: for the voice, or for the simulation when it is more than `limitMs` behind. */
@@ -363,6 +363,8 @@ export class CoursePlayer {
     const position = this.host.simPosition();
     if (!position || position.epoch < target.epoch) return Number.MAX_SAFE_INTEGER;
     if (position.epoch > target.epoch) return 0;
+    // Stopped at a line, but what was done there is still to come.
+    if (position.cycles === target.cycles && target.gestures !== undefined && (position.gestures ?? 0) < target.gestures) return 1 / CYCLES_PER_MILLI;
     return Math.max(0, target.cycles - position.cycles) / CYCLES_PER_MILLI;
   }
 

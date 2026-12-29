@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import Editor from '@guolao/vue-monaco-editor';
 import type * as monaco from 'monaco-editor';
-import type { ProblemItem } from '~/types/arduino';
+import type { ProblemItem, SimTrace } from '~/types/arduino';
 import type { CourseFind, CoursePeer } from '~/lib/arduino/course/types';
 import { peerColourIndex } from '~/lib/arduino/live/colours';
 
@@ -72,6 +72,10 @@ const props = defineProps<{
   folds: number[];
   /** A course is being replayed: the viewer cannot type, and the instructor's caret is drawn. */
   readOnly?: boolean;
+  /** The program is run line by line: it cannot change meanwhile, or the lines would no longer be the right ones. */
+  locked?: boolean;
+  /** The line it is at: stopped before it, or executing it. */
+  trace?: SimTrace;
 }>();
 
 const emit = defineEmits<{
@@ -116,7 +120,10 @@ const editorOptions = computed<monaco.editor.IStandaloneEditorConstructionOption
   fontSize: props.fontSize,
   scrollBeyondLastLine: false,
   wordWrap: 'on',
-  readOnly: props.readOnly === true,
+  readOnly: props.readOnly === true || props.locked === true,
+  readOnlyMessage: { value: props.locale === 'fr' ? 'Arrêtez la simulation pour modifier le programme.' : 'Stop the simulation to change the program.' },
+  // The arrow of the line in progress goes there.
+  lineDecorationsWidth: 18,
   domReadOnly: props.readOnly === true,
 }));
 
@@ -200,6 +207,7 @@ function handleMount(editor: monaco.editor.IStandaloneCodeEditor, monacoInstance
   }
 
   applyProblemMarkers();
+  showTrace();
 }
 
 function applyProblemMarkers() {
@@ -236,6 +244,28 @@ watch(() => props.problems, () => {
   applyProblemMarkers();
 }, { deep: true });
 
+let traceLine: monaco.editor.IEditorDecorationsCollection | null = null;
+
+/** Marks the line the program is at, and brings it into view. */
+function showTrace() {
+  const ed = editorRef.value;
+  const m = monacoRef.value;
+  const model = ed?.getModel();
+  if (!ed || !m || !model) return;
+  const { line = 0, held = false } = props.trace ?? {};
+  if (line < 1 || line > model.getLineCount()) {
+    traceLine?.clear();
+    return;
+  }
+  traceLine ??= ed.createDecorationsCollection();
+  traceLine.set([{
+    range: new m.Range(line, 1, line, 1),
+    options: { isWholeLine: true, className: held ? 'arduino-trace-line' : 'arduino-trace-line arduino-trace-running', linesDecorationsClassName: 'arduino-trace-arrow' },
+  }]);
+  ed.revealLineInCenterIfOutsideViewport(line);
+}
+watch(() => [props.trace?.line, props.trace?.held, props.fontSize], showTrace, { flush: 'post' });
+
 function changeFontSize(delta: number) {
   emit('update:fontSize', Math.min(22, Math.max(10, props.fontSize + delta)));
 }
@@ -262,6 +292,8 @@ let lastTopLine = 0;
 let shownTop = 0;
 
 function watchEditorForCourses(ed: monaco.editor.IStandaloneCodeEditor) {
+  // The line in progress stays in view when the panel becomes smaller.
+  ed.onDidLayoutChange(() => { if (props.trace?.held) ed.revealLineInCenterIfOutsideViewport(props.trace.line); });
   ed.onDidChangeModelContent((event) => {
     if (event.isUndoing) emit('history', 'undo');
     else if (event.isRedoing) emit('history', 'redo');
@@ -487,6 +519,18 @@ defineExpose({ jumpToLine, applyEdit, showSelection, showPeers, setTopLine, getV
 }
 .arduino-replay-selection {
   background: rgba(124, 58, 237, 0.28);
+}
+/* A program run line by line: the line it is at. */
+.arduino-trace-line { background: color-mix(in srgb, #facc15 34%, transparent); }
+.arduino-trace-running { background: color-mix(in srgb, #facc15 16%, transparent); }
+.arduino-trace-arrow::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 5px 0 0 5px;
+  border-block: 5px solid transparent;
+  border-left: 8px solid #eab308;
 }
 /* The carets of the others in a live: same colours as lib/arduino/live/colours.ts. */
 .arduino-peer-0 { --peer: #c2410c; }

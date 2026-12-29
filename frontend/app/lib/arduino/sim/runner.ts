@@ -1,6 +1,8 @@
-import type { ActionLogEntry, ArduinoMontage, SimulationSnapshot } from '~/types/arduino';
+import type { ArduinoDebugInfo } from '~~/shared/utils/arduino';
+import type { ActionLogEntry, ArduinoMontage, SimTrace, SimulationSnapshot, TraceVar } from '~/types/arduino';
 import type { ScriptItem } from '../course/types';
 import { ArduinoSimCore, CYCLES_PER_MILLI } from './core';
+import { DebugMap, SeenVars } from './debug';
 
 /**
  * Drives a simulation core at the pace of real time.
@@ -15,6 +17,10 @@ import { ArduinoSimCore, CYCLES_PER_MILLI } from './core';
  * the cycle the player asks for instead of real time, and applies the recorded
  * gestures at the exact cycles they were made at. Same program, same montage,
  * same gestures at the same cycles: the simulation is the one that was recorded.
+ *
+ * A program compiled for it (`debug`) can also be run line by line: the
+ * processor then stops before each line of the sketch, and time with it. What
+ * a line calls (`delay`, a library) runs at once, at the pace of real time.
  */
 
 /** The simulation never runs more than this much simulated time in one go. */
@@ -23,11 +29,18 @@ const MAX_CATCH_UP_MS = 50;
 const TICK_BUDGET_MS = 20;
 const SNAPSHOT_INTERVAL_MS = 1000 / 60;
 const SERIAL_INTERVAL_MS = 1000 / 30;
+/** At full speed the variables are read this often: more could not be followed, and would fill the recordings. */
+const VARS_INTERVAL_MS = 250;
 const SPEED_SAMPLE_MS = 500;
 const SLOW_SPEED_PERCENT = 95;
 const SLOW_SPEED_AFTER_MS = 2000;
 const IDLE_PAUSE_MS = 10 * 60 * 1000;
 const EEPROM_BYTES = 1024;
+/** A slow reading stays this long on each line. */
+const SLOW_LINE_MS = 1000;
+
+/** `next`: one line. `slow`: one line a second. `free`: without stopping. `hold`: stop at the next line. */
+export type StepCommand = 'next' | 'slow' | 'free' | 'hold';
 
 export interface RunnerEvents {
   onSnapshot: (snapshot: SimulationSnapshot) => void;
@@ -52,6 +65,8 @@ export interface RunnerProgram {
   locale: 'fr' | 'en';
   /** Given to replay a recorded run instead of following real time. */
   script?: RunnerScript;
+  /** Given to run the program line by line. */
+  debug?: ArduinoDebugInfo;
 }
 
 export class RealtimeRunner {
@@ -64,7 +79,16 @@ export class RealtimeRunner {
   private epoch = 0;
   /** Scripted mode: the next gesture to apply, and where the player wants the simulation. */
   private scriptNext = 0;
-  private target = { epoch: 0, cycles: 0 };
+  private target: { epoch: number; cycles: number; gestures?: number } = { epoch: 0, cycles: 0 };
+
+  /** Line by line: the lines and variables of the program, where it is, and what the variables held there. */
+  private map: DebugMap | null = null;
+  private trace: SimTrace | null = null;
+  private vars: Record<string, TraceVar> = {};
+  private seen = new SeenVars();
+  private lastVarsMs = 0;
+  /** A slow reading goes to the next line at this time. */
+  private nextLineMs = 0;
 
   private paused = false;
   private autoPauseReason: 'hidden' | 'idle' | null = null;
@@ -95,6 +119,7 @@ export class RealtimeRunner {
     this.epoch = 0;
     this.scriptNext = 0;
     this.target = { epoch: 0, cycles: 0 };
+    this.map = program.debug ? new DebugMap(program.debug) : null;
     if (program.script) {
       // A recorded run starts from the EEPROM it had, not from the visitor's.
       if (program.script.eeprom) this.eeprom.set(program.script.eeprom.subarray(0, EEPROM_BYTES));
@@ -125,6 +150,10 @@ export class RealtimeRunner {
     }
 
     const now = performance.now();
+    this.trace = this.map && !program.script ? { mode: 'step', held: false, line: 0, fn: '' } : null;
+    this.vars = {};
+    this.seen = new SeenVars();
+    this.lastVarsMs = 0;
     this.paused = false;
     this.autoPauseReason = null;
     this.lastTickMs = now;
@@ -152,11 +181,13 @@ export class RealtimeRunner {
 
   /**
    * Scripted mode: the simulation runs up to this point (number of resets, then
-   * cycle) as fast as the machine allows, and waits there.
+   * cycle) as fast as the machine allows, and waits there. A program stopped at a
+   * line stays at the same cycle whatever is done meanwhile: `gestures` then says
+   * how many of the script have been made.
    */
-  setTarget(epoch: number, cycles: number): void {
+  setTarget(epoch: number, cycles: number, gestures?: number): void {
     if (!this.program?.script) return;
-    this.target = { epoch, cycles };
+    this.target = { epoch, cycles, gestures };
     if (this.core && this.timer === null) this.schedule();
   }
 
@@ -164,13 +195,21 @@ export class RealtimeRunner {
    * Scripted mode: leaves the script where the simulation is and goes on at the
    * pace of real time. The gestures not yet replayed are dropped: from here on
    * the simulation takes the visitor's. The processor, the memory and the
-   * components stay exactly as the replay left them.
+   * components stay exactly as the replay left them. `trace` says how a program
+   * run line by line was shown: stopped at a line, it stays there; a slow
+   * reading stops at the next one, for the visitor to go on at their own pace.
    */
-  goLive(): void {
+  goLive(trace?: SimTrace): void {
     const program = this.program;
     const core = this.core;
     if (!core || !program?.script) return;
-    this.program = { montage: program.montage, hex: program.hex, locale: program.locale };
+    this.program = { montage: program.montage, hex: program.hex, locale: program.locale, debug: program.debug };
+    this.trace = trace && this.map ? { ...trace, mode: trace.mode === 'free' ? 'free' : 'step' } : null;
+    if (this.trace?.held) {
+      this.vars = this.map!.read(core.cpu);
+      this.seen = new SeenVars();
+      this.seen.keep(this.vars, this.map!.frameOf(core.cpu));
+    }
     this.cancelTimer();
     const now = performance.now();
     this.paused = false;
@@ -186,6 +225,44 @@ export class RealtimeRunner {
     this.flushSerial();
     this.publishSnapshot();
     this.schedule();
+  }
+
+  /** Line by line: what to do next. */
+  step(command: StepCommand): void {
+    const { core, trace } = this;
+    if (!core || !trace || this.program?.script || this.paused) return;
+    this.markInteraction();
+    if (command === 'hold') {
+      if (trace.mode === 'step') return;
+      this.trace = { ...trace, mode: 'step' };
+    } else {
+      this.trace = command === 'free'
+        ? { mode: 'free', held: false, line: 0, fn: '' }
+        : { ...trace, mode: command === 'slow' ? 'slow' : 'step', held: false };
+    }
+    if (trace.held && !this.trace.held) {
+      // Time stood still at the line: it starts again from now.
+      const now = performance.now();
+      this.lastTickMs = now;
+      this.owedMs = 1;
+      this.speedSampleMs = now;
+      this.speedSampleCycles = core.cycles;
+      this.slowSinceMs = null;
+    }
+    this.publishSnapshot();
+    if (!this.trace.held) this.schedule();
+  }
+
+  /** The program has just come to a line of the sketch. */
+  private holdAtLine(): void {
+    const { core, map, trace } = this;
+    if (!core || !map || !trace) return;
+    const vars = map.read(core.cpu);
+    this.seen.mark(vars, map.frameOf(core.cpu));
+    this.vars = vars;
+    this.trace = { ...trace, held: true, line: map.lineAt(core.cpu.pc), fn: map.functionAt(core.cpu.pc) };
+    this.nextLineMs = performance.now() + SLOW_LINE_MS;
+    this.owedMs = 0;
   }
 
   stop(): void {
@@ -233,12 +310,14 @@ export class RealtimeRunner {
     if (!this.core || this.paused || this.program?.script) return;
     this.markInteraction();
     this.core.setButtonPressed(partId, pressed);
+    if (this.trace?.held) this.publishSnapshot();
   }
 
   updateSensor(partId: string, patch: Record<string, number>): void {
     if (!this.core || this.paused || this.program?.script) return;
     this.markInteraction();
     this.core.updateSensor(partId, patch);
+    if (this.trace?.held) this.publishSnapshot();
   }
 
   serialWrite(bytes: Uint8Array): void {
@@ -250,6 +329,10 @@ export class RealtimeRunner {
   private halt(): void {
     this.cancelTimer();
     this.core = null;
+    this.trace = null;
+    this.vars = {};
+    this.seen = new SeenVars();
+    this.lastVarsMs = 0;
     this.paused = false;
     this.autoPauseReason = null;
   }
@@ -276,6 +359,20 @@ export class RealtimeRunner {
     if (!core || this.paused) return;
 
     const now = performance.now();
+    if (this.trace?.held) {
+      // Stopped at a line, until a command or, in a slow reading, for a second.
+      if (this.trace.mode !== 'slow') return;
+      if (now < this.nextLineMs) {
+        this.timer = setTimeout(() => this.tick(), Math.min(100, this.nextLineMs - now));
+        return;
+      }
+      this.trace = { ...this.trace, held: false };
+      this.lastTickMs = now;
+      this.owedMs = 1;
+      this.speedSampleMs = now;
+      this.speedSampleCycles = core.cycles;
+      this.publishSnapshot();
+    }
     if (now - this.lastInteractionMs > IDLE_PAUSE_MS) {
       this.pause('idle');
       return;
@@ -288,8 +385,12 @@ export class RealtimeRunner {
 
     try {
       const deadline = now + this.tickBudgetMs;
+      const stops = this.map && this.trace && this.trace.mode !== 'free' ? this.map.stops : undefined;
       while (this.owedMs >= 1) {
-        core.runUntil(core.cycles + CYCLES_PER_MILLI);
+        if (core.runUntil(core.cycles + CYCLES_PER_MILLI, stops)) {
+          this.holdAtLine();
+          break;
+        }
         this.owedMs -= 1;
         if (performance.now() >= deadline) break;
       }
@@ -314,8 +415,9 @@ export class RealtimeRunner {
       }
     }
 
-    if (after - this.lastSerialMs >= SERIAL_INTERVAL_MS) this.flushSerial();
-    if (after - this.lastSnapshotMs >= SNAPSHOT_INTERVAL_MS) this.publishSnapshot();
+    const held = this.trace?.held === true;
+    if (held || after - this.lastSerialMs >= SERIAL_INTERVAL_MS) this.flushSerial();
+    if (held || after - this.lastSnapshotMs >= SNAPSHOT_INTERVAL_MS) this.publishSnapshot();
     this.schedule();
   }
 
@@ -333,7 +435,9 @@ export class RealtimeRunner {
         }
         const inEpoch = this.epoch === this.target.epoch;
         const item = script.items[this.scriptNext];
-        if (item && core.cycles >= item.c && (!inEpoch || item.c <= this.target.cycles)) {
+        const due = !item || !inEpoch || item.c < this.target.cycles
+          || (item.c === this.target.cycles && (this.target.gestures === undefined || this.scriptNext < this.target.gestures));
+        if (item && core.cycles >= item.c && due) {
           this.scriptNext++;
           this.applyScriptItem(item);
           continue;
@@ -413,7 +517,13 @@ export class RealtimeRunner {
       });
       return;
     }
-    const snap = core.snapshot();
+    const { map, trace } = this;
+    // Running freely, the global variables are read as they go; between two lines, they are shown as they were.
+    if (map && trace?.mode === 'free' && this.lastSnapshotMs - this.lastVarsMs >= VARS_INTERVAL_MS) {
+      this.lastVarsMs = this.lastSnapshotMs;
+      this.vars = map.read(core.cpu, false);
+    }
+    const snap = core.snapshot(trace?.held);
     this.events.onSnapshot({
       running: true,
       paused: this.paused,
@@ -431,6 +541,8 @@ export class RealtimeRunner {
       pinOverload: snap.pinOverload,
       componentVisuals: snap.componentVisuals,
       problems: snap.problems,
+      ...(this.program?.script ? { gestures: this.scriptNext } : {}),
+      ...(trace ? { trace: { ...trace }, vars: this.vars } : {}),
     });
   }
 }

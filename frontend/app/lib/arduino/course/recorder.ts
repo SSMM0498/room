@@ -13,6 +13,7 @@ import type {
   CourseRecording,
   CourseSnapshot,
   CourseState,
+  CourseTab,
   CourseUiState,
   ViewRect,
 } from './types';
@@ -100,6 +101,8 @@ export class CourseRecorder {
   private outFrom = 0;
   /** Text the program printed while the recording was paused: it joins the recording when it resumes. */
   private heldOut = '';
+  /** A program run line by line: the cycle it is stopped at. */
+  private heldAt: number | null = null;
   /** Resets since the simulation started; -1 when it is stopped. */
   private simEpoch = -1;
   private simStartEvent: Extract<CourseEvent, { a: 'sim:start' }> | null = null;
@@ -234,7 +237,7 @@ export class CourseRecorder {
 
   // ---------------------------------------------------------------- Display
 
-  setTab(tab: 'problems' | 'serial'): void {
+  setTab(tab: CourseTab): void {
     if (this.state.ui.tab === tab) return;
     this.emit({ a: 'ui:tab', p: { tab } });
   }
@@ -332,6 +335,7 @@ export class CourseRecorder {
     this.simEpoch = 0;
     this.lastSimClockT = this.time;
     this.lastSimViewT = -Infinity;
+    this.heldAt = null;
     return id;
   }
 
@@ -369,6 +373,7 @@ export class CourseRecorder {
         break;
       case 'sim:reset':
         this.emit({ a: 'sim:reset', c });
+        this.heldAt = null;
         if (this.running) this.simEpoch++;
         break;
       default:
@@ -381,7 +386,8 @@ export class CourseRecorder {
     const sim = this.state.sim;
     if (!this.running || !sim || this.simEpoch < 0 || snapshot.epoch !== this.simEpoch || !snapshot.running) return;
     const t = this.time;
-    if (t - this.lastSimViewT < SIM_VIEW_INTERVAL_MS) return;
+    // Stopped at a line, the simulation says it once: nothing would come after to make up for it.
+    if (t - this.lastSimViewT < SIM_VIEW_INTERVAL_MS && !snapshot.trace?.held && sim.view?.trace?.held === snapshot.trace?.held) return;
     const patch = diffView(sim.view, viewOf(snapshot));
     if (!patch) return;
     this.lastSimViewT = t;
@@ -398,13 +404,14 @@ export class CourseRecorder {
     this.emit({ a: 'sim:out', p: { s: text } });
   }
 
-  /** Where the simulation is now. Recorded four times a second. */
-  simClock(epoch: number, cycles: number): void {
+  /** Where the simulation is now. Recorded four times a second, and exactly where the program stops at a line and leaves it. */
+  simClock(epoch: number, cycles: number, held = false): void {
     if (!this.running || this.simEpoch < 0 || epoch !== this.simEpoch) return;
     const t = this.time;
-    if (t - this.lastSimClockT < SIM_CLOCK_INTERVAL_MS) return;
+    if (held ? this.heldAt === cycles : this.heldAt === null && t - this.lastSimClockT < SIM_CLOCK_INTERVAL_MS) return;
+    this.heldAt = held ? cycles : null;
     this.lastSimClockT = t;
-    this.emit({ a: 'sim:clock', c: cycles, e: epoch });
+    this.emit({ a: 'sim:clock', c: cycles, e: epoch, ...(held ? { h: 1 } : {}) });
   }
 
   // -------------------------------------------------------------------- Live

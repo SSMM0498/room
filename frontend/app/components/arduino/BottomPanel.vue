@@ -30,21 +30,33 @@
           @click="show('serial')"
         >
           <Icon name="i-ph-terminal-window-duotone" class="size-3.5" />
-          <span>{{ locale === 'fr' ? 'Moniteur série' : 'Serial Monitor' }}</span>
+          <span>{{ locale === 'fr' ? (showsVars ? 'Moniteur' : 'Moniteur série') : (showsVars ? 'Monitor' : 'Serial Monitor') }}</span>
+        </button>
+
+        <button
+          v-if="showsVars" data-testid="tab-vars"
+          class="h-7 px-3 rounded-pill font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors outline-none focus-visible:ring-3 focus-visible:ring-primary/35"
+          :class="activeTab === 'vars'
+            ? 'bg-inverted text-inverted'
+            : 'text-muted hover:text-default'"
+          @click="show('vars')"
+        >
+          <Icon name="i-ri-braces-line" class="size-3.5" />
+          <span>Variables</span>
         </button>
       </div>
 
       <!-- Tab-specific quick controls -->
       <div v-if="activeTab === 'serial' && !folded" class="ml-auto flex items-center gap-0.5 min-w-0">
-        <span v-if="serialLines.length > 0" class="max-xl:hidden truncate text-muted">{{ baudRate }} baud</span>
+        <span v-if="serialLines.length > 0 && !showsVars" class="max-xl:hidden truncate text-muted">{{ baudRate }} baud</span>
         <label class="flex items-center gap-1 px-1 text-muted cursor-pointer">
           <input :checked="desk.auto" type="checkbox" class="accent-primary" :disabled="replaying" data-testid="serial-auto" @change="setAuto(($event.target as HTMLInputElement).checked)">
-          <span>{{ locale === 'fr' ? 'Défilement' : 'Autoscroll' }}</span>
+          <span :class="{ 'sr-only': showsVars }">{{ locale === 'fr' ? 'Défilement' : 'Autoscroll' }}</span>
         </label>
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-clipboard" :title="locale === 'fr' ? 'Copier' : 'Copy'" @click="copySerial" />
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-trash" :disabled="replaying" :title="locale === 'fr' ? 'Effacer' : 'Clear'" @click="emit('clear-serial')" />
       </div>
-      <div v-else-if="compileInfo?.flash.used && !folded" class="ml-auto truncate text-[11px] font-mono text-muted">
+      <div v-else-if="activeTab === 'problems' && compileInfo?.flash.used && !folded && !showsVars" class="ml-auto truncate text-[11px] font-mono text-muted">
         Flash: {{ compileInfo.flash.used }}/{{ compileInfo.flash.max }} B · RAM: {{ compileInfo.ram.used }}/{{ compileInfo.ram.max }} B
         <span v-if="compileInfo.cached" class="ml-1 text-emerald-600 dark:text-emerald-400">(cache)</span>
       </div>
@@ -106,6 +118,8 @@
       </div>
     </div>
 
+    <arduino-variables-list v-else-if="activeTab === 'vars'" v-show="!folded" :trace="trace" :vars="vars" :locale="locale" />
+
     <!-- Serial Monitor Body -->
     <div v-else v-show="!folded" class="flex-1 flex flex-col min-h-0">
       <div
@@ -155,11 +169,11 @@
 </template>
 
 <script setup lang="ts">
-import type { ProblemItem } from '~/types/arduino';
-import type { CourseDesk } from '~/lib/arduino/course/types';
+import type { ProblemItem, SimTrace, TraceVar } from '~/types/arduino';
+import type { CourseDesk, CourseTab } from '~/lib/arduino/course/types';
 
 const props = defineProps<{
-  activeTab: 'problems' | 'serial';
+  activeTab: CourseTab;
   problems: ProblemItem[];
   serialLines: string[];
   baudRate: number;
@@ -174,10 +188,13 @@ const props = defineProps<{
   folded?: boolean;
   /** The tutor can explain a problem. */
   tutor?: boolean;
+  /** The program is run line by line: where it is, and what its variables hold. */
+  trace?: SimTrace;
+  vars?: Record<string, TraceVar>;
 }>();
 
 const emit = defineEmits<{
-  'update:activeTab': [tab: 'problems' | 'serial'];
+  'update:activeTab': [tab: CourseTab];
   'update:folded': [folded: boolean];
   'jump-to-line': [line: number, column?: number];
   'send-serial': [text: string];
@@ -187,6 +204,8 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+/** The variables are only known when the program is run line by line. */
+const showsVars = computed(() => props.trace !== undefined || props.activeTab === 'vars');
 const serialContainerRef = ref<HTMLElement | null>(null);
 const problemsRef = ref<HTMLElement | null>(null);
 
@@ -254,7 +273,7 @@ watch(() => props.desk.problems, (top) => {
 watch(serialContainerRef, (el) => { if (el) placeSerial(); }, { flush: 'post' });
 watch(problemsRef, (el) => { if (el) el.scrollTop = props.desk.problems; }, { flush: 'post' });
 
-function show(tab: 'problems' | 'serial') {
+function show(tab: CourseTab) {
   emit('update:activeTab', tab);
   if (props.folded) emit('update:folded', false);
 }

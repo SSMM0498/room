@@ -115,7 +115,7 @@ function join(from: CourseState, to: CourseState, t: number, run: RunSoFar | nul
     if (ordered(state.compile) !== ordered(to.compile)) emit({ a: 'compile', p: clone(to.compile) });
     emit({ a: 'sim:start', p: { program: to.sim.program, ...(run.eeprom ? { eeprom: run.eeprom } : {}) } });
     for (const { t: _t, ...gesture } of run.gestures) emit(clone(gesture) as DistributiveOmit<CourseEvent, 't'>);
-    emit({ a: 'sim:clock', e: run.at.epoch, c: run.at.cycles });
+    emit({ a: 'sim:clock', e: run.at.epoch, c: run.at.cycles, ...(run.at.held ? { h: 1 } : {}) });
     if (to.sim.view) emit({ a: 'sim:view', p: diffView(state.sim?.view, to.sim.view) ?? {} });
   } else if (ordered(state.compile) !== ordered(to.compile)) {
     emit({ a: 'compile', p: clone(to.compile) });
@@ -145,7 +145,7 @@ interface RunSoFar {
   montage: ArduinoMontage;
   eeprom: string | null;
   gestures: CourseEvent[];
-  at: { epoch: number; cycles: number };
+  at: { epoch: number; cycles: number; held?: true };
 }
 
 const GESTURES = new Set(['sim:press', 'sim:release', 'sim:sensor', 'sim:serial', 'sim:reset']);

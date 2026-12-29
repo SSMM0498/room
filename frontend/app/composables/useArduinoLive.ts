@@ -66,20 +66,24 @@ class FarClock {
   private epoch = 0;
   private cycles = 0;
   private at = 0;
+  /** Stopped at a line, until the next report. */
+  private held = false;
 
   saw(event: CourseEvent) {
     if (event.a === 'sim:start') this.set(0, 0);
     else if (event.a === 'sim:reset') this.set(this.epoch + 1, 0);
-    else if (event.a === 'sim:clock') this.set(event.e, event.c);
+    else if (event.a === 'sim:clock') this.set(event.e, event.c, event.h === 1);
   }
 
-  private set(epoch: number, cycles: number) {
+  private set(epoch: number, cycles: number, held = false) {
+    this.held = held;
     this.epoch = epoch;
     this.cycles = cycles;
     this.at = performance.now();
   }
 
   get now() {
+    if (this.held) return { epoch: this.epoch, cycles: this.cycles };
     return { epoch: this.epoch, cycles: Math.round(this.cycles + Math.min(600, performance.now() - this.at) * CYCLES_PER_MILLI) };
   }
 }

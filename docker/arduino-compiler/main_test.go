@@ -35,7 +35,7 @@ func TestCompileTimeoutKillsTheToolchainAndCleansUp(t *testing.T) {
 	s := testServer(t, fakeCLI(t, "(sleep 3; touch "+marker+") &\nsleep 30"), time.Second)
 
 	started := time.Now()
-	resp, status := s.compile(context.Background(), "void setup() {}\nvoid loop() {}\n")
+	resp, status := s.compile(context.Background(), "void setup() {}\nvoid loop() {}\n", false)
 	elapsed := time.Since(started)
 
 	if status != 200 || resp.OK || len(resp.Errors) != 1 || resp.Errors[0].Code != "compile-timeout" {
@@ -55,7 +55,7 @@ func TestCompileTimeoutKillsTheToolchainAndCleansUp(t *testing.T) {
 
 func TestCompileReportsAKilledCompiler(t *testing.T) {
 	s := testServer(t, fakeCLI(t, `echo '{"compiler_err":"avr-g++: internal compiler error: Killed (program cc1plus)","success":false}'; exit 1`), 5*time.Second)
-	resp, _ := s.compile(context.Background(), "void setup() {}\nvoid loop() {}\n")
+	resp, _ := s.compile(context.Background(), "void setup() {}\nvoid loop() {}\n", false)
 	if resp.OK || resp.Errors[0].Code != "compile-killed" {
 		t.Fatalf("want compile-killed, got %+v", resp)
 	}

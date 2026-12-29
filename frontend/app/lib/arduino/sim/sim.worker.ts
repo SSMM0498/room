@@ -21,13 +21,16 @@ self.onmessage = (message: MessageEvent<SimRequest>) => {
   const request = message.data;
   switch (request.type) {
     case 'start':
-      runner.start({ montage: request.montage, hex: request.hex, locale: request.locale, script: request.script });
+      runner.start({ montage: request.montage, hex: request.hex, locale: request.locale, script: request.script, debug: request.debug });
       break;
     case 'target':
-      runner.setTarget(request.epoch, request.cycles);
+      runner.setTarget(request.epoch, request.cycles, request.gestures);
       break;
     case 'live':
-      runner.goLive();
+      runner.goLive(request.trace);
+      break;
+    case 'step':
+      runner.step(request.command);
       break;
     case 'stop':
       runner.stop();

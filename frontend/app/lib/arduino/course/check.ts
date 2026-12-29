@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untrusted JSON is validated field by field */
 import { slidesOk } from '../../slides/format';
 import { checkEvent, checkProgram, montageOk } from '../live/check';
+import { debugOk, traceOk } from '../sim/debug';
 import { isCourseRecording } from './state';
 import type { CourseChapter, CourseRecording, VoicePiece } from './types';
 
@@ -18,7 +19,7 @@ const isMemory = (value: unknown) => isObject(value) && isCount(value.used) && i
 const CONTENT: Record<string, (p: Record<string, any>) => boolean> = {
   'code:sel': p => isCount(p.a) && isCount(p.h),
   'code:top': p => isCount(p.line),
-  'ui:tab': p => p.tab === 'problems' || p.tab === 'serial',
+  'ui:tab': p => ['problems', 'serial', 'vars'].includes(p.tab),
   'ui:select': p => Array.isArray(p.parts) && Array.isArray(p.wires),
   'ui:view': p => [p.cx, p.cy, p.w, p.h].every(Number.isFinite),
   'ui:intent': p => typeof p.k === 'string',
@@ -40,6 +41,7 @@ function stateProblem(state: unknown, programs: Record<string, unknown>, whole: 
   // The starting state may miss what older recordings did not have: the player fills it in.
   if (whole ? !isObject(ui) || !Array.isArray(ui.parts) || !Array.isArray(ui.wires) : ui !== undefined && !isObject(ui)) return 'bad-state';
   if (sim && (!isObject(sim) || !Array.isArray(sim.pressed) || !Object.hasOwn(programs, sim.program))) return 'bad-state';
+  if (sim?.view && !(isObject(sim.view) && traceOk(sim.view, false))) return 'bad-state';
   if (compile && !isObject(compile)) return 'bad-state';
   return null;
 }
@@ -52,6 +54,7 @@ export function recordingProblem(json: unknown): string | null {
   if (!isObject(programs)) return 'bad-programs';
   for (const [id, program] of Object.entries(programs)) {
     if (!checkProgram(id, program) || !isMemory(program.flash) || !isMemory(program.ram)) return 'bad-programs';
+    if (program.debug !== undefined && !debugOk(program.debug)) return 'bad-programs';
   }
   if (!slidesOk((json as unknown as Record<string, any>).slides)) return 'bad-slides';
   const starting = stateProblem(initial, programs, false);

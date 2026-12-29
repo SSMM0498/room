@@ -1,6 +1,7 @@
-import type { ActionLogEntry, ArduinoMontage, SimulationSnapshot } from '~/types/arduino';
+import type { ArduinoDebugInfo } from '~~/shared/utils/arduino';
+import type { ActionLogEntry, ArduinoMontage, SimTrace, SimulationSnapshot } from '~/types/arduino';
 import type { SimEvent, SimRequest } from './sim/protocol';
-import type { RunnerScript } from './sim/runner';
+import type { RunnerScript, StepCommand } from './sim/runner';
 import { RealtimeRunner } from './sim/runner';
 import SimWorker from './sim/sim.worker?worker';
 
@@ -15,6 +16,9 @@ export interface RuntimeCallbacks {
   /** The board was reset: the serial monitor starts again from nothing. */
   onBoardReset?: () => void;
 }
+
+/** A plain copy, which can cross to the worker. */
+const plainDebug = (debug?: ArduinoDebugInfo) => debug && JSON.parse(JSON.stringify(debug)) as ArduinoDebugInfo;
 
 /**
  * The page's handle on the simulation.
@@ -44,39 +48,49 @@ export class ArduinoRuntime {
 
   constructor(private readonly callbacks: RuntimeCallbacks) {}
 
-  /** Starts the compiled program (Intel HEX) on the montage. Must follow a user gesture, for the sound. */
-  start(montage: ArduinoMontage, hex: string, locale: 'fr' | 'en'): void {
+  /**
+   * Starts the compiled program (Intel HEX) on the montage. Must follow a user gesture, for the sound.
+   * With `debug` it is run line by line: it stops before the first one.
+   */
+  start(montage: ArduinoMontage, hex: string, locale: 'fr' | 'en', debug?: ArduinoDebugInfo): void {
     this.decoder = new TextDecoder('utf-8');
     this.ensureAudio();
     // A plain copy: the montage the page holds is reactive and cannot cross to the worker.
     const plainMontage = JSON.parse(JSON.stringify(montage)) as ArduinoMontage;
     this.pendingLaunches++;
-    this.send({ type: 'start', montage: plainMontage, hex, locale });
+    this.send({ type: 'start', montage: plainMontage, hex, locale, debug: plainDebug(debug) });
   }
 
   /**
    * Starts the replay of a recorded run: the simulation follows `setTarget`
    * instead of real time and applies the gestures of the script.
    */
-  startScripted(montage: ArduinoMontage, hex: string, locale: 'fr' | 'en', script: RunnerScript): void {
+  startScripted(montage: ArduinoMontage, hex: string, locale: 'fr' | 'en', script: RunnerScript, debug?: ArduinoDebugInfo): void {
     this.decoder = new TextDecoder('utf-8');
     this.ensureAudio();
     const plainMontage = JSON.parse(JSON.stringify(montage)) as ArduinoMontage;
     this.pendingLaunches++;
-    this.send({ type: 'start', montage: plainMontage, hex, locale, script });
+    this.send({ type: 'start', montage: plainMontage, hex, locale, script, debug: plainDebug(debug) });
   }
 
-  /** Replay: the point (number of resets, then cycle) the simulation must reach. */
-  setTarget(epoch: number, cycles: number): void {
-    this.send({ type: 'target', epoch, cycles });
+  /** Replay: the point (number of resets, then cycle) the simulation must reach, and the gestures made there when the program is stopped at a line. */
+  setTarget(epoch: number, cycles: number, gestures?: number): void {
+    this.send({ type: 'target', epoch, cycles, gestures });
   }
 
   /**
    * Replay: the simulation leaves its script where it is and goes on in real
-   * time, taking the visitor's gestures from here on.
+   * time, taking the visitor's gestures from here on. A program run line by
+   * line (`trace`) stays at its line.
    */
-  goLive(): void {
-    this.send({ type: 'live' });
+  goLive(trace?: SimTrace): void {
+    this.send({ type: 'live', trace: trace && { ...trace } });
+  }
+
+  /** A program run line by line: go to the next line, go on slowly, go on freely, or stop at the next line. */
+  step(command: StepCommand): void {
+    this.ensureAudio();
+    this.send({ type: 'step', command });
   }
 
   /**
@@ -166,8 +180,9 @@ export class ArduinoRuntime {
     if (!runner) return;
     switch (request.type) {
       case 'start': runner.start(request); break;
-      case 'target': runner.setTarget(request.epoch, request.cycles); break;
-      case 'live': runner.goLive(); break;
+      case 'target': runner.setTarget(request.epoch, request.cycles, request.gestures); break;
+      case 'live': runner.goLive(request.trace); break;
+      case 'step': runner.step(request.command); break;
       case 'stop': runner.stop(); break;
       case 'reset': runner.reset(); break;
       case 'pause': runner.pause(request.reason); break;
@@ -256,7 +271,7 @@ export class ArduinoRuntime {
     const ctx = this.audioCtx;
     if (!ctx) return;
     const sounding = new Set<string>();
-    if (snapshot.running && !snapshot.paused && !this.muted) {
+    if (snapshot.running && !snapshot.paused && !snapshot.trace?.held && !this.muted) {
       for (const [partId, visual] of Object.entries(snapshot.componentVisuals)) {
         const frequency = visual.frequency ?? 0;
         if (frequency <= 0) continue;

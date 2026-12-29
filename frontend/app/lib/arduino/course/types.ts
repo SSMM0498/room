@@ -6,7 +6,10 @@ import type {
   CompileErrorItem,
   ComponentRuntimeVisual,
   ProblemItem,
+  SimTrace,
+  TraceVar,
 } from '~/types/arduino';
+import type { ArduinoDebugInfo } from '~~/shared/utils/arduino';
 import type { CourseCheckpoint } from './checkpoints';
 import type { CourseIntent } from './intents';
 import type { SlideScope } from '~/lib/slides/expression';
@@ -125,8 +128,11 @@ export interface CourseDesk {
   slideVars: SlideScope;
 }
 
+/** The panel under the program. */
+export type CourseTab = 'problems' | 'serial' | 'vars';
+
 export interface CourseUiState {
-  tab: 'problems' | 'serial';
+  tab: CourseTab;
   /** Selected components and wires. */
   parts: string[];
   wires: string[];
@@ -158,6 +164,9 @@ export interface SimView {
   /** What each component shows, by id. */
   parts: Record<string, ComponentRuntimeVisual>;
   problems: ProblemItem[];
+  /** A program run line by line: where it is, and what its variables hold. */
+  trace?: SimTrace;
+  vars?: Record<string, TraceVar>;
 }
 
 /** What changed in a view. A map lists only the entries that changed; `null` removes one. */
@@ -172,6 +181,9 @@ export interface SimViewPatch {
   parts?: Record<string, ComponentRuntimeVisual | null>;
   /** Given whole when it changed. */
   problems?: ProblemItem[];
+  /** Given whole when it changed. */
+  trace?: SimTrace;
+  vars?: Record<string, TraceVar | null>;
 }
 
 export type CourseCompileState =
@@ -224,7 +236,7 @@ export type CourseEvent =
   | { t: number; a: 'blocks'; p: { mode: 'text' | 'blocks'; blocks: unknown } }
   | { t: number; a: 'code:sel'; p: { a: number; h: number } }
   | { t: number; a: 'code:top'; p: { line: number } }
-  | { t: number; a: 'ui:tab'; p: { tab: 'problems' | 'serial' } }
+  | { t: number; a: 'ui:tab'; p: { tab: CourseTab } }
   | { t: number; a: 'ui:select'; p: { parts: string[]; wires: string[] } }
   | { t: number; a: 'ui:view'; p: ViewRect }
   | { t: number; a: 'ui:pointer'; p: CoursePointer | null }
@@ -252,8 +264,11 @@ export type CourseEvent =
   | { t: number; a: 'sim:serial'; c: number; p: { bytes: number[] } }
   /** The board's reset button: the cycle counter starts again from zero. */
   | { t: number; a: 'sim:reset'; c: number }
-  /** Where the simulation was at this time: `e` counts the resets since the start. */
-  | { t: number; a: 'sim:clock'; c: number; e: number }
+  /**
+   * Where the simulation was at this time: `e` counts the resets since the start.
+   * `h`: the program is stopped at a line, and stays at this cycle until the next report.
+   */
+  | { t: number; a: 'sim:clock'; c: number; e: number; h?: 1 }
   /** What the simulation shows changed. */
   | { t: number; a: 'sim:view'; p: SimViewPatch }
   /** The program printed this on the serial link. */
@@ -263,6 +278,8 @@ export interface CourseProgram {
   hex: string;
   flash: { used: number; max: number };
   ram: { used: number; max: number };
+  /** Its lines and variables, when it is run line by line. */
+  debug?: ArduinoDebugInfo;
 }
 
 export interface CourseSnapshot {
@@ -346,6 +363,8 @@ export interface SimRun {
   montage: ArduinoMontage;
   eeprom: string | null;
   items: ScriptItem[];
+  /** When each of the items was done, in the course. */
+  times: number[];
   /** Where the simulation was, over time: `e` is the number of resets so far. */
-  clock: Array<{ t: number; e: number; c: number }>;
+  clock: Array<{ t: number; e: number; c: number; h?: 1 }>;
 }

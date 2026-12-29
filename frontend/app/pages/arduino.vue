@@ -325,6 +325,7 @@
           :ghost-click="course.ghostClick"
           :ghost-draft="course.withOthers ? course.ghostDraft : null"
           :pressed-parts="course.withOthers || course.live.remote ? course.pressedParts : null"
+          :latching="simSnap.trace !== undefined && simSnap.trace.mode !== 'free'"
           :bare="smallScreen"
           :desk="desk"
           :locked="course.mode === 'watch'"
@@ -450,7 +451,7 @@
           <workshop-dock-piece
             data-pointer="run" class="content-center gap-0.5 bg-primary text-white font-bold text-[11px] leading-none"
             :title="isRunning ? (uiLocale === 'fr' ? 'Relancer (Ctrl/Cmd+Entrée)' : 'Restart (Ctrl/Cmd+Enter)') : (uiLocale === 'fr' ? 'Lancer (Ctrl/Cmd+Entrée)' : 'Run (Ctrl/Cmd+Enter)')"
-            :disabled="course.recPaused || compiling" data-testid="workshop-run" @click="handleLaunchOrRestart"
+            :disabled="course.recPaused || compiling" data-testid="workshop-run" @click="handleLaunchOrRestart()"
           >
             <Icon :name="compiling ? 'i-heroicons-arrow-path' : isRunning ? 'i-ri-restart-line' : 'i-ri-play-fill'" class="size-5" :class="{ 'animate-spin': compiling }" />
             <span v-if="!isRunning">{{ uiLocale === 'fr' ? 'Lancer' : 'Run' }}</span>
@@ -460,6 +461,15 @@
             :disabled="course.recPaused" data-testid="workshop-stop" @click="askStop"
           >
             <Icon name="i-ri-stop-fill" class="size-5" />
+          </workshop-dock-piece>
+          <workshop-dock-piece
+            v-if="canStep" data-pointer="step" class="content-center gap-0.5 font-bold text-[10px] leading-none"
+            :class="simSnap.trace ? 'bg-primary/15 text-primary-ink' : 'bg-elevated'"
+            :title="uiLocale === 'fr' ? 'Lancer pas à pas : une ligne du programme à la fois' : 'Run step by step: one line of the program at a time'"
+            :disabled="course.recPaused || compiling || course.live.remote" data-testid="workshop-step" @click="handleLaunchOrRestart(true)"
+          >
+            <Icon name="i-ri-footprint-line" class="size-5" />
+            <span v-if="!isRunning">{{ uiLocale === 'fr' ? 'Pas à pas' : 'Step' }}</span>
           </workshop-dock-piece>
         </template>
         <template #tray>
@@ -550,7 +560,7 @@
             {{ uiLocale === 'fr' ? 'Programme' : 'Program' }}
           </DsButton>
           <DsButton size="sm" color="neutral" :variant="smallPane === 'bottom' ? 'soft' : 'ghost'" icon="i-ph-terminal-window-duotone" data-testid="small-pane-bottom" @click="smallPane = 'bottom'">
-            {{ uiLocale === 'fr' ? 'Moniteur' : 'Monitor' }}
+            {{ bottomTab === 'vars' ? 'Variables' : uiLocale === 'fr' ? 'Moniteur' : 'Monitor' }}
           </DsButton>
           <DsButton v-if="slideBeside" size="sm" color="neutral" :variant="smallPane === 'slide' ? 'soft' : 'ghost'" icon="i-ri-slideshow-3-line" data-testid="small-pane-slide" @click="smallPane = 'slide'">
             {{ $t('slides.show') }}
@@ -613,8 +623,12 @@
               />
             </ClientOnly>
           </div>
+          <arduino-step-bar
+            v-if="simSnap.trace && withBoard && montage.code.mode !== 'blocks'" :trace="simSnap.trace" :locale="uiLocale" :bare="smallScreen" :vars="simSnap.vars"
+            :disabled="course.mode === 'watch' || course.live.remote || course.recPaused" @step="stepProgram"
+          />
           <arduino-code-editor
-            v-else
+            v-if="withBoard && montage.code.mode !== 'blocks'"
             ref="editorRef"
             v-model="montage.code.text"
             v-model:font-size="desk.font"
@@ -623,10 +637,12 @@
             :saving="autoSaving || accountMontage.saving"
             :locale="uiLocale"
             :read-only="course.mode === 'watch'"
+            :locked="simSnap.trace !== undefined"
+            :trace="simSnap.trace"
             :folds="desk.folds"
             @find="desk.find = $event"
             @folds="desk.folds = $event"
-            @run-shortcut="handleLaunchOrRestart"
+            @run-shortcut="handleLaunchOrRestart()"
             @selection="course.onCodeSelection"
             @top-line="course.onCodeTopLine"
             @history="course.onIntent"
@@ -648,6 +664,8 @@
             :desk="desk"
             :replaying="course.mode === 'watch'"
             :tutor="tutorReady"
+            :trace="simSnap.trace"
+            :vars="simSnap.vars"
             @desk="Object.assign(desk, $event)"
             @explain="explainProblem"
             @jump-to-line="(l, c) => editorRef?.jumpToLine(l, c)"
@@ -1154,7 +1172,8 @@ import { loadBlocks } from '~/lib/arduino/load-blocks';
 import { ArduinoRuntime } from '~/lib/arduino/runtime';
 import { applyCircuitPatch, clone } from '~/lib/arduino/course/state';
 import { DEFAULT_DESK } from '~/lib/arduino/course/desk';
-import type { CourseDesk, CourseFind } from '~/lib/arduino/course/types';
+import type { CourseDesk, CourseFind, CourseTab } from '~/lib/arduino/course/types';
+import type { StepCommand } from '~/lib/arduino/sim/runner';
 import type { TutorBench, TutorMessage } from '~/composables/useTutor';
 import { peerColour } from '~/lib/arduino/live/colours';
 import type { CourseEditorHandle, CourseWorkbenchHandle } from '~/composables/useArduinoCourse';
@@ -1267,7 +1286,7 @@ const shareUrl = ref('');
 const compiling = ref(false);
 const compileResult = ref<CompileSuccessResponse | null>(null);
 const compilerProblems = ref<ProblemItem[]>([]);
-const bottomTab = ref<'problems' | 'serial'>('problems');
+const bottomTab = ref<CourseTab>('problems');
 const autoSaving = ref(false);
 
 // Serial output buffer (max 2,000 lines, 30 fps flush)
@@ -1505,7 +1524,9 @@ const DOCK_PARTS: ArduinoPartType[] = [
 /** Without a board, one powers and measures. */
 const BENCH_PARTS: ArduinoPartType[] = ['breadboard-400', 'battery', 'led', 'resistor', 'multimeter', 'switch', 'pushbutton', 'potentiometer', 'diode', 'capacitor', 'npn', 'dc-motor', 'photoresistor', 'relay-coil', 'mosfet', 'regulator', 'zener'];
 const withBoard = computed(() => hasBoard(montage.value));
-const dockParts = computed(() => (withBoard.value ? DOCK_PARTS : BENCH_PARTS).slice(0, layout.piecesFor(205)).flatMap(type => getCatalogItem(type) ?? []));
+/** Blocks and circuits without a board have no lines to go through. */
+const canStep = computed(() => withBoard.value && montage.value.code.mode !== 'blocks');
+const dockParts = computed(() => (withBoard.value ? DOCK_PARTS : BENCH_PARTS).slice(0, layout.piecesFor(canStep.value ? 265 : 205)).flatMap(type => getCatalogItem(type) ?? []));
 /** In a course being watched, the tray opens when the instructor's does (`pointed`). */
 const trayOpen = computed({
   get: () => course.mode !== 'watch' && desk.tray,
@@ -2609,10 +2630,10 @@ function openLinkedExample() {
 watch(() => route.query.example, (example) => { if (example) openLinkedExample(); });
 
 // Launch / Compilation / Simulation
-async function handleLaunchOrRestart() {
+async function handleLaunchOrRestart(byStep = false) {
   // A replayed course launches the simulation itself; a paused recording changes nothing.
   if (compiling.value || course.mode === 'watch' || course.recPaused || course.live.forward({ k: 'run' })) return;
-  course.onIntent(isRunning.value ? 'restart' : 'run');
+  course.onIntent(byStep ? 'step' : isRunning.value ? 'restart' : 'run');
   compilerProblems.value = [];
 
   // Blocking pre-launch checks (5V-GND short, empty or >100KB code)
@@ -2631,7 +2652,7 @@ async function handleLaunchOrRestart() {
   try {
     // Without a board there is nothing to compile: the circuit is simply powered.
     const res = withBoard.value
-      ? await $fetch<CompileResponse>('/api/arduino/compile', { method: 'POST', body: { board: 'uno', code: montage.value.code.text } })
+      ? await $fetch<CompileResponse>('/api/arduino/compile', { method: 'POST', body: { board: 'uno', code: montage.value.code.text, ...(byStep ? { debug: true } : {}) } })
       : NO_BOARD_PROGRAM;
     if (course.recPaused) {
       // Paused meanwhile: the launch is for when the recording goes on, or it would not hold it.
@@ -2659,6 +2680,15 @@ async function handleLaunchOrRestart() {
       return;
     }
 
+    if (byStep && !res.debug) {
+      toast.add({
+        title: uiLocale.value === 'fr' ? 'Pas à pas indisponible' : 'Step by step unavailable',
+        description: uiLocale.value === 'fr' ? 'Le service de compilation n’est pas à jour. « Lancer » fonctionne.' : 'The compilation service is not up to date. “Run” works.',
+        color: 'error',
+      });
+      return;
+    }
+
     compileResult.value = res;
     // The compiler's warnings do not prevent the launch; they are listed in Problems.
     compilerProblems.value = res.warnings.map((warning, idx) => ({
@@ -2669,7 +2699,14 @@ async function handleLaunchOrRestart() {
       column: warning.column,
       message: warning.raw,
     }));
-    startSimulation(res.hex);
+    startSimulation(res);
+    if (byStep) {
+      // The program and its variables are what one looks at now.
+      bottomTab.value = 'vars';
+      openedSerialOnFirstByte = true;
+      layout.folded.first = false;
+      layout.folded.second = false;
+    }
     course.onSimStarted(res);
   } catch (err) {
     const fr = uiLocale.value === 'fr';
@@ -2694,7 +2731,7 @@ async function handleLaunchOrRestart() {
       color: 'error',
       actions: failure.statusCode === 413
         ? undefined
-        : [{ label: fr ? 'Réessayer' : 'Retry', onClick: () => { void handleLaunchOrRestart(); } }],
+        : [{ label: fr ? 'Réessayer' : 'Retry', onClick: () => { void handleLaunchOrRestart(byStep); } }],
     });
     console.error('[Arduino Compile Error]', err);
   } finally {
@@ -2769,13 +2806,13 @@ function getRuntime(): ArduinoRuntime {
 // The serial monitor opens on the first character received after a launch.
 let openedSerialOnFirstByte = false;
 
-function startSimulation(hex: string) {
+function startSimulation({ hex, debug }: CompileSuccessResponse) {
   stopSimulation();
   // Clear Serial on Launch (preserved on Stop per spec)
   serialLines.value = [];
   pendingSerialChunks = [];
   openedSerialOnFirstByte = false;
-  getRuntime().start(montage.value, hex, uiLocale.value);
+  getRuntime().start(montage.value, hex, uiLocale.value, debug);
 }
 
 function stopSimulation() {
@@ -2797,7 +2834,16 @@ function stopSimulation() {
     componentVisuals: {},
     pinOverload: {},
     problems: [],
+    trace: undefined,
+    vars: undefined,
   };
+}
+
+/** The commands of a program run line by line. */
+function stepProgram(command: StepCommand) {
+  if (!simSnap.value.trace || course.mode === 'watch' || course.live.remote || course.recPaused) return;
+  if (command !== 'next') course.onIntent(`step-${command}`);
+  runtime?.step(command);
 }
 
 /** The Stop button. */
@@ -2958,6 +3004,11 @@ function onGlobalKeyDown(ev: KeyboardEvent) {
   if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
     ev.preventDefault();
     void handleLaunchOrRestart();
+    return;
+  }
+  if (ev.key === 'F10' && simSnap.value.trace) {
+    ev.preventDefault();
+    stepProgram(simSnap.value.trace.mode === 'free' ? 'hold' : 'next');
     return;
   }
 
