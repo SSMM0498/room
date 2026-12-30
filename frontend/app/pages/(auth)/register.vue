@@ -115,7 +115,7 @@ async function onSubmit(event: DsFormSubmitEvent<z.output<typeof schema>>) {
   pending.value = true;
   try {
     await register({ email: event.data.email, username: event.data.username, password: event.data.password });
-    await navigateTo(redirect.value ?? localePath('/catalog'));
+    await navigateTo(localePath(welcomePath(redirect.value)));
   } catch (error) {
     const fields = fieldErrors(error);
     if (Object.keys(fields).length) {

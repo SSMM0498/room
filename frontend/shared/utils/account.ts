@@ -65,6 +65,12 @@ export function safeRedirect(target: unknown, fallback = '/'): string {
   return target;
 }
 
+/** The guide of a new account, which keeps the page they came from (the home is not one to go back to). */
+export function welcomePath(from?: string): string {
+  const target = safeRedirect(from, '/');
+  return /^\/(fr\/?)?$/.test(target) ? '/welcome' : `/welcome?redirect=${encodeURIComponent(target)}`;
+}
+
 export const OAUTH_PROVIDERS = ['google', 'github'] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 

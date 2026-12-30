@@ -80,7 +80,8 @@
     <template v-else-if="type === 'live'">
       <path class="blue" d="M118 58A54 54 0 0 1 202 58M104 44A74 74 0 0 1 216 44M90 30A94 94 0 0 1 230 30" />
       <rect class="paper" x="104" y="62" width="112" height="76" rx="9" /><path d="M146 138l-6 16h40l-6 -16M130 154h60" />
-      <circle cx="160" cy="92" r="15" /><path d="M155 89v4M165 89v4M153 98q7 6 14 0" /><path class="blue" d="M132 130c2 -14 16 -18 28 -18s26 4 28 18" />
+      <WelcomeFace v-if="face" :face="face" :x="144" :y="82" :size="34" />
+      <template v-else><circle cx="160" cy="92" r="15" /><path d="M155 89v4M165 89v4M153 98q7 6 14 0" /><path class="blue" d="M132 130c2 -14 16 -18 28 -18s26 4 28 18" /></template>
       <rect class="solid" x="112" y="69" width="26" height="11" rx="5.5" /><circle class="dot" cx="119" cy="74.5" r="2.4" />
       <g v-for="[x, y, s] in FACES" :key="x" :transform="`translate(${x} ${y}) scale(${s})`" :class="{ blue: x === 26 || x === 292 }">
         <circle class="paper" r="17" /><path d="M-6 -4v5M6 -4v5M-6 7q6 5 12 0M-26 42c0 -15 12 -21 26 -21s26 6 26 21" />
@@ -133,9 +134,11 @@
 </template>
 
 <script setup lang="ts">
+import type { Face } from '#shared/types/school';
 import type { CreateType } from '~/utils/create';
 
-defineProps<{ type: CreateType }>();
+/** `face`: the avatar of the instructor, for the live. */
+defineProps<{ type: CreateType; face?: Face }>();
 
 const square = (x: number, y: number, side: number) => `M${x} ${y}h${side}v${side}h${-side}Z`;
 const grid = (x: number, y: number, columns: number, rows: number, dx: number, dy: number, side: number) =>

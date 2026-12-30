@@ -186,5 +186,110 @@
       "wrong": "Le mot de passe est incorrect.",
       "done_title": "Compte supprimé"
     }
+  },
+  "welcome": {
+    "page_title": "Bienvenue",
+    "skip": "Passer",
+    "back": "Retour",
+    "progress": "Étape {step} sur {total}",
+    "hello": {
+      "title": "Bienvenue, {name} !",
+      "text": "Voici votre visage sur rOOm. Il vous accompagne partout : gardez-le ou changez-le.",
+      "next": "Continuer"
+    },
+    "doors": {
+      "title": "Que voulez-vous faire ici ?",
+      "text": "Choisissez une porte pour commencer. Les autres restent ouvertes.",
+      "learn": {
+        "title": "Apprendre",
+        "text": "Suivre des cours et s’exercer dans l’atelier, à son rythme."
+      },
+      "build": {
+        "title": "Construire",
+        "text": "Créer un circuit ou une pièce en 3D, tout de suite."
+      },
+      "teach": {
+        "title": "Enseigner",
+        "text": "Partager ce que l’on sait, enregistré ou en direct."
+      }
+    },
+    "resume": {
+      "text": "Vous étiez sur une page avant de créer votre compte.",
+      "button": "Y retourner"
+    },
+    "subject": {
+      "title": "Qu’est-ce qui vous attire ?",
+      "text": "Nous vous conseillerons un parcours.",
+      "arduino": {
+        "title": "Débuter avec Arduino",
+        "text": "Allumer, mesurer, faire bouger."
+      },
+      "electricity": {
+        "title": "Comprendre l’électricité",
+        "text": "Tension, courant, résistance."
+      },
+      "components": {
+        "title": "Connaître les composants",
+        "text": "Diodes, transistors, relais…"
+      },
+      "code": {
+        "title": "Mieux programmer",
+        "text": "Des programmes clairs, qui évoluent."
+      },
+      "computer": {
+        "title": "Comprendre l’ordinateur",
+        "text": "Du courant jusqu’au processeur."
+      },
+      "unsure": {
+        "title": "Je ne sais pas encore",
+        "text": "Conseillez-moi un bon départ."
+      }
+    },
+    "level": {
+      "title": "Où en êtes-vous en électronique ?",
+      "text": "Pour vous faire commencer au bon endroit.",
+      "never": {
+        "title": "Je n’ai jamais essayé",
+        "text": "Tout est nouveau pour moi."
+      },
+      "some": {
+        "title": "J’ai déjà un peu pratiqué",
+        "text": "Quelques montages, ou quelques cours."
+      },
+      "ease": {
+        "title": "Je suis à l’aise",
+        "text": "Je monte et je programme sans aide."
+      }
+    },
+    "advice": {
+      "title": "Votre parcours de départ",
+      "none_title": "Le catalogue vous attend",
+      "none": "Tous les cours sont dans le catalogue : choisissez celui qui vous attire.",
+      "match": "Il répond à ce que vous cherchez.",
+      "before": "Il pose les bases dont vous aurez besoin pour « {title} ».",
+      "further": "Vous connaissez les bases : celui-ci va plus loin.",
+      "start": "Un bon départ pour découvrir rOOm.",
+      "start_course": "Commencer le premier cours",
+      "see_path": "Voir le parcours",
+      "then": "Ensuite",
+      "catalog": "Voir tout le catalogue",
+      "retry": "Réessayer",
+      "failed": "Le conseil n’a pas pu être chargé.",
+      "language": {
+        "fr": "Les cours de ce parcours sont en français.",
+        "en": "Les cours de ce parcours sont en anglais."
+      }
+    },
+    "build": {
+      "title": "Que voulez-vous construire ?",
+      "text": "L’atelier s’ouvre aussitôt, sans rien installer.",
+      "small": "L’atelier demande un écran d’ordinateur. Sur un téléphone, vous pouvez suivre les cours."
+    },
+    "teach": {
+      "title": "Comment voulez-vous enseigner ?",
+      "text": "Tout se passe dans l’atelier, avec votre voix.",
+      "verify": "Pour publier, confirmez d’abord votre adresse avec le lien envoyé à {email}."
+    },
+    "verify": "Un lien vous attend à {email} : ouvrez-le pour pouvoir publier et commenter."
   }
 }

@@ -1,7 +1,7 @@
 <template>
-  <!-- The avatar of the account, made of three choices. -->
+  <!-- The avatar of the account, made of three choices. With `bare` it is shown elsewhere, and the slot takes the buttons. -->
   <div class="flex flex-col sm:flex-row items-start gap-6">
-    <div class="flex sm:flex-col items-center gap-3">
+    <div v-if="!bare" class="flex sm:flex-col items-center gap-3">
       <DsAvatar :face="face" alive :alt="$t('settings.face.title')" class="size-28" data-testid="face-preview" />
       <DsButton size="sm" variant="outline" color="neutral" icon="i-ri-shuffle-line" @click="shuffle">{{ $t('settings.face.random') }}</DsButton>
     </div>
@@ -24,6 +24,7 @@
           </label>
         </div>
       </div>
+      <slot :shuffle="shuffle" />
     </div>
   </div>
 </template>
@@ -31,6 +32,7 @@
 <script setup lang="ts">
 import { COURSE_COLORS, FACE_EYES, FACE_MOUTHS, type Face } from '#shared/types/school';
 
+defineProps<{ bare?: boolean }>();
 const face = defineModel<Face>({ required: true });
 const id = useId();
 const PARTS = [{ key: 'eyes', values: FACE_EYES }, { key: 'mouth', values: FACE_MOUTHS }] as const;

@@ -18,6 +18,7 @@ A box is ticked when the feature exists in the code. Last checked against the co
 * [x] Writes go through the server, which checks roles and rights
 * [x] Roles (learner, administrator), suspension of an account, first administrator named from the command line
 * [x] Accounts: sign-up, sign-in, e-mail verification, forgotten password, settings, deletion, all inside the app
+* [x] Guide of a new account: avatar, then learn, build or teach, up to an advised path or the right workshop
 * [x] Account e-mails written in English and French
 * [x] Schools, multi-language IDE, terminals and Kubernetes workspaces removed
 * [x] Administrator password removed from `backend/cmd/seed`, which now reads it from the environment

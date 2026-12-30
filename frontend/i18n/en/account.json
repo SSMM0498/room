@@ -186,5 +186,110 @@
       "wrong": "The password is wrong.",
       "done_title": "Account deleted"
     }
+  },
+  "welcome": {
+    "page_title": "Welcome",
+    "skip": "Skip",
+    "back": "Back",
+    "progress": "Step {step} of {total}",
+    "hello": {
+      "title": "Welcome, {name}!",
+      "text": "This is your face on rOOm. It goes with you everywhere: keep it or change it.",
+      "next": "Continue"
+    },
+    "doors": {
+      "title": "What would you like to do here?",
+      "text": "Pick a door to begin. The others stay open.",
+      "learn": {
+        "title": "Learn",
+        "text": "Follow courses and practise in the workshop, at your own pace."
+      },
+      "build": {
+        "title": "Build",
+        "text": "Make a circuit or a 3D part, right away."
+      },
+      "teach": {
+        "title": "Teach",
+        "text": "Share what you know, recorded or live."
+      }
+    },
+    "resume": {
+      "text": "You were on a page before creating your account.",
+      "button": "Go back to it"
+    },
+    "subject": {
+      "title": "What draws you in?",
+      "text": "We will suggest a path.",
+      "arduino": {
+        "title": "Start with Arduino",
+        "text": "Light up, measure, make things move."
+      },
+      "electricity": {
+        "title": "Understand electricity",
+        "text": "Voltage, current, resistance."
+      },
+      "components": {
+        "title": "Know the components",
+        "text": "Diodes, transistors, relays…"
+      },
+      "code": {
+        "title": "Program better",
+        "text": "Clear programs that can grow."
+      },
+      "computer": {
+        "title": "Understand computers",
+        "text": "From current to the processor."
+      },
+      "unsure": {
+        "title": "I don’t know yet",
+        "text": "Suggest a good start."
+      }
+    },
+    "level": {
+      "title": "How familiar are you with electronics?",
+      "text": "So that you begin in the right place.",
+      "never": {
+        "title": "I have never tried",
+        "text": "It is all new to me."
+      },
+      "some": {
+        "title": "I have practised a little",
+        "text": "A few circuits, or a few courses."
+      },
+      "ease": {
+        "title": "I am at ease",
+        "text": "I build and program without help."
+      }
+    },
+    "advice": {
+      "title": "Your path to begin with",
+      "none_title": "The catalog is waiting for you",
+      "none": "Every course is in the catalog: pick the one that draws you in.",
+      "match": "It answers what you are looking for.",
+      "before": "It teaches the basics you will need for “{title}”.",
+      "further": "You know the basics: this one goes further.",
+      "start": "A good start to discover rOOm.",
+      "start_course": "Start the first course",
+      "see_path": "See the path",
+      "then": "Next",
+      "catalog": "See the whole catalog",
+      "retry": "Try again",
+      "failed": "The suggestion could not be loaded.",
+      "language": {
+        "fr": "The courses of this path are in French.",
+        "en": "The courses of this path are in English."
+      }
+    },
+    "build": {
+      "title": "What would you like to build?",
+      "text": "The workshop opens at once, with nothing to install.",
+      "small": "The workshop needs a computer screen. On a phone, you can follow the courses."
+    },
+    "teach": {
+      "title": "How would you like to teach?",
+      "text": "It all happens in the workshop, with your voice.",
+      "verify": "To publish, first confirm your address with the link sent to {email}."
+    },
+    "verify": "A link is waiting for you at {email}: open it to be able to publish and comment."
   }
 }
