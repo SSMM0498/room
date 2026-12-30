@@ -73,7 +73,7 @@
           </DsButton>
           <template v-if="course.live.role === 'host'">
             <span class="px-2 rounded-pill bg-red-600 text-white text-xs font-bold" data-testid="live-on">{{ uiLocale === 'fr' ? 'EN DIRECT' : 'LIVE' }}</span>
-            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-users" data-testid="live-panel-toggle" @click="showLivePanel = !showLivePanel">
+            <DsButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-users" data-testid="live-panel-toggle" @click="liveFolded = !liveFolded">
               {{ course.live.connected ? (course.live.room?.viewers ?? 0) : '…' }}
               <span v-if="raisedHands > 0" class="px-1 rounded-full bg-amber-500 text-white">{{ raisedHands }}</span>
             </DsButton>
@@ -506,29 +506,10 @@
         <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
       </aside>
 
-      <!-- The panels on the right: those of a live, then the program and its monitor -->
-      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex gap-3 pointer-events-none">
-      <!-- A live: the questions and who is there -->
-      <arduino-live-panel
-        v-if="course.live.role && showLivePanel"
-        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 lg:rounded-card lg:border lg:shadow-card border-default overflow-hidden pointer-events-auto"
-        :messages="course.live.messages"
-        :room="course.live.room"
-        :is-host="course.live.role === 'host'"
-        :signed-in="course.live.me !== null"
-        :waiting="course.live.waiting"
-        :locale="uiLocale"
-        @close="showLivePanel = false"
-        @say="course.live.say"
-        @unsay="course.live.unsay"
-        @control="course.live.giveControl"
-        @ask-share="course.live.askShare"
-        @stop-share="course.live.stopShare()"
-        @expel="course.live.expel"
-      />
-
+      <!-- The panels on the right: the slides, the program and its monitor, then the tutor or the questions of a live -->
+      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex flex-col gap-3 pointer-events-none">
       <!-- Right IDE Pane: Monaco Code Editor + Problems / Serial Monitor -->
-      <section :inert="course.recPaused" :class="slideBeside ? 'lg:w-[min(43vw,700px)]' : 'lg:w-[420px] xl:w-[480px]'" class="max-lg:flex-1 min-w-0 lg:shrink-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
+      <section :inert="course.recPaused" :class="[slideBeside && !liveShown ? 'lg:w-[min(43vw,700px)]' : 'lg:w-[420px] xl:w-[480px]', !liveShown ? 'lg:flex-1' : layout.folded.first && layout.folded.second && !slideBeside ? 'lg:flex-none' : 'lg:flex-[3]']" class="max-lg:flex-1 min-w-0 max-lg:portrait:border-t max-lg:landscape:border-l border-default flex flex-col lg:gap-3 min-h-0">
         <!-- Small screen: the program and the panel below it take turns, following the instructor's pointer. -->
         <div class="lg:hidden pointer-events-auto relative z-39 h-10 shrink-0 flex items-center gap-1 px-2 border-b border-default bg-default">
           <DsButton size="sm" color="neutral" :variant="smallPane === 'code' ? 'soft' : 'ghost'" icon="i-heroicons-code-bracket" data-testid="small-pane-code" @click="smallPane = 'code'">
@@ -637,7 +618,7 @@
         </workshop-island>
         <div
           data-pointer="bottom" class="max-lg:flex-1 min-h-0 pointer-events-auto"
-          :class="[WORKSHOP_ISLAND, { 'max-lg:hidden': smallPane !== 'bottom' }, layout.folded.second ? 'lg:self-end' : layout.folded.first ? 'lg:flex-1' : tutorShown || (tutorReady && (slideBeside || showSlides)) ? 'lg:h-44' : 'lg:h-56 lg:shrink-0']"
+          :class="[WORKSHOP_ISLAND, { 'max-lg:hidden': smallPane !== 'bottom', 'lg:hidden': liveShown && slideBeside && pointedAt !== 'bottom' }, layout.folded.second ? 'lg:self-end' : layout.folded.first ? 'lg:flex-1' : liveShown || tutorShown || (tutorReady && (slideBeside || showSlides)) ? 'lg:h-44' : 'lg:h-56 lg:shrink-0']"
         >
           <arduino-bottom-panel
             v-model:active-tab="bottomTab"
@@ -666,6 +647,22 @@
           :bench="tutorBench" :exercise="!!tutorCheckpoint" @show="showTutorPlace" @apply="applyTutorFix"
         />
       </section>
+      <!-- A live: the questions and who is there. Outside the panels above, which are locked while the live is paused. -->
+      <arduino-live-panel
+        v-if="course.live.role" v-model:folded="liveFolded"
+        :messages="course.live.messages"
+        :room="course.live.room"
+        :is-host="course.live.role === 'host'"
+        :signed-in="course.live.me !== null"
+        :waiting="course.live.waiting"
+        :locale="uiLocale"
+        @say="course.live.say"
+        @unsay="course.live.unsay"
+        @control="course.live.giveControl"
+        @ask-share="course.live.askShare"
+        @stop-share="course.live.stopShare()"
+        @expel="course.live.expel"
+      />
       </div>
     </div>
 
@@ -692,7 +689,7 @@
       @keep="keepLiveCopy()"
       @stop-sharing="course.live.stopSharing()"
       @hand="course.live.raiseHand"
-      @panel="showLivePanel = !showLivePanel"
+      @panel="liveFolded = !liveFolded"
       @leave="leaveLive"
       @report="reportingLive = true"
       @end="endLive"
@@ -1463,7 +1460,7 @@ const pointedAt = computed(() => (course.mode === 'watch' ? course.ghostPointer?
 // Where the floating panels are.
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  aside: () => (!!course.live.role && showLivePanel.value) || tutorShown.value || (slidesReady.value && showSlides.value) || (slideBeside.value && !smallScreen.value),
+  aside: () => liveShown.value || tutorShown.value || (slidesReady.value && showSlides.value) || (slideBeside.value && !smallScreen.value),
   watching: () => course.mode === 'watch',
   folds: { first: toRef(desk, 'foldCode'), second: toRef(desk, 'foldBottom') },
   pointed: side => pointedAt.value === (side === 'first' ? 'code' : 'bottom'),
@@ -1571,6 +1568,18 @@ const showComments = ref(false);
 
 // Lives: teaching one, following one (see useArduinoLive).
 const showLivePanel = ref(false);
+const liveShown = computed(() => !!course.live.role && !smallScreen.value && showLivePanel.value);
+/** The questions leave their place to a slide or to the list of slides that opens; opened again, they stand under the slide. */
+const liveFolded = computed({
+  get: () => !showLivePanel.value,
+  set: (folded) => {
+    if (!folded) showSlides.value = false;
+    showLivePanel.value = !folded;
+  },
+});
+watch([slideBeside, showSlides], ([beside, list], [wasBeside, hadList]) => {
+  if (!smallScreen.value && ((beside && !wasBeside) || (list && !hadList))) showLivePanel.value = false;
+});
 const canEndLive = ref(false);
 const reportingLive = ref(false);
 const raisedHands = computed(() => course.live.room?.people.filter(person => person.hand).length ?? 0);
@@ -1578,7 +1587,7 @@ const askedToShare = computed(() => course.live.role === 'guest' && !smallScreen
 
 async function beginLive(title: string, withVoice: boolean, planned?: string) {
   showCourses.value = false;
-  showLivePanel.value = true;
+  liveFolded.value = false;
   await course.live.start(title, withVoice, planned);
 }
 

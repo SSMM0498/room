@@ -21,7 +21,7 @@ type Side = 'first' | 'second';
  */
 export function useWorkshopLayout(page: {
   small: () => boolean;
-  /** Another panel (the live's) stands beside the two of the workshop. */
+  /** Another panel (the questions of a live, the tutor, the slides) is unfolded in the same column. */
   aside: () => boolean;
   /** A course is watched: its panels are as the instructor has them. */
   watching: () => boolean;

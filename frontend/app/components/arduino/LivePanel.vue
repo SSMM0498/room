@@ -1,13 +1,24 @@
 <template>
-  <aside class="flex flex-col min-h-0 bg-default text-xs" data-testid="live-panel">
-    <header class="flex items-center gap-2 px-3 h-11 shrink-0 border-b border-default">
-      <DsButton v-for="tab in tabs" :key="tab.id" size="xs" color="neutral" :variant="shown === tab.id ? 'soft' : 'ghost'" :icon="tab.icon" :data-testid="`live-tab-${tab.id}`" @click="shown = tab.id">
-        {{ tab.label }}
-        <span v-if="tab.badge" class="ml-0.5 px-1 rounded-full bg-amber-500 text-white">{{ tab.badge }}</span>
-      </DsButton>
-      <DsButton class="ml-auto" size="xs" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid" :aria-label="fr ? 'Fermer' : 'Close'" @click="emit('close')" />
+  <section
+    class="flex flex-col min-h-0 text-xs max-lg:absolute max-lg:inset-0 z-40 lg:relative pointer-events-auto"
+    :class="[WORKSHOP_ISLAND, folded ? 'max-lg:hidden lg:self-end lg:mt-auto lg:shrink-0' : 'lg:flex-[2] lg:min-h-56 lg:w-0 lg:min-w-full']" data-testid="live-panel" :data-folded="folded"
+  >
+    <header class="flex items-center gap-1 px-1.5 h-11 shrink-0">
+      <div class="flex items-center gap-0.5 p-0.5 rounded-pill bg-elevated">
+        <button
+          v-for="tab in tabs" :key="tab.id" type="button" :data-testid="`live-tab-${tab.id}`" :aria-pressed="!folded && shown === tab.id"
+          class="h-7 px-2 rounded-pill font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors outline-none focus-visible:ring-3 focus-visible:ring-primary/35"
+          :class="!folded && shown === tab.id ? 'bg-inverted text-inverted' : 'text-muted hover:text-default'" @click="show(tab.id)"
+        >
+          {{ tab.label }}
+          <span v-if="tab.badge" class="min-w-4 px-1 rounded-full bg-amber-500 text-white text-center text-[10px] leading-4 font-bold" :data-testid="`live-badge-${tab.id}`">{{ tab.badge }}</span>
+        </button>
+      </div>
+      <workshop-fold v-model="folded" class="ml-auto max-lg:hidden" :what="fr ? 'Questions et participants' : 'Questions and people'" />
+      <DsButton class="ml-auto lg:hidden" size="sm" variant="ghost" color="neutral" icon="i-heroicons-x-mark-20-solid" :aria-label="fr ? 'Fermer' : 'Close'" @click="folded = true" />
     </header>
 
+    <div v-show="!folded" class="flex-1 min-h-0 flex flex-col">
     <template v-if="shown === 'chat'">
       <div ref="list" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3" role="log">
         <p v-if="messages.length === 0" class="text-gray-500 text-center py-6">
@@ -65,18 +76,21 @@
         </div>
       </div>
     </div>
-  </aside>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-/** Beside the workshop during a live: who is there, and the questions. */
+/** An island of the right column during a live, which folds into a pill: the questions, and who is there. It takes the width of the column, which a long question never widens. */
 import { peerColour } from '~/lib/arduino/live/colours';
+import { WORKSHOP_ISLAND } from '~/utils/workshop-ui';
 import { type LiveMessage, type LivePerson, type LiveRoomView, MAX_MESSAGE_CHARS } from '~/lib/arduino/live/protocol';
 
 const props = defineProps<{ messages: LiveMessage[]; room: LiveRoomView | null; isHost: boolean; signedIn: boolean; waiting: string[]; locale: 'fr' | 'en'; thing?: 'circuit' | 'model' }>();
 const emit = defineEmits<{
-  close: []; say: [text: string]; unsay: [id: string]; control: [id: string, on: boolean]; askShare: [id: string]; stopShare: []; expel: [id: string];
+  say: [text: string]; unsay: [id: string]; control: [id: string, on: boolean]; askShare: [id: string]; stopShare: []; expel: [id: string];
 }>();
+const folded = defineModel<boolean>('folded', { required: true });
 
 const fr = computed(() => props.locale === 'fr');
 /** What is worked on: a circuit, or a model in the 3D workshop. */
@@ -90,10 +104,20 @@ const list = ref<HTMLElement | null>(null);
 const people = computed(() => [...props.room?.people ?? []].sort((a, b) =>
   Number(b.hand) - Number(a.hand) || Number(b.control) - Number(a.control) || a.user.username.localeCompare(b.user.username)));
 const hands = computed(() => people.value.filter(person => person.hand).length);
+const reading = computed(() => !folded.value && shown.value === 'chat');
+/** The questions already on screen once: the others are counted on the tab. */
+const read = ref(new Set<string>());
+watch(() => [reading.value, props.messages] as const, () => {
+  if (reading.value) read.value = new Set(props.messages.map(message => message.id));
+}, { immediate: true });
 const tabs = computed(() => [
-  { id: 'chat' as const, icon: 'i-heroicons-chat-bubble-left-right', label: 'Questions', badge: 0 },
-  { id: 'people' as const, icon: 'i-heroicons-users', label: 'Participants', badge: props.isHost ? hands.value : 0 },
+  { id: 'chat' as const, label: 'Questions', badge: reading.value ? 0 : props.messages.filter(message => !read.value.has(message.id)).length },
+  { id: 'people' as const, label: 'Participants', badge: props.isHost ? hands.value : 0 },
 ]);
+function show(tab: 'chat' | 'people') {
+  shown.value = tab;
+  folded.value = false;
+}
 const countLabel = computed(() => {
   const visitors = (props.room?.viewers ?? 0) - people.value.length;
   const total = props.room?.viewers ?? 0;
@@ -115,7 +139,7 @@ function send() {
   text.value = '';
 }
 
-watch(() => [props.messages.length, shown.value], async () => {
+watch(() => [props.messages.length, shown.value, folded.value], async () => {
   const el = list.value;
   const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   await nextTick();

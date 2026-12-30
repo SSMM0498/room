@@ -382,27 +382,9 @@
         <CatalogComments :key="course.publishedId" :course-id="course.publishedId" />
       </aside>
 
-      <!-- The panels on the right: those of a live, then the objects and their dimensions -->
-      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex gap-3 pointer-events-none">
-      <arduino-live-panel
-        v-if="course.live.role && showLivePanel" thing="model"
-        class="z-40 max-lg:absolute max-lg:inset-0 lg:relative lg:w-72 lg:shrink-0 lg:rounded-card lg:border lg:shadow-card border-default overflow-hidden pointer-events-auto"
-        :messages="course.live.messages"
-        :room="course.live.room"
-        :is-host="course.live.role === 'host'"
-        :signed-in="course.live.me !== null"
-        :waiting="course.live.waiting"
-        :locale="uiLocale"
-        @close="showLivePanel = false"
-        @say="course.live.say"
-        @unsay="course.live.unsay"
-        @control="course.live.giveControl"
-        @ask-share="course.live.askShare"
-        @stop-share="course.live.stopShare()"
-        @expel="course.live.expel"
-      />
-
-      <aside data-pointer="panel" class="max-lg:hidden w-[264px] shrink-0 flex flex-col gap-3 min-h-0">
+      <!-- The panels on the right: the objects and their dimensions, then the questions of a live -->
+      <div :ref="el => { layout.zone = el as HTMLElement | null; }" class="max-lg:contents absolute right-4 top-19 bottom-4 flex flex-col gap-3 pointer-events-none">
+      <aside data-pointer="panel" class="max-lg:hidden w-[264px] flex flex-col gap-3 min-h-0" :class="!liveShown ? 'flex-1' : layout.folded.first && layout.folded.second ? 'flex-none' : 'flex-[3]'">
         <workshop-island
           v-model:folded="layout.folded.first" class="pointer-events-auto max-h-[40%] shrink-0" :title="fr ? 'Objets' : 'Objects'" :count="objects.length"
         >
@@ -430,6 +412,22 @@
           </div>
         </workshop-island>
       </aside>
+      <!-- A live: the questions and who is there. Outside the panels above, which are locked while the live is paused. -->
+      <arduino-live-panel
+        v-if="course.live.role" v-model:folded="liveFolded" thing="model"
+        :messages="course.live.messages"
+        :room="course.live.room"
+        :is-host="course.live.role === 'host'"
+        :signed-in="course.live.me !== null"
+        :waiting="course.live.waiting"
+        :locale="uiLocale"
+        @say="course.live.say"
+        @unsay="course.live.unsay"
+        @control="course.live.giveControl"
+        @ask-share="course.live.askShare"
+        @stop-share="course.live.stopShare()"
+        @expel="course.live.expel"
+      />
       </div>
     </div>
 
@@ -722,7 +720,7 @@ const pointedAt = computed(() => (watching.value && course.ghostPointer && 'on' 
 // Where the floating panels are.
 const layout = reactive(useWorkshopLayout({
   small: () => smallScreen.value,
-  aside: () => !!course.live.role && showLivePanel.value,
+  aside: () => liveShown.value,
   watching: () => watching.value,
   folds: { first: toRef(desk, 'foldObjects'), second: toRef(desk, 'foldProps') },
   pointed: () => pointedAt.value === 'panel',
@@ -778,6 +776,8 @@ const clock = (ms: number) => {
 
 // Lives: teaching one, following one (see useDesignLive).
 const showLivePanel = ref(false);
+const liveShown = computed(() => !!course.live.role && !smallScreen.value && showLivePanel.value);
+const liveFolded = computed({ get: () => !showLivePanel.value, set: (folded) => { showLivePanel.value = !folded; } });
 const canEndLive = ref(false);
 const reportingLive = ref(false);
 const raisedHands = computed(() => course.live.room?.people.filter(person => person.hand).length ?? 0);

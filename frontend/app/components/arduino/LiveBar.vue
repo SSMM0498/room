@@ -26,7 +26,7 @@
       >
         {{ hand ? (fr ? 'Baisser la main' : 'Lower my hand') : (fr ? 'Lever la main' : 'Raise my hand') }}
       </DsButton>
-      <DsButton size="sm" variant="soft" color="neutral" icon="i-heroicons-chat-bubble-left-right" data-testid="live-panel-toggle" @click="emit('panel')">Questions</DsButton>
+      <DsButton class="lg:hidden" size="sm" variant="soft" color="neutral" icon="i-heroicons-chat-bubble-left-right" data-testid="live-panel-toggle" @click="emit('panel')">Questions</DsButton>
       <DsMenu v-if="signedIn" :items="more">
         <DsButton size="sm" variant="ghost" color="neutral" icon="i-heroicons-ellipsis-horizontal" :aria-label="fr ? 'Plus' : 'More'" />
       </DsMenu>
