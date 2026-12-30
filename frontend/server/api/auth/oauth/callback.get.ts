@@ -1,6 +1,6 @@
 import PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
-import { deriveUsername, isOAuthProvider, safeRedirect, welcomePath } from '#shared/utils/account';
+import { arrivalPath, deriveUsername, isOAuthProvider, safeRedirect, welcomePath } from '#shared/utils/account';
 
 interface OAuthState {
   provider: string;
@@ -14,8 +14,8 @@ interface OAuthState {
 /**
  * Where the provider sends the browser back. Checks the state, has PocketBase
  * exchange the code, signs the user in with the session cookie and sends them
- * to the page they came from (a local path only), through the guide when the
- * account is new.
+ * to the page that asked for the account (a local path only) or to "My
+ * learning", through the guide when the account is new.
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
@@ -92,5 +92,5 @@ export default defineEventHandler(async (event) => {
   const inLanguage = (path: string) => (language === 'fr' && !path.startsWith('/fr') ? `/fr${path === '/' ? '' : path}` : path);
   const target = inLanguage(safeRedirect(saved.redirect, '/'));
   // A new account goes through the guide first, which leads back to that page.
-  return sendRedirect(event, auth.meta?.isNew ? inLanguage(welcomePath(target)) : target, 302);
+  return sendRedirect(event, inLanguage(auth.meta?.isNew ? welcomePath(target) : arrivalPath(target)), 302);
 });

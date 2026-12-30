@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PathCard } from '../../shared/types/school';
-import { welcomePath } from '../../shared/utils/account';
+import { arrivalPath, welcomePath } from '../../shared/utils/account';
 import { advisePath, WELCOME_LEVELS, WELCOME_SUBJECTS } from '../../app/utils/welcome';
 
 const path = (slug: string, kind: PathCard['kind'] = 'course') => ({ slug, kind, title: slug }) as PathCard;
@@ -40,5 +40,12 @@ describe('the address of the guide', () => {
   });
   it('has nothing to keep from the home, nor from another site', () => {
     for (const from of [undefined, '', '/', '/fr', '/fr/', '//evil.test', 'https://evil.test']) expect(welcomePath(from)).toBe('/welcome');
+  });
+});
+
+describe('where a sign-in leads', () => {
+  it('opens My learning, unless a page asked for the account', () => {
+    for (const from of [undefined, '', '/', '/fr', '//evil.test', '/api/me/export']) expect(arrivalPath(from)).toBe('/me/learning');
+    expect(arrivalPath('/fr/shop/cart')).toBe('/fr/shop/cart');
   });
 });

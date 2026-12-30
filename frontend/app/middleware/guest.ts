@@ -4,6 +4,6 @@ export default defineNuxtRouteMiddleware(() => {
 
   // Signed-in users have nothing to do on the sign-in pages.
   if (user.value) {
-    return navigateTo(nuxt.$localePath('/catalog'), { replace: true });
+    return navigateTo(nuxt.$localePath(arrivalPath()), { replace: true });
   }
 });

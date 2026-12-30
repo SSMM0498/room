@@ -202,14 +202,24 @@
     },
     "learning": {
       "subtitle": "Your courses, your paths and the authors you follow.",
-      "started": "In progress",
       "noneStarted": "You have no course in progress.",
       "browse": "Browse the catalog",
-      "paths": "Paths started",
+      "paths": "Paths",
       "authors": "Authors followed",
-      "noAuthors": "You follow no author yet. Follow one from their profile: their lives will show here.",
+      "noAuthors": "You follow no author yet. Follow one from their profile: their lives will show in “Up next”.",
       "saved": "Saved",
-      "completed": "Completed"
+      "completed": "Completed",
+      "resume": "Up next",
+      "resumeText": "Your courses to resume and the lives of the moment.",
+      "last": "Your last course",
+      "next": "What comes next in your path",
+      "notStarted": "Not started yet.",
+      "start": "Start",
+      "inPath": "Path “{title}”",
+      "also": "Also to resume",
+      "nonePaths": "You have not started a path yet.",
+      "noneSaved": "You have saved no course yet. The bookmark of a course keeps it here.",
+      "noneCompleted": "You have not completed a course yet."
     },
     "montages": {
       "title": "Circuits",

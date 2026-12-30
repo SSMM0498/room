@@ -19,7 +19,7 @@ export async function exclusivePath(pb: PocketBase, course: RecordModel, user: R
 /** What is read of the path of a course: its name, and what it holds. */
 export const PATH_FIELDS = 'id,slug,title,status,kind,author,courses,final_project,in_order';
 
-export const toPathLink = (path: RecordModel | null | undefined): { slug: string; title: string } | null =>
+export const toPathLink = (path: { slug: string; title: string } | RecordModel | null | undefined): { slug: string; title: string } | null =>
   (path ? { slug: path.slug, title: path.title } : null);
 
 const anyOf = (pb: PocketBase, field: string, ids: string[]) =>

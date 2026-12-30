@@ -208,6 +208,22 @@ export interface FollowedPath extends PathCard {
   total: number;
 }
 
+/** A course to go on with: one that was started, or the next one of a path. */
+export interface ResumeItem extends CourseCard, PathMark {
+  /** null: not started yet. */
+  progress: CourseProgress | null;
+  /** The path it belongs to, among those the learner is in. */
+  path: { slug: string; title: string } | null;
+}
+
+/** The page "My learning". */
+export interface Learning {
+  /** What to go on with, the last one first. */
+  resume: ResumeItem[];
+  completed: CourseCard[];
+  paths: FollowedPath[];
+}
+
 /** A course to open in its workshop. */
 export interface CourseLink {
   id: string;

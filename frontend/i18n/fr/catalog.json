@@ -202,14 +202,24 @@
     },
     "learning": {
       "subtitle": "Vos cours, vos parcours et les auteurs que vous suivez.",
-      "started": "En cours",
       "noneStarted": "Vous n'avez aucun cours en cours.",
       "browse": "Parcourir le catalogue",
-      "paths": "Parcours commencés",
+      "paths": "Parcours",
       "authors": "Auteurs suivis",
-      "noAuthors": "Vous ne suivez encore aucun auteur. Suivez-en un depuis son profil : ses lives s'afficheront ici.",
+      "noAuthors": "Vous ne suivez encore aucun auteur. Suivez-en un depuis son profil : ses lives s'afficheront dans « À suivre ».",
       "saved": "Enregistrés",
-      "completed": "Terminés"
+      "completed": "Terminés",
+      "resume": "À suivre",
+      "resumeText": "Vos cours à reprendre et les lives du moment.",
+      "last": "Votre dernier cours",
+      "next": "La suite de votre parcours",
+      "notStarted": "Pas encore commencé.",
+      "start": "Commencer",
+      "inPath": "Parcours « {title} »",
+      "also": "Aussi à reprendre",
+      "nonePaths": "Vous n’avez commencé aucun parcours.",
+      "noneSaved": "Vous n’avez enregistré aucun cours. Le marque-page d’un cours le garde ici.",
+      "noneCompleted": "Vous n’avez terminé aucun cours pour l’instant."
     },
     "montages": {
       "title": "Circuits",

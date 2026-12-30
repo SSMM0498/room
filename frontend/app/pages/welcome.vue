@@ -68,16 +68,7 @@ import type { CreateType } from '~/utils/create';
 import { CREATE_ELSEWHERE } from '~/utils/create';
 import type { WelcomeDoor, WelcomeLevel, WelcomeSubject } from '~/utils/welcome';
 
-definePageMeta({
-  layout: 'auth',
-  // Not the middleware "auth": back from Google or GitHub, the page does not know the account yet.
-  middleware: async (to) => {
-    const { $localePath } = useNuxtApp();
-    const user = useAuthUser();
-    if (!user.value) await useAuth().checkAuth();
-    if (!user.value) return navigateTo({ path: $localePath('/login'), query: { redirect: to.fullPath } }, { replace: true });
-  },
-});
+definePageMeta({ layout: 'auth', middleware: 'auth' });
 
 const { t } = useI18n();
 const route = useRoute();

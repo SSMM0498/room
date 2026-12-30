@@ -136,11 +136,14 @@ export const reloadPathEdit = async (pb: PocketBase, id: string, user: RecordMod
 const RECENT_COURSES = 30;
 const MAX_BEGUN = 12;
 
+/** A path the learner is in, the courses of it they can see, in order, and the first one left to complete. */
+export interface BegunPath { card: FollowedPath; courses: string[]; next: string | null }
+
 /**
  * The paths a learner is in, from the courses they started, the last one first. A course of the
  * catalog may be in many Community paths: one of these counts when it keeps the course, or has two of them.
  */
-export async function pathsBegun(pb: PocketBase, courses: RecordModel[], completed: Set<string>, user: RecordModel): Promise<FollowedPath[]> {
+export async function pathsBegun(pb: PocketBase, courses: RecordModel[], completed: Set<string>, user: RecordModel): Promise<BegunPath[]> {
   const recent = courses.slice(0, RECENT_COURSES);
   if (!recent.length) return [];
   const holds = pb.filter(recent.map((_, i) => `courses.id ?= {:c${i}} || final_project = {:c${i}}`).join(' || '), Object.fromEntries(recent.map((c, i) => [`c${i}`, c.id])));
@@ -158,10 +161,16 @@ export async function pathsBegun(pb: PocketBase, courses: RecordModel[], complet
   const ids = [...new Set(begun.flatMap(({ path }) => membersOf(path)))];
   const found = new Map<string, RecordModel>();
   for (let i = 0; i < ids.length; i += 40) {
-    for (const course of await pb.collection('courses').getFullList({ filter: anyId(pb, ids.slice(i, i + 40)), fields: 'id,status,author,only_in' })) found.set(course.id, course);
+    for (const course of await pb.collection('courses').getFullList({ filter: anyId(pb, ids.slice(i, i + 40)), fields: 'id,status,author,only_in,recording,access,chapters' })) found.set(course.id, course);
   }
   return begun.map(({ path }) => {
     const shown = membersOf(path).filter(id => found.has(id) && shownIn(path, found.get(id)!, user));
-    return { ...toPathCard(path), courseCount: shown.length, total: shown.length, done: shown.filter(id => completed.has(id)).length };
+    // A course that cannot be watched to its end is not one to go on with (see lockedSteps).
+    const finishable = (course: RecordModel) => !!course.recording && previewUntilFor(course, user) === null;
+    return {
+      card: { ...toPathCard(path), courseCount: shown.length, total: shown.length, done: shown.filter(id => completed.has(id)).length },
+      courses: shown,
+      next: shown.find(id => !completed.has(id) && finishable(found.get(id)!)) ?? null,
+    };
   });
 }

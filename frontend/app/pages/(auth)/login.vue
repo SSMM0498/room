@@ -124,7 +124,7 @@ async function arrive(user: SessionUser | null) {
     await navigateTo(redirect.value);
   } else {
     await followAccountLanguage(user);
-    await navigateTo(localePath('/catalog'));
+    await navigateTo(localePath(arrivalPath()));
   }
 }
 

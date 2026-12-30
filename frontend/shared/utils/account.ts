@@ -65,10 +65,19 @@ export function safeRedirect(target: unknown, fallback = '/'): string {
   return target;
 }
 
-/** The guide of a new account, which keeps the page they came from (the home is not one to go back to). */
-export function welcomePath(from?: string): string {
+/** The page asked before signing in, or null: the home is not one to go back to. */
+function askedPage(from?: string): string | null {
   const target = safeRedirect(from, '/');
-  return /^\/(fr\/?)?$/.test(target) ? '/welcome' : `/welcome?redirect=${encodeURIComponent(target)}`;
+  return /^\/(fr\/?)?$/.test(target) ? null : target;
+}
+
+/** Where a sign-in leads: "My learning", unless a page asked for the account. */
+export const arrivalPath = (from?: string): string => askedPage(from) ?? '/me/learning';
+
+/** The guide of a new account, which keeps the page they came from. */
+export function welcomePath(from?: string): string {
+  const target = askedPage(from);
+  return target ? `/welcome?redirect=${encodeURIComponent(target)}` : '/welcome';
 }
 
 export const OAUTH_PROVIDERS = ['google', 'github'] as const;
