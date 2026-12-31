@@ -71,16 +71,21 @@ export async function cancelPlannedLive(id: string, status: 'ended' | 'stopped')
 }
 
 export function openLive(record: RecordModel, author: RecordModel): LiveRoom {
+  let announced = Promise.resolve();
   const room = new LiveRoom({
     id: record.id,
     title: record.title,
     author: toPublicUser(author),
     workshop: workshopOf(record),
-    onOpen: () => { void announceLive(record, author.id); },
+    onOpen: () => { announced = announceLive(record, author.id); },
     onEnd: (reason, peak) => {
       rooms.delete(record.id);
       void adminPb()
         .then(pb => pb.collection('lives').update(record.id, { status: reason === 'stopped' ? 'stopped' : 'ended', ended: new Date().toISOString(), peak }))
+        .catch(error => console.error('[live]', error instanceof Error ? error.message : error));
+      // A live may end while its followers are still being told.
+      void announced
+        .then(async () => forgetLiveNews(await adminPb(), record))
         .catch(error => console.error('[live]', error instanceof Error ? error.message : error));
     },
   });
@@ -100,7 +105,7 @@ async function announceLive(record: RecordModel, author: string) {
     accountRateLimit(`live-news:${author}`, 5, 24 * 3600_000);
     const pb = await adminPb();
     const rows = await pb.collection('followers').getFullList({ filter: pb.filter('following = {:id}', { id: author }), fields: 'user' });
-    await notify(pb, rows.map(row => row.user), { type: 'live', actor: author, title: record.title, link: `${workshopOf(record) === 'design' ? '/design' : '/arduino'}?live=${record.id}` });
+    await notify(pb, rows.map(row => row.user), { type: 'live', actor: author, title: record.title, link: liveLink(record) });
   } catch (error) {
     console.error('[live]', error instanceof Error ? error.message : error);
   }

@@ -158,6 +158,42 @@ func TestOldExchangesWithTheTutorAreForgotten(t *testing.T) {
 	}
 }
 
+func TestOldNotificationsAreForgotten(t *testing.T) {
+	app, _ := newAccessApp(t)
+	alice, _ := newUser(t, app, "alice", "learner")
+	collection, err := app.FindCollectionByNameOrId("notifications")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	// The last day each type is kept, once read and when it was not.
+	for kind, kept := range map[string][2]int{
+		"live": {1, 1}, "course": {30, 60}, "follow": {30, 60}, "review": {30, 60}, "new_order": {30, 60}, "error": {30, 60},
+		"comment": {90, 180}, "reply": {90, 180},
+		"published": {180, 360}, "refused": {180, 360}, "removed": {180, 360}, "order": {180, 360},
+	} {
+		for i, read := range []bool{true, false} {
+			notice := core.NewRecord(collection)
+			notice.Load(map[string]any{"user": alice.Id, "type": kind, "read": read})
+			if err := app.Save(notice); err != nil {
+				t.Fatal(err)
+			}
+			for _, step := range []struct {
+				after time.Duration
+				want  bool
+			}{{-time.Hour, true}, {time.Hour, false}} {
+				if err := forgetNotifications(app, now.AddDate(0, 0, kept[i]).Add(step.after)); err != nil {
+					t.Fatal(err)
+				}
+				_, err := app.FindRecordById("notifications", notice.Id)
+				if (err == nil) != step.want {
+					t.Errorf("%s (read: %v), %v around day %d: kept %v, want %v", kind, read, step.after, kept[i], err == nil, step.want)
+				}
+			}
+		}
+	}
+}
+
 func TestSuspendedAccountsCannotSignIn(t *testing.T) {
 	app, handler := newAccessApp(t)
 	alice, _ := newUser(t, app, "alice", "learner")

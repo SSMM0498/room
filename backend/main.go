@@ -33,6 +33,13 @@ func main() {
 		}
 	})
 
+	// Every hour, because the news of a live is only worth a day.
+	app.Cron().MustAdd("notifications", "40 * * * *", func() {
+		if err := forgetNotifications(app, time.Now()); err != nil {
+			app.Logger().Error("the old notifications were not deleted", "error", err)
+		}
+	})
+
 	// The first administrator is designated here; the others in the app.
 	app.RootCmd.AddCommand(&cobra.Command{
 		Use:   "promote <email>",
@@ -80,6 +87,45 @@ func forgetExchanges(app core.App, now time.Time) error {
 	_, err := app.DB().NewQuery("DELETE FROM tutor_exchanges WHERE created < {:before}").
 		Bind(dbx.Params{"before": now.UTC().AddDate(0, 0, -30).Format(types.DefaultDateLayout)}).Execute()
 	return err
+}
+
+// How many days a notification is kept once read, by type (NOTIFICATION_TYPES in
+// frontend/shared/types/notifications.ts). Those not listed, the decisions about a
+// publication and the orders, are kept the longest.
+var notificationDays = map[string]int{
+	"live":   1, // the site already deletes it when the live ends
+	"course": 30, "follow": 30,
+	"review": 30, "new_order": 30, "error": 30,
+	"comment": 90, "reply": 90,
+}
+
+const longestNotificationDays = 180
+
+// forgetNotifications deletes the old notifications. One that was not read is kept
+// twice as long, except the news of a live.
+func forgetNotifications(app core.App, now time.Time) error {
+	before := func(days int) string {
+		return now.UTC().AddDate(0, 0, -days).Format(types.DefaultDateLayout)
+	}
+	forget := func(condition string, days, unreadDays int, params dbx.Params) error {
+		params["read"], params["unread"] = before(days), before(unreadDays)
+		_, err := app.DB().NewQuery("DELETE FROM notifications WHERE " + condition +
+			" AND ((read = TRUE AND created < {:read}) OR created < {:unread})").Bind(params).Execute()
+		return err
+	}
+	others, names := dbx.Params{}, []string{}
+	for kind, days := range notificationDays {
+		others[kind] = kind
+		names = append(names, "{:"+kind+"}")
+		unreadDays := 2 * days
+		if kind == "live" {
+			unreadDays = days
+		}
+		if err := forget("type = {:type}", days, unreadDays, dbx.Params{"type": kind}); err != nil {
+			return err
+		}
+	}
+	return forget("type NOT IN ("+strings.Join(names, ", ")+")", longestNotificationDays, 2*longestNotificationDays, others)
 }
 
 func saveSiteAccount(app core.App, email, password string) error {

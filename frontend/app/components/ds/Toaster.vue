@@ -15,6 +15,10 @@
           v-for="toast in toasts"
           :key="toast.id"
           class="pointer-events-auto flex items-start gap-3 rounded-2xl border border-default bg-default text-default shadow-pop p-4 text-sm"
+          @pointerenter="hold(toast.id)"
+          @pointerleave="release(toast.id)"
+          @focusin="hold(toast.id)"
+          @focusout="release(toast.id)"
         >
           <span class="grid place-items-center size-6 shrink-0 rounded-full" :class="DS_SOFT[toast.color]"><Icon :name="ICON[toast.color]" class="size-4" /></span>
           <div class="grow min-w-0 pt-0.5">
@@ -47,5 +51,7 @@ const ICON: Record<DsColor, string> = {
   primary: 'i-ri-information-line', neutral: 'i-ri-information-line', info: 'i-ri-information-line',
   success: 'i-ri-check-line', warning: 'i-ri-alert-line', error: 'i-ri-close-circle-line',
 };
-const { toasts, remove } = useToast();
+const { toasts, remove, hold, release, leavePage } = useToast();
+const route = useRoute();
+watch(() => route.path, leavePage);
 </script>

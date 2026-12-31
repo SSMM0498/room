@@ -53,6 +53,17 @@ export async function announcePublication(pb: PocketBase, collection: Publishabl
   await notify(pb, rows.map(row => row.user), { type: 'course', actor: author, title: record.title, link: contentLink(collection, record) });
 }
 
+/** The page of a live, for those who follow it. */
+export const liveLink = (record: RecordModel): string => `${workshopOf(record) === 'design' ? '/design' : '/arduino'}?live=${record.id}`;
+
+/** A live is over: its news leads nowhere any more. What is missed here, the backend deletes after a day. */
+export async function forgetLiveNews(pb: PocketBase, record: RecordModel) {
+  const rows = await pb.collection('notifications').getFullList({
+    filter: pb.filter('type = "live" && link = {:link}', { link: liveLink(record) }), fields: 'id', batch: 500,
+  });
+  await Promise.allSettled(rows.map(row => pb.collection('notifications').delete(row.id)));
+}
+
 /** Expects the record expanded with `actor`. */
 export function toNotification(record: RecordModel): NotificationView {
   return {

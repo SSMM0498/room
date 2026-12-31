@@ -2653,11 +2653,14 @@ function openLinkedExample() {
 watch(() => route.query.example, (example) => { if (example) openLinkedExample(); });
 
 // Launch / Compilation / Simulation
+/** The message that offers to try again, out of date at the next launch. */
+let launchFailed: number | undefined;
 async function handleLaunchOrRestart(byStep = false) {
   // A replayed course launches the simulation itself; a paused recording changes nothing.
   if (compiling.value || course.mode === 'watch' || course.recPaused || course.live.forward({ k: 'run' })) return;
   course.onIntent(byStep ? 'step' : isRunning.value ? 'restart' : 'run');
   compilerProblems.value = [];
+  if (launchFailed !== undefined) toast.remove(launchFailed);
 
   // Blocking pre-launch checks (5V-GND short, empty or >100KB code)
   const blocking = preLaunchProblems.value.filter(p => p.severity === 'error');
@@ -2748,7 +2751,7 @@ async function handleLaunchOrRestart(byStep = false) {
       title = fr ? 'Programme trop long' : 'Program too long';
       description = fr ? 'Le programme dépasse la limite de 100 Ko.' : 'The program exceeds the 100 KB limit.';
     }
-    toast.add({
+    launchFailed = toast.add({
       title,
       description,
       color: 'error',

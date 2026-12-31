@@ -619,6 +619,23 @@ describe('a live', () => {
     expect(await hello('author', '?host=1')).toMatchObject({ you: users.author.id, host: true });
   });
 
+  it('is announced to the followers, until it ends', async () => {
+    await call('learner', 'post', 'users/author/follow', {});
+    const news = async () => (await json('learner', 'notifications')).items.filter((item: { type: string; link: string }) => item.type === 'live' && item.link.endsWith(`=${ids.live}`)).length;
+    try {
+      await startLive();
+      const stage = { state: { montage: circuit, ui: {} }, programs: {}, rev: 0 };
+      const socket = new WebSocketClient(`${SITE.replace('http', 'ws')}/api/live/${ids.live}/socket?host=1`, { headers: { cookie: cookies.author! } });
+      socket.once('message', () => socket.send(JSON.stringify({ m: 'open', stage })));
+      await expect.poll(news, { timeout: 5000 }).toBe(1);
+      expect((await call('author', 'post', `live/${ids.live}/end`, {})).status).toBe(200);
+      await expect.poll(news, { timeout: 5000 }).toBe(0);
+      socket.close();
+    } finally {
+      await call('learner', 'delete', 'users/author/follow');
+    }
+  });
+
   it('accepts a ticket instead of the cookie, once and for this live only', async () => {
     await startLive();
     const ticketOf = async (who: Who) => JSON.parse((await call(who, 'post', `live/${ids.live}/ticket`, {})).text).ticket as string | null;
